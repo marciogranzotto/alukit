@@ -508,33 +508,81 @@ on as it was committed, with no block dropped, repeated or added. If this load l
 of phase A, it runs beside the last blocks on SwiftShader and all those on the GPU, so the two
 renderers were not measured under the same load.
 
-**More load, found out at 19:20** (written at 19:22, after the blocks on SwiftShader and during
+**More load, found out at 19:20** (written at 19:21, after the blocks on SwiftShader and during
 those on the GPU, and before any result was read). Blocks are numbered from 0 on each renderer, and
 local time is UTC−3. A block keeps its start and not its end, so it is taken to last until the next
 one starts. Where a time is only approximate, the range is all the blocks it could have overlapped.
-To find them, only each block's number, start and load, and SwiftShader's end line, were read: a
-block's come before its frame times, and the end line has only its time and block counts.
+To find them, only each block's number, start and load, and each renderer's end line, were read: a
+block's come before its frame times, and an end line has only its time and block counts.
 
 | Load | When (local) | Blocks it could have overlapped (approximate) |
 |---|---|---|
 | a script, one process under `nice -n 15`, for 14.6 s | ended at about 18:45 | SwiftShader 171 to 180 |
 | another, the same, for 16.0 s | ended at about 18:48 | SwiftShader 182 to 191 |
 | a fourth task, reading the vendor's catalogue drawings with short scripts under `nice`. Some of its short commands may have overlapped, and `date`, `shasum` and `mktemp` ran without `nice`. The whole period counts, since its exact times are not known here | 18:58:11 to 19:11:08 | GPU 35 to 84 |
-| the three tasks above: small checks of placement, code tests with one worker, and scripts that read the vendor's PDF, the kinds of work planned above. Not every time is known | from about 18:33 | SwiftShader from about 131, and all on the GPU |
-| short git, search and hash commands that coordinate the work, without `nice`. Not every time is known | all through phase A | all on both renderers |
+| the three tasks above: small checks of placement, code tests with one worker, and scripts that read the vendor's PDF, the kinds of work planned above. Not every time is known | from about 18:33 | SwiftShader from about 130, and all on the GPU |
+| short git, search, hash and file-copy commands that coordinate the work, without `nice`. They go on after 19:21, until the end of phase A, and not every time is known (updated at 19:38) | all through phase A | all on both renderers |
+| the first of those three tasks ran several unit test files in one run, twice, with one worker: two files in one run and six in the other. Their exact times are not known, so the whole period counts, though that is not how long either run took (added at 19:35) | between about 18:33 and 19:29 | SwiftShader 130 to 191, and GPU 0 to 157 |
+| the task on the app did so twice too, with one worker and under `nice -n 15`: two files in one run and three in the other. The whole period counts here too, though that is not how long either run took (added after phase A ended and before any result was read) | between about 18:33 and 19:37 | SwiftShader 130 to 191, and GPU 0 to 188 |
 
-The first two were outside the planned load. No block is dropped, repeated or added for any of
-this, no analysis leaves these blocks out, and none of it explains a result away. The near-duplicate
-search's last step, a fit of 4,148 pairs (one process under `nice`), started at 18:29:06, was
-expected to end at about 19:10, and was still running at 19:20.
+A time given as "about" counts from the start of its minute, and the end of a period to the end of
+its minute. The two scripts and the runs of several test files were outside the planned load. No
+block is dropped, repeated or added for any of this, no analysis leaves these blocks out, and none
+of it explains a result away.
 
-This task's own work ran beside phase A too. Written at 18:22, during its blocks on SwiftShader and
-before any result was read:
+**This task's own commands beside phase A** (finished after phase A ended, from this task's own log,
+and before any result was read). A shorter list written at 18:22 stood here before. It was wrong to
+describe the rest as short scripts and single test files: there was also a run of two test files,
+the type check, the lint, and trials of the near-duplicate search. It was incomplete as well, since
+phase A went on for more than an hour after it.
 
-- **All along:** the near-duplicate search (decision 5) from 18:07:54, one process under `nice`.
-  Before and beside it, text edits, commits, short scripts and single test files.
-- **More than was planned:** from 18:16 to 18:21, scripts of a few seconds or less beside that
-  search, which was to be the only process of its check. They enlarged photos, searched page text,
-  and ran the importer's 46 photo tests. At 18:19:29, for about two seconds, a local clone of the
-  branch, not under `nice`. From 18:21:17 to 18:21:23, five unit test files in one run, where one
-  at a time was planned. No block is dropped, repeated or added for any of this.
+The times run from when a command was asked for until its result came back, so one asked for
+together with others may have started later. Each ran under `nice` unless the table says not.
+
+| Command | When (local) | Blocks it could have overlapped |
+|---|---|---|
+| the new caption's tests, one file, run twice (the second also listing each test) | 18:01:47 to 18:02:08 | SwiftShader 13 to 15 |
+| the caption's tests and the coverage test, two files in one run | 18:02:16 to 18:02:20 | SwiftShader 15 |
+| a trial of the near-duplicate search on known pairs, one process | 18:05:00 to 18:05:08 | SwiftShader 26 |
+| the same, after a fix | 18:05:16 to 18:05:31 | SwiftShader 27 to 28 |
+| a trial of the made copies on two photos, one process | 18:06:11 to 18:06:47 | SwiftShader 30 to 32 |
+| both trials again, one after the other, and a short calculation not under `nice` | 18:07:08 to 18:07:44 | SwiftShader 34 to 36 |
+| the near-duplicate job: the copies of 80 photos, then the search of every pair (one process) | 18:07:54 to 18:28:52 | SwiftShader 37 to 115 |
+| the type check, then the lint of three paths | 18:11:10 to 18:11:15 | SwiftShader 49 |
+| the caption's tests, one file, then the lint of one folder | 18:13:59 to 18:14:02 | SwiftShader 59 |
+| enlarging six photos | 18:16:20 to 18:16:21 | SwiftShader 68 |
+| comparing 16 kits with their pages' text | 18:16:57 | SwiftShader 71 |
+| enlarging six photos | 18:17:04 to 18:17:05 | SwiftShader 71 |
+| the importer's 46 photo tests | 18:18:15 to 18:18:16 | SwiftShader 75 |
+| a short calculation, not under `nice` | 18:18:50 to 18:18:51 | SwiftShader 78 |
+| a local clone of the branch, not under `nice` | 18:19:28 to 18:19:31 | SwiftShader 80 |
+| `git log` in that clone, and `du` on it (three commands, not under `nice`) | 18:19:39 to 18:19:45 | SwiftShader 81 |
+| two scripts for the scroll test's tables, on made-up data | 18:20:16 to 18:20:17 | SwiftShader 83 |
+| enlarging six photos | 18:20:46 to 18:20:47 | SwiftShader 84 |
+| comparing five items with their pages' text | 18:21:04 to 18:21:05 | SwiftShader 86 |
+| five unit test files in one run | 18:21:18 to 18:21:22 | SwiftShader 86 to 87 |
+| the thresholds, the checks of the known pairs, and the fit of 4,148 pairs (one process) | 18:28:54 to 19:24:24 | SwiftShader 115 to 191; GPU 0 to 136 |
+| a search of this task's own log | 19:24:37 to 19:24:38 | GPU 137 |
+| another | 19:25:13 to 19:25:14 | GPU 139 |
+| matching the commands to the blocks, and counting the near-duplicate pairs by score (two commands) | 19:25:54 to 19:26:08 | GPU 142 |
+| drawing every near-duplicate candidate pair small (one process) | 19:26:33 to 19:27:49 | GPU 144 to 149 |
+| enlarging 225 of the pairs (one process) | 19:29:55 to 19:30:12 | GPU 157 to 158 |
+| enlarging 15 photos (three processes, one after the other) | 19:36:22 to 19:36:24 | GPU 182 |
+| drawing four pairs at full size (two processes, one after the other) | 19:37:08 to 19:37:09 | GPU 185 |
+| drawing six more (three, one after the other) | 19:37:38 to 19:37:42 | GPU 187 |
+| drawing eight more (four, one after the other) | 19:38:05 to 19:38:07 | GPU 189 |
+| a wait for phase A to end, checking every 3 s, then its line counts and the scripts' hashes, not under `nice` | 19:38:37 to 19:38:52 | GPU 191 |
+
+- **More than was planned:** while the near-duplicate job ran (18:07:54 to 19:24:24, with two
+  seconds between its two parts), it was to be the only process of its check, with status checks,
+  text edits and commits beside it. The other commands in the table from that time were extra. So
+  were the two runs of several test files, where one file at a time was planned.
+- **Not in the table:** the rest of the 345 shell commands asked for during phase A. They
+  read pages and files, searched text, checked progress, edited text and committed it, and not all
+  ran under `nice`. The three longest were checks of progress (8.0, 6.2 and 5.8 s), and none of the
+  others took 5 s. Six of the commands were refused, and did not run.
+- **What this cannot tell:** which version's run inside a block a command overlapped, since only
+  the block's start is kept.
+
+This load is a limitation of the result. No block is dropped, repeated or added for it, no analysis
+leaves these blocks out, and none of it explains a result away.
