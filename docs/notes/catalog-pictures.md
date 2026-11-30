@@ -19,18 +19,18 @@ counts):
 
 | Catalog, kind | Items | Photo of the item | Photo of the product | Drawing | No picture |
 |---|---|---|---|---|---|
-| `forseti` accessory | 151 | 19 | 132 | 0 | 0 |
+| `forseti` accessory | 151 | 18 | 133 | 0 | 0 |
 | `forseti` bar | 31 | 26 | 4 | 1 (section, exact) | 0 |
 | `forseti` carriage | 8 | 0 | 8 | 0 | 0 |
 | `forseti` connector | 100 | 29 | 71 | 0 | 0 |
 | `forseti` fastener | 235 | 6 | 229 | 0 | 0 |
-| `forseti` generic | 497 | 158 | 339 | 0 | 0 |
-| `forseti` panel | 12 | 3 | 9 | 0 | 0 |
+| `forseti` generic | 497 | 152 | 345 | 0 | 0 |
+| `forseti` panel | 12 | 2 | 10 | 0 | 0 |
 | `std` bar | 9 | 0 | 0 | 9 (section, parametric) | 0 |
 | `std` fastener | 10 | 0 | 0 | 9 (standard's sizes) | 1 |
 | `ref-hiwin` bar | 4 | 0 | 0 | 4 (section, parametric) | 0 |
 | `ref-hiwin` carriage | 8 | 0 | 0 | 8 (bounding box) | 0 |
-| **All** | **1,065** | **241** | **792** | **31** | **1** |
+| **All** | **1,065** | **233** | **800** | **31** | **1** |
 
 - **No picture**, one item: `std:anchor-M10-wedge`, whose data gives its thread alone.
 - **A drawing for want of a photo**, in Forseti: PF30-04 (decision 6).
@@ -71,20 +71,78 @@ counts):
    the product's main photo is shown instead, as the product's. The 39 photos this brought in were
    looked at too. A pixel measure of line art found 55 of the 128 and nothing else, so it was no
    substitute for looking.
-5. **Copies.** Image ids do not say that one picture was uploaded twice. Photos were compared as
-   files, by a 32 × 32 grey grid, and again cropped to their subjects, which finds one picture at
-   two scales, and each close pair was judged by eye. That missed copies whose colour or contrast
-   had been changed, so a last search compared what such a change keeps: the subject's outline,
-   its grey levels after removing their mean and spread, and its edges. It finds the four
-   pairs of known copies that are two files (edges 0.95 to 0.99, **measured**); the other four
-   groups are one file each, or are not shown. It listed 18 pairs, each looked at beside the other,
-   the closest also fitted to each other. They showed that the 1 cv and the 2 cv inverters, judged
-   different before, are one photo, sharpened (correlation 0.98 once fitted), and that a black
-   screw's photo is the one 41 others have, in black. `PICTURE_COPIES` lists 9 groups, 21
-   images, whose pictures may not be said to show one item alone: hinges and couplings in several
-   sizes, inverters, a NEMA 17 and a NEMA 23 motor. Two guards keep this true for later snapshots,
-   for identical files: `build-pictures` refuses a file said to show one item when another has it
-   too, and the server lowers such a claim to the product.
+5. **Copies.** Image ids do not say that one picture was uploaded twice. Three searches were made,
+   because each earlier one had missed some:
+   - **Files, and a 32 × 32 grey grid**, whole and cropped to the subject, which finds one picture
+     at two scales. It missed copies whose colour or contrast had been changed.
+   - **Outlines, grey levels less their mean and spread, and edges**, at one fixed fit. It listed
+     18 pairs, each looked at, and found the four pairs of known copies that were two files. It
+     showed that the 1 cv and the 2 cv inverters, judged different before, are one photo,
+     sharpened (correlation 0.98 once fitted), and that a black screw's photo is the one 41 others
+     have, in black. Three pairs that a later look found alike were not on its list.
+   - **Directions of edges, fitted** (**measured**). Each photo is cropped to its subject. At each
+     pixel it keeps the direction, without its sign, of the strongest colour channel's gradient,
+     divided by how strong the gradients around it are. One photo is slid over the other at 48 px,
+     at nine scales (0.6 to 1.67) and mirrored too. The overlap must hold 55% of one photo's edges
+     and 35% of the other's, so a crop can match its original. Pairs over the first threshold are
+     fitted at 160 px, width and height apart, and scored in 8 × 8 blocks. The score is the middle
+     block's, so a part added or erased does not decide it.
+
+   **Thresholds.** Ten kinds of edited copies were made of 80 random photos (seed 20261130): resized
+   to half, recropped to 70%, a third of one side cut off, sharpened, tinted, light and dark
+   swapped, a part added and one erased, mirrored at 80%, blurred and noisy, and several of these at
+   once. The thresholds were chosen on 40 photos' copies, allowing each step to miss 1% of them: 0.51
+   for the first score, 0.43 for the middle block's. The other 40 photos tested them: **393 of 400
+   copies found (98.2%), and 39 of 1,600 pairs of different photos flagged**. Those pairs were not
+   checked by eye, so some could be real copies. It found all 40 of seven kinds of edit, 39 of 40
+   recropped, 39 blurred and noisy, and **35 of 40 with several edits at once**. So the search can
+   still miss a copy, most of all one with several edits. (On the 40 photos they were chosen on, it
+   found 392 of 400 and flagged 34 of 1,600.)
+
+   **Pairs.** All 70,372 pairs of the 413 photos with at least one labelled as the item's then (241
+   photos) were compared. 4,148 passed the first threshold and 1,332 passed both. Passing made a pair
+   a candidate, not a copy. Both photos of each known copy are already labelled as the product's, so
+   those pairs are not among these. The five were scored apart, and all passed (first score, middle
+   block): TEC-024 and -025 (0.986, 0.978), TEC-028 and -029 (0.994, 0.984), PCI6-16-ZP and PAI5-12
+   (0.932, 0.933), CT38-08-K45P and -10-K45P (0.994, 0.996), and FES1610-01 and its kit (0.935,
+   0.968). Of four pairs of different things scored the same way, one passed (DMP03-01 and
+   LRS350-24: 0.523, 0.51).
+
+   **The rule**, written before any other real pair was scored. Two photos are **the same** when,
+   once fitted, the outline, view, shading and marks agree, and only colour, light and dark,
+   contrast, sharpness, scale, crop, mirroring, or a part added or erased differs. They are **not**
+   when the view, shading, marks or the part's own shape differ, however alike the products are. A
+   pair that stays unclear counts as the same. Both photos of such a pair are the product's, unless
+   something shows that one is of that very item. A recolour does not show that.
+
+   **Decisions.** Every one of the 1,332 was looked at fitted onto its pair, small. 225 were enlarged
+   beside their differences, and 18 of them, those asked about and the closest, also drawn at 640 px:
+
+   | Pair (middle block) | Decision | Why |
+   |---|---|---|
+   | FES1605-01 and FES1605-01-KS (0.996) | same | the kit's is the screw's picture, smaller, with small parts set beside it |
+   | PRI45-02 and PRI30-02 (0.991) | same | outline, view and light agree; only the insides of the holes were redrawn |
+   | ALC20-02 and ALC20-02-PP (0.979) | same | recoloured |
+   | ACM03-02 and ACM01-01 (0.972) | same | recoloured |
+   | VRNTD-300-KFAF and -KFPP (0.93) | same | recoloured |
+   | TEC-026 and TEC-027 (0.901) | not | only one shows holes along its top, the labels sit elsewhere, and the sides differ in width |
+   | TEC-030 and TEC-031 (0.858) | not | the side label is near the front edge on one and well back on the other, the display is shifted against the case, and the sides differ in width |
+   | EPC2557-01 and EPC2550-03 (0.789) | not | the openings along the chains do not line up, and their free ends differ |
+   | CT38-09-4-K345 and -K40T (0.755) | not | the nut, the bolt, the view and the marks differ, so no screw was simply added to one photo; the bracket may be the same one |
+
+   No other pair is the same: the enlarged ones show other shapes, views, sections, marks or holes
+   (the other CFW300 and CFW500 inverters, the chains, the bracket kits, the castors, hinges and
+   gantry plates), and the rest are plainly different things. Nothing shows that a shared photo is
+   of one very item, so the five same pairs moved 8 items from "this item" to "the product". The two
+   photos already labelled as the product's kept that label. The decisions are by eye, at no more
+   than 640 px.
+
+   `PICTURE_COPIES` lists 14 groups, 31 images, whose pictures may not be said to show one item
+   alone: hinges, couplings, plates and sheets, inverters, two motors, a ball screw and its kit, an
+   actuator and a frame in two colours, and other kits. Both photos of a pair are listed, even where
+   one already was the product's, so the label also holds in a snapshot without the other item. Two
+   guards keep this true for later snapshots, for identical files: `build-pictures` refuses a file
+   said to show one item when another has it too, and the server lowers such a claim to the product.
 6. **PF30-04 has no photo.** Its first picture is PF40-04's at another scale: its corner chambers
    are lipped stars. PF30-04's are plain squares, in the section read from the catalogue and in
    the shop's own drawing of it. Its other two pictures are a factory floor and that drawing. It is
@@ -107,10 +165,12 @@ counts):
    reads up to 8% high), the 8 × 5 mm washer (its hole 0.63 of its width, against 0.625, seen
    slightly from above), the 30 teeth of TEC-068 (counted around its unrolled rim) and the six
    pieces of a drill kit.
+   **The search for near copies** (decision 5) then moved 8 more items to "the product", making 18
+   since those contact sheets.
    **Doubts left:** most photos give no size to check, so "photo of this item" means the shop's
    photo of it and no other item, not a measured size. A shared photo may show another colour or
    finish (a black sheet's shows the white one), which its label says. The copy searches use
-   thresholds, so a heavily edited copy could be missed.
+   thresholds, so a copy edited in several ways could be missed (decision 5).
 
 ## The files
 
@@ -263,7 +323,7 @@ counts):
     than you get, and no label says or implies what is included. One rule covers them all, with no
     list of photos to keep. Only photos need it, so drawings do not say it.
     - **What was looked at.** All 413 photos, on contact sheets, for several units, or anything
-      besides the item. 111 of the photos labelled as the item's were compared with the offers'
+      besides the item. 111 of the photos then labelled as the item's were compared with the offers'
       packs and kits, and with the whole text of the pages of the products and their variations
       (**read from source**, the 2026-11-26 snapshot). They include some that show one of a pack,
       and the frames, furniture and kits.

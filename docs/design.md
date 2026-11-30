@@ -4171,10 +4171,10 @@ Vite's HMR socket into every user's runtime, a second surface to secure, so it i
    matches by name. It downloads into the gitignored cache, only to update them, one request at a
    time, over a second apart, following robots.txt, from the shop's own host, and it stops when
    the shop refuses. `build-pictures` then makes `catalogs/forseti/pictures` from those files, with
-   no requests and byte for byte the same each time. 1,033 of the 1,034 items have one: 241 their
-   own, 792 their product's, in 413 files (1.7 MB). Every photo was looked at beside its product's
+   no requests and byte for byte the same each time. 1,033 of the 1,034 items have one: 233 their
+   own, 800 their product's, in 413 files (1.7 MB). Every photo was looked at beside its product's
    name and the items it is used for. The reviewed tables replace 128 dimensioned drawings with
-   the product's main photo, mark 9 groups of pictures uploaded more than once, say that 4 more
+   the product's main photo, mark 14 groups of pictures uploaded more than once, say that 4 more
    items' photos are only their product's, and give PF30-04, whose picture is another profile's,
    none.
 
@@ -4982,7 +4982,7 @@ reasons. Marking the room is the run's own change, in its project.
      product that still lists other sizes (cp 1–3).
 152. *New in 2.3, catalog pictures, open.* A dimensioned drawing is not taken for a photo: the
      product's main photo is shown instead, labelled as the product's. Pictures uploaded more than
-     once are marked as shared by a reviewed table; the build refuses, and the server lowers, any
+     once, also recoloured or edited, are marked as shared by a reviewed table; the build refuses, and the server lowers, any
      claim the file hashes contradict. PF30-04 has no photo, since its only candidate is another
      profile's (cp 4–7).
 153. *New in 2.3, catalog pictures, open.* A catalog's photos are its data, in its own folder with
