@@ -1,7 +1,8 @@
-import type { Grab, ToolPointer, Viewer } from "../../viewer/scene.ts";
+import type { Grab, ToolHandler, ToolPointer, Viewer } from "../../viewer/scene.ts";
 import { findSnap, type SnapTargets, snapTargets } from "../../viewer/snap.ts";
 import { hidden, select } from "../focus.ts";
 import { chord, describeKeys, onKey } from "../keys.ts";
+import { palette } from "../palette.ts";
 import { model, summary } from "../store.ts";
 import { viewer } from "../viewport/viewer.ts";
 import { createGestures } from "./drag.ts";
@@ -59,6 +60,8 @@ export interface Tools {
 export function createTools(viewer: Viewer): Tools {
   let targets: SnapTargets = { points: [], lines: [] };
   let pointer: ToolPointer | undefined;
+  /** Whether that is where the pointer still is: it has not left the view since. */
+  let over = false;
   const params = () => model.peek()?.derived.params ?? {};
   const rayAt = (e: ToolPointer) => viewer.ray(e.clientX, e.clientY);
 
@@ -85,6 +88,7 @@ export function createTools(viewer: Viewer): Tools {
     pointer: () => pointer,
     track(e) {
       pointer = e;
+      over = true;
     },
     refresh,
     used() {
@@ -144,6 +148,15 @@ export function createTools(viewer: Viewer): Tools {
   /** The order each tool hears that the tool changed. */
   const SWITCH_ORDER: readonly Wire[] = [connect, pattern, measure, frame, place, draw];
   const wire = (): Wire | undefined => wires[activeTool.peek()];
+  /** A tool's handler for the viewer, which also notes that the pointer has left. */
+  const noting = (h: ToolHandler | undefined): ToolHandler | undefined =>
+    h && {
+      ...h,
+      leave() {
+        over = false;
+        h.leave?.();
+      },
+    };
 
   /** Shows the active tool again where the pointer is (or without it, for the keyboard). */
   function refresh(): void {
@@ -191,11 +204,21 @@ export function createTools(viewer: Viewer): Tools {
     viewer.setOverlay({});
     viewer.setHighlight(new Set());
     for (const w of SWITCH_ORDER) w.switched?.(t);
-    viewer.setTool(wires[t]?.handler);
+    viewer.setTool(noting(wires[t]?.handler));
   });
 
   // What is typed moves the preview, pointer or not.
   const offTyped = typed.subscribe(() => refresh());
+
+  // So does what is armed: the default bar arms when its catalog card comes, which can be after
+  // the pointer's last move, and Draw went on saying "no bar in the palette" until it moved
+  // again (docs/notes/ci-e2e.md, item 1). Only where the pointer still is: a bar armed from the
+  // parts bin brings no tip back to where the pointer left the view. Subscribed after the tools,
+  // so their own palette subscriptions run first: Draw's drops an anchor the new bar does not
+  // have.
+  const offPalette = palette.subscribe(() => {
+    if (over) refresh();
+  });
 
   /** Esc, one level back in the active tool's gesture (D-UX-18). */
   function back(): boolean {
@@ -262,6 +285,7 @@ export function createTools(viewer: Viewer): Tools {
       offModel();
       offTool();
       offTyped();
+      offPalette();
       for (const w of [draw, frame, connect, place, pattern, measure]) w.dispose?.();
       ends.dispose();
       for (const off of offEdits) off();

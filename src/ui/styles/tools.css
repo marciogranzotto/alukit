@@ -16,7 +16,12 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--sp-2) var(--sp-4);
+  /*
+   * At 8 px, Draw's row at 1440 px was 5 px too long for its box on a Mac, where the padding hid
+   * it, and 10 px on Linux, where hinted text is wider and the row ran past its edge
+   * (docs/notes/ci-e2e.md, item 2).
+   */
+  gap: var(--sp-2) var(--sp-3);
   /* The anchor picker's pad (34 px) and the padding: one row, the same in Select and in a tool. */
   min-height: 44px;
   padding: var(--sp-2) var(--sp-4);

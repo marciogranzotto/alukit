@@ -113,7 +113,11 @@ test, a run or the CLI says so), **read** (from the code), **inferred**. After-s
   It looked like load at first (it passed once alone), but it was this pass's: moving the axes
   gizmo from 24 px to 6 px above the canvas's foot. The camera was the same to the last digit;
   the gizmo's strokes were drawn a sub-pixel differently once the toolbar's layers changed.
-  **Measured:** 168 pixels at 6 px, 0 at 24 px; the gizmo stays at 24 px.
+  **Measured:** 168 pixels at 6 px, 0 at 24 px; the gizmo stays at 24 px. *Since* (2026-11-30):
+  with the gizmo at 24 px, CI on Linux found 4 pixels of the toolbar's Joints icon different,
+  and the canvas's own pixels equal. The move had not removed the cause, which comes and goes
+  with this pass's stacking rules. The test now compares the canvas's own pixels, and
+  separately the elements over it ([notes/ci-e2e.md](../notes/ci-e2e.md), item 3).
 - `view.spec`'s hover-tint test failed on the cart: the new `butt-no-connector` warning badged
   b2 at its middle, over the probe. That led to decision 2; the test is unchanged.
 

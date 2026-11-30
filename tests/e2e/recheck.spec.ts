@@ -31,6 +31,19 @@ async function whole(el: Locator): Promise<boolean> {
   );
 }
 
+/**
+ * How far past the bar's content box, into its padding, what it holds ends, px. `scrollWidth`
+ * grows only past the padding, so a row can be too long for its box and not scroll, until text a
+ * few pixels wider makes it (docs/notes/ci-e2e.md, item 2).
+ */
+async function intoPadding(bar: Locator): Promise<number> {
+  return bar.evaluate((e) => {
+    const end =
+      e.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(e).paddingRight);
+    return Math.max(...[...e.children].map((c) => c.getBoundingClientRect().right)) - end;
+  });
+}
+
 test.describe("on the empty base frame (default bar test:TS40)", () => {
   let served: Served;
   test.beforeEach(async () => {
@@ -84,6 +97,8 @@ test.describe("on the empty base frame (default bar test:TS40)", () => {
       expect(await whole(page.getByTestId(id)), id).toBe(true);
     }
     expect(await bar.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+    // Under half a pixel: the layout's own rounding.
+    expect(await intoPadding(bar)).toBeLessThan(0.5);
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
 
@@ -101,6 +116,8 @@ test.describe("on the empty base frame (default bar test:TS40)", () => {
       expect(await whole(page.getByTestId(id)), id).toBe(true);
     }
     expect(await bar.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+    // Under half a pixel: the layout's own rounding.
+    expect(await intoPadding(bar)).toBeLessThan(0.5);
   });
 });
 

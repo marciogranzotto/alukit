@@ -3,7 +3,6 @@ import { cornersOf } from "../../src/ui/corners.ts";
 import type { Model } from "../../src/ui/model.ts";
 import { resolveTargets } from "../../src/ui/targets.ts";
 import { cli, derivedBarCount, openTab, raw, type Served, serve, waitDrawn } from "./helpers.ts";
-import { decodePng } from "./png.ts";
 
 /**
  * The 3D view (design §8): the cart fixture draws every bar and every placed part the derived
@@ -39,22 +38,76 @@ async function screen(page: Page, p: V3): Promise<[number, number]> {
   return s;
 }
 
-async function viewportPng(page: Page) {
+/**
+ * Keeps a copy of the canvas's own pixels in the page, under a name: what the viewer drew, and
+ * nothing the page draws over it. A screenshot of the canvas also holds the elements over it, and
+ * Chrome can draw the same toolbar icon a colour level apart after the toolbar has changed and
+ * changed back (docs/notes/ci-e2e.md, item 3); `overCanvas` compares those elements instead.
+ */
+async function keepPixels(page: Page, name: string): Promise<void> {
   await page.mouse.move(0, 0);
-  return decodePng(await page.getByTestId("viewport").locator("canvas").screenshot());
+  await page.evaluate(async (k) => {
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const gl = document.querySelector('[data-testid="viewport"] canvas') as HTMLCanvasElement;
+    const copy = document.createElement("canvas");
+    copy.width = gl.width;
+    copy.height = gl.height;
+    const ctx = copy.getContext("2d") as CanvasRenderingContext2D;
+    ctx.drawImage(gl, 0, 0);
+    const w = window as unknown as { __kept?: Record<string, ImageData> };
+    w.__kept = { ...w.__kept, [k]: ctx.getImageData(0, 0, copy.width, copy.height) };
+  }, name);
 }
 
-function differing(a: ReturnType<typeof decodePng>, b: ReturnType<typeof decodePng>): number {
-  let n = 0;
-  for (let i = 0; i < a.data.length; i += 4) {
-    if (
-      a.data[i] !== b.data[i] ||
-      a.data[i + 1] !== b.data[i + 1] ||
-      a.data[i + 2] !== b.data[i + 2]
-    )
-      n++;
-  }
-  return n;
+/** How many pixels differ, at all, between two kept copies. */
+async function differing(page: Page, a: string, b: string): Promise<number> {
+  return page.evaluate(
+    ([ka, kb]) => {
+      const kept = (window as unknown as { __kept: Record<string, ImageData> }).__kept;
+      const x = kept[ka as string] as ImageData;
+      const y = kept[kb as string] as ImageData;
+      if (x.width !== y.width || x.height !== y.height) throw new Error("the canvas changed size");
+      let n = 0;
+      for (let i = 0; i < x.data.length; i += 4) {
+        if (
+          x.data[i] !== y.data[i] ||
+          x.data[i + 1] !== y.data[i + 1] ||
+          x.data[i + 2] !== y.data[i + 2]
+        )
+          n++;
+      }
+      return n;
+    },
+    [a, b],
+  );
+}
+
+/**
+ * Everything the page draws over the canvas: the markup (its classes, states, texts and inline
+ * styles), and each element's exact box and look.
+ */
+async function overCanvas(page: Page): Promise<{ html: string; drawn: unknown[] }> {
+  return page.evaluate(() => {
+    const view = document.querySelector('[data-testid="viewport"]') as HTMLElement;
+    const over = [...view.querySelectorAll("*")].filter((e) => e.tagName !== "CANVAS");
+    return {
+      html: [...view.children]
+        .filter((e) => e.tagName !== "CANVAS")
+        .map((e) => e.outerHTML)
+        .join("\n"),
+      drawn: over.map((e) => {
+        const r = e.getBoundingClientRect();
+        const c = getComputedStyle(e);
+        return [
+          e.tagName,
+          [r.x, r.y, r.width, r.height],
+          [c.display, c.visibility, c.opacity, c.zIndex, c.transform, c.boxShadow],
+          [c.color, c.backgroundColor, c.borderTopColor, c.fill, c.stroke, c.strokeWidth],
+          [c.outlineStyle, c.outlineWidth, c.outlineColor, c.font],
+        ];
+      }),
+    };
+  });
 }
 
 test("the cart draws its bars: a non-blank canvas, one body per derived bar", async ({ page }) => {
@@ -171,7 +224,8 @@ test("looks from standard views, orthographic or not, and fits to the selection"
 test("the section plane cuts the view along an axis, and nothing else", async ({ page }) => {
   served = await serve("cart");
   await openTab(page, served, 0);
-  const whole = await viewportPng(page);
+  await keepPixels(page, "whole");
+  const over = await overCanvas(page);
 
   // b2 stands at x 1200 to 1240, y −40 to 0 (anchored +x−y): a click on it picks it.
   const [x, y] = (await page.evaluate(() => window.__alukit?.screen([1220, -20, 450]))) as [
@@ -193,8 +247,8 @@ test("the section plane cuts the view along an axis, and nothing else", async ({
   await expect.poll(() => page.evaluate(() => window.__alukit?.section()?.at_mm)).toBe(300);
   expect(await page.evaluate(() => window.__alukit?.clipped([1200, 0, 450]))).toBe(true);
   expect(await page.evaluate(() => window.__alukit?.clipped([0, 0, 450]))).toBe(false);
-  const cut = await viewportPng(page);
-  expect(differing(whole, cut)).toBeGreaterThan(1000);
+  await keepPixels(page, "cut");
+  expect(await differing(page, "whole", "cut")).toBeGreaterThan(1000);
 
   // The same click now picks nothing: the post is cut away, and nothing drawn is behind it.
   await page.mouse.click(x, y);
@@ -205,13 +259,16 @@ test("the section plane cuts the view along an axis, and nothing else", async ({
   await page.getByTestId("section-y").click();
   expect(await page.evaluate(() => window.__alukit?.section()?.axis)).toBe("y");
 
-  // Off again: the same picture as before, and the document never changed. The pointer leaves
-  // the viewport first, so no hover tint differs (§5.10).
+  // Off again: the same picture as before, pixel for pixel, with the same elements over it, each
+  // in its place and drawn the same, and the document never changed. The pointer leaves the
+  // viewport first, so no hover tint differs (§5.10).
   await page.getByTestId("section").click();
   await expect(page.getByTestId("section-tools")).toHaveCount(0);
   await page.mouse.move(0, 0);
   await expect.poll(() => page.evaluate(() => window.__alukit?.hovered())).toBeUndefined();
-  expect(differing(whole, await viewportPng(page))).toBe(0);
+  await keepPixels(page, "off");
+  expect(await differing(page, "whole", "off")).toBe(0);
+  expect(await overCanvas(page)).toEqual(over);
   expect(await page.evaluate(() => window.__alukit?.rev())).toBe(0);
 });
 
