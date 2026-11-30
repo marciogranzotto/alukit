@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { ConnectorItem } from "#catalog/schema/items.ts";
 import type { ItemSource } from "../items.ts";
 import { openProject } from "../project/open.ts";
-import { FIXTURES, mergePatch } from "../testing.ts";
+import { FIXTURES, mergePatch, withOutline } from "../testing.ts";
 import { BoxIndex } from "./connector-index.ts";
 import { barPrisms, barWorldBox, boxPrism, goesInto, type Prism } from "./convex.ts";
 import { type Derived, type DerivedBar, derive } from "./derive.ts";
@@ -542,6 +542,116 @@ describe("a bar that lies off its design line, in a bracket's way (bc 4)", () =>
       lo: [350, -200, 20],
       hi: [390, 200, 60],
     });
+  });
+});
+
+describe("a bar whose outline goes past its declared box, beside a bracket (bc 4)", () => {
+  // A 40 x 40 block whose outline goes 0.09 past its declared box on -x: under the 0.1 that the
+  // catalog check allows. Along +X its x is +Y, so that side faces the brackets, which end at
+  // y = 19. Centred at y = 39.04, its declared box starts at 19.04, clear of all of them, but its
+  // body starts at 18.95: 0.05 into the +x base pad (x = 320 to 420, z = 20 to 20.1). It starts at
+  // x = 330, past the standing pad.
+  const withBlock = (past: number): ItemSource =>
+    withOutline(items, "test-bc:RHS40", "other:BLOCK", [
+      [-20 - past, -20],
+      [20, -20],
+      [20, 20],
+      [-20 - past, 20],
+    ]);
+  const beside = (y: number, railFrom: number): Json =>
+    joint("B100", {
+      bars: {
+        b1: { a: [railFrom, 0, 0] },
+        b3: { item: "other:BLOCK", a: [330, y, 40], b: [700, y, 40] },
+      },
+    });
+
+  it("blocks the place it goes into, so the other side is the only one", () => {
+    const d = derive(beside(39.04, 0), withBlock(0.09));
+    expect(errors(d)).toEqual([]);
+    // As they are written, whole: derive's own axes can hold -0.
+    expect(d.connectors.map(connectorJson)).toEqual([
+      {
+        id: "c1.k1",
+        connection: "c1",
+        item: "test-bc:B100",
+        end: "b2.a",
+        fidelity: "box",
+        pose: { origin: [280, 0, 20], x: [-1, 0, 0], y: [0, -1, 0], z: [0, 0, 1] },
+        side: { face: "-x", across_mm: 0 },
+        status: "placed",
+        by: "fit",
+      },
+    ]);
+  });
+
+  it("leaves no side when the other is off the rail: never a wrong place that looks certain", () => {
+    const d = derive(beside(39.04, 250), withBlock(0.09));
+    expect(errors(d)).toEqual([]);
+    expect(d.connectors.map(connectorJson)).toEqual([
+      {
+        id: "c1.k1",
+        connection: "c1",
+        item: "test-bc:B100",
+        end: "b2.a",
+        fidelity: "box",
+        status: "unplaced",
+        reason: "no-side",
+        text: "+x: under b3; -x: a hole is past b1's end",
+        refs: ["b1", "b3"],
+      },
+    ]);
+  });
+
+  it.each([
+    ["drawn as its declared box says", 0, 39.04],
+    ["0.16 mm farther away, where its outline starts at y = 19.11", 0.09, 39.2],
+  ])("blocks nothing when it is %s", (_name, past, y) => {
+    const guess = derive(beside(y, 0), withBlock(past));
+    expect(errors(guess)).toEqual([]);
+    expect(outcomes(guess)).toEqual(["c1.k1 assumed sides"]);
+    expect(guess.connectors[0]).toMatchObject({ side: { face: "+x" } });
+    expect(guess.connectors[0]).not.toHaveProperty("reaches");
+    const only = derive(beside(y, 250), withBlock(past));
+    expect(errors(only)).toEqual([]);
+    expect(outcomes(only)).toEqual(["c1.k1 placed fit"]);
+    expect(only.connectors[0]).toMatchObject({ side: { face: "+x" } });
+    expect(only.connectors[0]).not.toHaveProperty("reaches");
+  });
+
+  it("is found by the index as by a scan of every member's prisms", () => {
+    const d = derive(beside(39.04, 0), withBlock(0.09));
+    const ids = [...d.bars.keys()];
+    const bars = ids.map((id) => d.bars.get(id) as DerivedBar);
+    const prisms = bars.map(barPrisms);
+    const index = new BoxIndex();
+    bars.forEach((b, i) => {
+      const { lo, hi } = barWorldBox(b);
+      index.add(i, lo, hi);
+    });
+    const part = (s: 1 | -1, x: number, z: number) =>
+      boxPrism({ origin: [300 + 20 * s, 0, 20], x: [s, 0, 0], y: [0, s, 0], z: [0, 0, 1] }, [
+        [0, -19, 0],
+        [x, 19, z],
+      ]);
+    for (const [s, want] of [
+      [1, ["b3"]],
+      [-1, []],
+    ] as const) {
+      // As placement looks: near the whole place, and then into each of its bodies.
+      const { lo, hi } = part(s, 100, 100);
+      for (const [body, goes] of [
+        [part(s, 100, 0.1), want], // its base pad, its standing pad, and its box
+        [part(s, 0.1, 100), []],
+        [part(s, 100, 100), want],
+      ] as const) {
+        const into = (i: number) => (prisms[i] as Prism[]).some((p) => goesInto(body, p));
+        const scan = bars.map((_, i) => i).filter(into);
+        expect(scan.map((i) => ids[i])).toEqual(goes);
+        expect(index.near(lo, hi).filter(into)).toEqual(scan);
+        expect(index.near(body.lo, body.hi).filter(into)).toEqual(scan);
+      }
+    }
   });
 });
 

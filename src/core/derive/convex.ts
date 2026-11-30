@@ -1,9 +1,12 @@
+import type { BuiltSection } from "#catalog/link.ts";
+import type { Ring } from "../section-properties.ts";
 import { TOL } from "../tolerances.ts";
 import { add, addScaled, cross, dot, norm, scale, sub, type V3 } from "../vec.ts";
 import type { DerivedBar } from "./derive.ts";
 import { outlineFaces } from "./outline.ts";
 import { localOf } from "./place.ts";
 import { convexPieces } from "./polygon.ts";
+import type { Box } from "./types.ts";
 
 /**
  * Members as convex bodies, and whether two go into each other. What covers a hole's mouth (X9,
@@ -48,10 +51,16 @@ function onEnd(b: DerivedBar, lx: number, ly: number, e: { point: V3; normal: V3
   return addScaled(O, frame.t, dot(sub(e.point, O), e.normal) / dot(frame.t, e.normal));
 }
 
+/** What a bar's body is made from: its closed outline, and where that lies off its design line. */
+function outlineOf(b: DerivedBar): { section: BuiltSection; ring: Ring; dx: number; dy: number } {
+  const { section } = b.placed.item;
+  const [dx, dy] = localOf(b.placed, 0, 0);
+  return { section, ring: outlineFaces(section).ring, dx, dy };
+}
+
 /** A bar's body as convex prisms: its closed outline's convex pieces between its end faces. */
 export function barPrisms(b: DerivedBar): Prism[] {
-  const [dx, dy] = localOf(b.placed, 0, 0);
-  const ring = outlineFaces(b.placed.item.section).ring;
+  const { ring, dx, dy } = outlineOf(b);
   return convexPieces(ring).map((piece) => {
     const k = piece.length;
     const pts = [
@@ -69,12 +78,49 @@ export function barPrisms(b: DerivedBar): Prism[] {
   });
 }
 
+const extents = new WeakMap<BuiltSection, Box | undefined>();
+
 /**
- * The world box of a bar's body, from its section box's corners on its two end planes. It holds
- * every one of the bar's prisms, and needs none of them.
+ * How far a section's closed outline reaches, worked out once per section. Undefined when it has
+ * fewer than three points or a value that isn't finite, which no valid catalog can store: from no
+ * points at all, it would be a box that nothing is near, and so hide the bar.
+ */
+function extentsOf(section: BuiltSection, ring: Ring): Box | undefined {
+  if (!extents.has(section)) {
+    const usable = ring.length >= 3 && ring.every((p) => p.every(Number.isFinite));
+    const box = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
+    for (const [x, y] of usable ? ring : []) {
+      box.x0 = Math.min(box.x0, x);
+      box.x1 = Math.max(box.x1, x);
+      box.y0 = Math.min(box.y0, y);
+      box.y1 = Math.max(box.y1, y);
+    }
+    extents.set(section, usable ? box : undefined);
+  }
+  return extents.get(section);
+}
+
+/**
+ * A world box that holds a bar's body, without cutting it into prisms. What is in a bracket's way
+ * is looked for among these boxes (bc 4), so one that left part of a body out could hide that bar.
+ * One larger than the body is safe: `goesInto` decides.
+ *
+ * It is made from the outline that `barPrisms` cuts, not from the section's declared box, which an
+ * outline can go past: `catalog check` only warns of that, and only above 0.1 mm. No end plane is
+ * parallel to its bar (`finish` in ends.ts refuses one), so each coordinate of the point where an
+ * end plane cuts the section's (x, y) is a constant plus a multiple of x plus a multiple of y. The
+ * points of the outline's extents' four corners therefore enclose those of the whole outline, and
+ * `convexPieces` adds no points to it. That holds but for rounding, as the corners and the body
+ * are worked out apart: far less than the tol.len by which a body must go into another to count.
+ *
+ * A section whose outline can't bound a body (`extentsOf`) keeps its declared box.
  */
 export function barWorldBox(b: DerivedBar): { lo: V3; hi: V3 } {
-  const { x0, x1, y0, y1 } = b.placed.box;
+  const { section, ring, dx, dy } = outlineOf(b);
+  const e = extentsOf(section, ring);
+  const { x0, x1, y0, y1 } = e
+    ? { x0: e.x0 + dx, x1: e.x1 + dx, y0: e.y0 + dy, y1: e.y1 + dy }
+    : b.placed.box;
   return boxOf(
     [b.ends.a, b.ends.b].flatMap((e) =>
       [x0, x1].flatMap((x) => [y0, y1].map((y) => onEnd(b, x, y, e))),
