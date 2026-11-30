@@ -1,6 +1,6 @@
 import type { ConnectorEstimate } from "#core/connector-shape.ts";
 import type { ProblemsAnswer } from "#core/problems/types.ts";
-import type { ConnectorJson, ConnectorSideJson } from "../../mesh/model.ts";
+import type { ConnectorChoiceJson, ConnectorJson, ConnectorSideJson } from "../../mesh/model.ts";
 import type { ProblemBadge } from "../../viewer/scene.ts";
 import { type Corner, cornerKey } from "../corners.ts";
 import { deg, mm } from "../format.ts";
@@ -85,18 +85,40 @@ export function sideWords(m: Model, end: string, face: string, across?: number):
 }
 
 /**
+ * Whether its face alone doesn't say which place this is: another on that face is among `among`,
+ * or derive says there are more (`several`), whether or not a connector is in their way.
+ */
+function needsAcross(place: ConnectorChoiceJson, among: readonly ConnectorSideJson[]): boolean {
+  return place.several === true || among.some((x) => x.face === place.face && !samePlace(x, place));
+}
+
+/**
  * A place a bracket can stand, in words: its face on the butting bar, how far across where the
- * face has several places among `among`, and the world direction it faces when that is along an
- * axis. `+x (world +X)`, `+x, 20 mm across (world +X)`.
+ * face alone doesn't say which place it is, and the world direction it faces when that is along
+ * an axis. `+x (world +X)`, `+x, 20 mm across (world +X)`.
  */
 export function placeWords(
   m: Model,
   end: string,
-  place: ConnectorSideJson,
+  place: ConnectorChoiceJson,
   among: readonly ConnectorSideJson[],
 ): string {
-  const several = among.some((x) => x.face === place.face && !samePlace(x, place));
-  return sideWords(m, end, place.face, several ? place.across_mm : undefined);
+  return sideWords(m, end, place.face, needsAcross(place, among) ? place.across_mm : undefined);
+}
+
+/**
+ * The side a connector stands on, in words. A record's own side doesn't say whether its face has
+ * other places, so its entry in its own choices does. One with no choices (`fit`) says how far
+ * across it is unless it is at the centre.
+ */
+export function ownSideWords(m: Model, r: ConnectorJson): string | undefined {
+  if (r.status === "unplaced" || r.side === undefined) return undefined;
+  const { side } = r;
+  const listed = r.choices?.find((c) => samePlace(c, side));
+  if (!listed && num(side.across_mm) !== "0") {
+    return sideWords(m, r.end, side.face, side.across_mm);
+  }
+  return placeWords(m, r.end, listed ?? side, placesAt(m, r.connection, r.end));
 }
 
 /** The bar of an end: what stands before its last dot, a pattern copy's number included. */
@@ -134,15 +156,14 @@ function joined(all: readonly string[], word: "or" | "and"): string {
  * Places in a sentence: `+x or -x`, `+x (-20 mm across) or +x (20 mm across)`, and how many there
  * are on which faces when they are more than a sentence can list: `6 places on +x or -x`.
  */
-function listPlaces(places: readonly ConnectorSideJson[], word: "or" | "and"): string {
+function listPlaces(places: readonly ConnectorChoiceJson[], word: "or" | "and"): string {
   if (places.length > LISTED) {
     const faces = FACE_ORDER.filter((f) => places.some((p) => p.face === f));
     return `${places.length} places on ${joined(faces, word)}`;
   }
-  const all = places.map((p) => {
-    const several = places.some((x) => x.face === p.face && !samePlace(x, p));
-    return several ? `${p.face} (${num(p.across_mm)} mm across)` : p.face;
-  });
+  const all = places.map((p) =>
+    needsAcross(p, places) ? `${p.face} (${num(p.across_mm)} mm across)` : p.face,
+  );
   return joined(all, word);
 }
 
@@ -302,11 +323,10 @@ export function estimateWords(e: ConnectorEstimate): {
 
 /** Which connector the pointer is on, on one line: its item, side, status and shape. */
 function connectorLine(m: Model, r: ConnectorJson): string {
-  const side = r.status === "unplaced" ? undefined : r.side;
-  const among = placesAt(m, r.connection, r.end);
+  const side = ownSideWords(m, r);
   return [
     itemCode(m, r.item),
-    `${barOfEnd(r.end)}${side ? `, side ${placeWords(m, r.end, side, among)}` : ""}`,
+    `${barOfEnd(r.end)}${side === undefined ? "" : `, side ${side}`}`,
     connectorStatus(r, "in the inspector", sharesEnd(m, r)),
     // A chosen side's words list no other place.
     r.status === "assumed" ? togetherWords(m, r) : undefined,

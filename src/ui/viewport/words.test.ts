@@ -167,6 +167,23 @@ describe("a connector's words (bc)", () => {
     expect(sideWords(m, "b99.a", "-y")).toBe("-y");
   });
 
+  it("says how far across a choice is when its face has places that aren't listed", () => {
+    const m = withRecords([]);
+    const several = (across_mm: number) => ({
+      face: "+x" as const,
+      across_mm,
+      several: true as const,
+    });
+    expect(placeWords(m, "b2.a", several(20), [])).toBe("+x, 20 mm across (world +Y)");
+    expect(placeWords(m, "b2.a", several(0), [])).toBe("+x, 0 mm across (world +Y)");
+    expect(connectorStatus(assumed("conflict", [several(20)]))).toBe(
+      "side assumed: +x (20 mm across) is the only side left, but the connectors near it don't all fit",
+    );
+    expect(connectorStatus(assumed("sides", [several(0), at("-x")]))).toBe(
+      "side assumed: +x (0 mm across) or -x fits",
+    );
+  });
+
   it("gathers an end's places from its own brackets' records, each once, in one order", () => {
     const records = [
       { ...assumed("sides", [at("-x"), at("+x", 20)]), id: "c1.k1" },
@@ -483,7 +500,37 @@ describe("a connector's words, from what derive places (bc)", () => {
     },
   });
 
+  /** c2's saved bracket is in the way of c1's +x at -20, so c1 lists one place on +x. */
+  const blocked = {
+    bars: {
+      b1: { item: "test-bc:Q80", b: [900, 0, 0] },
+      b2: { item: "test-bc:Q80", a: [300, 0, 0], b: [300, 0, 640] },
+      b3: { item: "test-bc:Q80", a: [440, 0, 0], b: [440, 0, 640] },
+    },
+    connections: {
+      c1: { connector: "test-bc:B38" },
+      c2: {
+        connector: "test-bc:B38",
+        connector_sides: { "b3.a": [{ face: "-x", across_mm: -20 }] },
+      },
+    },
+  };
+
   const real: [string, string, string | object, string, string][] = [
+    [
+      "a place whose face has another that is blocked",
+      "G56",
+      blocked,
+      "c1.k1",
+      `B38 · b2, side +x, 20 mm across (world +X) · side assumed: +x (20 mm across), -x (-20 mm across) or -x (20 mm across) fits; choose it in the inspector · ${BOX}`,
+    ],
+    [
+      "the only place, away from the centre",
+      "G54",
+      "a handed bracket",
+      "c1.k1",
+      `B38-HAND · b2, side +x, -20 mm across (world +X) · placed · ${BOX}`,
+    ],
     [
       "one of two brackets at an end",
       "G56",

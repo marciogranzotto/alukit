@@ -89,6 +89,22 @@ const ROOM = "a longer rail, with room on both sides";
 const BOX = "box only, its shape isn't sourced";
 const sides = (id: string, of: O): O => ({ connections: { [id]: { connector_sides: of } } });
 
+/** c2's saved bracket is in the way of c1's +x at -20, so c1 lists one place on +x. */
+const BLOCKED: O = {
+  bars: {
+    b1: { item: "test-bc:Q80", b: [900, 0, 0] },
+    b2: { item: "test-bc:Q80", a: [300, 0, 0], b: [300, 0, 640] },
+    b3: { item: "test-bc:Q80", a: [440, 0, 0], b: [440, 0, 640] },
+  },
+  connections: {
+    c1: { connector: "test-bc:B38" },
+    c2: {
+      connector: "test-bc:B38",
+      connector_sides: { "b3.a": [{ face: "-x", across_mm: -20 }] },
+    },
+  },
+};
+
 /** Why a bracket that AluKit placed for certain gives nothing to choose. */
 const ONLY = "no other place is left for it, so there is nothing to choose";
 
@@ -164,6 +180,23 @@ describe("a connector's line", () => {
     ]);
     const held = connectorLines(await golden("G56", cases[0][0]), "c1", "b2.a")[0];
     expect(held?.reaches).toBe("its box reaches p1; its real shape may clear it");
+  });
+
+  it("says how far across beside a blocked place, and away from the centre", async () => {
+    // c2's saved bracket is in the way of c1's +x at -20.
+    expect(connectorLines(await golden("G56", BLOCKED), "c1", "b2.a")[0]).toMatchObject({
+      side: "+x, 20 mm across (world +X)",
+      choices: [
+        "+x, 20 mm across (world +X)",
+        "-x, -20 mm across (world -X)",
+        "-x, 20 mm across (world -X)",
+      ],
+    });
+    expect(connectorLines(await golden("G54", "a handed bracket"), "c1", "b2.a")[0]).toMatchObject({
+      word: "placed",
+      side: "+x, -20 mm across (world +X)",
+      choices: [],
+    });
   });
 
   it("says that a side was chosen, and still gives the other places", async () => {

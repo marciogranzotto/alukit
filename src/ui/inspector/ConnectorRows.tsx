@@ -8,6 +8,7 @@ import {
   connectorShapeWords,
   estimateWords,
   itemCode,
+  ownSideWords,
   placesAt,
   placeWords,
   reachWords,
@@ -71,14 +72,13 @@ export function connectorLines(
   ask?: string,
 ): ConnectorLine[] {
   const among = placesAt(m, connection, end);
-  const place = (p: (typeof among)[number]) => placeWords(m, end, p, among);
   return recordsOf(m, connection)
     .filter((r) => r.end === end)
     .map((r) => {
       const fit = r.status === "placed" && r.by === "fit";
       const why = fit ? ONLY : statusWhy(r, ask, sharesEnd(m, r));
       const reaches = reachWords(r);
-      const side = r.status === "unplaced" ? undefined : r.side;
+      const side = ownSideWords(m, r);
       const own = r.status === "unplaced" ? [] : (r.choices ?? []);
       return {
         id: r.id,
@@ -86,8 +86,8 @@ export function connectorLines(
         status: MARK[r.status],
         word: statusWord(r),
         ...(why === undefined ? {} : { why }),
-        ...(side ? { side: place(side) } : {}),
-        choices: own.map(place),
+        ...(side === undefined ? {} : { side }),
+        choices: own.map((c) => placeWords(m, end, c, among)),
         shape: connectorShapeWords(m, r),
         ...(reaches === undefined ? {} : { reaches }),
         context: r.context === true,
