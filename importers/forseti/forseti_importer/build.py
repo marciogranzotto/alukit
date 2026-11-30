@@ -62,19 +62,19 @@ class Build:
     def price(self, x: dict, per: str, times: int = 1) -> dict:
         regular, sale = store.price(x)
         ref = f"url:{API}/{x['id']}"
-        if times == 1 and regular == 0:
-            # The shop lists some variants at 0 (placeholders). The price says so, in its own field.
-            return {"regular_minor": {"v": 0, "src": "src", "note": "listed at a price of 0 by the shop; no real price"},
-                    "sale_minor": sale, "per": per, "read": self.snap.read, "src": "src", "ref": ref}
-        if times == 1:
-            return {"regular_minor": regular, "sale_minor": sale, "per": per,
-                    "read": self.snap.read, "src": "src", "ref": ref}
-        note = f"{times} × the shop's price per metre"
-        return {
-            "regular_minor": {"v": regular * times, "src": "calc", "note": f"{note}, {regular}"},
-            "sale_minor": None if sale is None else {"v": sale * times, "src": "calc", "note": f"{note}, {sale}"},
-            "per": per, "read": self.snap.read, "src": "calc", "ref": ref,
-        }
+
+        def whole(v: int | None):
+            if v is None or times == 1:
+                return v
+            return {"v": v * times, "src": "calc", "note": f"{times} × the shop's price per metre, {v}"}
+
+        calc = times > 1 and (regular is not None or sale is not None)
+        out = {"regular_minor": whole(regular), "sale_minor": whole(sale), "per": per,
+               "read": self.snap.read, "src": "calc" if calc else "src", "ref": ref}
+        if regular is None:
+            # No price, which is not a price of 0: the offer says so, and keeps its source.
+            out["note"] = "listed at a price of 0 by the shop; no real price"
+        return out
 
     @staticmethod
     def brand(p: dict) -> str | None:

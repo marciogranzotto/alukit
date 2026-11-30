@@ -162,7 +162,7 @@ def run(b) -> None:
         for x in ([p] if p["type"] == "simple" else []) + kids:
             a = store.attrs(x, p) if x is not p else {}
             pack = pack_of(a, x["sku"])
-            ghost = (x is not p and p["type"] == "simple" and store.price(x)[0] == 0
+            ghost = (x is not p and p["type"] == "simple" and store.price(x)[0] is None
                      and x["sku"].startswith(p["sku"] + "-"))
             panel = kind == "panel" and thickness_of(p, a) is not None
             rows.append((x, a, pack, ghost, stem_of(p, x, a, pack, ghost, panel)))
