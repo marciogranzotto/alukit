@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { type BufferAttribute, Vector3 } from "three";
@@ -335,6 +336,56 @@ describe("project items (§4.8): the cart's plate, bent angle and placeholder", 
     const cw = plateMesh({ ...s, outline: [...s.outline].reverse() });
     expect(volume(cw)).toBeCloseTo(15_550 * 8, 6);
     woundWithNormals(cw);
+  });
+
+  it("keep their bytes, now that their prism can have openings (bc)", () => {
+    // Recorded from the prism that had none. A plate's corners, its winding, and a bent angle's
+    // arcs all show in them.
+    const bytes = (m: MeshData) => {
+      const h = createHash("sha256");
+      for (const a of [m.positions, m.normals, m.indices as Uint32Array]) {
+        h.update(`${a.constructor.name}:${a.length};`);
+        h.update(new Uint8Array(a.buffer, a.byteOffset, a.byteLength));
+      }
+      return h.digest("hex");
+    };
+    const plate = (thickness: number, outline: [number, number][]) =>
+      plateMesh({ kind: "plate", thickness, outline, holes: [] });
+    const bent = (radius: number) =>
+      angleMesh({
+        kind: "bent-angle",
+        thickness: 3,
+        legs: [40, 60],
+        length: 80,
+        radius,
+        holes: [],
+      });
+    const L: [number, number][] = [
+      [0, 0],
+      [60, 0],
+      [60, 20],
+      [20, 20],
+      [20, 50],
+      [0, 50],
+    ];
+    const [first] = L as [[number, number]];
+    const lPlate = "d30d84bef7f5ebc894340a8f838ef781e062855d50f953ed3f61371c1cf4e8bd";
+    expect(
+      bytes(
+        plate(8, [
+          [0, 0],
+          [160, 0],
+          [160, 100],
+          [0, 100],
+        ]),
+      ),
+    ).toBe("b3f912148558b1822517182e13651689d29151bcbbe2be022ba55160b929004e");
+    expect(bytes(plate(3.5, [...L].reverse()))).toBe(lPlate);
+    expect(bytes(plate(3.5, [first, ...L, first]))).toBe(lPlate);
+    expect(bytes(bent(0))).toBe("a6a68c5116772044eb2cd75cd05b055d958826d633a1f4755971bcf100df615e");
+    expect(bytes(bent(2.5))).toBe(
+      "7d0d31b47203709293bae119f8daab824e405b6e0b1b8f0eefca7f9334df674f",
+    );
   });
 
   it("draw a bent angle as two legs and a bend, in its own frame", () => {
