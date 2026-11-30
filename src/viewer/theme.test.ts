@@ -1,12 +1,30 @@
 import { describe, expect, it } from "vitest";
 import { COLOURS as EXPORT } from "../mesh/style.ts";
-import { viewTheme } from "../ui/theme/tokens.ts";
-import { contrast, edgeColour, luminance, mix } from "./look.ts";
+import type { Model } from "../ui/model.ts";
+import { itemSwatches, viewTheme } from "../ui/theme/tokens.ts";
+import {
+  CONNECTOR_EDGE_ALPHA,
+  connectorInk,
+  contrast,
+  edgeColour,
+  luminance,
+  MIX,
+  mix,
+} from "./look.ts";
 
 /**
  * The 3D view's colours (C §5.1, §5.2), as numbers: what the rendering spec asks of them, in
  * both themes. The export keeps its own palette (D-UX-24): glb.test.ts holds its bytes.
  */
+
+/** Every colour an item can have when the view is coloured by item: eight hues and the neutral. */
+const SWATCHES = Object.fromEntries(
+  (["dark", "light"] as const).map((t) => {
+    const lines = Array.from({ length: 9 }, (_, i) => ({ item: `x:${i}`, qty: 9 - i }));
+    const bom = { groups: [{ kind: "bar", lines }] };
+    return [t, [...itemSwatches({ bom } as unknown as Model, t).values()]];
+  }),
+) as Record<"dark" | "light", number[]>;
 
 describe("the view's theme", () => {
   for (const t of ["dark", "light"] as const) {
@@ -43,6 +61,91 @@ describe("the view's theme", () => {
       expect(luminance(f)).toBeLessThanOrEqual(hi);
     });
   }
+
+  /**
+   * A butt's connectors (bc, the plan's §5): what WCAG 1.4.11 asks of the lines that say how sure
+   * a place is. Blended here as the canvas blends them, with nothing rounded: source over
+   * destination in sRGB, and a translucent body twice, since three draws its back faces and then
+   * its front ones.
+   */
+  describe("a butt's connectors", () => {
+    type RGB = readonly [number, number, number];
+    const rgb = (c: number): RGB => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+    const over = (under: RGB, c: RGB, a: number): RGB => [
+      under[0] + (c[0] - under[0]) * a,
+      under[1] + (c[1] - under[1]) * a,
+      under[2] + (c[2] - under[2]) * a,
+    ];
+    const lum = (c: RGB) => {
+      const ch = (v: number) => {
+        const x = v / 255;
+        return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * ch(c[0]) + 0.7152 * ch(c[1]) + 0.0722 * ch(c[2]);
+    };
+    const ratio = (a: RGB, b: RGB) =>
+      (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+
+    for (const t of ["dark", "light"] as const) {
+      const v = viewTheme(t);
+      /** A painted body as it shows: opaque, or one and two translucent layers over each stop. */
+      const bodies = (painted: number, translucent: boolean): RGB[] =>
+        translucent
+          ? v.background.flatMap((bg) => {
+              const one = over(rgb(bg), rgb(painted), v.translucent);
+              return [one, over(one, rgb(painted), v.translucent)];
+            })
+          : [rgb(painted)];
+      /** The least contrast a line of this ink has with what it is drawn over. */
+      const least = (ink: number, under: readonly RGB[]) =>
+        Math.min(...under.map((u) => ratio(over(u, rgb(ink), CONNECTOR_EDGE_ALPHA), u)));
+
+      it(`${t}: has a colour for the body, the solid edge, the dashed one and its other ink`, () => {
+        for (const c of [v.body.connector, v.edge.connector, v.edge.assumed, v.edge.otherInk]) {
+          expect(c).toBeTypeOf("number");
+        }
+        expect(v.edge.assumed).not.toBe(v.edge.connector);
+      });
+
+      it.each([
+        ["solid", "connector"],
+        ["dashed", "assumed"],
+      ] as const)(`${t}: a %s edge stands 3:1 off both backgrounds and its body`, (_, edge) => {
+        const own = v.edge[edge];
+        expect(least(own, v.background.map(rgb))).toBeGreaterThanOrEqual(3);
+        for (const translucent of [false, true]) {
+          expect(least(own, bodies(v.body.connector, translucent))).toBeGreaterThanOrEqual(3);
+          // So at rest the view draws it in its own colour, never the other ink.
+          expect(connectorInk(v, [own], v.body.connector, translucent)).toBe(own);
+        }
+      });
+
+      it(`${t}: its edges stand 3:1 off its body in every state it is painted in`, () => {
+        const swatches = [...SWATCHES[t]];
+        expect(swatches.length).toBe(9);
+        const painted: Record<string, number> = {
+          selected: mix(v.body.connector, v.selection, MIX.selected),
+          hovered: mix(v.body.connector, v.hover, MIX.hover),
+          picked: v.tool,
+          context: v.body.context,
+          "no swatch": v.body.neutral,
+          ...Object.fromEntries(swatches.map((c, i) => [`by item ${i}`, c])),
+        };
+        for (const [state, colour] of Object.entries(painted)) {
+          for (const translucent of [false, true]) {
+            for (const own of [v.edge.connector, v.edge.assumed]) {
+              const inks = state === "selected" ? [v.edge.selected, own] : [own];
+              const ink = connectorInk(v, inks, colour, translucent);
+              expect(
+                least(ink, bodies(colour, translucent)),
+                `${state}, ${translucent ? "translucent" : "opaque"}`,
+              ).toBeGreaterThanOrEqual(3);
+            }
+          }
+        }
+      });
+    }
+  });
 
   it("leaves the export's palette as it was (D-UX-24)", () => {
     expect(EXPORT).toMatchObject({

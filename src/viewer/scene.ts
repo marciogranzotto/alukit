@@ -4,7 +4,6 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
-  DoubleSide,
   EdgesGeometry,
   Float32BufferAttribute,
   FrontSide,
@@ -17,7 +16,7 @@ import {
   type Material,
   Matrix4,
   Mesh,
-  MeshLambertMaterial,
+  type MeshLambertMaterial,
   type Object3D,
   OrthographicCamera,
   PerspectiveCamera,
@@ -50,6 +49,7 @@ import { finishTone, partTone } from "../mesh/style.ts";
 import { Ground } from "./ground.ts";
 import { Labels, type PageBox } from "./labels.ts";
 import {
+  bodyMaterial,
   edgeColour,
   fogColour,
   GHOST_EDGES,
@@ -59,6 +59,7 @@ import {
   MIX,
   mix,
   THREE_UP,
+  TRANSLUCENT,
 } from "./look.ts";
 import { CORNER_PREFIX, MarkerLayer, type MarkerPoint } from "./markers.ts";
 
@@ -412,22 +413,6 @@ function emptyGeometry(): BufferGeometry {
   const g = new BufferGeometry();
   g.setAttribute("position", new Float32BufferAttribute([], 3));
   return g;
-}
-
-/**
- * A translucent body's material options (a placeholder, a marker, context): both sides drawn and
- * no depth written, so what stands behind shows through; its opacity is the theme's.
- */
-const TRANSLUCENT = { transparent: true, depthWrite: false, side: DoubleSide } as const;
-
-/** A body's material: Lambert (cheapest on SwiftShader), pushed back so its edges always win. */
-function bodyMaterial(opts: ConstructorParameters<typeof MeshLambertMaterial>[0] = {}) {
-  return new MeshLambertMaterial({
-    polygonOffset: true,
-    polygonOffsetFactor: 1,
-    polygonOffsetUnits: 1,
-    ...opts,
-  });
 }
 
 /** An instanced mesh's matrices as placed, kept to put a hidden instance back, none hidden. */
