@@ -586,3 +586,64 @@ together with others may have started later. Each ran under `nice` unless the ta
 
 This load is a limitation of the result. No block is dropped, repeated or added for it, no analysis
 leaves these blocks out, and none of it explains a result away.
+
+### Phase A: it is slower
+
+**Measured.** The load above was committed first (19:40:18), and the planned analysis then ran
+once. The slowdown is **real on both renderers**: without photos and with them on SwiftShader, and
+only with them on the GPU. All 192 blocks finished on each, and none failed. Both used Chromium
+159.0.8154.6, and the GPU's results name the Apple M1 Max. At a block's start, the load average was
+9.4 to 28.2 on SwiftShader (median 13.7) and 8.6 to 44.3 on the GPU (median 19.1), so the two were
+not measured under the same load, and their sizes are not compared.
+
+Each version ran 192 times, for 23,040 frames:
+
+| Renderer | Version | Runs with a frame over 25 ms | Frames over 25 ms | Slowest frame: median, 95th percentile, worst (ms) |
+|---|---|---|---|---|
+| SwiftShader | main, first | 15 | 26 | 17.7, 37.6, 205.0 |
+| SwiftShader | main, second | 16 | 27 | 17.7, 47.9, 253.4 |
+| SwiftShader | without photos | 41 | 88 | 18.1, 123.2, 347.6 |
+| SwiftShader | with photos | 31 | 71 | 18.1, 89.7, 218.4 |
+| GPU | main, first | 0 | 0 | 17.4, 18.5, 18.7 |
+| GPU | main, second | 0 | 0 | 17.6, 18.6, 19.6 |
+| GPU | without photos | 0 | 0 | 17.5, 18.6, 22.3 |
+| GPU | with photos | 9 | 13 | 18.0, 23.8, 197.2 |
+
+The branch against main. The share is of frames over 25 ms, in percentage points, and the slowest
+frame is a ratio. Each p is adjusted over all eight tests. The last column is the smallest
+difference found 80% of the time:
+
+| Case | Measure | Difference (95% interval) | p | Upper bound (margin) | Found 80% of the time |
+|---|---|---|---|---|---|
+| SwiftShader, without photos | share | +0.267 (+0.152 to +0.393) | 0.0001 | +0.436 (+0.500) | from +0.222 |
+| | slowest | ×1.236 (1.141 to 1.343) | 0.0001 | ×1.364 (×1.250) | from ×1.162 |
+| SwiftShader, with photos | share | +0.193 (+0.052 to +0.360) | 0.0038 | +0.389 (+0.500) | from +0.281 |
+| | slowest | ×1.146 (1.065 to 1.240) | 0.0003 | ×1.259 (×1.250) | from ×1.147 |
+| GPU, without photos | share | 0.000 (0.000 to 0.000) | 1.0000 | +0.130 (+0.500) | see below |
+| | slowest | ×1.002 (0.996 to 1.008) | 1.0000 | ×1.069 (×1.250) | from ×1.012 |
+| GPU, with photos | share | +0.056 (+0.017 to +0.113) | 0.0003 | +0.190 (+0.500) | from +0.088 |
+| | slowest | ×1.073 (1.043 to 1.113) | 0.0001 | ×1.151 (×1.250) | from ×1.061 |
+
+Main against itself is not flagged (the limit is p below 0.0125). On SwiftShader the share differs
+by −0.004 points (p = 1.0000) and the slowest frame by ×0.988 (p = 0.7130); on the GPU, by 0.000
+points (p = 1.0000) and ×0.993 (p = 0.0332).
+
+- **By the rule:** three cases are real, and the GPU without photos is "not there, within the
+  margins", which does not say that there is no slowdown at all. Point 3 of the changed plan comes
+  first, and does not apply: no case is "not settled". The one case that is not real passes its
+  check, but only as a number. The analysis gives "+0.000 points" as the smallest share found there,
+  because all 192 differences were 0 and left its formula nothing to measure. **That figure says
+  nothing about what the test could find.** The upper bound has one bad block added for this reason,
+  and at +0.130 points it is under 0.26. Point 2 applies: phase B is next, with 192 blocks on both
+  renderers. SwiftShader with photos could be found from 0.281 points, more than 0.26, but point 3
+  asks this only of a case that is not real.
+- **What it does not show:** which part of the branch is the cause. On SwiftShader it is slower
+  without photos too, so neither H2 nor H3 (which apply only without photos) nor H5 (only with them)
+  can explain both cases on its own. On the GPU it is slower only with photos, as H5 predicts, but
+  phase A does not test that. Slow frames are rare there: 13 of 23,040 with photos, and none in
+  main's 384 runs.
+- **By load** (planned as a description only): in both halves of SwiftShader's blocks, split at the
+  median load, each version of the branch had more slow frames than either run of main. On the GPU,
+  only the version with photos had any, in both halves (0.026% of its frames with the lower load and
+  0.087% with the higher). This does not rule out that the load changed the size of a difference.
+- **The earlier runs** against `105bcb9` stay apart, and are not combined with these.
