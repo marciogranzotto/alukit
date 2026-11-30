@@ -14,12 +14,13 @@ must be the one the offer orders. Nothing is matched by name. What is recorded f
 
 **Fetching** (`download`) keeps the files as the shop sends them, with the other raw downloads, in
 a folder that ignores itself (``.cache/forseti/pictures``): ``files/<sha256>.webp`` and
-``manifest.json``, the plan with each file's URL, hash, size, type and the day it was fetched. It asks for one thing at a time, over a
-second apart, follows robots.txt, takes only https URLs on the shop's own host (each redirect
-checked before it is followed), and stops at the first sign the shop does not want it: a 403, a
-429, a challenge or an error page. What arrives is untrusted: it must be a whole still WebP (what
-the shop publishes: every photo of the 2026-11-26 snapshot) within the limits below, that a
-decoder reads to the size its header gives. Run again, it asks only for what is missing.
+``manifest.json``, the plan with each file's URL, hash, size, type and the day it was fetched. It
+asks for one thing at a time, over a second apart, follows robots.txt, takes only https URLs on the
+shop's own host (each redirect checked before it is followed), and stops at the first sign the shop
+does not want it: a 403, a 429, a challenge or an error page. What arrives is untrusted: it must be
+a whole still WebP (what the shop publishes: every photo of the 2026-11-26 snapshot) within the
+limits below, that a decoder reads to the size its header gives. Run again, it asks only for what
+is missing.
 
 **Building** (`build`) makes the catalog's own copy, ``catalogs/forseti/pictures``, in the same
 form, from the plan and those downloads. It asks for nothing, and the same inputs give the same

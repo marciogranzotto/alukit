@@ -4,7 +4,7 @@
 first letter. Now every item is shown by a photo, a drawing from its own data, or a drawing of its
 kind that says there is no picture, in the list and on its card. The photos come with the Forseti
 catalog. The design text follows (marked *2.3*, listed in its changelog under "Catalog pictures";
-calls 160–169). Cited as "cp". Labels: **measured** (run, with how), **read from code** (with the
+calls 151–158). Cited as "cp". Labels: **measured** (run, with how), **read from code** (with the
 file), **read from source** (with a link or the data), **inferred**.*
 
 ## What is shown
@@ -282,7 +282,8 @@ from the click to the frame after the rows are there:
 The slowest of the 12 openings took 262 ms before, 188 without photos and 498 with them (one
 round). Shorter runs of one version after another, at load averages from 57 to 22, had given a
 median opening of 262.8 ms with photos against 169.3 and 179.6 before. The runs in turn did not
-reproduce that, so it was the machine. A photo's request took 1.8 ms (median of 48).
+reproduce that, so the difference came more likely from the changing load than from the photos
+(**inferred**). A photo's request took 1.8 ms (median of 48).
 
 | Requests and bytes | Before | Now, without photos | Now, with photos |
 |---|---|---|---|

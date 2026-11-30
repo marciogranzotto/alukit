@@ -77,10 +77,12 @@ snapshot and `build`:
    later run keeps the files that are whole, and removes its own that no item uses. It needs a
    WebP decoder to check each file: libwebp's `dwebp` (its package is `webp`), or macOS's own
    `sips`.
-3. **Look at every new photo** beside its product's name. Put corrections in `tables.py`, never in
-   the generated files: `PICTURE_DRAWINGS` for a drawing in place of a photo, `PICTURE_COPIES` for
-   one picture uploaded more than once, and `PICTURE_BY_ITEM` for one item. Then run `pictures`
-   again.
+3. **Look at every new photo** beside its product's name and the items it is used for. Where it is
+   said to show one item (`item` in the plan), check what can be checked: its proportions or parts
+   against the item's sizes, and whether another photo is the same picture in another colour, at
+   another scale or sharpened. Put corrections in `tables.py`, never in the generated files:
+   `PICTURE_DRAWINGS` for a drawing in place of a photo, `PICTURE_COPIES` for one picture uploaded
+   more than once, and `PICTURE_BY_ITEM` for one item. Then run `pictures` again.
 4. **Build.** `build-pictures` makes `catalogs/forseti/pictures` (or a third argument) from the
    snapshot, the catalog and the downloads, with no requests, and the same inputs give the same
    bytes. It leaves out metadata and records what it removed, and the picture's own data is copied
