@@ -138,19 +138,30 @@ describe("a connector's line", () => {
     ]);
   });
 
-  it("never says that places fit where they may not: clearance, and a conflict of one or two", async () => {
+  it("never says that places fit where they may not: clearance, and a conflict", async () => {
     const cases = [
-      ["a held bracket takes nothing", "c1", "b2.a", 1],
-      ["a place beside a clash, after round 1", "c3", "b2.b", 1],
-      ["a conflicting choice beside its own place", "c1", "b2.a", 2],
+      ["a held bracket takes nothing", "c1", "b2.a"],
+      ["a place beside a clash, after round 1", "c3", "b2.b"],
     ] as const;
-    for (const [name, id, end, places] of cases) {
+    for (const [name, id, end] of cases) {
       const [line] = connectorLines(await golden("G56", name), id, end, "below");
       expect(line, name).toMatchObject({ status: "warn", word: "side assumed" });
-      expect(line?.choices.length, name).toBe(places);
+      expect(line?.choices.length, name).toBe(1);
       expect(line?.why?.replace("don't all fit", ""), name).not.toMatch(/\bfits?\b/);
-      expect(line?.why, name).toContain(places === 1 ? "; confirm it below" : "; choose it below");
+      expect(line?.why, name).toContain("; confirm it below");
     }
+    // A bracket beside a conflicting saved side is never guessed into its place.
+    const conflicting = await golden("G56", "a conflicting choice beside its own place");
+    expect(
+      connectorLines(conflicting, "c1", "b2.a", "below").map((l) => [l.word, l.why, l.choices]),
+    ).toEqual([
+      ["not placed", "+x at -20.00 meets c2's at b3.a, which is chosen too", []],
+      [
+        "not placed",
+        "+x: a place chosen there meets another, and two of its own places meet; -x: a hole is past b1's end",
+        [],
+      ],
+    ]);
     const held = connectorLines(await golden("G56", cases[0][0]), "c1", "b2.a")[0];
     expect(held?.reaches).toBe("its box reaches p1; its real shape may clear it");
   });

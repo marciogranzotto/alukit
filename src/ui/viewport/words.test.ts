@@ -535,11 +535,11 @@ describe("a connector's words, from what derive places (bc)", () => {
       `B100 · b2, side +x (world +X) · side assumed: +x is the only side left, but the connectors near it don't all fit; confirm it in the inspector · ${BOX}`,
     ],
     [
-      "a conflict with two",
+      "a saved side that meets another joint's, as derive says it",
       "G56",
       "a conflicting choice beside its own place",
       "c1.k1",
-      `B50 · b2, side +x, 20 mm across (world +X) · side assumed: the connectors near it don't all fit; its choices are +x (-20 mm across) and +x (20 mm across); choose it in the inspector · ${TOGETHER} · ${BOX}`,
+      `B50 · b2 · not placed: +x at -20.00 meets c2's at b3.a, which is chosen too · ${BOX}`,
     ],
     [
       "a pin in its seat",
