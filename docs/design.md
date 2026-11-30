@@ -23,7 +23,7 @@ with the version that takes it up. Calls left for the owner's review are marked 
 and calls 31–34; after the second acceptance run, 36–38; after the third, 39; after the fourth,
 40–44; call 6 has since been decided, under "UX redesign, S1" below; the later groups add theirs,
 up to 63–64 after the decided frame's ninth run, 65–67 for the traced sections, 68–71 for the end
-handles and the Move tool, 72–77 in "3D editing, E1", 78–79 in "3D editing, E0", 80–84 in "Gap X11", 85–89 in "3D editing, E2", 90–94 in "3D editing, E3", 95–99 in "3D editing, E4", 100–104 in "3D editing, E5", 105–107 in "3D editing, integration", 108 in "An end a failing joint claims", 109–114 in "Editing polish, core", 115–119 in "Editing polish, app", 120–124 in "Review fixes, joins", 125–129 in "Review fixes, machining and speed", 130–134 in "Review fixes, app", 135–137 in "Re-check fixes, core", 138–140 in "Re-check fixes, app", 141–143 in "The review's last items", 144–146 in "CI on Linux" and 170–173 in "A price not given"). Changed text is marked *2.3*. The build was not changed for this draft, except as the
+handles and the Move tool, 72–77 in "3D editing, E1", 78–79 in "3D editing, E0", 80–84 in "Gap X11", 85–89 in "3D editing, E2", 90–94 in "3D editing, E3", 95–99 in "3D editing, E4", 100–104 in "3D editing, E5", 105–107 in "3D editing, integration", 108 in "An end a failing joint claims", 109–114 in "Editing polish, core", 115–119 in "Editing polish, app", 120–124 in "Review fixes, joins", 125–129 in "Review fixes, machining and speed", 130–134 in "Review fixes, app", 135–137 in "Re-check fixes, core", 138–140 in "Re-check fixes, app", 141–143 in "The review's last items", 144–146 in "CI on Linux" and 147–150 in "A price not given"). Changed text is marked *2.3*. The build was not changed for this draft, except as the
 groups below record, from "After acceptance run 2" to "A price not given". Notes are cited by
 name and decision number ("m4a 13" is decision 13 of
 [`notes/m4a-decisions.md`](notes/m4a-decisions.md)).
@@ -1034,18 +1034,18 @@ six offers change, rebuilt by the importer.
 - §3.2, §11: **an offer's `regular_minor` may be null**, for a price its source does not give, with
   `price.note` saying why. The importer writes it for the six variations Forseti lists at 0, whose
   products it sells at their own price. **A 0 is read as null** in either price, from a catalog or
-  a lock, so an existing lock needs no `lock update` (zp 1, 2). Calls 170, 171.
+  a lock, so an existing lock needs no `lock update` (zp 1, 2). Calls 147, 148.
 - §5.3, §5.4: **an offer that gives a price is chosen before one that does not**, for units, packs,
   kits, supplier cuts and stock bars. Where currencies are compared, for units, packs and kits, an
   offer with a price but no exchange rate comes between the two. An explicit choice is kept. A
-  stock bar with no price is counted in the cut list's `unpriced` (zp 3). Call 172.
+  stock bar with no price is counted in the cut list's `unpriced` (zp 3). Call 149.
 - §5.4, §5.5: **a line with no price has no amount**. It is a `missing-price` that names its offer
   (as data too, the reason's `offer`), is left out of the totals and counted there, and is a
   problem that says what to do. `out-of-stock` is reported with or without a price, and a price
   band that names such a line is not reported as a misspelling.
 - §4.8, §4.11, §3.6: **a deliberate 0 is a price on a project's own item or on a cost line**, which
   at 0 and covering an item says the part is already here. `catalog check` warns where an offer's
-  price is 0 (`offer-price-zero`; zp 4). Call 173.
+  price is 0 (`offer-price-zero`; zp 4). Call 150.
 - §7.3, §8: **the catalog never says "from 0"**: `from` is the lowest price an offer gives, and
   `no_price` (in `search --json` too) says that none does. The rows, the card and the start card
   say "no price".
@@ -1306,7 +1306,7 @@ lands on a station.
 | `pack` | units of the item per offer (default 1), or |
 | `kit` | contents: `[{ "item", "qty", "options" }]`; the first entry is the kit's main item |
 | `sale` | bars only: `cut` or `stock` (below) |
-| `price` | `{ "regular_minor", "sale_minor", "per": "unit" \| "m" \| "bar", "read", "src" }`; `sale_minor` is null when there is no sale. Either price may be a valued field (§2) with `low` and `high`, a quoted range (*2.1*): it gives the order line its low and high, and no price band applies (§4.11). *2.3* (zp; calls 170, 171): `regular_minor` is null when the source gives no price, which is unknown and never 0, and `price.note` may say why. A 0, in either price, is read as null: a shop lists 0 where it has no price, and locks and catalogs written before hold that 0. The offer still sells the item (§5.3, §5.4) |
+| `price` | `{ "regular_minor", "sale_minor", "per": "unit" \| "m" \| "bar", "read", "src" }`; `sale_minor` is null when there is no sale. Either price may be a valued field (§2) with `low` and `high`, a quoted range (*2.1*): it gives the order line its low and high, and no price band applies (§4.11). *2.3* (zp; calls 147, 148): `regular_minor` is null when the source gives no price, which is unknown and never 0, and `price.note` may say why. A 0, in either price, is read as null: a shop lists 0 where it has no price, and locks and catalogs written before hold that 0. The offer still sells the item (§5.3, §5.4) |
 | `in_stock` | as read |
 | `url`, `ship_mass_kg` | the shop's weight is a shipping fact, never the BOM's mass (§3.5) |
 
@@ -1603,7 +1603,7 @@ at 0.05 mm; properties always use the exact outline (review m11).
 ([polygon formulas](https://en.wikipedia.org/wiki/Second_moment_of_area#Any_polygon)) and mass
 from the density. It flags any mismatch beyond 1 % unless an override accepts it, reports stale
 overrides and family collisions, and checks that every option of an item has an offer. *2.3* (call
-173): an offer's price of 0, which is read as no price (§3.2), is an `offer-price-zero` warning. *2.3*
+150): an offer's price of 0, which is read as no price (§3.2), is an `offer-price-zero` warning. *2.3*
 (call 65): a traced section's computed values carry its uncertainty, so they are held to the
 tolerance it was accepted within, 2 % for area and mass and 4 % for inertias and moduli; beyond it
 the check reports a mismatch and a `traced-area` or `traced-inertia` error, which no override
@@ -2428,7 +2428,7 @@ deep, a hole on a leg off its flat or in the bend zone. A project item's price, 
 a valued field in the project's currency, one order line of units under its supplier with no
 price band; a bare number is an estimate (`est-price` applies), no price is a `missing-price`,
 and an open item may hold it until it is priced (*2.3*). A 0 is the person's price here, unlike an
-offer's (§3.2; *2.3*, call 173). A rolled steel angle is not a bent
+offer's (§3.2; *2.3*, call 150). A rolled steel angle is not a bent
 angle: it is a `bar` from `std`.
 
 Bars and connectors that exist in one project only (a pad strip, a fastening recipe) go in a
@@ -2540,7 +2540,7 @@ any two.
   all of it, as an open item does (§5.5).
 - **`covers`**: a cost line may price generated work or BOM lines as a whole. Covered lines keep
   their quantities, move to the cost line's supplier, show the cost line instead of a price, and
-  leave the `missing-price` rule (§5.5). *2.3* (call 173): so a cost line of 0 that covers an item
+  leave the `missing-price` rule (§5.5). *2.3* (call 150): so a cost line of 0 that covers an item
   says the part is already here. A line or a service covered by two cost lines is an error
   naming both.
   - `{ "supplier": "forseti", "services": true }`: the machining that supplier sells, generated
@@ -2789,7 +2789,7 @@ sleeve). What the build machines on a context bar is on the machining sheet, mad
   2. otherwise the **cheapest cover**: for packs, the combination of pack sizes with the lowest
      cost that covers the quantity (an exact search bounded by the quantity; ties: less surplus,
      then fewer lines, then SKU order). 37 hammer screws sold in packs of 10 and 50 become the
-     cheaper of 4 × 10 or 1 × 50. *2.3* (call 172): offers with a price in the project's currency
+     cheaper of 4 × 10 or 1 × 50. *2.3* (call 149): offers with a price in the project's currency
      come first, then those with no exchange rate, then those that give no price (§3.2), each only
      when none before it sells the item. An unknown price is never a cheap one;
   3. **kits only when chosen**, or when the item has no other offer. A chosen kit's contents are
@@ -4887,21 +4887,21 @@ reasons. Marking the room is the run's own change, in its project.
      Draw's row was longer than its box on every platform measured. The end-to-end test holds it
      to its content box, to half a pixel, rather than to where the bar starts to scroll (ce 2).
      Turning font hinting off in the tests would have hidden the fault, so it stays on.
-170. *New in 2.3, a price not given, open.* An offer's `regular_minor` may be null, for a price its
+147. *New in 2.3, a price not given, open.* An offer's `regular_minor` may be null, for a price its
      source does not give, as `sale_minor` already could, and `price.note` may say why. A number
      standing for "none" was the fault: each reader took the 0 as a price. Leaving the price or the
      offer out was the other way, but every SKU maps to an offer, and offers lay out rails and cut
      lists whatever they cost (zp 1).
-171. *New in 2.3, a price not given, open.* An offer's 0 is read as no price, in the one function
+148. *New in 2.3, a price not given, open.* An offer's 0 is read as no price, in the one function
      that reads the offers of catalogs and locks, so an existing lock needs no `lock update`. §2
      makes a bare 0 and a valued 0 the same value, so nothing but a note's text tells an importer's
      0 from a person's, and a new lock version would change every output's lock hash (zp 2).
-172. *New in 2.3, a price not given, open.* An offer that gives a price is chosen before one that
+149. *New in 2.3, a price not given, open.* An offer that gives a price is chosen before one that
      does not, after the rule for an offer with no exchange rate (m3b-order 23): first the offers
      that compare, then those with no rate, then those with no price. An explicit choice is kept,
      and holds the order. So Forseti's CA40-01 is bought at the 27.53 the shop sells it at, rather
      than held for the variation it lists at 0 (zp 3).
-173. *New in 2.3, a price not given, open.* A deliberate 0 is a price where a person sets one: on a
+150. *New in 2.3, a price not given, open.* A deliberate 0 is a price where a person sets one: on a
      project's own item, with its source, or on a cost line, which at 0 and covering an item says
      the part is already here. In a catalog a person writes, an offer's 0 is no price, and
      `catalog check` warns. If an offer should be able to say it is free, that needs a field of its

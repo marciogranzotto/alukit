@@ -4,7 +4,7 @@
 order was READY with it at 0.00, and the catalog said "from 0.00". This note has the cause, how
 each reader of a price treats one that is not given, the options, what moved, and the limits. It
 corrects [m2b](m2b-decisions.md) 4 and 25. The design's text is in §3.2, §3.6, §4.8, §4.11, §5.3,
-§5.4, §5.5, §7.3, §8 and §11, its calls 170 to 173 (§14).*
+§5.4, §5.5, §7.3, §8 and §11, its calls 147 to 150 (§14).*
 
 *Labels: **measured** (run, with the command and the result), **read from code** or **read from
 source** (where), **inferred**. "Before" is commit 9a60eb9. Prices are in reais (BRL).*
@@ -146,7 +146,7 @@ chosen it was and is an `option-not-sold` (**measured**).
      price". The design does not mention free offers, and by decision 2 AluKit cannot tell them
      from the importer's 0. Such an offer is now a `missing-price`, `catalog check` warns, and a
      cost line of 0 covers it. If offers should be able to say "free", that needs a field of its
-     own, not the number 0 (call 173, for the owner).
+     own, not the number 0 (call 150, for the owner).
    - `overrides.json` cannot reach a price. It replaces item fields only (§3.1).
 
 ## What moved
