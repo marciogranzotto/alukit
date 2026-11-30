@@ -83,11 +83,11 @@ describe("the items' drawings in the display model (bc)", () => {
       fits: ["s"],
       prov: { src: "src" },
       bbox_mm: [
-        [0, -19, 0],
-        [leg, 19, leg],
+        [0, -17, 0],
+        [leg, 17, leg],
       ],
     });
-    const own: Record<string, unknown> = { "x:B2": bracket(40), "x:B10": bracket(100) };
+    const own: Record<string, unknown> = { "x:B2": bracket(47), "x:B10": bracket(113) };
     const source: ItemSource = {
       ...items,
       item: (ref) =>
@@ -168,10 +168,11 @@ function angle(
   return d.shape;
 }
 
-const PLAIN = angle([38, 28, 38], 6, 5);
-const ROUNDED = angle([38, 28, 38], 6, 5, { tip: 4 });
-const STRUTTED = angle([100, 38, 100], 8, 7.8, { tip: 3, strut: [70, 66, 8] });
-const THIN = angle([100, 38, 100], 8, 8, { strut: [70, 70, 0.05] });
+// Made-up sizes: no real bracket's.
+const PLAIN = angle([61, 26, 61], 11, 9);
+const ROUNDED = angle([61, 26, 61], 11, 9, { tip: 7 });
+const STRUTTED = angle([113, 34, 113], 13, 12.4, { tip: 5, strut: [82, 76, 9] });
+const THIN = angle([113, 34, 113], 13, 12, { strut: [82, 79, 0.05] });
 /** An outline with two concave corners and two openings, one of them concave. */
 const CONCAVE: Angle = {
   kind: "angle",
@@ -347,7 +348,7 @@ describe("a connector's triangles (bc)", () => {
 
   it("lose at most 0.1 % of a rounded tip's leg to its chords", () => {
     // Each tip loses the corner outside its arc: r² (1 − π/4).
-    const round = (6 * 38 + 5 * 32 - 2 * 16 * (1 - Math.PI / 4)) * 28;
+    const round = (11 * 61 + 9 * 50 - 2 * 49 * (1 - Math.PI / 4)) * 26;
     const volume = closedVolume(connectorMesh(ROUNDED));
     expect(volume).toBeLessThan(round);
     expect(volume).toBeGreaterThan(round * 0.999);

@@ -355,8 +355,8 @@ describe("the butts' connectors in the GLB (bc, §9)", () => {
   const est = (v: number) => ({ v, src: "est", low: v - 0.1, high: v + 0.1, note: "synthetic" });
   const common = { kind: "connector", fits: ["s"], prov: { src: "src" } };
   const bbox_mm = [
-    [0, -14, 0],
-    [38, 14, 38],
+    [0, -11, 0],
+    [47, 11, 53],
   ];
   const corner = {
     ...common,
@@ -365,11 +365,11 @@ describe("the butts' connectors in the GLB (bc, §9)", () => {
     mounts: [
       {
         plane: { point_mm: [0, 0, 0], normal: [0, 0, -1] },
-        holes: [{ at_mm: [25, 0, 0], d_mm: 7 }],
+        holes: [{ at_mm: [31, 0, 0], d_mm: 8 }],
       },
       {
         plane: { point_mm: [0, 0, 0], normal: [-1, 0, 0] },
-        holes: [{ at_mm: [0, 0, 25], d_mm: 7 }],
+        holes: [{ at_mm: [0, 0, 37], d_mm: 8 }],
       },
     ],
   };
@@ -379,12 +379,12 @@ describe("the butts' connectors in the GLB (bc, §9)", () => {
     "x:KNOWN": {
       ...corner,
       name: "every length printed",
-      shape: { kind: "angle", base_mm: src(6), stand_mm: src(6) },
+      shape: { kind: "angle", base_mm: src(11), stand_mm: src(9) },
     },
     "x:GUESS": {
       ...corner,
       name: "an estimated length",
-      shape: { kind: "angle", base_mm: src(6), stand_mm: est(6) },
+      shape: { kind: "angle", base_mm: src(11), stand_mm: est(9) },
     },
     "x:BOX": { ...corner, name: "a box" },
     "x:PIN": { ...common, subtype: "end-connector", name: "a pin", dims },
@@ -607,7 +607,7 @@ describe("the butts' connectors in the GLB (bc, §9)", () => {
       return extentOf(points);
     };
     // A point (x, y, z) goes to (10 − y, 20 + x, 30 + z).
-    expect(bounds(bracket as GltfNode)).toEqual({ min: [-4, 20, 30], max: [24, 58, 68] });
+    expect(bounds(bracket as GltfNode)).toEqual({ min: [-1, 20, 30], max: [21, 67, 83] });
     const got = bounds(pin as GltfNode) as Extent;
     const want = { min: [1, 11, 30 - 4.48], max: [19, 29, 30 + 3.79] };
     for (const k of [0, 1, 2]) {

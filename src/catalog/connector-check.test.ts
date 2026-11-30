@@ -24,29 +24,29 @@ const est = (v: number, low: number, high: number) => ({
   note: "synthetic",
 });
 
-/** A bracket 38 × 38 and 28 wide, as a catalog writes it, with its legs 6 and 5 thick. */
+/** A made-up bracket as a catalog writes it: 61 × 61 and 26 wide, with legs 11 and 9 thick. */
 const BRACKET = {
   kind: "connector",
   subtype: "bracket",
   name: "A synthetic bracket with a shape",
   fits: ["s40-c8"],
   bbox_mm: [
-    [0, -14, 0],
-    [38, 14, 38],
+    [0, -13, 0],
+    [61, 13, 61],
   ],
   mounts: [
     {
       plane: { point_mm: [0, 0, 0], normal: [0, 0, -1] },
-      holes: [{ at_mm: [25, 0, 0], d_mm: 7 }],
+      holes: [{ at_mm: [23, 0, 0], d_mm: 8 }],
     },
     {
       plane: { point_mm: [0, 0, 0], normal: [-1, 0, 0] },
-      holes: [{ at_mm: [0, 0, 25], d_mm: 7 }],
+      holes: [{ at_mm: [0, 0, 23], d_mm: 8 }],
     },
   ],
-  shape: { kind: "angle", base_mm: src(6), stand_mm: src(5) },
+  shape: { kind: "angle", base_mm: src(11), stand_mm: src(9) },
 };
-const strut = { base_at_mm: src(30), stand_at_mm: src(30), t_mm: src(3) };
+const strut = { base_at_mm: src(45), stand_at_mm: src(45), t_mm: src(3) };
 
 /** The check's shape diagnostics for the test catalog with one more item. */
 async function checkWith(item: Record<string, unknown>) {
@@ -74,9 +74,9 @@ describe("catalog check on a connector's shape (bc)", () => {
 
   it.each([
     ["all printed", {}],
-    ["a rounded tip", { tip_r_mm: src(4) }],
+    ["a rounded tip", { tip_r_mm: src(7) }],
     ["a strut", { strut }],
-    ["an estimate with its range and note", { stand_mm: est(5, 4.8, 5.2) }],
+    ["an estimate with its range and note", { stand_mm: est(9, 8.8, 9.2) }],
   ])("passes a shape that can be drawn: %s", async (_, over) => {
     const { report, shape, item } = await checkWith({
       ...BRACKET,
@@ -88,46 +88,46 @@ describe("catalog check on a connector's shape (bc)", () => {
   });
 
   it.each([
-    ["no source of its own", { shape: { ...BRACKET.shape, base_mm: 6 } }, "shape/base_mm"],
+    ["no source of its own", { shape: { ...BRACKET.shape, base_mm: 11 } }, "shape/base_mm"],
     [
       "two lengths with no source, both reported",
-      { shape: { kind: "angle", base_mm: 6, stand_mm: 5 } },
+      { shape: { kind: "angle", base_mm: 11, stand_mm: 9 } },
       "shape/stand_mm",
     ],
     [
       "an estimate with no range",
-      { shape: { ...BRACKET.shape, stand_mm: { v: 5, src: "est", note: "synthetic" } } },
+      { shape: { ...BRACKET.shape, stand_mm: { v: 9, src: "est", note: "synthetic" } } },
       "shape/stand_mm",
     ],
     [
       "an estimate with no note",
-      { shape: { ...BRACKET.shape, stand_mm: { v: 5, src: "est", low: 4.8, high: 5.2 } } },
+      { shape: { ...BRACKET.shape, stand_mm: { v: 9, src: "est", low: 8.8, high: 9.2 } } },
       "shape/stand_mm",
     ],
     [
       "a leg as thick as the box",
-      { shape: { ...BRACKET.shape, base_mm: src(38) } },
+      { shape: { ...BRACKET.shape, base_mm: src(61) } },
       "shape/base_mm",
     ],
     [
       "a tip rounder than a leg",
-      { shape: { ...BRACKET.shape, tip_r_mm: src(5.5) } },
+      { shape: { ...BRACKET.shape, tip_r_mm: src(9.5) } },
       "shape/tip_r_mm",
     ],
     [
       "a strut that leaves no opening",
-      { shape: { ...BRACKET.shape, strut: { ...strut, t_mm: src(18) } } },
+      { shape: { ...BRACKET.shape, strut: { ...strut, t_mm: src(26) } } },
       "shape/strut/t_mm",
     ],
     [
       "a strut past a leg's end",
-      { shape: { ...BRACKET.shape, strut: { ...strut, base_at_mm: src(39) } } },
+      { shape: { ...BRACKET.shape, strut: { ...strut, base_at_mm: src(62) } } },
       "shape/strut/base_at_mm",
     ],
     // Its own value makes a shape, but one in its range does not.
     [
       "a range that allows no shape",
-      { shape: { ...BRACKET.shape, stand_mm: est(5, 3.9, 5.2), tip_r_mm: src(4) } },
+      { shape: { ...BRACKET.shape, stand_mm: est(9, 6.9, 9.2), tip_r_mm: src(7) } },
       "shape/stand_mm",
     ],
     ["no box", { bbox_mm: undefined }, "bbox_mm"],
@@ -135,8 +135,8 @@ describe("catalog check on a connector's shape (bc)", () => {
       "a box that starts off its mounts",
       {
         bbox_mm: [
-          [-1, -14, 0],
-          [38, 14, 38],
+          [-1, -13, 0],
+          [61, 13, 61],
         ],
       },
       "bbox_mm",
@@ -171,8 +171,8 @@ describe("catalog check on a connector's shape (bc)", () => {
   );
 
   it.each([
-    ["below its low", { v: 5, low: 5.1, high: 5.3 }],
-    ["above its high", { v: 5, low: 4.7, high: 4.9 }],
+    ["below its low", { v: 9, low: 9.1, high: 9.3 }],
+    ["above its high", { v: 9, low: 8.7, high: 8.9 }],
   ])("does not load an item whose value is %s, so the check fails on it", async (_, value) => {
     const stand_mm = { ...value, src: "est", note: "synthetic" };
     const root = await fixtureCopy();

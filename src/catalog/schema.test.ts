@@ -290,19 +290,19 @@ describe("part frames (draft 2.1)", () => {
       prov,
     };
     const est = {
-      v: 5.8,
+      v: 12.4,
       src: "est",
-      low: 5.5,
-      high: 6.1,
-      note: "read off a drawing; a second reading gave 5.9",
+      low: 12.1,
+      high: 12.9,
+      note: "synthetic",
     };
-    const strut = { base_at_mm: est, stand_at_mm: est, t_mm: { v: 8, src: "src" } };
+    const strut = { base_at_mm: est, stand_at_mm: est, t_mm: { v: 9, src: "src" } };
     expect(Item.safeParse(bracket).success).toBe(true);
     for (const shape of [
-      { kind: "angle", base_mm: 6, stand_mm: 6 },
-      { kind: "angle", base_mm: { v: 6, src: "src" }, stand_mm: est },
-      { kind: "angle", base_mm: { v: 6, src: "src" }, stand_mm: est, tip_r_mm: 4 },
-      { kind: "angle", base_mm: { v: 8, src: "src" }, stand_mm: est, strut },
+      { kind: "angle", base_mm: 11, stand_mm: 9 },
+      { kind: "angle", base_mm: { v: 11, src: "src" }, stand_mm: est },
+      { kind: "angle", base_mm: { v: 11, src: "src" }, stand_mm: est, tip_r_mm: 7 },
+      { kind: "angle", base_mm: { v: 13, src: "src" }, stand_mm: est, strut },
     ]) {
       const r = Item.safeParse({ ...bracket, shape });
       expect(r.success, JSON.stringify(shape)).toBe(true);
@@ -311,14 +311,14 @@ describe("part frames (draft 2.1)", () => {
     }
     for (const shape of [
       {},
-      { kind: "plate", base_mm: 6, stand_mm: 6 },
-      { kind: "angle", base_mm: 6 },
-      { kind: "angle", stand_mm: 6 },
-      { kind: "angle", base_mm: "6", stand_mm: 6 },
-      { kind: "angle", base_mm: 6, stand_mm: 6, fillet_mm: 2 },
-      { kind: "angle", base_mm: 6, stand_mm: { ...est, low: 5.9 } },
-      { kind: "angle", base_mm: 6, stand_mm: 6, strut: { base_at_mm: 60, stand_at_mm: 60 } },
-      { kind: "angle", base_mm: 6, stand_mm: 6, strut: { ...strut, at_mm: 1 } },
+      { kind: "plate", base_mm: 11, stand_mm: 9 },
+      { kind: "angle", base_mm: 11 },
+      { kind: "angle", stand_mm: 9 },
+      { kind: "angle", base_mm: "11", stand_mm: 9 },
+      { kind: "angle", base_mm: 11, stand_mm: 9, fillet_mm: 2 },
+      { kind: "angle", base_mm: 11, stand_mm: { ...est, low: 12.5 } },
+      { kind: "angle", base_mm: 11, stand_mm: 9, strut: { base_at_mm: 60, stand_at_mm: 60 } },
+      { kind: "angle", base_mm: 11, stand_mm: 9, strut: { ...strut, at_mm: 1 } },
     ]) {
       expect(Item.safeParse({ ...bracket, shape }).success, JSON.stringify(shape)).toBe(false);
     }
@@ -326,7 +326,7 @@ describe("part frames (draft 2.1)", () => {
     const screw = { kind: "fastener", subtype: "screw", name: "a screw", thread: "M8", prov };
     expect(Item.safeParse(screw).success).toBe(true);
     expect(
-      Item.safeParse({ ...screw, shape: { kind: "angle", base_mm: 6, stand_mm: 6 } }).success,
+      Item.safeParse({ ...screw, shape: { kind: "angle", base_mm: 11, stand_mm: 9 } }).success,
     ).toBe(false);
   });
 });
