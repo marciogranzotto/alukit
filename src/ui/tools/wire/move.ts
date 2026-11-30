@@ -1,3 +1,4 @@
+import { computed, signal } from "@preact/signals";
 import { idList } from "#core/commands/words.ts";
 import type { V3 } from "../../../mesh/model.ts";
 import type { GizmoPart, GizmoSpec } from "../../../viewer/gizmo.ts";
@@ -18,6 +19,7 @@ import { chord, describeKeys, onKey } from "../../keys.ts";
 import type { Model } from "../../model.ts";
 import { modifierWord } from "../../platform.ts";
 import { model } from "../../store.ts";
+import { checkPointer } from "../../viewport/pointer-label.ts";
 import type { GestureSpec, Gestures } from "../drag.ts";
 import {
   copyWords,
@@ -138,10 +140,75 @@ export function createMoveTool(viewer: Viewer, gestures: Gestures, deps: MoveDep
     () => drawOptions.peek().prefer,
   );
 
+  /** Where a press puts a base point, if it does, and that place in words. */
+  interface Base {
+    p?: V3;
+    words: string;
+    /** The snap's own label, when it is on one. */
+    snap?: string;
+  }
+
+  /**
+   * Where a press puts a base point: the snap there, else the body (`hit`, picked only when
+   * nothing snaps), else the work plane.
+   */
+  function baseAt(e: ToolPointer, hit: () => Hit | undefined): Base {
+    const sn = deps.snap(e);
+    if (sn) return { p: sn.p, words: sn.tip ?? sn.label, snap: sn.label };
+    const on = hit();
+    if (on) return { p: on.p, words: `on ${on.id}` };
+    const p = rayPlane(viewer.ray(e.clientX, e.clientY), workPlane.peek());
+    return p ? { p, words: "on the work plane" } : { words: "" };
+  }
+
+  /** What moves with these, as the press, the label and the keyboard each ask; or why not. */
+  function setFor(m: Model, ids: Iterable<string>, copy: boolean): MoveSet | { why: string } {
+    // The selection a crossing box made stretches the bars it held in part; a copy is whole.
+    const sel = selection.peek();
+    const set = moveSet(m, ids, !copy && ids === sel ? crossedEnds(sel) : undefined);
+    return copy && "why" in set ? { why: set.why.replace("to move", "to copy") } : set;
+  }
+
+  /**
+   * What a press at rest takes: nothing, with no body there and nothing selected; else the body
+   * there when it isn't selected (`takes`, as SketchUp's Move does) or the selection, from a base
+   * point. The press and the label each ask it, at their own place.
+   */
+  function pressAt(
+    e: ToolPointer,
+  ): { takes?: string; ids: Iterable<string>; base: Base } | undefined {
+    const hit = deps.pick(e);
+    const sel = selection.peek();
+    if (!hit && sel.size === 0) return undefined;
+    const base = baseAt(e, () => hit);
+    return hit && !sel.has(hit.id) ? { takes: hit.id, ids: [hit.id], base } : { ids: sel, base };
+  }
+
+  /** The words of a press at rest. */
+  function pressWords(m: Model, at: ReturnType<typeof pressAt>): string {
+    if (!at) return "nothing here to move · drag a bar or a part to move it";
+    const { takes, base } = at;
+    const set = setFor(m, at.ids, false);
+    if ("why" in set) return `${takes ? `selects ${takes}, but ` : ""}can't move it: ${set.why}`;
+    const what = set.ids.length === 1 ? set.ids[0] : `the selection (${set.ids.length})`;
+    const not = takes && selection.peek().size > 0 ? ", not the selection" : "";
+    return [
+      `moves ${what}${not}`,
+      `base point: ${base.words || "its centre"}`,
+      `drag it, or click; ${modifierWord("alt")} frees what joins it`,
+    ].join(" · ");
+  }
+
+  /** Whether a copy waits for its base point, and where a press would put it. */
+  const basing = signal<((e: ToolPointer) => Base) | undefined>(undefined);
+
   function spec(m: Model, set: MoveSet, start: V3, copy?: CopyHow): MoveSpec {
     const slide = slideAxis(m, set);
     let base = start;
     let based = copy ? copy.based : true;
+    /** Where a press puts a copy's base point: it picks a body only when nothing snaps. */
+    const copyBase = (e: ToolPointer) => baseAt(e, () => deps.pick(e));
+    basing.value = based ? undefined : copyBase;
     let lock: "x" | "y" | "z" | undefined;
     let way: V3 | undefined;
     let now: Offset = offsetOf([0, 0, 0]);
@@ -321,11 +388,9 @@ export function createMoveTool(viewer: Viewer, gestures: Gestures, deps: MoveDep
       press(e) {
         // Duplicate: the first click is the base point (point to point, E3.5), the next commits.
         if (!copy || based) return undefined;
-        const sn = deps.snap(e);
-        const hit = sn ? undefined : deps.pick(e);
-        base =
-          sn?.p ?? hit?.p ?? rayPlane(viewer.ray(e.clientX, e.clientY), workPlane.peek()) ?? base;
+        base = copyBase(e).p ?? base;
         based = true;
+        basing.value = undefined;
         now = offsetOf([0, 0, 0]);
         way = undefined;
         return "drag";
@@ -357,6 +422,7 @@ export function createMoveTool(viewer: Viewer, gestures: Gestures, deps: MoveDep
       stop() {
         preview.reset();
         viewer.setOverlay({});
+        basing.value = undefined;
         hint.value = undefined;
         live = undefined;
         restArrow();
@@ -377,12 +443,9 @@ export function createMoveTool(viewer: Viewer, gestures: Gestures, deps: MoveDep
   ): boolean {
     const m = model.peek();
     if (!m) return false;
-    // The selection a crossing box made stretches the bars it held in part; a copy is whole.
-    const sel = selection.peek();
-    const set = moveSet(m, ids, !copy && ids === sel ? crossedEnds(sel) : undefined);
+    const set = setFor(m, ids, copy !== undefined);
     if ("why" in set) {
-      const why = copy ? set.why.replace("to move", "to copy") : set.why;
-      lastResult.value = { rev: m.rev, created: [], error: why };
+      lastResult.value = { rev: m.rev, created: [], error: set.why };
       return false;
     }
     // The hover hint gives way to the gesture's own words.
@@ -440,18 +503,10 @@ export function createMoveTool(viewer: Viewer, gestures: Gestures, deps: MoveDep
   const grab: Grab = {
     press(e) {
       if (gestures.live()) return gestures.press(e);
-      const hit = deps.pick(e);
-      const sel = selection.peek();
-      let ids: Iterable<string> = sel;
-      if (hit && !sel.has(hit.id)) {
-        // SketchUp's Move takes what is under the pointer when it is not selected.
-        select([hit.id], "replace");
-        ids = [hit.id];
-      }
-      if (!hit && sel.size === 0) return false;
-      const base = deps.snap(e)?.p ?? hit?.p ?? undefined;
-      const at = base ?? rayPlane(viewer.ray(e.clientX, e.clientY), workPlane.peek());
-      return begin(ids, at, e, true);
+      const at = pressAt(e);
+      if (!at) return false;
+      if (at.takes !== undefined) select([at.takes], "replace");
+      return begin(at.ids, at.base.p, e, true);
     },
     move(e, held) {
       gestures.pointer(e, held);
@@ -462,24 +517,37 @@ export function createMoveTool(viewer: Viewer, gestures: Gestures, deps: MoveDep
     busy: () => gestures.live(),
   };
 
-  const handler: ToolHandler = {
-    move(e) {
-      if (gestures.live()) {
-        gestures.pointer(e, false);
-        return;
-      }
-      const n = selection.peek().size;
+  // What a press would do, by the pointer: at rest in Move, and, in any tool, where a copy that
+  // waits for its base point would take it. Once a gesture has its base, its words are its own.
+  const resting = computed(() => activeTool.value === "move" && gesture.value === undefined);
+  const offLabel = checkPointer(viewer, {
+    on: () => basing.value !== undefined || resting.value,
+    check(e) {
+      const m = model.peek();
+      if (!m) return;
+      const copying = basing.peek();
+      const at = copying ? undefined : pressAt(e);
+      const base = copying ? copying(e) : at?.base;
+      const text = !copying
+        ? pressWords(m, at)
+        : base?.p
+          ? `base point: ${base.words} · click it, or drag`
+          : "base point: where it is now · click, or drag";
       hint.value = {
         x: e.clientX,
         y: e.clientY,
-        text:
-          n > 0
-            ? `drag to move the selection, or click a base point; ${modifierWord("alt")} frees what joins it`
-            : "drag a bar or a part to move it",
+        text,
+        ...(base?.snap !== undefined ? { snap: base.snap } : {}),
       };
     },
-    leave() {
-      if (!gestures.live()) hint.value = undefined;
+    clear() {
+      hint.value = undefined;
+    },
+  });
+
+  const handler: ToolHandler = {
+    move(e) {
+      if (gestures.live()) gestures.pointer(e, false);
     },
   };
 
@@ -550,6 +618,7 @@ export function createMoveTool(viewer: Viewer, gestures: Gestures, deps: MoveDep
       return begin(ids, how.base, e, false, how);
     },
     dispose() {
+      offLabel();
       offGizmo();
       for (const off of offKeys) off();
       preview.reset();

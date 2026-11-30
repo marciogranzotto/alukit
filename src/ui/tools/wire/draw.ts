@@ -13,13 +13,14 @@ import {
 } from "../../../viewer/draw.ts";
 import type { ToolHandler, ToolPointer } from "../../../viewer/scene.ts";
 import { q, type Snap } from "../../../viewer/snap.ts";
-import { facePlane, GROUND, gridSnap, rayFace } from "../../../viewer/workplane.ts";
+import { facePlane, GROUND, gridSnap, rayFace, type WorkPlane } from "../../../viewer/workplane.ts";
 import type { DryRun } from "../../client/dryrun.ts";
 import { cornerKey, cornersOf } from "../../corners.ts";
 import { select, selection } from "../../focus.ts";
 import { describeKeys } from "../../keys.ts";
 import { palette } from "../../palette.ts";
 import { model, sendCommands } from "../../store.ts";
+import { checkPointer } from "../../viewport/pointer-label.ts";
 import { repeatBatch } from "../commands.ts";
 import { type JointWords, jointWords, touchesBars } from "../joint.ts";
 import { type Cmd, createPreviewer, heldByPreview } from "../preview.ts";
@@ -81,15 +82,37 @@ export function createDrawTool(ctx: WireContext): Wire {
   /** The rule the gesture's joints follow: Tab's, else the command bar's, else the project's. */
   const preferNow = (): CornerRule | undefined => joint.flipped ?? drawOptions.peek().prefer;
 
-  /** W: the next click on a bar sets the work plane to the face it hits (§8, review m11). */
-  function pickPlane(e: ToolPointer): void {
-    const m = model.value;
+  /**
+   * The work plane a click sets while one is picked: the side face of the bar there, else the
+   * ground. The click and the label each ask it, at their own place.
+   */
+  function planeAt(e: ToolPointer): WorkPlane {
+    const m = model.peek();
     const hit = ctx.pickAt(e);
     const bar = hit && m ? m.derived.bars[hit.id] : undefined;
     const face = bar ? rayFace(rayAt(e), bar) : undefined;
-    workPlane.value = bar && face && hit ? facePlane(bar, hit.id, face.face) : GROUND;
+    return bar && face && hit ? facePlane(bar, hit.id, face.face) : GROUND;
+  }
+
+  /** W: the next click on a bar sets the work plane to the face it hits (§8, review m11). */
+  function pickPlane(e: ToolPointer): void {
+    workPlane.value = planeAt(e);
     pickingPlane.value = false;
   }
+
+  const offLabel = checkPointer(viewer, {
+    on: () => activeTool.value === "draw" && pickingPlane.value,
+    check(e) {
+      const plane = planeAt(e);
+      show(
+        e,
+        plane === GROUND
+          ? "resets the work plane to the ground · click a bar's side face for the work plane"
+          : `sets the work plane to ${plane.label} · click`,
+      );
+    },
+    clear: () => show(undefined, undefined),
+  });
 
   /**
    * The end Enter or a click would commit: a typed length along the direction under the pointer
@@ -294,10 +317,8 @@ export function createDrawTool(ctx: WireContext): Wire {
   const handler: ToolHandler = {
     move(e) {
       ctx.track(e);
-      if (pickingPlane.value) {
-        show(e, "click a face for the work plane");
-        return;
-      }
+      // While a work plane is picked, its own label says what a click does.
+      if (pickingPlane.value) return;
       const m = model.value;
       if (!m) return;
       const start = drawState.value.start;
@@ -496,6 +517,7 @@ export function createDrawTool(ctx: WireContext): Wire {
       if (next !== "draw") drawRepeat.value = undefined;
     },
     dispose() {
+      offLabel();
       offPalette();
       offHelp();
       joint.reset();

@@ -1,11 +1,19 @@
+import { effect, untracked } from "@preact/signals";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { EDGE_GAP_PX, nudgeInside, type PageBox } from "../../viewer/labels.ts";
-import { viewer } from "./viewer.ts";
+import type { ToolPointer, Viewer } from "../../viewer/scene.ts";
+import { hidden, selection } from "../focus.ts";
+import { model } from "../store.ts";
+import { sectionPlane, showConnectors, viewer, viewPointer } from "./viewer.ts";
 
 /**
- * Where the labels by the pointer go (the hover label, a tool's hint): inside the 3D view and
- * clear of the pointer. A label's size and the view's box are kept, and read again only when they
- * can have changed, so a move of the pointer never makes the browser lay the page out.
+ * The labels by the pointer (the hover label, a tool's hint).
+ *
+ * - **Where they go:** inside the 3D view and clear of the pointer. A label's size and the view's
+ *   box are kept, and read again only when they can have changed, so a move of the pointer never
+ *   makes the browser lay the page out.
+ * - **When what a press would do is worked out** (`checkPointer`), for the tools whose label says
+ *   it: at most once a frame, and only while the pointer rests or moves over the view.
  */
 
 /** How far a label starts from the pointer, on both axes, CSS pixels. */
@@ -167,6 +175,139 @@ export function watchBox(el: Element, changed: (box: PageBox) => void): () => vo
     moves?.disconnect();
     window.removeEventListener("scroll", update, scroll);
     window.removeEventListener("resize", update);
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// When what a label says is worked out
+
+/** A label that says what a press at the pointer would do. */
+export interface PointerCheck {
+  /** Whether the label is wanted now. Each signal it reads asks again when it changes. */
+  on(): boolean;
+  /** Works out what a press there would do, and says it. */
+  check(e: ToolPointer): void;
+  /** Takes away what `check` said. */
+  clear(): void;
+}
+
+/**
+ * Keeps `viewPointer` at the pointer while it is on a canvas. It listens in the capture phase, so
+ * a press is known before the view and the tools act on it. Returns what stops it.
+ */
+export function trackPointer(canvas: EventTarget): () => void {
+  const here = (e: Event) => {
+    const p = e as PointerEvent;
+    viewPointer.value = { e: p, pressed: p.buttons !== 0 };
+  };
+  const gone = () => {
+    viewPointer.value = undefined;
+  };
+  const listeners = [
+    ["pointermove", here],
+    ["pointerdown", here],
+    ["pointerup", here],
+    ["pointercancel", gone],
+    ["pointerleave", gone],
+  ] as const;
+  for (const [type, listener] of listeners) canvas.addEventListener(type, listener, true);
+  return () => {
+    for (const [type, listener] of listeners) canvas.removeEventListener(type, listener, true);
+    gone();
+  };
+}
+
+/**
+ * Keeps a label that says what a press at the pointer would do. While it is wanted and the
+ * pointer is on the view with no button down, `check` runs at most once a frame, at the pointer's
+ * last place, and only after something changed:
+ *
+ * - the pointer moved, or the camera did, which is when the rays by the pointer change;
+ * - the selection, what is hidden, the section plane, Show connectors or the model changed. What
+ *   was said may be wrong now, so it goes at once, and never names what is deleted or hidden.
+ *
+ * A press checks for itself and takes nothing from here. While a button is down nothing is
+ * checked, and a camera that moves takes the words away until it comes up. Returns what stops it.
+ */
+export function checkPointer(
+  viewer: Pick<Viewer, "ray" | "onRender">,
+  label: PointerCheck,
+): () => void {
+  let wanted = false;
+  let said = false;
+  let frame: number | undefined;
+  /** The rays by the pointer when it was last checked. */
+  let seen = "";
+  let offRender: (() => void) | undefined;
+
+  // Two pixels' rays, so that a zoom about the pointer, which moves neither alone, is seen too.
+  const rays = ({ clientX: x, clientY: y }: ToolPointer) =>
+    JSON.stringify([viewer.ray(x, y), viewer.ray(x + 1, y)]);
+  const cancel = () => {
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    frame = undefined;
+  };
+  const clear = () => {
+    if (!said) return;
+    said = false;
+    label.clear();
+  };
+  const run = () => {
+    frame = undefined;
+    const p = viewPointer.peek();
+    if (!wanted || !p || p.pressed) return;
+    seen = rays(p.e);
+    said = true;
+    label.check(p.e);
+  };
+  const ask = () => {
+    const p = viewPointer.peek();
+    if (!wanted || !p || p.pressed) cancel();
+    else frame ??= requestAnimationFrame(run);
+  };
+  const rendered = () => {
+    const p = viewPointer.peek();
+    if (!said || !p || rays(p.e) === seen) return;
+    if (p.pressed) clear();
+    else ask();
+  };
+
+  const offState = effect(() => {
+    const on = label.on();
+    if (on) {
+      // Anything these change can change what a press would do.
+      void selection.value;
+      void hidden.value;
+      void sectionPlane.value;
+      void showConnectors.value;
+      void model.value;
+    }
+    untracked(() => {
+      wanted = on;
+      if (on) offRender ??= viewer.onRender(rendered);
+      else {
+        offRender?.();
+        offRender = undefined;
+      }
+      clear();
+      ask();
+    });
+  });
+  const offPointer = effect(() => {
+    const p = viewPointer.value;
+    untracked(() => {
+      if (!p) clear();
+      ask();
+    });
+  });
+  return () => {
+    offState();
+    offPointer();
+    wanted = false;
+    cancel();
+    clear();
+    offRender?.();
+    offRender = undefined;
   };
 }
 

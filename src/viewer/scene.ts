@@ -189,7 +189,10 @@ export interface Grab {
   move(e: ToolPointer, held: boolean): void;
   /** The button came up after a taken press. */
   release(e: ToolPointer): void;
-  /** While true (a gesture on), nothing hovers in Select. */
+  /**
+   * While true (a gesture on, or a plane being picked for an end), nothing hovers in Select: what
+   * a press would take is the grab's to say. Asked as the pointer moves with no button down.
+   */
   busy(): boolean;
 }
 
@@ -337,6 +340,10 @@ export interface Viewer {
    * alone, its record (bc). At most once a frame, and only when either changes.
    */
   onHover(cb: (id?: string, connector?: string) => void): void;
+  /** Forgets what Select's pointer is on, and says so: the next move of it hovers afresh. */
+  clearHover(): void;
+  /** The axes gizmo's part under the pointer, which a press takes before anything else. */
+  gizmoPartAt(clientX: number, clientY: number): GizmoPart | undefined;
   /**
    * Shows or hides the butts' connectors (bc): what is drawn, picked in Select and counted in a
    * selection's box. What is hidden of them stays hidden.
@@ -2199,6 +2206,11 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     onHover(cb) {
       hoverCb = cb;
     },
+    clearHover() {
+      hoverAt = undefined;
+      reportHover(undefined);
+    },
+    gizmoPartAt: gizmoPartUnder,
     setGhost(keep) {
       ghost = keep;
       const fade = keep ? GHOST_EDGES.outline / theme.edge.outline : 1;

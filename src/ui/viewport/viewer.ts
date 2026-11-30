@@ -1,5 +1,5 @@
 import { computed, signal } from "@preact/signals";
-import type { Projection, SectionPlane, Viewer } from "../../viewer/scene.ts";
+import type { Projection, SectionPlane, ToolPointer, Viewer } from "../../viewer/scene.ts";
 import type { Corner } from "../corners.ts";
 import type { Hover, Shown } from "../focus.ts";
 
@@ -33,6 +33,18 @@ export const showConnectors = signal(true);
 export const showProblems = signal(true);
 /** What colours the bodies: their finish (the default), or their item, with a legend (S3.10). */
 export const colourBy = signal<"finish" | "item">("finish");
+
+/** The pointer over the 3D view's canvas: its last event, and whether a button is down. */
+export interface ViewPointer {
+  e: ToolPointer;
+  pressed: boolean;
+}
+
+/**
+ * Where the pointer is on the canvas now, undefined while it is anywhere else. What a tool
+ * remembers of it stays after it leaves; this doesn't (`trackPointer`, pointer-label.ts).
+ */
+export const viewPointer = signal<ViewPointer | undefined>(undefined);
 
 /** The drawn revision's corners (src/ui/corners.ts), as the joint markers show them. */
 export const drawnCorners = signal<readonly Corner[]>([]);

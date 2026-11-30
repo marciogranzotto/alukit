@@ -26,7 +26,11 @@ export const selection = signal<ReadonlySet<string>>(new Set());
 /** What the pointer is over, and where: the 3D view, a table row, a chip, the outline. */
 export interface Hover {
   ids: readonly string[];
-  from: "view" | "row" | "chip" | "tree";
+  /**
+   * `pick`: the body a click would take for an end's plane (wire/ends.ts). It is tinted as any
+   * hover is, but has no hover label: the label of the pick says what the click does.
+   */
+  from: "view" | "row" | "chip" | "tree" | "pick";
   /**
    * The record of the connector the view's pointer is on (bc), for the hover label's words
    * alone. It is no ref: nothing selects, hides, shows or stores it.

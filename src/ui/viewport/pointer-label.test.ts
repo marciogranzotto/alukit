@@ -1,18 +1,26 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { signal } from "@preact/signals";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PageBox } from "../../viewer/labels.ts";
+import { hidden, selection } from "../focus.ts";
+import { model } from "../store.ts";
+import { SMALL } from "../testing.ts";
 import {
+  checkPointer,
   labelWidth,
   POINTER_GAP_PX,
   type Point,
   PointerLabel,
   pointerLabelAt,
   type Size,
+  trackPointer,
   watchBox,
 } from "./pointer-label.ts";
+import { sectionPlane, showConnectors, viewPointer } from "./viewer.ts";
 
 /**
  * Where a label by the pointer goes (the hover label, a tool's hint): inside the 3D view, clear
- * of the pointer, and measured only when its size can have changed.
+ * of the pointer, and measured only when its size can have changed. And when what a press would
+ * do is worked out for one: at most once a frame, and never while it can't be right.
  */
 
 const G = POINTER_GAP_PX;
@@ -228,6 +236,255 @@ describe("PointerLabel", () => {
     page.now.view = undefined;
     new PointerLabel(page).show("x", { x: 5, y: 6 });
     expect(page.puts).toEqual([{ x: 5 + G, y: 6 + G }]);
+  });
+});
+
+/** The page's animation frames, stood in for, so that a test says when one comes. */
+function stubFrames() {
+  const asked = new Map<number, () => void>();
+  let n = 0;
+  vi.stubGlobal("requestAnimationFrame", (cb: () => void) => {
+    asked.set(++n, cb);
+    return n;
+  });
+  vi.stubGlobal("cancelAnimationFrame", (id: number) => {
+    asked.delete(id);
+  });
+  return {
+    asked,
+    next() {
+      const now = [...asked.values()];
+      asked.clear();
+      for (const cb of now) cb();
+    },
+  };
+}
+
+const pointerAt = (clientX: number, clientY: number, buttons = 0) => ({
+  clientX,
+  clientY,
+  buttons,
+  shiftKey: false,
+  altKey: false,
+  ctrlKey: false,
+  metaKey: false,
+});
+
+describe("trackPointer", () => {
+  afterEach(() => {
+    viewPointer.value = undefined;
+  });
+  const fire = (on: EventTarget, type: string, e: object = {}) =>
+    on.dispatchEvent(Object.assign(new Event(type), e));
+
+  it("holds the pointer while it is on the canvas, and whether a button is down", () => {
+    const canvas = new EventTarget();
+    const off = trackPointer(canvas);
+    expect(viewPointer.value).toBeUndefined();
+    fire(canvas, "pointermove", pointerAt(10, 20));
+    expect(viewPointer.value).toMatchObject({ e: { clientX: 10, clientY: 20 }, pressed: false });
+    fire(canvas, "pointerdown", pointerAt(10, 20, 1));
+    expect(viewPointer.value?.pressed).toBe(true);
+    fire(canvas, "pointermove", pointerAt(40, 50, 1));
+    expect(viewPointer.value).toMatchObject({ e: { clientX: 40 }, pressed: true });
+    // One of two buttons came up: the other is still down.
+    fire(canvas, "pointerup", pointerAt(40, 50, 2));
+    expect(viewPointer.value?.pressed).toBe(true);
+    fire(canvas, "pointerup", pointerAt(40, 50));
+    expect(viewPointer.value?.pressed).toBe(false);
+    for (const gone of ["pointerleave", "pointercancel"]) {
+      fire(canvas, "pointermove", pointerAt(10, 20));
+      fire(canvas, gone, pointerAt(-5, 20));
+      expect(viewPointer.value, gone).toBeUndefined();
+    }
+    fire(canvas, "pointermove", pointerAt(10, 20));
+    off();
+    expect(viewPointer.value).toBeUndefined();
+    fire(canvas, "pointermove", pointerAt(10, 20));
+    expect(viewPointer.value).toBeUndefined();
+  });
+
+  it("knows of a press before the view acts on it", () => {
+    // Node's EventTarget calls listeners in the order they were added. A browser calls an
+    // element's capturing ones first, as this does.
+    const all: { type: string; cb: (e: unknown) => void; capture: boolean }[] = [];
+    const canvas = {
+      addEventListener(type: string, cb: (e: unknown) => void, capture = false) {
+        all.push({ type, cb, capture });
+      },
+      removeEventListener() {},
+    };
+    const seen: unknown[] = [];
+    canvas.addEventListener("pointerdown", () => seen.push(viewPointer.value?.pressed));
+    const off = trackPointer(canvas as unknown as EventTarget);
+    const now = all.filter((x) => x.type === "pointerdown");
+    for (const capture of [true, false]) {
+      for (const x of now) if (x.capture === capture) x.cb(pointerAt(1, 2, 1));
+    }
+    expect(seen).toEqual([true]);
+    off();
+  });
+});
+
+describe("checkPointer", () => {
+  const on = signal(false);
+  let frames: ReturnType<typeof stubFrames>;
+  let renders: Set<() => void>;
+  let camera = 0;
+  let calls: string[];
+  let off: () => void;
+  beforeEach(() => {
+    frames = stubFrames();
+    renders = new Set();
+    camera = 0;
+    calls = [];
+    on.value = false;
+    off = checkPointer(
+      {
+        ray: (x, y) => ({ o: [x + camera, y, 0], d: [0, 0, 1] }),
+        onRender(cb) {
+          renders.add(cb);
+          return () => renders.delete(cb);
+        },
+      },
+      {
+        on: () => on.value,
+        check: (e) => calls.push(`check ${e.clientX}`),
+        clear: () => calls.push("clear"),
+      },
+    );
+  });
+  afterEach(() => {
+    off();
+    vi.unstubAllGlobals();
+    viewPointer.value = undefined;
+    selection.value = new Set();
+    hidden.value = new Set();
+    sectionPlane.value = undefined;
+    showConnectors.value = true;
+    model.value = undefined;
+  });
+  const point = (x: number, pressed = false) => {
+    viewPointer.value = { e: pointerAt(x, 0), pressed };
+  };
+  const taken = () => calls.splice(0);
+  const render = () => {
+    for (const cb of renders) cb();
+  };
+
+  it("checks once a frame, at the pointer's last place", () => {
+    on.value = true;
+    for (let x = 0; x < 200; x++) point(x);
+    expect(taken()).toEqual([]);
+    expect(frames.asked.size).toBe(1);
+    frames.next();
+    expect(taken()).toEqual(["check 199"]);
+    // Nothing has changed: no frame is asked for.
+    expect(frames.asked.size).toBe(0);
+  });
+
+  it("checks where the pointer already is once it is wanted, and stops when it isn't", () => {
+    point(5);
+    expect(frames.asked.size).toBe(0);
+    on.value = true;
+    frames.next();
+    expect(taken()).toEqual(["check 5"]);
+    on.value = false;
+    expect(taken()).toEqual(["clear"]);
+    point(6);
+    expect(frames.asked.size).toBe(0);
+    expect(renders.size).toBe(0);
+  });
+
+  it("checks nothing while the pointer is away, and says nothing then", () => {
+    on.value = true;
+    point(5);
+    frames.next();
+    point(6);
+    viewPointer.value = undefined;
+    expect(taken()).toEqual(["check 5", "clear"]);
+    selection.value = new Set(["b1"]);
+    camera = 9;
+    render();
+    expect(frames.asked.size).toBe(0);
+    expect(taken()).toEqual([]);
+    point(7);
+    frames.next();
+    expect(taken()).toEqual(["check 7"]);
+  });
+
+  it("checks nothing while a button is down: a camera move then takes the words away", () => {
+    on.value = true;
+    point(5);
+    frames.next();
+    // Moved, and back, then pressed before the next frame, which it no longer needs.
+    point(6);
+    point(5);
+    point(5, true);
+    expect(frames.asked.size).toBe(0);
+    render();
+    expect(taken()).toEqual(["check 5"]);
+    camera = 9;
+    render();
+    expect(taken()).toEqual(["clear"]);
+    hidden.value = new Set(["b1"]);
+    expect(frames.asked.size).toBe(0);
+    point(8);
+    frames.next();
+    expect(taken()).toEqual(["check 8"]);
+    // A drag leaves what was said behind, so that goes too; nothing is checked on the way.
+    point(8, true);
+    for (let x = 9; x < 50; x++) point(x, true);
+    render();
+    expect([frames.asked.size, ...taken()]).toEqual([0, "clear"]);
+  });
+
+  const changes: [string, () => void][] = [
+    ["the selection", () => (selection.value = new Set(["b1"]))],
+    ["what is hidden", () => (hidden.value = new Set(["b1"]))],
+    ["the section plane", () => (sectionPlane.value = { axis: "x", at_mm: 5, flip: false })],
+    ["Show connectors", () => (showConnectors.value = false)],
+    ["the model", () => (model.value = SMALL)],
+  ];
+  it.each(changes)("takes the words away at once for %s, and checks again", (_, change) => {
+    on.value = true;
+    point(5);
+    frames.next();
+    taken();
+    change();
+    expect(taken()).toEqual(["clear"]);
+    frames.next();
+    expect(taken()).toEqual(["check 5"]);
+  });
+
+  it("checks again when the camera moves, and not for a frame that moves nothing", () => {
+    on.value = true;
+    point(5);
+    frames.next();
+    taken();
+    render();
+    expect(frames.asked.size).toBe(0);
+    camera = 3;
+    render();
+    render();
+    expect(frames.asked.size).toBe(1);
+    frames.next();
+    expect(taken()).toEqual(["check 5"]);
+    render();
+    expect(frames.asked.size).toBe(0);
+  });
+
+  it("lets go of everything", () => {
+    on.value = true;
+    point(5);
+    frames.next();
+    point(6);
+    off();
+    expect(taken()).toEqual(["check 5", "clear"]);
+    expect([frames.asked.size, renders.size]).toEqual([0, 0]);
+    selection.value = new Set(["b2"]);
+    point(7);
+    expect([frames.asked.size, ...taken()]).toEqual([0]);
   });
 });
 

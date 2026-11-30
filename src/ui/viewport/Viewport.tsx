@@ -25,6 +25,7 @@ import { theme } from "../theme/theme.ts";
 import { viewTheme } from "../theme/tokens.ts";
 import { EndNoteView } from "../tools/LengthEdit.tsx";
 import { Callout, Gizmo, HoverLabel, Legend, SelectionLabel, usePointer } from "./Overlays.tsx";
+import { trackPointer } from "./pointer-label.ts";
 import { connectorShown } from "./size.ts";
 import { ViewControls } from "./ViewControls.tsx";
 import {
@@ -175,6 +176,8 @@ export function Viewport({
         else if (hover.peek()?.from === "view") hover.value = undefined;
       });
       offs.push(
+        // Where the pointer is on the canvas, for the labels that say what a press would do.
+        trackPointer(v.canvas),
         // The butts' connectors (bc): drawn, picked in Select and boxed while they are on.
         showConnectors.subscribe((on) => v.setConnectorsShown(on)),
         selection.subscribe((s) => v.setSelection(s)),
