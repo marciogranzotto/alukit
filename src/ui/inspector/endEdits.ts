@@ -1,3 +1,4 @@
+import { clearSides } from "#core/corners/batch.ts";
 import { compareIds } from "#core/ids.ts";
 import { TOL } from "#core/tolerances.ts";
 import type { V3 } from "../../mesh/model.ts";
@@ -208,7 +209,8 @@ function listing(m: Model, ref: string): string[] {
 /**
  * The step that frees an end from the connections that claim it, leaving it where it is, its plane
  * then its default (square at its design point): a butt, pivot, miter or splice that lists it
- * drops it, and goes with its last end (a miter or splice joins two); a butt that claims it as its
+ * drops it, with the sides a butt names for its connectors there (bc 7, `clearSides`), and goes
+ * with its last end (a miter or splice joins two); a butt that claims it as its
  * through bar's end at a corner (`through_end`) claims only its other end, or none. Undefined when
  * no connection claims it, or only a pattern copy's (its template's to change).
  */
@@ -229,7 +231,7 @@ export function detachBatch(
     commands.push(
       ends.length === 0 || pair
         ? { cmd: "removeEntity", args: { id } }
-        : { cmd: "setConnection", args: { id, set: { ends } } },
+        : { cmd: "setConnection", args: { id, set: { ends, ...clearSides(c, [ref]) } } },
     );
     from.push(id);
   }

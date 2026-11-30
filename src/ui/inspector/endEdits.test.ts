@@ -1,9 +1,10 @@
 import { cp, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { scratchFixtures } from "#core/testing.ts";
+import { editJson, scratchFixtures } from "#core/testing.ts";
 import type { Model } from "../model.ts";
 import { viewOf } from "../testing.ts";
+import type { Cmd } from "../tools/preview.ts";
 import {
   detachBatch,
   endFields,
@@ -217,6 +218,201 @@ describe("freeing an end from what claims it", () => {
     const m = await viewOf(dir, brace.commands);
     expect(detachBatch(m, "b13", "a")?.commands).toEqual([
       { cmd: "removeEntity", args: { id: "c9" } },
+    ]);
+  });
+});
+
+describe("a side chosen at an end that leaves its butt (bc 7)", () => {
+  type O = Record<string, unknown>;
+
+  /**
+   * Golden case G56's rail and brackets, with one butt of posts at 200, 450 and 700, each with
+   * room on both sides, and the sides given for them.
+   */
+  async function joint(posts: number, sides?: O): Promise<string> {
+    const dir = await fresh("golden-gen", "G56");
+    await editJson(join(dir, "alukit.json"), (d: O) => {
+      const ids = ["b2", "b3", "b4"].slice(0, posts);
+      const item = "test-bc:Q40";
+      d.bars = {
+        b1: { item, a: [0, 0, 0], b: [900, 0, 0] },
+        ...Object.fromEntries(
+          ids.map((id, i) => [id, { item, a: [200 + 250 * i, 0, 0], b: [200 + 250 * i, 0, 520] }]),
+        ),
+      };
+      d.connections = {
+        c1: {
+          type: "butt",
+          through: "b1",
+          ends: ids.map((id) => `${id}.a`),
+          connector: "test-bc:B100",
+          ...(sides ? { connector_sides: sides } : {}),
+        },
+      };
+    });
+    return dir;
+  }
+
+  const c1 = (m: Model) => (m.doc.connections as { c1?: O }).c1;
+  const errors = (m: Model) =>
+    m.derived.diagnostics
+      .filter((d) => d.severity === "error")
+      .map((d) => `${d.entity} ${d.field}`);
+
+  /** Each way the app frees b2.a: the commands it sends, as it builds them. */
+  const uses: [name: string, build: (m: Model) => Cmd[], plane?: O][] = [
+    ["Detach in the inspector", (m) => detachBatch(m, "b2", "a")?.commands ?? []],
+    [
+      "a face chosen in the inspector",
+      (m) => {
+        const s = faceStops(m, "b2", "a")[0];
+        if (!s) throw new Error("no face meets b2.a's line");
+        return planeBatch(m, "b2", "a", { face: { bar: s.bar, face: s.face } }, s.angled);
+      },
+      { face: { bar: "b1", face: "+y" } },
+    ],
+    [
+      "an end chosen in the inspector",
+      (m) => {
+        const s = endStopsNear(m, "b2", "a").find((x) => x.end === "b3.a");
+        if (!s) throw new Error("b3.a is not offered");
+        return planeBatch(m, "b2", "a", { of: s.end }, s.angled);
+      },
+      { of: "b3.a" },
+    ],
+    [
+      "a face picked in the view",
+      (m) => {
+        const got = pickedPlane(
+          m,
+          { bar: "b2", end: "a", kind: "face" },
+          { id: "b1", face: "+y", p: [200, 0, 20] },
+        );
+        if ("why" in got) throw new Error(got.why);
+        return planeBatch(m, "b2", "a", got.plane, got.angled);
+      },
+      { face: { bar: "b1", face: "+y" } },
+    ],
+    [
+      "an end picked in the view",
+      (m) => {
+        const got = pickedPlane(
+          m,
+          { bar: "b2", end: "a", kind: "end" },
+          { id: "b3", face: "a", p: [450, 0, 20] },
+        );
+        if ("why" in got) throw new Error(got.why);
+        return planeBatch(m, "b2", "a", got.plane, got.angled);
+      },
+      { of: "b3.a" },
+    ],
+  ];
+
+  /** The butt's posts, the sides it has before and after, and what the edit adds for them. */
+  type Case = [name: string, posts: number, before: O | undefined, after: O | undefined, adds: O];
+  const cases: Case[] = [
+    [
+      "of two, each with one",
+      2,
+      { "b2.a": ["-x"], "b3.a": ["-x"] },
+      { "b3.a": ["-x"] },
+      { connector_sides: { "b2.a": null } },
+    ],
+    [
+      "of three, each with one",
+      3,
+      { "b2.a": ["-x"], "b3.a": ["+x"], "b4.a": ["-x"] },
+      { "b3.a": ["+x"], "b4.a": ["-x"] },
+      { connector_sides: { "b2.a": null } },
+    ],
+    ["the only one", 2, { "b2.a": ["-x"] }, undefined, { connector_sides: null }],
+    ["the only one of three", 3, { "b2.a": ["-x"] }, undefined, { connector_sides: null }],
+    [
+      "with how far across",
+      2,
+      { "b2.a": [{ face: "-x", across_mm: 0 }], "b3.a": [{ face: "+x", across_mm: 0 }] },
+      { "b3.a": [{ face: "+x", across_mm: 0 }] },
+      { connector_sides: { "b2.a": null } },
+    ],
+    [
+      "beside one that was wrong already",
+      3,
+      { "b2.a": ["-x"], "b3.a": ["+y"], "b4.a": ["-x", "-x"] },
+      { "b3.a": ["+y"], "b4.a": ["-x", "-x"] },
+      { connector_sides: { "b2.a": null } },
+    ],
+    ["of another end alone", 2, { "b3.a": ["-x"] }, { "b3.a": ["-x"] }, {}],
+    ["of no end", 3, undefined, undefined, {}],
+  ];
+
+  describe.each(uses)("%s", (_, build, plane) => {
+    it.each(cases)("takes its side and no other: %s", async (_, posts, before, after, adds) => {
+      const { ProjectHost } = await import("../../server/host.ts");
+      const { viewModel } = await import("../../server/view.ts");
+      const host = await ProjectHost.open({ dir: await joint(posts, before), watch: false });
+      const view = () => JSON.parse(JSON.stringify(viewModel(host.snapshot()))) as Model;
+      const run = async (commands: Cmd[]) => {
+        const r = await host.commands({ commands: commands as never, source: "test" });
+        if (!r.ok) throw new Error(`refused: ${JSON.stringify(r)}`);
+      };
+      try {
+        const was = view();
+        const commands = build(was);
+        const rest = ["b3.a", "b4.a"].slice(0, posts - 1);
+        await run(commands);
+        const now = view();
+        expect(now.rev).toBe(was.rev + 1);
+        expect(c1(now)?.ends).toEqual(rest);
+        expect(c1(now)?.connector_sides).toEqual(after);
+        // What was wrong before is all that is wrong now, and still where it was.
+        expect(errors(now)).toEqual(errors(was));
+        // The joint's edit first, its fields in this order, then the end's own plane.
+        expect(JSON.stringify(commands)).toBe(
+          JSON.stringify([
+            { cmd: "setConnection", args: { id: "c1", set: { ends: rest, ...adds } } },
+            ...(plane
+              ? [{ cmd: "setBar", args: { id: "b2", set: { ends: { a: { plane } } } } }]
+              : []),
+          ]),
+        );
+
+        // One undo takes the whole step back; then it is made again, and the end rejoined.
+        await host.undo("test");
+        expect(view().doc).toEqual(was.doc);
+        await run(commands);
+        await run([
+          ...(plane ? [endPatch(view(), "b2", "a", { plane: null })] : []),
+          { cmd: "setConnection", args: { id: "c1", set: { ends: ["b2.a", ...rest] } } },
+        ]);
+        const back = view();
+        expect(c1(back)?.connector_sides).toEqual(after);
+        const own = (back.derived.connectors ?? []).filter((r) => r.end === "b2.a");
+        expect(own.map((r) => r.status)).toEqual(["assumed"]);
+        expect(errors(back)).toEqual(errors(was));
+      } finally {
+        await host.close();
+      }
+    });
+  });
+
+  it("goes with its butt, when that is its last end", async () => {
+    const m = await viewOf(await joint(1, { "b2.a": ["-x"] }));
+    expect(detachBatch(m, "b2", "a")).toEqual({
+      commands: [{ cmd: "removeEntity", args: { id: "c1" } }],
+      from: ["c1"],
+    });
+  });
+
+  it("changes no other kind of joint's edit", () => {
+    const joined = (c: O): Model => ({ ...ends, doc: { ...ends.doc, connections: { c9: c } } });
+    const removed = [{ cmd: "removeEntity", args: { id: "c9" } }];
+    for (const type of ["miter", "splice"]) {
+      const m = joined({ type, ends: ["b2.a", "b3.a"] });
+      expect(detachBatch(m, "b2", "a")?.commands, type).toEqual(removed);
+    }
+    const pivot = { type: "pivot", base: { bar: "b1", at_mm: 5 }, ends: ["b2.a", "b3.a"] };
+    expect(detachBatch(joined(pivot), "b2", "a")?.commands).toEqual([
+      { cmd: "setConnection", args: { id: "c9", set: { ends: ["b3.a"] } } },
     ]);
   });
 });
