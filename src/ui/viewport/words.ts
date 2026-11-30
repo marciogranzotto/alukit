@@ -167,19 +167,30 @@ function assumedWords({ why, choices }: Assumed): string {
   }
 }
 
+/** How sure a connector's place is, in a few words: what a mark beside it says. */
+export function statusWord(r: ConnectorJson): string {
+  if (r.status === "unplaced") return "not placed";
+  if (r.status === "assumed") return "side assumed";
+  if (r.by === "chosen") return "placed, side chosen";
+  return r.by === "seat" ? "placed at its seat" : "placed";
+}
+
 /**
- * How sure a connector's place is, in words: placed, its side assumed and why, or not placed,
- * with derive's own sentence as written. `ask` says where an assumed side can be changed.
+ * Why a connector's side is assumed, or why it isn't placed, in derive's own sentence as written;
+ * nothing for one that is placed. `ask` says where an assumed side can be changed.
  */
-export function connectorStatus(r: ConnectorJson, ask?: string): string {
-  if (r.status === "unplaced") return `not placed: ${r.text}`;
-  if (r.status === "placed") {
-    if (r.by === "chosen") return "placed, side chosen";
-    return r.by === "seat" ? "placed at its seat" : "placed";
-  }
+export function statusWhy(r: ConnectorJson, ask?: string): string | undefined {
+  if (r.status === "placed") return undefined;
+  if (r.status === "unplaced") return r.text;
   const verb = r.choices.length === 1 ? "confirm it" : "choose it";
   const asked = ask !== undefined && r.choices.length > 0 ? `; ${verb} ${ask}` : "";
-  return `side assumed: ${assumedWords(r)}${asked}`;
+  return `${assumedWords(r)}${asked}`;
+}
+
+/** The two together: `placed`, `side assumed: +x or -x fits; …`, `not placed: …`. */
+export function connectorStatus(r: ConnectorJson, ask?: string): string {
+  const why = statusWhy(r, ask);
+  return why === undefined ? statusWord(r) : `${statusWord(r)}: ${why}`;
 }
 
 /** How much of a connector's shape is sourced; `where` says where its estimates are shown. */

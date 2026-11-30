@@ -103,6 +103,52 @@ export function holeFacesEdit(id: string, written: unknown, end: string, face: s
   return connectionSet(id, { hole_faces: others.length === 0 ? null : { [end]: null } });
 }
 
+/** The sides a butt names for its brackets at an end (bc 7), as written: none when it names none. */
+export function savedSides(written: unknown, end: string): readonly unknown[] {
+  const v = isObject(written) && Object.hasOwn(written, end) ? written[end] : undefined;
+  return Array.isArray(v) ? v : [];
+}
+
+/**
+ * One end's whole list of sides as one `setConnection`, merged beside the other ends'. A list is
+ * never left empty: the end goes with its last side, and the field with its last end.
+ */
+function sidesEdit(id: string, written: unknown, end: string, sides: readonly unknown[]): Edit {
+  if (sides.length > 0) return connectionSet(id, { connector_sides: { [end]: sides } });
+  const others = Object.keys(isObject(written) ? written : {}).filter((k) => k !== end);
+  return connectionSet(id, { connector_sides: others.length === 0 ? null : { [end]: null } });
+}
+
+/** Why a side can't be cleared: another tab or the CLI took it out first. */
+const sideGone = (end: string) => ({
+  why: `${end} has no such side now: it may have changed meanwhile`,
+});
+
+/**
+ * One end's sides without the one at `index`, as one `setConnection`. The others stay as written
+ * and in their order, so the sides after it are used in its place.
+ */
+export function clearSideEdit(id: string, written: unknown, end: string, index: number): Edit {
+  const sides = savedSides(written, end);
+  if (!(index in sides)) return sideGone(end);
+  return sidesEdit(
+    id,
+    written,
+    end,
+    sides.filter((_, i) => i !== index),
+  );
+}
+
+/**
+ * One end's sides without the one at `index` or any after it, as one `setConnection`: AluKit
+ * chooses for those brackets, and the sides before it stay as written.
+ */
+export function clearSidesFromEdit(id: string, written: unknown, end: string, index: number): Edit {
+  const sides = savedSides(written, end);
+  if (!(index in sides)) return sideGone(end);
+  return sidesEdit(id, written, end, sides.slice(0, index));
+}
+
 /** A station's face or groove, as its merge patch: a station is on one or the other, or neither. */
 export function stationFacePatch(v: string): O {
   if (v === "") return { face: null, groove: null };

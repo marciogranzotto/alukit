@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  clearSideEdit,
+  clearSidesFromEdit,
   holeFaceCode,
   holeFacesEdit,
   lengthEdit,
   offsetEdit,
   quantityEdit,
+  savedSides,
   stationAtEdit,
   stationFacePatch,
   throughEndCode,
@@ -70,6 +73,59 @@ describe("a connection's fields (E5.2)", () => {
     expect(holeFaceCode({ "b2.a": "+x" }, "b2.a")).toBe("+x");
     expect(holeFaceCode({ "b2.a": [{ at_mm: [20, 20], face: "+x" }] }, "b2.a")).toBe("-list");
     expect(holeFaceCode(undefined, "b2.a")).toBe("");
+  });
+});
+
+describe("clearing the sides a butt names for its brackets (bc 7)", () => {
+  const across = { face: "+x", across_mm: 20 };
+  const sides = { "b2.a": ["+x", across, "-x"], "b10.b": ["+y"] };
+
+  it("reads an end's sides as written, and none where there are none", () => {
+    expect(savedSides(sides, "b2.a")).toEqual(["+x", across, "-x"]);
+    expect(savedSides(sides, "b3.a")).toEqual([]);
+    expect(savedSides(undefined, "b2.a")).toEqual([]);
+    // Only the document's own keys are ends.
+    expect(savedSides(sides, "constructor")).toEqual([]);
+  });
+
+  it("clears one side: the others stay as written, in their order, and no other end changes", () => {
+    const send = (index: number) => clearSideEdit("c1", sides, "b2.a", index);
+    const left = (...list: unknown[]) => set("c1", { connector_sides: { "b2.a": list } });
+    expect(send(0)).toEqual(left(across, "-x"));
+    expect(send(1)).toEqual(left("+x", "-x"));
+    expect(send(2)).toEqual(left("+x", across));
+  });
+
+  it("clears a side and any after it, and keeps the ones before it", () => {
+    const send = (index: number) => clearSidesFromEdit("c1", sides, "b2.a", index);
+    expect(send(2)).toEqual(set("c1", { connector_sides: { "b2.a": ["+x", across] } }));
+    expect(send(1)).toEqual(set("c1", { connector_sides: { "b2.a": ["+x"] } }));
+    expect(send(0)).toEqual(set("c1", { connector_sides: { "b2.a": null } }));
+  });
+
+  it("never leaves an empty list: the end goes with its last side, the field with its last end", () => {
+    for (const clear of [clearSideEdit, clearSidesFromEdit]) {
+      expect(clear("c1", sides, "b10.b", 0)).toEqual(
+        set("c1", { connector_sides: { "b10.b": null } }),
+      );
+      expect(clear("c1", { "b2.a": ["+x"] }, "b2.a", 0)).toEqual(
+        set("c1", { connector_sides: null }),
+      );
+    }
+    // An end that isn't the butt's is cleared the same way, and it isn't the last one.
+    expect(clearSideEdit("c1", { "b2.a": ["+x"], "b9.a": ["-y"] }, "b9.a", 0)).toEqual(
+      set("c1", { connector_sides: { "b9.a": null } }),
+    );
+  });
+
+  it("sends nothing for a side that is no longer there, and changes nothing it is given", () => {
+    const why = "b2.a has no such side now: it may have changed meanwhile";
+    const before = structuredClone(sides);
+    for (const clear of [clearSideEdit, clearSidesFromEdit]) {
+      for (const index of [3, -1]) expect(clear("c1", sides, "b2.a", index)).toEqual({ why });
+      expect(clear("c1", undefined, "b2.a", 0)).toEqual({ why });
+    }
+    expect(sides).toEqual(before);
   });
 });
 
