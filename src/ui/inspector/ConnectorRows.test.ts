@@ -17,6 +17,7 @@ import {
   problemsAt,
   sideProblems,
 } from "./ConnectorRows.tsx";
+import { type FakeElement, FakePage } from "./fake-page.ts";
 
 /**
  * What the inspector says of a butt's connectors (bc), on the records that derive gives for the
@@ -529,133 +530,8 @@ describe("the problems with the sides a butt names", () => {
   });
 });
 
-// The rows themselves, drawn by Preact on a page of the few calls it makes, with the app's real
-// edits sent to a real host. A browser shows how they look; this shows what they say, send and
-// focus.
-
-class FakeNode {
-  nodeType: number;
-  ownerDocument: FakePage;
-  parentNode: FakeElement | null = null;
-  constructor(nodeType: number, page: FakePage) {
-    this.nodeType = nodeType;
-    this.ownerDocument = page;
-  }
-  get nextSibling(): FakeNode | null {
-    const all = this.parentNode?.childNodes ?? [];
-    return all[all.indexOf(this) + 1] ?? null;
-  }
-  get isConnected(): boolean {
-    const { body } = this.ownerDocument;
-    let at: FakeNode | null = this;
-    while (at && at !== body) at = at.parentNode;
-    return at === body;
-  }
-  /**
-   * As a browser does: what leaves the page takes the focus with it, and putting it back doesn't
-   * return it. Preact moves elements this way too, where a browser has no `moveBefore`.
-   */
-  remove(): void {
-    const all = this.parentNode?.childNodes;
-    all?.splice(all.indexOf(this), 1);
-    this.parentNode = null;
-    const page = this.ownerDocument;
-    if (page.focused && !page.focused.isConnected) page.focused = undefined;
-  }
-}
-
-class FakeText extends FakeNode {
-  data: string;
-  constructor(data: unknown, page: FakePage) {
-    super(3, page);
-    this.data = String(data);
-  }
-}
-
-class FakeElement extends FakeNode {
-  localName: string;
-  namespaceURI: string;
-  childNodes: FakeNode[] = [];
-  style: Record<string, string> = {};
-  // What Preact sets as properties; all else is an attribute, as a page keeps them, in lower case.
-  value = "";
-  attrs = new Map<string, string>();
-  #disabled = false;
-  #on = new Map<string, (this: FakeElement, e: unknown) => void>();
-  constructor(namespace: string, name: string, page: FakePage) {
-    super(1, page);
-    this.namespaceURI = namespace;
-    this.localName = name;
-  }
-  get disabled(): boolean {
-    return this.#disabled;
-  }
-  /** A browser can take the focus from a control that is disabled, and doesn't give it back. */
-  set disabled(v: boolean) {
-    this.#disabled = v;
-    if (v && this.ownerDocument.focused === this) this.ownerDocument.focused = undefined;
-  }
-  get firstChild(): FakeNode | null {
-    return this.childNodes[0] ?? null;
-  }
-  insertBefore(node: FakeNode, before: FakeNode | null): void {
-    node.remove();
-    const at = before ? this.childNodes.indexOf(before) : this.childNodes.length;
-    if (at < 0) throw new Error("the node to insert before isn't a child");
-    this.childNodes.splice(at, 0, node);
-    node.parentNode = this;
-  }
-  setAttribute(name: string, value: unknown): void {
-    this.attrs.set(name.toLowerCase(), String(value));
-  }
-  removeAttribute(name: string): void {
-    this.attrs.delete(name.toLowerCase());
-  }
-  addEventListener(type: string, on: (this: FakeElement, e: unknown) => void): void {
-    this.#on.set(type, on);
-  }
-  removeEventListener(type: string): void {
-    this.#on.delete(type);
-  }
-  focus(): void {
-    if (!this.disabled && this.isConnected) this.ownerDocument.focused = this;
-  }
-  /** As a browser does: a control that is disabled or gone can't be used. */
-  click(): void {
-    if (this.disabled || !this.isConnected) return;
-    this.focus();
-    this.#on.get("click")?.call(this, { currentTarget: this, target: this });
-  }
-  get text(): string {
-    return this.childNodes
-      .map((n) => (n instanceof FakeText ? n.data : n instanceof FakeElement ? n.text : ""))
-      .join("");
-  }
-  all(match: (el: FakeElement) => boolean): FakeElement[] {
-    const inside = this.childNodes.flatMap((n) => (n instanceof FakeElement ? n.all(match) : []));
-    return match(this) ? [this, ...inside] : inside;
-  }
-}
-
-class FakePage {
-  focused: FakeElement | undefined;
-  body = new FakeElement("http://www.w3.org/1999/xhtml", "body", this);
-  createElementNS(namespace: string, name: string): FakeElement {
-    return new FakeElement(namespace, name, this);
-  }
-  createTextNode(data: unknown): FakeText {
-    return new FakeText(data, this);
-  }
-  /** A control, or what has a tabindex, can have the focus. Without one, the body has it. */
-  get activeElement(): FakeElement {
-    const el = this.focused;
-    const takes =
-      el?.isConnected &&
-      !el.disabled &&
-      (["button", "select", "input"].includes(el.localName) || el.attrs.has("tabindex"));
-    return el && takes ? el : this.body;
-  }
-}
+// The rows themselves, drawn by Preact on a stand-in page, with the app's real edits sent to a
+// real host.
 
 describe("the rows", () => {
   let page: FakePage;

@@ -63,9 +63,12 @@ function EndRow({ m, id, e }: { m: Model; id: string; e: End }) {
   const ref = `${id}.${e}`;
   const join = w.open ? joinVerdict(m, ref, problems.value) : undefined;
   const frees = free ? ` (frees it from ${free.from.join(", ")})` : "";
+  // Freeing an end writes its joints' ends, sides and through end whole, or removes the joint. A
+  // step since this model would be undone by that, or removed with the joint, so it is refused.
+  const built = { strict: true, baseRev: m.rev };
 
   const sendPlane = (plane: Record<string, unknown>, angled: boolean, words: string) =>
-    void send(planeBatch(m, id, e, plane, angled), `${ref} ${words}`).then((o) => {
+    void send(planeBatch(m, id, e, plane, angled), `${ref} ${words}`, built).then((o) => {
       if (o.ok) setWant(undefined);
     });
 
@@ -112,7 +115,9 @@ function EndRow({ m, id, e }: { m: Model; id: string; e: End }) {
               data-testid={`end-detach-${e}`}
               disabled={off}
               title="Leave the end where it is, joined to nothing: its plane is then its own default, square at its point"
-              onClick={() => void send(free.commands, `free ${ref} from ${free.from.join(", ")}`)}
+              onClick={() =>
+                void send(free.commands, `free ${ref} from ${free.from.join(", ")}`, built)
+              }
             >
               Free from {free.from.join(", ")}
             </button>

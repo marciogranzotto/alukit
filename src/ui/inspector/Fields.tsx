@@ -71,11 +71,16 @@ export function Row({
 
 /**
  * Sending from a field: one step, its refusal kept for the row to show under itself (`inline`,
- * so no toast repeats it). Each new send forgets the last outcome.
+ * so no toast repeats it). Each new send forgets the last outcome. `strict` and `baseRev` are
+ * `sendCommands`' own.
  */
 export function useSend(): {
   outcome: CommandOutcome | undefined;
-  send: (commands: Command[], what: string, opts?: { strict?: boolean }) => Promise<CommandOutcome>;
+  send: (
+    commands: Command[],
+    what: string,
+    opts?: { strict?: boolean; baseRev?: number },
+  ) => Promise<CommandOutcome>;
   clear: () => void;
 } {
   const [outcome, setOutcome] = useState<CommandOutcome>();

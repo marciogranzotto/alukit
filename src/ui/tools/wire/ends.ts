@@ -360,9 +360,11 @@ export function createEndHandles(viewer: Viewer, gestures: Gestures): EndHandles
     endPick.value = undefined;
     hint.value = undefined;
     const ref = `${pick.bar}.${pick.end}`;
+    // It frees the end too, so a step since this model refuses it, as in the inspector (Ends.tsx).
     void sendCommands(
       planeBatch(m, pick.bar, pick.end, got.plane, got.angled),
       `${ref} ${got.words}`,
+      { strict: true, baseRev: m.rev },
     );
     return true;
   }
