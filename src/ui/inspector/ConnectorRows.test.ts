@@ -105,6 +105,37 @@ const BLOCKED: O = {
   },
 };
 
+const post = (item: string, x: number, y = 0): O => ({ item, a: [x, y, 0], b: [x, y, 640] });
+/** A butt on the rail b1, with one side saved, 20 to the left of its post's centre. */
+const facing = (end: string, face: string): O => ({
+  type: "butt",
+  through: "b1",
+  ends: [end],
+  connector: "test-bc:B38",
+  connector_sides: { [end]: [{ face, across_mm: -20 }] },
+});
+
+/**
+ * c2's second bracket is a guess in a set that can't all fit. It lists three places: its own, its
+ * end's saved one, and one that the saved one meets. c1's certain place takes c2's -x at -20,
+ * c3's and c4's saved sides meet, and c3's places meet c2's. Worked out by hand from the rule.
+ */
+const GUESSED: O = {
+  bars: {
+    b1: { item: "test-bc:Q80", b: [600, 0, 0] },
+    b2: post("test-bc:Q40", 20, -20),
+    b3: post("test-bc:Q80", 140),
+    b4: post("test-bc:Q80", 280),
+    b5: post("test-bc:Q80", 420),
+  },
+  connections: {
+    c1: { connector: "test-bc:B38" },
+    c2: { ...facing("b3.a", "+x"), connector: "test-bc:B50", qty: 2 },
+    c3: facing("b4.a", "+x"),
+    c4: facing("b5.a", "-x"),
+  },
+};
+
 /** Why a bracket that AluKit placed for certain gives nothing to choose. */
 const ONLY = "no other place is left for it, so there is nothing to choose";
 
@@ -180,6 +211,26 @@ describe("a connector's line", () => {
     ]);
     const held = connectorLines(await golden("G56", cases[0][0]), "c1", "b2.a")[0];
     expect(held?.reaches).toBe("its box reaches p1; its real shape may clear it");
+  });
+
+  it("never says a conflict's places fit, or that one is the only one, where it lists three", async () => {
+    const [chosen, guess] = connectorLines(await golden("G56", GUESSED), "c2", "b3.a", "below");
+    const choices = [
+      "+x, -20 mm across (world +X)",
+      "+x, 20 mm across (world +X)",
+      "-x, 20 mm across (world -X)",
+    ];
+    expect(chosen).toMatchObject({ word: "placed, side chosen", choices });
+    expect(guess).toMatchObject({
+      status: "warn",
+      word: "side assumed",
+      side: choices[2],
+      choices,
+    });
+    expect(guess?.why).toBe(
+      "the connectors near it don't all fit; its choices are +x (-20 mm across), +x (20 mm across) and -x (20 mm across); choose it below",
+    );
+    expect(guess?.why).not.toContain("only side left");
   });
 
   it("says how far across beside a blocked place, and away from the centre", async () => {

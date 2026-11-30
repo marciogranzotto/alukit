@@ -516,7 +516,45 @@ describe("a connector's words, from what derive places (bc)", () => {
     },
   };
 
+  /**
+   * c2's second bracket is a guess in a set that can't all fit, with its saved side's places
+   * listed too. c1's only place (y -34 to -6) settles and takes c2's -x at -20 (y -45 to 5), not
+   * its -x at 20 (-5 to 45). c3's and c4's saved sides meet, and c3's places on -x meet c2's on
+   * +x, so all four are one set, where only the first round counts. Worked out by hand from the
+   * rule, then checked with derive.
+   */
+  const post = (item: string, x: number, y = 0) => ({ item, a: [x, y, 0], b: [x, y, 640] });
+  const facing = (end: string, face: string) => ({
+    through: "b1",
+    type: "butt",
+    ends: [end],
+    connector: "test-bc:B38",
+    connector_sides: { [end]: [{ face, across_mm: -20 }] },
+  });
+  const guessed = {
+    bars: {
+      b1: { item: "test-bc:Q80", b: [600, 0, 0] },
+      b2: post("test-bc:Q40", 20, -20),
+      b3: post("test-bc:Q80", 140),
+      b4: post("test-bc:Q80", 280),
+      b5: post("test-bc:Q80", 420),
+    },
+    connections: {
+      c1: { connector: "test-bc:B38" },
+      c2: { ...facing("b3.a", "+x"), connector: "test-bc:B50", qty: 2 },
+      c3: facing("b4.a", "+x"),
+      c4: facing("b5.a", "-x"),
+    },
+  };
+
   const real: [string, string, string | object, string, string][] = [
+    [
+      "a conflict that lists three, beside a side saved for its end",
+      "G56",
+      guessed,
+      "c2.k2",
+      `B50 · b3, side -x, 20 mm across (world -X) · side assumed: the connectors near it don't all fit; its choices are +x (-20 mm across), +x (20 mm across) and -x (20 mm across); choose it in the inspector · ${TOGETHER} · ${BOX}`,
+    ],
     [
       "a place whose face has another that is blocked",
       "G56",
