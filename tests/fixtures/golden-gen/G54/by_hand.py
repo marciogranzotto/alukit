@@ -19,6 +19,8 @@ The rules (docs/notes/butt-connectors-3d-plan.md, section 2.3):
 - `across_mm` is the origin's offset from the side's centre line along the station's u, which is
   the post's +y (world +Y) on its x sides, whichever way the bracket's y runs. Places are ordered
   by side (+x before -x), then by across_mm.
+- Its level, `fidelity`, says what it can be drawn from: each bracket here gives a box and no shape,
+  so `box`.
 """
 
 import json
@@ -118,7 +120,7 @@ def records(bracket, w, post_x, up=1, length=520, qty=1, chosen=None):
 
     def add(body):
         out.append({"id": f"c1.k{len(out) + 1}", "connection": "c1", "item": f"test-bc:{bracket}",
-                    "end": end, **body})
+                    "end": end, "fidelity": "box", **body})
 
     def posed(p):
         return {"pose": p["pose"], "side": p["side"]}

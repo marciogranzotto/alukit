@@ -26,7 +26,8 @@
     }
   },
   "systems": {
-    "s40q": { "type": "tslot", "series_mm": 40, "groove": "c8q" }
+    "s40q": { "type": "tslot", "series_mm": 40, "groove": "c8q" },
+    "s40o": { "type": "tslot", "series_mm": 40, "groove": "c8q" }
   },
   "items": {
     "Q40": {
@@ -38,6 +39,22 @@
       "material": "al",
       "mass_kg_per_m": 1.5
     },
+    "O40": {
+      "kind": "bar",
+      "name": "Q40's section in another system: a bracket's holes line up, but it does not fit (synthetic)",
+      "shape": "tslot",
+      "section": "Q40",
+      "system": "s40o",
+      "material": "al",
+      "mass_kg_per_m": 1.5
+    },
+    "RHS40": {
+      "kind": "bar",
+      "name": "Hollow bar 40 x 40 x 3, no system and no groove (synthetic)",
+      "shape": "rhs",
+      "section": "RHS40",
+      "material": "al"
+    },
     "Q80": {
       "kind": "bar",
       "name": "Profile 80x80, four cores (synthetic)",
@@ -46,6 +63,15 @@
       "system": "s40q",
       "material": "al",
       "mass_kg_per_m": 4.5
+    },
+    "Q120": {
+      "kind": "bar",
+      "name": "Profile 120x120, three grooves a face (synthetic)",
+      "shape": "tslot",
+      "section": "Q120",
+      "system": "s40q",
+      "material": "al",
+      "mass_kg_per_m": 8
     },
     "QBLOCK-80": {
       "kind": "bar",
@@ -191,6 +217,103 @@
         {
           "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] },
           "holes": [{ "at_mm": [25, 0, 0], "d_mm": 9 }]
+        },
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [-1, 0, 0] },
+          "holes": [{ "at_mm": [0, 0, 25], "d_mm": 9 }]
+        }
+      ]
+    },
+    "B38-HEAD": {
+      "kind": "connector",
+      "subtype": "bracket",
+      "name": "B38 with one of a pin's head sizes: a corner and a pin at once, so neither (synthetic)",
+      "fits": ["s40q"],
+      "mass_kg": 0.06,
+      "bbox_mm": [[0, -14, 0], [38, 14, 38]],
+      "mounts": [
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] },
+          "holes": [{ "at_mm": [25, 0, 0], "d_mm": 9 }]
+        },
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [-1, 0, 0] },
+          "holes": [{ "at_mm": [0, 0, 25], "d_mm": 9 }]
+        }
+      ],
+      "dims": { "dw_mm": 18 }
+    },
+    "B38-STRAY": {
+      "kind": "connector",
+      "subtype": "bracket",
+      "name": "B38 with a second base hole 2 off its mount's plane: no corner (synthetic)",
+      "fits": ["s40q"],
+      "mass_kg": 0.06,
+      "bbox_mm": [[0, -14, 0], [38, 14, 38]],
+      "mounts": [
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] },
+          "holes": [{ "at_mm": [25, 0, 0], "d_mm": 9 }, { "at_mm": [10, 0, 2], "d_mm": 5 }]
+        },
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [-1, 0, 0] },
+          "holes": [{ "at_mm": [0, 0, 25], "d_mm": 9 }]
+        }
+      ]
+    },
+    "B38-BOTH": {
+      "kind": "connector",
+      "subtype": "bracket",
+      "name": "B38, which fits both systems (synthetic)",
+      "fits": ["s40q", "s40o"],
+      "mass_kg": 0.06,
+      "bbox_mm": [[0, -14, 0], [38, 14, 38]],
+      "mounts": [
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] },
+          "holes": [{ "at_mm": [25, 0, 0], "d_mm": 9 }]
+        },
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [-1, 0, 0] },
+          "holes": [{ "at_mm": [0, 0, 25], "d_mm": 9 }]
+        }
+      ]
+    },
+    "B38-SCREW": {
+      "kind": "connector",
+      "subtype": "bracket",
+      "name": "B38 with a screw through the through bar into the post, which holds that bar (synthetic)",
+      "fits": ["s40q"],
+      "mass_kg": 0.06,
+      "bbox_mm": [[0, -14, 0], [38, 14, 38]],
+      "mounts": [
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] },
+          "holes": [{ "at_mm": [25, 0, 0], "d_mm": 9 }],
+          "fasteners": { "s40q": [{ "item": "SCR-M16x60", "qty": 1 }] }
+        },
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [-1, 0, 0] },
+          "holes": [{ "at_mm": [0, 0, 25], "d_mm": 9 }]
+        }
+      ],
+      "requires": [
+        { "op": "end-tap", "on": "butting", "thread": "M16", "depth_mm": 30 },
+        { "op": "through-hole", "on": "through", "d_mm": 17.5 }
+      ]
+    },
+    "B38-SLEEVE": {
+      "kind": "connector",
+      "subtype": "bracket",
+      "name": "B38 with a sleeve in the through bar's bore (synthetic)",
+      "fits": ["s40q"],
+      "mass_kg": 0.06,
+      "bbox_mm": [[0, -14, 0], [38, 14, 38]],
+      "mounts": [
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] },
+          "holes": [{ "at_mm": [25, 0, 0], "d_mm": 9 }],
+          "fasteners": { "s40q": [{ "item": "RHS40", "inside": "through", "len_mm": "bore" }] }
         },
         {
           "plane": { "point_mm": [0, 0, 0], "normal": [-1, 0, 0] },
@@ -411,6 +534,14 @@
         }
       ]
     },
+    "R-HOLD": {
+      "kind": "connector",
+      "subtype": "end-connector",
+      "recipe": true,
+      "name": "A hole through a through bar of either system, for a fastener that also holds a butt on its far side (synthetic)",
+      "fits": ["s40q", "s40o"],
+      "requires": [{ "op": "through-hole", "on": "through", "d_mm": 9 }]
+    },
     "R-MIXED": {
       "kind": "connector",
       "subtype": "end-connector",
@@ -430,6 +561,16 @@
         }
       ]
     },
+    "BOX20": {
+      "kind": "generic",
+      "name": "A box, 20 x 20 x 20 (synthetic)",
+      "bbox_mm": [[-10, -10, -10], [10, 10, 10]]
+    },
+    "BOX40": {
+      "kind": "generic",
+      "name": "A box, 20 x 20 and 40 high (synthetic)",
+      "bbox_mm": [[0, -10, 0], [20, 10, 40]]
+    },
     "SCR-M8x16": {
       "kind": "fastener",
       "subtype": "screw",
@@ -437,6 +578,14 @@
       "thread": "M8",
       "length_mm": 16,
       "dims": { "dk_mm": 13, "k_mm": 8 }
+    },
+    "SCR-M16x60": {
+      "kind": "fastener",
+      "subtype": "screw",
+      "name": "Screw M16 x 60 (synthetic)",
+      "thread": "M16",
+      "length_mm": 60,
+      "dims": { "dk_mm": 24, "k_mm": 16 }
     },
     "TNUT-M8": {
       "kind": "fastener",

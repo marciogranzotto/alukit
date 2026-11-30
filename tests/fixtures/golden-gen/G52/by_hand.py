@@ -22,6 +22,8 @@ The rules (docs/notes/butt-connectors-3d-plan.md, section 2):
 - Sides are tried in the order +y, -y, +x, -x. With no more sides than brackets, each is placed
   ("fit"), or assumed ("clearance") when its box reaches a member; with more, the first is assumed
   ("sides"). A side the connection names is placed ("chosen").
+- Its level, `fidelity`, says what it can be drawn from: each bracket here gives a box and no shape,
+  so `box`.
 """
 
 import json
@@ -115,7 +117,7 @@ def records(post_x=20.0, post_y=0.0, normals=UNROLLED, members=None, qty=1, chos
 
     def add(body):
         out.append({"id": f"c1.k{len(out) + 1}", "connection": "c1", "item": "test-bc:B100",
-                    "end": "b2.a", **body})
+                    "end": "b2.a", "fidelity": "box", **body})
 
     def posed(p):
         return {"pose": p["pose"], "side": p["side"], **({"reaches": p["reaches"]} if p["reaches"] else {})}

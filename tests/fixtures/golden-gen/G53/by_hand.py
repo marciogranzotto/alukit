@@ -17,6 +17,8 @@ The rules (docs/notes/butt-connectors-3d-plan.md, section 2):
 - A hole, a disc of radius r about X on a face with outward normal f, is on its bar when, at each
   end plane of that bar (a point E and an outward normal m), m.(X - E) + r |m - (m.f) f| <= 0.01.
   The distance where the cut crosses the design line is not that: the cut is slanted on the face.
+- Its level, `fidelity`, says what it can be drawn from: each bracket here gives a box and no shape,
+  so `box`.
 """
 
 import json
@@ -52,7 +54,21 @@ def angle(a, b):
 
 
 def vec(v):
-    return [round(p, 9) + 0.0 for p in v]
+    """
+    A unit vector as files write it (design section 2, the output quantum): in steps of 1e-9, first
+    moved to the nearest half step within 1e-9 of it, relative to the count of steps, then rounded,
+    half away from zero. The turned post's 0.79999999629 is 799999996.29 steps: 0.21 from
+    799999996.5, inside its 0.8, so it is written 0.799999997, as the post's own frame is.
+    """
+    out = []
+    for p in v:
+        steps = p * 1e9
+        half = math.floor(steps * 2 + 0.5) / 2
+        if abs(steps - half) <= 1e-9 * max(1.0, abs(steps)):
+            steps = half
+        whole = math.copysign(math.floor(abs(steps) + 0.5), steps)
+        out.append(whole / 1e9 + 0.0)
+    return out
 
 
 def point(p):
@@ -70,7 +86,7 @@ def past(X, f, ends):
 
 def record(item, rail, rail_ends, foot, post_axis, roll=0.0, post_len=520.0):
     """The record of one bracket on one joint: `foot` is where the post's axis meets z = 0."""
-    base = {"id": "c1.k1", "connection": "c1", "item": item, "end": "b2.a"}
+    base = {"id": "c1.k1", "connection": "c1", "item": item, "end": "b2.a", "fidelity": "box"}
     tau, n = unit(rail), (0.0, 0.0, 1.0)  # the rail's axis, and its top's normal (its +y)
     k = unit(post_axis)
     off = angle(k, n)

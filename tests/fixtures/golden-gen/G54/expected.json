@@ -9,6 +9,7 @@
         "connection": "c1",
         "item": "test-bc:B100",
         "end": "b2.b",
+        "fidelity": "box",
         "pose": {
           "origin": [40, 0, -20],
           "x": [1, 0, 0],
@@ -52,6 +53,7 @@
             "connection": "c1",
             "item": "test-bc:B100",
             "end": "b2.a",
+            "fidelity": "box",
             "pose": {
               "origin": [560, 0, 20],
               "x": [-1, 0, 0],
@@ -99,6 +101,7 @@
             "connection": "c1",
             "item": "test-bc:B38",
             "end": "b2.a",
+            "fidelity": "box",
             "pose": {
               "origin": [80, -20, 40],
               "x": [1, 0, 0],
@@ -164,6 +167,7 @@
             "connection": "c1",
             "item": "test-bc:B38",
             "end": "b2.a",
+            "fidelity": "box",
             "pose": {
               "origin": [80, 20, 40],
               "x": [1, 0, 0],
@@ -222,6 +226,7 @@
             "connection": "c1",
             "item": "test-bc:B38",
             "end": "b2.a",
+            "fidelity": "box",
             "pose": {
               "origin": [80, -20, 40],
               "x": [1, 0, 0],
@@ -240,6 +245,7 @@
             "connection": "c1",
             "item": "test-bc:B38",
             "end": "b2.a",
+            "fidelity": "box",
             "pose": {
               "origin": [80, 20, 40],
               "x": [1, 0, 0],
@@ -287,6 +293,7 @@
             "connection": "c1",
             "item": "test-bc:B38",
             "end": "b2.b",
+            "fidelity": "box",
             "pose": {
               "origin": [80, -20, -40],
               "x": [1, 0, 0],
@@ -344,6 +351,7 @@
             "connection": "c1",
             "item": "test-bc:B78",
             "end": "b2.a",
+            "fidelity": "box",
             "pose": {
               "origin": [80, 0, 40],
               "x": [1, 0, 0],
@@ -391,6 +399,7 @@
             "connection": "c1",
             "item": "test-bc:B38-OFFSET",
             "end": "b2.a",
+            "fidelity": "box",
             "status": "unplaced",
             "reason": "no-side",
             "text": "+x: no groove lines up; -x: no groove lines up"
@@ -429,6 +438,7 @@
             "connection": "c1",
             "item": "test-bc:B38-HAND",
             "end": "b2.a",
+            "fidelity": "box",
             "pose": {
               "origin": [80, -20, 40],
               "x": [1, 0, 0],
@@ -476,6 +486,7 @@
             "connection": "c1",
             "item": "test-bc:B38-HAND",
             "end": "b2.a",
+            "fidelity": "box",
             "pose": {
               "origin": [520, 20, 40],
               "x": [-1, 0, 0],
@@ -523,6 +534,7 @@
             "connection": "c1",
             "item": "test-bc:B38-HAND",
             "end": "b2.b",
+            "fidelity": "box",
             "pose": {
               "origin": [80, 20, -40],
               "x": [1, 0, 0],
@@ -566,6 +578,7 @@
             "connection": "c1",
             "item": "test-bc:B38-PLANES",
             "end": "b2.a",
+            "fidelity": "box",
             "pose": {
               "origin": [37, 0, 15],
               "x": [1, 0, 0],

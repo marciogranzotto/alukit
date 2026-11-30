@@ -9,6 +9,7 @@
         "connection": "c1",
         "item": "test-bc:B100",
         "end": "b2.a",
+        "fidelity": "box",
         "pose": {
           "origin": [40, 0, 20],
           "x": [1, 0, 0],
@@ -45,6 +46,7 @@
             "connection": "c1",
             "item": "test-bc:B100",
             "end": "b2.a",
+            "fidelity": "box",
             "pose": {
               "origin": [40, 0, 20],
               "x": [1, 0, 0],
@@ -81,6 +83,7 @@
             "connection": "c1",
             "item": "test-bc:B100",
             "end": "b2.a",
+            "fidelity": "box",
             "pose": {
               "origin": [40, 0, 20],
               "x": [1, 0, 0],
@@ -118,6 +121,7 @@
             "connection": "c1",
             "item": "test-bc:B100",
             "end": "b2.a",
+            "fidelity": "box",
             "pose": {
               "origin": [320, 0, 20],
               "x": [1, 0, 0],
@@ -170,6 +174,7 @@
             "connection": "c1",
             "item": "test-bc:B100",
             "end": "b2.a",
+            "fidelity": "box",
             "pose": {
               "origin": [320, 0, 20],
               "x": [1, 0, 0],
@@ -188,6 +193,7 @@
             "connection": "c1",
             "item": "test-bc:B100",
             "end": "b2.a",
+            "fidelity": "box",
             "pose": {
               "origin": [280, 0, 20],
               "x": [-1, 0, 0],
@@ -232,6 +238,7 @@
             "connection": "c1",
             "item": "test-bc:B100",
             "end": "b2.a",
+            "fidelity": "box",
             "pose": {
               "origin": [280, 0, 20],
               "x": [-1, 0, 0],
@@ -279,6 +286,7 @@
             "connection": "c1",
             "item": "test-bc:B100",
             "end": "b2.a",
+            "fidelity": "box",
             "status": "unplaced",
             "reason": "no-side",
             "text": "+x: no groove lines up; -x: no groove lines up"
@@ -315,6 +323,7 @@
             "connection": "c1",
             "item": "test-bc:B100",
             "end": "b2.a",
+            "fidelity": "box",
             "status": "unplaced",
             "reason": "no-side",
             "text": "+x: under b3; -x: a hole is past b1's end",
@@ -345,6 +354,7 @@
             "connection": "c1",
             "item": "test-bc:B100",
             "end": "b2.a",
+            "fidelity": "box",
             "pose": {
               "origin": [40, 0, 20],
               "x": [1, 0, 0],
@@ -383,6 +393,7 @@
             "connection": "c1",
             "item": "test-bc:B100",
             "end": "b2.a",
+            "fidelity": "box",
             "pose": {
               "origin": [40, 0, 20],
               "x": [1, 0, 0],
@@ -429,6 +440,7 @@
             "connection": "c1",
             "item": "test-bc:B100",
             "end": "b2.a",
+            "fidelity": "box",
             "pose": {
               "origin": [40, 0, 20],
               "x": [1, 0, 0],
@@ -475,6 +487,7 @@
             "connection": "c1",
             "item": "test-bc:B100",
             "end": "b2.a",
+            "fidelity": "box",
             "pose": {
               "origin": [40, 0, 20],
               "x": [1, 0, 0],

@@ -9,6 +9,7 @@
         "connection": "c1",
         "item": "test-bc:QC40",
         "end": "b2.a",
+        "fidelity": "partial",
         "pose": {
           "origin": [300, 0, 16.21],
           "x": [0, 1, 0],
@@ -24,6 +25,7 @@
         "connection": "c2",
         "item": "test-bc:QC40",
         "end": "b3.b",
+        "fidelity": "partial",
         "pose": {
           "origin": [300, 0, -16.21],
           "x": [0, 1, 0],
@@ -96,6 +98,7 @@
             "item": "test-bc:QC40",
             "end": "b2.a",
             "at_mm": [-20, -20],
+            "fidelity": "partial",
             "pose": {
               "origin": [280, -20, 36.21],
               "x": [0, -1, 0],
@@ -112,6 +115,7 @@
             "item": "test-bc:QC40",
             "end": "b2.a",
             "at_mm": [20, 20],
+            "fidelity": "partial",
             "pose": {
               "origin": [320, 20, 36.21],
               "x": [0, 1, 0],
@@ -162,6 +166,7 @@
             "item": "test-bc:QC40",
             "end": "b2.b",
             "at_mm": [-20, -20],
+            "fidelity": "partial",
             "pose": {
               "origin": [280, -20, -36.21],
               "x": [0, -1, 0],
@@ -178,6 +183,7 @@
             "item": "test-bc:QC40",
             "end": "b2.b",
             "at_mm": [20, 20],
+            "fidelity": "partial",
             "pose": {
               "origin": [320, 20, -36.21],
               "x": [0, 1, 0],
@@ -235,6 +241,7 @@
             "item": "test-bc:QC40",
             "end": "b2.a",
             "at_mm": [-20, -20],
+            "fidelity": "partial",
             "pose": {
               "origin": [280, -20, 36.21],
               "x": [0, -1, 0],
@@ -251,6 +258,7 @@
             "item": "test-bc:QC40",
             "end": "b2.a",
             "at_mm": [20, 20],
+            "fidelity": "partial",
             "pose": {
               "origin": [320, 20, 36.21],
               "x": [1, 0, 0],
@@ -291,6 +299,7 @@
             "connection": "c1",
             "item": "test-bc:QC40-FAR",
             "end": "b2.a",
+            "fidelity": "partial",
             "pose": {
               "origin": [300, 0, -20],
               "x": [0, 1, 0],
@@ -328,6 +337,7 @@
             "connection": "c1",
             "item": "test-bc:QC40-FAR-NOK",
             "end": "b2.a",
+            "fidelity": "none",
             "pose": {
               "origin": [300, 0, -20],
               "x": [1, 0, 0],
@@ -365,6 +375,7 @@
             "connection": "c1",
             "item": "test-bc:QC40-PLAIN",
             "end": "b2.a",
+            "fidelity": "partial",
             "pose": {
               "origin": [300, 0, 16.21],
               "x": [1, 0, 0],
@@ -405,6 +416,7 @@
             "connection": "c1",
             "item": "test-bc:QC40-PLAIN",
             "end": "b2.a",
+            "fidelity": "partial",
             "pose": {
               "origin": [300, 0, 16.21],
               "x": [0, 1, 0],
@@ -443,6 +455,7 @@
             "connection": "c1",
             "item": "test-bc:QC40",
             "end": "b2.a",
+            "fidelity": "partial",
             "pose": {
               "origin": [300, 0, 16.21],
               "x": [0, 1, 0],
@@ -488,6 +501,7 @@
             "connection": "c1",
             "item": "test-bc:QC40",
             "end": "b2.a",
+            "fidelity": "partial",
             "status": "unplaced",
             "reason": "angled",
             "text": "b2 is 45.00° off square to b1's face +y",
@@ -524,6 +538,7 @@
             "connection": "c1",
             "item": "test-bc:QC40",
             "end": "b2.a",
+            "fidelity": "partial",
             "status": "unplaced",
             "reason": "no-seat",
             "text": "derive seats no head for test-bc:QC40 at b2.a, and Problems says why",
@@ -570,6 +585,7 @@
             "connection": "c1",
             "item": "test-bc:QC40",
             "end": "b2.a",
+            "fidelity": "partial",
             "status": "unplaced",
             "reason": "counted",
             "text": "2 x test-bc:QC40 stand in one place at b2.a, where one fits",
@@ -580,6 +596,7 @@
             "connection": "c1",
             "item": "test-bc:QC40",
             "end": "b2.a",
+            "fidelity": "partial",
             "status": "unplaced",
             "reason": "counted",
             "text": "2 x test-bc:QC40 stand in one place at b2.a, where one fits",

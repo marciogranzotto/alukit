@@ -103,7 +103,10 @@ export interface GenOut {
   recipes: HardwareUse[];
   /** Per butt, its connector's screw heads, seated (F2b). */
   heads: Map<string, ButtHead[]>;
-  /** The connectors each butt counts, for their placement (bc). Nothing fills or reads it yet. */
+  /**
+   * The connectors each butt counts, for their placement (bc), by connection id and then in each
+   * one's own order (`connectors.ts`).
+   */
   units: ConnectorUnit[];
 }
 

@@ -1,0 +1,62 @@
+{
+  "schema": "alukit.section/1",
+  "id": "Q120",
+  "fidelity": "parametric",
+  "props_ok": false,
+  "generator": "tslot",
+  "params": {
+    "w_mm": 120,
+    "h_mm": 120,
+    "groove": "c8q",
+    "grooves": [
+      {
+        "face": "-y",
+        "at_mm": -40
+      },
+      {
+        "face": "-y",
+        "at_mm": 0
+      },
+      {
+        "face": "-y",
+        "at_mm": 40
+      },
+      {
+        "face": "+x",
+        "at_mm": -40
+      },
+      {
+        "face": "+x",
+        "at_mm": 0
+      },
+      {
+        "face": "+x",
+        "at_mm": 40
+      },
+      {
+        "face": "+y",
+        "at_mm": -40
+      },
+      {
+        "face": "+y",
+        "at_mm": 0
+      },
+      {
+        "face": "+y",
+        "at_mm": 40
+      },
+      {
+        "face": "-x",
+        "at_mm": -40
+      },
+      {
+        "face": "-x",
+        "at_mm": 0
+      },
+      {
+        "face": "-x",
+        "at_mm": 40
+      }
+    ]
+  }
+}

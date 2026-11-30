@@ -9,10 +9,11 @@
         "connection": "c1",
         "item": "test-bc:B100",
         "end": "b2.a",
+        "fidelity": "box",
         "pose": {
           "origin": [24, 32, 20],
-          "x": [0.600000005, 0.799999996, 0],
-          "y": [-0.799999996, 0.600000005, 0],
+          "x": [0.600000005, 0.799999997, 0],
+          "y": [-0.799999997, 0.600000005, 0],
           "z": [0, 0, 1]
         },
         "side": {
@@ -45,6 +46,7 @@
             "connection": "c1",
             "item": "test-bc:B100",
             "end": "b2.a",
+            "fidelity": "box",
             "status": "unplaced",
             "reason": "turned",
             "text": "no side of b2 faces along b1: the nearest is 36.87° off",
@@ -91,6 +93,7 @@
             "connection": "c1",
             "item": "test-bc:B100",
             "end": "b2.a",
+            "fidelity": "box",
             "status": "unplaced",
             "reason": "angled",
             "text": "b2 is 45.00° off square to b1's face +y",
@@ -139,6 +142,7 @@
             "connection": "c1",
             "item": "test-bc:B38",
             "end": "b2.a",
+            "fidelity": "box",
             "pose": {
               "origin": [87, 0, 20],
               "x": [1, 0, 0],
@@ -195,6 +199,7 @@
             "connection": "c1",
             "item": "test-bc:B38",
             "end": "b2.a",
+            "fidelity": "box",
             "pose": {
               "origin": [90, 0, 20],
               "x": [1, 0, 0],
@@ -261,6 +266,7 @@
             "connection": "c1",
             "item": "test-bc:B38",
             "end": "b2.a",
+            "fidelity": "box",
             "pose": {
               "origin": [89.5, 0, 20],
               "x": [1, 0, 0],
@@ -327,6 +333,7 @@
             "connection": "c1",
             "item": "test-bc:B38",
             "end": "b2.a",
+            "fidelity": "box",
             "pose": {
               "origin": [89.49, 0, 20],
               "x": [1, 0, 0],
@@ -393,6 +400,7 @@
             "connection": "c1",
             "item": "test-bc:B38",
             "end": "b2.a",
+            "fidelity": "box",
             "pose": {
               "origin": [89.47, 0, 20],
               "x": [1, 0, 0],

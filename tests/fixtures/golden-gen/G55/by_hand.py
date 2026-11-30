@@ -18,6 +18,8 @@ The rules (docs/notes/butt-connectors-3d-plan.md, section 2.5):
 - A spacer lifts the post, not the head.
 - More than one pin counted in one place is `counted`, a head derive does not seat is `no-seat`,
   and a joint off square is `angled`, whether or not a head was seated there.
+- Its level, `fidelity`, is `partial` (a head, and as much of the neck as the joint says), or
+  `none` when it doesn't give its head's height: it then has a pose and nothing to draw.
 
 Where the cross hole goes in: one with no position goes in +y; one over a core goes in the nearest
 face, ties to the first of +y, -y, +x, -x; a face the connection names comes first. Nothing covers
@@ -29,6 +31,11 @@ import math
 import os
 
 LIP, OPENING = 3.79, 8.18
+# Which of its head's width (dk) and height (k) and its neck's width (d) each pin gives.
+DIMS = {
+    "QC40": {"dk", "k", "d"}, "QC40-PLAIN": {"dk", "k", "d"}, "QC40-FAR": {"dk", "k", "d"},
+    "QC40-FAR-NOK": {"dk", "d"},
+}
 Z = {1: (0, 0, 1), -1: (0, 0, -1)}
 AXES = {"+x": (1, 0, 0), "-x": (-1, 0, 0), "+y": (0, 1, 0), "-y": (0, -1, 0)}
 
@@ -47,6 +54,11 @@ def nearest(core, half):
     return min(dist, key=lambda f: (dist[f], list(dist).index(f)))
 
 
+def level(item):
+    """A pin is drawn from its head's width and height and its neck's width, and needs all three."""
+    return "partial" if {"dk", "k", "d"} <= DIMS[item] else "none"
+
+
 def pin(item, post_x, up, half, x, far=False, core=None, n=1, conn="c1", end="b2.a"):
     """One pin on the rail's face at z = up * half, its x as given."""
     z = Z[up]
@@ -60,13 +72,14 @@ def pin(item, post_x, up, half, x, far=False, core=None, n=1, conn="c1", end="b2
     return {
         "id": f"{conn}.k{n}", "connection": conn, "item": f"test-bc:{item}", "end": end,
         **({"at_mm": list(core)} if core else {}),
+        "fidelity": level(item),
         "pose": {"origin": [post_x + cx, cy, round(bearing, 2)], "x": list(x), "y": list(y), "z": list(z)},
         "neck_mm": neck, "status": "placed", "by": "seat",
     }
 
 
 def unplaced(item, reason, text, refs, n=1):
-    return {"id": f"c1.k{n}", "connection": "c1", "item": f"test-bc:{item}", "end": "b2.a",
+    return {"id": f"c1.k{n}", "connection": "c1", "item": f"test-bc:{item}", "end": "b2.a", "fidelity": level(item),
             "status": "unplaced", "reason": reason, "text": text, **({"refs": refs} if refs else {})}
 
 
