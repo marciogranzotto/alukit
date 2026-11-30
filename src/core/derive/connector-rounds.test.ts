@@ -63,6 +63,7 @@ function real(l: Layout): Outcome {
           }
         : {}),
       contradictory: c.contradictory[i] as boolean,
+      choices: (c.choices[i] as readonly number[]).map((p) => names[p] as string),
     };
     out.groups.set(g.id, r);
   });
@@ -127,7 +128,7 @@ describe("the rule that chooses brackets' places (bc 5), on every arrangement", 
     }
   });
 
-  it.each(SEEDS)("keeps its ten promises, whatever the arrangement, seed %i", (seed) => {
+  it.each(SEEDS)("keeps its 14 promises, whatever the arrangement, seed %i", (seed) => {
     const next = random(seed + 100);
     for (let i = 0; i < LAYOUTS; i++) {
       const l = randomLayout(next);
@@ -172,7 +173,7 @@ describe("the rule that chooses brackets' places (bc 5), on every arrangement", 
 
   it("gives each place a group could not use a cause that is certain, or is said to be a guess", () => {
     // What a record's words rest on: such a place meets another group's settled place or one of its
-    // own group's drawn ones, or it is in `because`.
+    // own group's drawn ones or conflicting choices, or it is in `because`.
     const next = random(9);
     let seen = 0;
     for (let i = 0; i < LAYOUTS; i++) {
@@ -192,7 +193,7 @@ describe("the rule that chooses brackets' places (bc 5), on every arrangement", 
             );
           const certainly =
             by(["chosen", "fit"], false) ||
-            by(["chosen", "fit", "held", "sides", "conflict"], true);
+            by(["chosen", "conflicting", "fit", "held", "sides", "conflict"], true);
           expect(certainly || m.because.has(p), `layout ${i}, group ${k}, place ${p}`).toBe(true);
           seen++;
         }
@@ -274,13 +275,134 @@ describe("the rule's own cases (bc 5)", () => {
     expect(group(o, "c2").conflicting).toEqual(["c"]);
   });
 
-  it("doesn't force a place beside its group's own conflicting choice", () => {
-    // b meets the choice a, so it might have to go: a fit would say it stands.
+  it("neither forces nor picks a place beside its group's own conflicting choice", () => {
+    // b meets the choice a, which keeps its place, so nothing can stand at b while a is saved.
     const o = outcome(layout(["c1 x2: a! b", "c2: c!"], ["a-c", "a-b"]));
     expect(group(o, "c1")).toMatchObject({
       conflicting: ["a"],
       fit: [],
-      picks: [{ place: "b", why: "conflict" }],
+      picks: [],
+      missing: 1,
+      reason: "no-side",
+    });
+    // With d, which meets neither, one bracket can stand: d, and it is the only place it can.
+    const more = outcome(layout(["c1 x2: a! b d", "c2: c!"], ["a-c", "a-b"]));
+    expect(group(more, "c1")).toMatchObject({
+      conflicting: ["a"],
+      fit: [],
+      picks: [{ place: "d", why: "conflict" }],
+      missing: 0,
+    });
+  });
+
+  it("says no-side for room that only its own saved sides take", () => {
+    // a and b are chosen and meet. c meets only b, so nothing can stand there while b is saved.
+    const o = outcome(layout(["c1 x3: a! b! c"], ["a-b", "b-c"]));
+    expect(group(o, "c1")).toMatchObject({
+      conflicting: ["a", "b"],
+      picks: [],
+      missing: 1,
+      reason: "no-side",
+      choices: ["a", "b", "c"],
+    });
+  });
+
+  it("picks no place that meets another group's conflicting choice, in any order", () => {
+    // a and b are chosen and meet. x meets b, so c3 has only y.
+    const groups = ["c1: p a!", "c2: b! q", "c3: x y"];
+    const orders = [
+      [0, 1, 2],
+      [0, 2, 1],
+      [1, 0, 2],
+      [1, 2, 0],
+      [2, 0, 1],
+      [2, 1, 0],
+    ];
+    for (const order of orders) {
+      for (const c3 of ["c3: x y", "c3: y x"]) {
+        const all = [...groups.slice(0, 2), c3];
+        const l = layout(
+          order.map((i) => all[i] as string),
+          ["a-b", "b-x", "q-y"],
+        );
+        expect(group(outcome(l), "c3"), `${order} ${c3}`).toMatchObject({
+          fit: [],
+          picks: [{ place: "y", why: "conflict" }],
+          missing: 0,
+        });
+      }
+    }
+  });
+
+  it("blames the conflicting choices that leave a group no place", () => {
+    const o = outcome(layout(["c1: a!", "c2: b!", "c3: x y"], ["a-b", "a-x", "b-y"]));
+    expect(group(o, "c3")).toMatchObject({
+      picks: [],
+      missing: 1,
+      reason: "clash",
+      because: ["a", "b"],
+    });
+  });
+
+  it("blames another group's conflicting choice only for room it takes", () => {
+    // y and z meet, so c3 picks y. x meets b, and nothing else: it could have stood beside y.
+    const room = outcome(layout(["c1: a!", "c2: b!", "c3 x2: x y z"], ["a-b", "b-x", "y-z"]));
+    expect(group(room, "c3")).toMatchObject({
+      picks: [{ place: "y", why: "sides" }],
+      missing: 1,
+      reason: "clash",
+      because: ["b"],
+    });
+    // Where x meets y and z as well, c3 has room for one bracket whatever is chosen elsewhere.
+    const none = outcome(
+      layout(["c1: a!", "c2: b!", "c3 x2: x y z"], ["a-b", "b-x", "x-y", "x-z", "y-z"]),
+    );
+    expect(group(none, "c3")).toMatchObject({
+      picks: [{ place: "y", why: "sides" }],
+      missing: 1,
+      reason: "no-side",
+    });
+  });
+
+  it("names a conflicting choice beside the guesses and held places that take room", () => {
+    // c1's h is held, and c2 picks g before c5 does. Each of c5's places meets one of h, g and b.
+    const o = outcome(
+      layout(
+        ["c1: h", "c2: g k", "c3: a!", "c4: b!", "c5: x y z"],
+        ["a-b", "h-x", "g-y", "b-z"],
+        "h",
+      ),
+    );
+    expect(group(o, "c1").held).toEqual(["h"]);
+    expect(group(o, "c2").picks).toEqual([{ place: "g", why: "sides" }]);
+    expect(group(o, "c5")).toMatchObject({
+      picks: [],
+      missing: 1,
+      reason: "clash",
+      because: ["b", "g", "h"],
+    });
+  });
+
+  it("picks a clear place that meets no conflicting choice, and then one that reaches", () => {
+    const meets = ["a-b", "b-x"];
+    const clear = outcome(layout(["c1: a!", "c2: b!", "c3: x y z"], meets, "y"));
+    expect(group(clear, "c3").picks).toEqual([{ place: "z", why: "sides" }]);
+    const reaching = outcome(layout(["c1: a!", "c2: b!", "c3: x y"], meets, "y"));
+    expect(group(reaching, "c3")).toMatchObject({
+      held: [],
+      picks: [{ place: "y", why: "conflict" }],
+    });
+  });
+
+  it("still picks the most that can stand among the places left", () => {
+    // Six places in a ring, after w, which meets the choice b. Taking r1 and then r4 leaves no
+    // room for a third, so the three are r1, r3 and r5.
+    const ring = ["r1-r2", "r2-r3", "r3-r4", "r4-r5", "r5-r6", "r6-r1"];
+    const o = outcome(
+      layout(["c1: a!", "c2: b!", "c3 x3: w r1 r4 r2 r3 r5 r6"], ["a-b", "b-w", ...ring]),
+    );
+    expect(group(o, "c3")).toMatchObject({
+      picks: ["r1", "r3", "r5"].map((place) => ({ place, why: "sides" })),
       missing: 0,
     });
   });

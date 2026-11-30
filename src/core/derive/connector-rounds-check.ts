@@ -39,6 +39,8 @@ export interface GroupOutcome {
   because?: string[];
   /** Its linked set can't all fit. */
   contradictory: boolean;
+  /** Its places that can be saved as its only choice, in place order. */
+  choices: string[];
 }
 
 export interface Outcome {
@@ -164,10 +166,13 @@ export function byTheRule(l: Layout): Outcome {
 
   // 6. Picks, group by group: the first places in order, clear ones first, that still leave room
   // for the most brackets the group can stand.
+  // A conflicting choice isn't drawn, but it keeps its place: no place that meets one is open.
   const picked = new Map<string, string[]>();
   const drawn = [...final.settled, ...final.held];
+  const open = (g: LayoutGroup) =>
+    final.free(g).filter((p) => !conflicting.some((q) => meet(p, q)));
   for (const g of l.groups) {
-    const free = final.free(g);
+    const free = open(g);
     const order = [
       ...free.filter((p) => !l.reaches.has(p)),
       ...free.filter((p) => l.reaches.has(p)),
@@ -185,18 +190,20 @@ export function byTheRule(l: Layout): Outcome {
     drawn.push(...picks);
   }
 
-  // The reason for each bracket left, after every pick.
-  const guesses = [...final.held, ...[...picked.values()].flat()];
+  // The reason for each bracket left, after every pick. Its own group's conflicting choices keep
+  // their places. Another group's are what it could have stood but for, as guesses are.
+  const guesses = [...final.held, ...[...picked.values()].flat(), ...conflicting];
   const out: Outcome = { groups: new Map(), late: final.late };
   for (const g of l.groups) {
     const free = final.free(g);
     const need = final.need(g);
     const picks = picked.get(g.id) as string[];
     const wrong = contradictory.has(setOf(g));
-    const why = wrong && free.length <= need && apart(l, free) ? "conflict" : "sides";
+    const only = open(g);
+    const why = wrong && only.length <= need && apart(l, only) ? "conflict" : "sides";
     const missing = need - picks.length;
     const clashed = own(g, final.clashed);
-    const standing = [...own(g, final.settled), ...own(g, final.held)];
+    const standing = [...own(g, final.settled), ...own(g, final.held), ...own(g, conflicting)];
     const room = free.filter((p) => !standing.some((q) => meet(p, q)));
     const larger = Math.min(need, mostByTrying(l, room)) > picks.length;
     const because = new Set<string>();
@@ -225,6 +232,9 @@ export function byTheRule(l: Layout): Outcome {
           : { reason: "no-side" as const }
         : {}),
       contradictory: wrong,
+      choices: g.places.filter(
+        (p) => ![...chosen, ...final.settled].some((q) => other(p, q) && meet(p, q)),
+      ),
     });
   }
   return out;
@@ -284,11 +294,17 @@ const without = (l: Layout, drop: readonly string[]): Layout => ({
  * 6. nothing clashes after the first round of the results;
  * 7. when a set's groups can all be full, every `fit` place is in each arrangement that fills them;
  * 8. and the set is not called contradictory;
- * 9. a `no-side` is certain: no group with one could stand more of its brackets, beside what is
- *    certain of the others;
+ * 9. a `no-side` is certain while its end's saved sides stay as they are: no group with one could
+ *    stand more of its brackets beside its own choices, conflicting ones included, and what is
+ *    certain of the others. It says nothing of what another choice at that end would leave;
  * 10. and a `clash` is not: a group with one, none of whose places clashed, could stand more but
- *     for the others' held and picked places. Its conflicting choices are apart from this: they
- *     are `clash` themselves, and don't make its other brackets so. A `clash` names what causes it.
+ *     for the others' held and picked places and conflicting choices, beside its own choices. Its
+ *     conflicting choices are apart from this: they are `clash` themselves, and don't make its
+ *     other brackets so. A `clash` names what causes it;
+ * 11. no guess (a held or picked place) meets a saved side, of its own group or another;
+ * 12. each place drawn as chosen, held or picked is one of its group's choices;
+ * 13. each of a group's choices can be saved as its only one, and is then drawn as chosen;
+ * 14. and a place is one unless it meets another group's saved side or settled place.
  */
 export function check(l: Layout, solve: (l: Layout) => Outcome): string[] {
   const out: string[] = [];
@@ -374,7 +390,7 @@ export function check(l: Layout, solve: (l: Layout) => Outcome): string[] {
       (p) =>
         !own.includes(p) &&
         !r.conflicting.includes(p) &&
-        ![...sure, ...own].some((q) => meet(p, q)),
+        ![...sure, ...own, ...r.conflicting].some((q) => meet(p, q)),
     );
     const could = Math.min(g.qty - r.conflicting.length, own.length + mostByTrying(l, rest));
     const stand = own.length + r.held.length + r.picks.length;
@@ -392,12 +408,37 @@ export function check(l: Layout, solve: (l: Layout) => Outcome): string[] {
     const own = [...r.facts, ...r.fit, ...r.held];
     const rest = g.places.filter(
       (p) =>
-        !own.includes(p) && !g.chosen.includes(p) && ![...others, ...own].some((q) => meet(p, q)),
+        !own.includes(p) &&
+        !g.chosen.includes(p) &&
+        ![...others, ...own, ...r.conflicting].some((q) => meet(p, q)),
     );
     const could = Math.min(g.qty - r.conflicting.length, own.length + mostByTrying(l, rest));
     const stand = own.length + r.picks.length;
     if (could <= stand)
       out.push(`10: ${g.id} has a clash with ${stand} standing, and only ${could} could`);
+  }
+
+  // 11 to 14.
+  const saved = l.groups.flatMap((g) => g.chosen);
+  for (const g of l.groups) {
+    const r = of(g);
+    const guesses = [...r.held, ...r.picks.map((p) => p.place)];
+    for (const p of guesses) {
+      if (saved.some((q) => meet(p, q))) out.push(`11: ${g.id}'s guess ${p} meets a saved side`);
+    }
+    for (const p of [...r.facts, ...guesses]) {
+      if (!r.choices.includes(p)) out.push(`12: ${g.id} draws ${p}, and doesn't list it`);
+    }
+    const others = l.groups.flatMap((h) => (h.id === g.id ? [] : [...h.chosen, ...of(h).fit]));
+    for (const p of g.places) {
+      const listed = r.choices.includes(p);
+      if (listed === others.some((q) => meet(p, q)))
+        out.push(`14: ${g.id} ${listed ? "lists" : "leaves out"} ${p}`);
+      if (!listed) continue;
+      const only = l.groups.map((h) => (h.id === g.id ? { ...h, chosen: [p] } : h));
+      const now = solve({ ...l, groups: only }).groups.get(g.id) as GroupOutcome;
+      if (!now.facts.includes(p)) out.push(`13: ${g.id} lists ${p}, which can't be saved`);
+    }
   }
   return out;
 }

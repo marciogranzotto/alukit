@@ -475,7 +475,7 @@ export type ConnectorInstance =
       status: "placed";
       /** `fit`: the only place left. `chosen`: connector_sides. `seat`: a pin at derive's seat. */
       by: "fit" | "chosen" | "seat";
-      /** When `chosen`: the sides it could take, its own included. */
+      /** When `chosen`: as below. */
       choices?: readonly ConnectorSidePlace[];
     })
   | (PosedConnector & {
@@ -485,6 +485,11 @@ export type ConnectorInstance =
        * `conflict`: the only place left, but the connectors near it don't all fit.
        */
       why: "sides" | "clearance" | "conflict";
+      /**
+       * Its end's sides that meet no other connector's saved side or certain bracket, its own side
+       * among them. Each can be saved (`connector_sides`) as its end's only side. Two of them saved
+       * together can meet, and each is then an error.
+       */
       choices: readonly ConnectorSidePlace[];
     })
   | (ConnectorRecord & {

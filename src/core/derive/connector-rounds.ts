@@ -7,7 +7,8 @@
  * nothing here had to be guessed to make it so:
  *
  * 1. **Choices.** Chosen places that meet each other are conflicting: none is drawn, and each
- *    uses up one of its group's brackets. The others are facts.
+ *    uses up one of its group's brackets. It still keeps its place from any guess. The others are
+ *    facts.
  * 2. **Linked sets.** Groups whose places meet, directly or through other groups, are one set.
  * 3. **Rounds.** A group with no more free places than brackets, none of which meet, is forced:
  *    its free places are new. A new place that meets another group's new, held or clashed place
@@ -18,7 +19,9 @@
  * 5. **The results** let only settled places remove others. A contradictory set keeps round 1
  *    alone, which uses each group's own places and the facts, so it can't depend on which round
  *    got somewhere first.
- * 6. **Picks** fill what is left, as guesses: they settle nothing.
+ * 6. **Picks** fill what is left, as guesses: they settle nothing. None is at a place that meets a
+ *    choice, so every guess can be chosen. Conflicting choices do this only here: they must never
+ *    make a place certain.
  *
  * It doesn't search every arrangement of a set, so a set that can't all fit may not be found to
  * be contradictory. What it calls certain is in every arrangement of a set that does fit.
@@ -54,7 +57,10 @@ export type PlaceState =
 export interface Missing {
   n: number;
   reason: "clash" | "no-side";
-  /** For `clash`: each of its own places another group's took, and the places that took it. */
+  /**
+   * For `clash`: each of its own places another group's took, and the places that took it. Those
+   * may be conflicting choices, which keep a place without being drawn.
+   */
   because: ReadonlyMap<number, readonly number[]>;
 }
 
@@ -65,6 +71,11 @@ export interface Choice {
   missing: readonly (Missing | undefined)[];
   /** By group: whether its linked set is contradictory. */
   contradictory: readonly boolean[];
+  /**
+   * By group, in place order: the places that meet no other group's choice or settled place. Each
+   * can be saved as the group's only choice, and every chosen, held or picked place is one.
+   */
+  choices: readonly (readonly number[])[];
   /**
    * Places that clashed after the first round of the results. There are none if the rule is right
    * (a test holds it), and one would be left undrawn: derive never throws.
@@ -280,15 +291,17 @@ export function choosePlaces(
   // 5. The results.
   const { state, late } = rounds(false, (g) => contradictory[g] as boolean);
 
-  // 6. Picks. A place is free here until it is picked, so what each group had is kept.
+  // 6. Picks. A place is free here until it is picked, so what each group had is kept. A place
+  // that meets a conflicting choice isn't open to a guess.
   const drawn = (p: number) =>
     ["chosen", "fit", "held", "sides", "conflict"].includes(state[p] as string);
   const had = groups.map((_, g) => ({ free: own(state, g, "free"), need: need(state, g) }));
   const picked = groups.map((_, g) => {
     const { free, need: n } = had[g] as { free: number[]; need: number };
     if (n <= 0) return [];
-    const only = contradictory[g] && free.length <= n && together.apart(free);
-    const usable = free.filter((p) => !near(p).some(drawn));
+    const open = free.filter((p) => !near(p).some((q) => state[q] === "conflicting"));
+    const only = contradictory[g] && open.length <= n && together.apart(open);
+    const usable = open.filter((p) => !near(p).some(drawn));
     const order = [...usable.filter((p) => !reaches[p]), ...usable.filter((p) => reaches[p])];
     const picks = pick(together, order, n);
     for (const p of picks) state[p] = only ? "conflict" : "sides";
@@ -305,26 +318,34 @@ export function choosePlaces(
       near(p).filter((q) => owner[q] !== g && are.includes(state[q] as PlaceState));
     const clashed = own(state, g, "clashed");
     for (const p of clashed) because.set(p, others(p, "clashed", "conflicting", "held"));
-    // Its room if no other group had guessed, and the guesses in the way of using more of it. A
-    // place is in a larger arrangement when enough others stand beside it, so no arrangement has
-    // to be chosen, and the places' order can't change which guesses are named.
-    const room = free.filter((p) => !near(p).some((q) => owner[q] === g && guessless(state[q])));
+    // Its room without the other groups' guesses and conflicting choices, beside its own choices
+    // and certain places; and which of those are in the way of using more of it. A place is in a
+    // larger arrangement when enough others stand beside it, so no arrangement has to be chosen,
+    // and the places' order can't change which are named.
+    const room = free.filter((p) => !near(p).some((q) => owner[q] === g && keeps(state[q])));
     const larger = together.most(room, n) > picks;
     if (larger) {
       for (const p of room) {
-        const guesses = others(p, "held", "sides", "conflict");
-        if (guesses.length === 0) continue;
+        const inWay = others(p, "held", "sides", "conflict", "conflicting");
+        if (inWay.length === 0) continue;
         const beside = room.filter((q) => q !== p && !together.meet(p, q));
-        if (together.most(beside, picks) >= picks) because.set(p, guesses);
+        if (together.most(beside, picks) >= picks) because.set(p, inWay);
       }
     }
     return { n: n - picks, reason: clashed.length > 0 || larger ? "clash" : "no-side", because };
   });
-  return { state, missing, contradictory, late };
+
+  const blocks = (q: number) =>
+    state[q] === "chosen" || state[q] === "conflicting" || state[q] === "fit";
+  const choices = groups.map((g, i) =>
+    g.places.filter((p) => !near(p).some((q) => owner[q] !== i && blocks(q))),
+  );
+  return { state, missing, contradictory, choices, late };
 }
 
-/** A group's own places that stand whatever it picks. */
-const guessless = (s: PlaceState | undefined) => s === "chosen" || s === "fit" || s === "held";
+/** A group's own places that are taken whatever it picks: a conflicting choice keeps its own. */
+const keeps = (s: PlaceState | undefined) =>
+  s === "chosen" || s === "conflicting" || s === "fit" || s === "held";
 
 /**
  * The first places in order that still leave room for the most that can stand, up to `n`. Taking
