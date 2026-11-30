@@ -11,7 +11,8 @@ import type { MeshData } from "./data.ts";
  * catalog reaches may import it, `display.ts` above all (§10; `src/core/conventions.test.ts`).
  *
  * **Not built yet**: both functions throw, so nothing can take an empty mesh for a connector's.
- * Nothing calls them while no connector has a drawing.
+ * Items have drawings now, but neither the GLB nor the app calls these. Nothing may, until they
+ * are built.
  */
 
 /**
@@ -25,7 +26,8 @@ export function connectorMesh(shape: ConnectorShape, _neck?: number): MeshData {
 
 /**
  * Sharp edges as pairs of end points (x, y, z each) in the item frame, an angle's openings
- * included. `open` is the ring where a pin's known neck stops: an edge, never a face.
+ * included. `open` is the ring where a pin's known neck stops: an edge, never a face. It is pairs
+ * of end points too, and closed: its last pair ends at its first point.
  */
 export function connectorEdges(
   shape: ConnectorShape,
