@@ -4,7 +4,9 @@ import type { ConnectorItem } from "#catalog/schema/items.ts";
 import type { ItemSource } from "../items.ts";
 import { openProject } from "../project/open.ts";
 import { FIXTURES, mergePatch } from "../testing.ts";
-import { type Derived, derive } from "./derive.ts";
+import { BoxIndex } from "./connector-index.ts";
+import { barPrisms, barWorldBox, boxPrism, goesInto, type Prism } from "./convex.ts";
+import { type Derived, type DerivedBar, derive } from "./derive.ts";
 import { connectorJson } from "./output.ts";
 
 /**
@@ -462,6 +464,87 @@ describe("a corner bracket with something between its faces (bc, §2.1 check 6)"
   });
 });
 
+describe("a bar that lies off its design line, in a bracket's way (bc 4)", () => {
+  // b3 runs along Y over the rail at x = 370, 350 to 390. Its line is at z = 240. There its y is up,
+  // so anchored by its +y face and moved by -180 it lies from z = 20 to 60: on the rail, over the
+  // +x base pad (320 to 420 along the rail, z = 20 to 20.1). Centred on its line, it would lie from
+  // z = 220 to 260, and not even touch that bracket's whole box, which ends at z = 120: a world box
+  // that forgot where the section is would not be found near it.
+  const over = (placed: Json): Json =>
+    joint("B100", {
+      bars: {
+        b3: { item: "test-bc:Q40", a: [370, -200, 240], b: [370, 200, 240], ...placed },
+      },
+    });
+  const off = { anchor: "+y", off_mm: [0, -180] };
+
+  it("blocks the place it stands on, so the other side is the only one", () => {
+    const d = derive(over(off), items);
+    expect(errors(d)).toEqual([]);
+    expect(outcomes(d)).toEqual(["c1.k1 placed fit"]);
+    expect(d.connectors[0]).toMatchObject({
+      side: { face: "-x" },
+      pose: { origin: [280, 0, 20] },
+    });
+    // With -x off the rail, the words say what is on +x.
+    const short = mergePatch(over(off), { bars: { b1: { a: [250, 0, 0] } } }) as Json;
+    expect(derive(short, items).connectors).toEqual([
+      expect.objectContaining({
+        reason: "no-side",
+        text: "+x: under b3; -x: a hole is past b1's end",
+        refs: ["b1", "b3"],
+      }),
+    ]);
+    // On its line it is clear of both.
+    const centred = derive(over({}), items);
+    expect(errors(centred)).toEqual([]);
+    expect(outcomes(centred)).toEqual(["c1.k1 assumed sides"]);
+    expect(centred.connectors[0]).toMatchObject({ side: { face: "+x" } });
+    expect(centred.connectors[0]).not.toHaveProperty("reaches");
+  });
+
+  it("is found by the index as by a scan of every member's prisms", () => {
+    const d = derive(over(off), items);
+    const ids = [...d.bars.keys()];
+    const bars = ids.map((id) => d.bars.get(id) as DerivedBar);
+    const index = new BoxIndex();
+    bars.forEach((b, i) => {
+      const { lo, hi } = barWorldBox(b);
+      index.add(i, lo, hi);
+    });
+    const prisms = bars.map(barPrisms);
+    const frame = (s: 1 | -1) =>
+      ({
+        origin: [300 + 20 * s, 0, 20],
+        x: [s, 0, 0],
+        y: [0, s, 0],
+        z: [0, 0, 1],
+      }) as const;
+    const body = (s: 1 | -1, x: number, z: number) =>
+      boxPrism(frame(s), [
+        [0, -19, 0],
+        [x, 19, z],
+      ]);
+    const into = (b: Prism) => (i: number) => (prisms[i] as Prism[]).some((p) => goesInto(b, p));
+    for (const [b, want] of [
+      [body(1, 100, 0.1), ["b3"]], // +x's base pad, its standing pad, and its box
+      [body(1, 0.1, 100), []],
+      [body(1, 100, 100), ["b3"]],
+      [body(-1, 100, 0.1), []], // and -x's
+      [body(-1, 0.1, 100), []],
+      [body(-1, 100, 100), []],
+    ] as const) {
+      const scan = bars.map((_, i) => i).filter(into(b));
+      expect(scan.map((i) => ids[i])).toEqual(want);
+      expect(index.near(b.lo, b.hi).filter(into(b))).toEqual(scan);
+    }
+    expect(barWorldBox(d.bars.get("b3") as DerivedBar)).toEqual({
+      lo: [350, -200, 20],
+      hi: [390, 200, 60],
+    });
+  });
+});
+
 describe("a conflicting choice keeps its place from any guess (bc 5)", () => {
   type P = readonly [number, number, number];
   const bar = (a: P, b: P): Json => ({ item: "test-bc:Q40", a, b });
@@ -634,6 +717,67 @@ describe("a conflicting choice keeps its place from any guess (bc 5)", () => {
       text: "+x: one would meet c4's at b6.b; -x: one would meet c3's at b5.b, and one would meet c2's at b3.a, which is chosen but conflicts",
       refs: ["b3", "b5", "b6", "c2", "c3", "c4"],
     });
+  });
+
+  it("names its own on each side, when they alone leave no side", () => {
+    // 80 x 80 bars, with c1's three 50 wide brackets. -20 (-45 to 5 across) is chosen on each side
+    // of b2. +x's (440 to 478) meets c2's on b3 (462 to 500), and -x's (322 to 360) c3's on b4 (300
+    // to 338). On each side, 20 (-5 to 45) overlaps that chosen place and nothing else: the
+    // neighbours' 28 wide brackets end at -6. Every hole is on the rail, so both sides have both
+    // places, and only c1's own choices are in the way of its third bracket.
+    const wide = (x: number): Json => ({ item: "test-bc:Q80", a: [x, 0, 0], b: [x, 0, 640] });
+    const at = (face: string) => [{ face, across_mm: -20 }];
+    const doc = joint("B50", {
+      bars: {
+        b1: { item: "test-bc:Q80", b: [800, 0, 0] },
+        b2: wide(400),
+        b3: wide(540),
+        b4: wide(260),
+      },
+      connections: {
+        c1: { qty: 3, connector_sides: { "b2.a": [...at("+x"), ...at("-x")] } },
+        c2: butt("b1", "b3.a", undefined, {
+          connector: "test-bc:B38",
+          connector_sides: { "b3.a": at("-x") },
+        }),
+        c3: butt("b1", "b4.a", undefined, {
+          connector: "test-bc:B38",
+          connector_sides: { "b4.a": at("+x") },
+        }),
+      },
+    });
+    const d = derive(doc, items);
+    expect(outcomes(d)).toEqual([
+      "c1.k1 unplaced clash",
+      "c1.k2 unplaced clash",
+      "c1.k3 unplaced no-side",
+      "c2.k1 unplaced clash",
+      "c3.k1 unplaced clash",
+    ]);
+    expect(says(doc, "c1.k1")).toEqual({
+      reason: "clash",
+      text: "+x at -20.00 meets c2's at b3.a, which is chosen too",
+      refs: ["b3", "c2"],
+    });
+    expect(says(doc, "c1.k2")).toEqual({
+      reason: "clash",
+      text: "-x at -20.00 meets c3's at b4.a, which is chosen too",
+      refs: ["b4", "c3"],
+    });
+    const why = "a place chosen there meets another, and two of its own places meet";
+    expect(says(doc, "c1.k3")).toEqual({
+      reason: "no-side",
+      text: `+x: ${why}; -x: ${why}`,
+      refs: undefined,
+    });
+    // The only errors are the four conflicting choices': nothing else is wrong with the joints.
+    const fields = d.diagnostics.filter((x) => x.severity === "error").map((x) => x.field);
+    expect(fields.sort()).toEqual([
+      "connector_sides/b2.a/0",
+      "connector_sides/b2.a/1",
+      "connector_sides/b3.a/0",
+      "connector_sides/b4.a/0",
+    ]);
   });
 
   it("names its own on the other side, when that alone leaves no side", () => {
