@@ -12,8 +12,11 @@ import { PROJECT_ITEM } from "#core/project/parse.ts";
 import type { ProjectItem } from "#core/project/schema.ts";
 import type { ResolvedProjectItem } from "#core/project-items/resolve.ts";
 import { viewSection } from "../mesh/display.ts";
+import type { Figure } from "../mesh/figure.ts";
+import { itemFigure, projectFigure } from "../mesh/item-figure.ts";
 import type { ViewSection } from "../mesh/model.ts";
 import { type P2, simplifyRing } from "../mesh/outline.ts";
+import type { Photo } from "./photos.ts";
 
 /**
  * The catalog browser's data (design §8, left: vendor › kind › family, search, item cards with
@@ -139,24 +142,52 @@ export interface Thumb {
   bbox: [P2, P2];
 }
 
-/** A list entry as a card shows it: a bar's thumbnail, fidelity and mass per metre. */
-export type ListedEntry = CatalogEntry & {
-  thumb?: Thumb;
-  fidelity?: string;
-  mass_kg_per_m?: number;
-};
+/**
+ * An item's pictures ("cp", notes/catalog-pictures.md): its photo on this computer, which
+ * `GET /api/catalog/picture` answers, and what it is drawn from without one. A bar has no figure
+ * here: it is drawn from its section, which the answer holds already.
+ */
+export interface ItemPictures {
+  photo?: Photo;
+  figure?: Figure;
+}
+
+/** A list entry as a card shows it: its pictures, and a bar's section, fidelity and mass. */
+export type ListedEntry = CatalogEntry &
+  ItemPictures & {
+    thumb?: Thumb;
+    fidelity?: string;
+    mass_kg_per_m?: number;
+  };
+
+/** Where pictures come from besides the catalogs: the photos, and the document's own items. */
+export interface PictureSource {
+  photo?: (e: CatalogEntry) => Photo | undefined;
+  own?: ReadonlyMap<string, ResolvedProjectItem> | undefined;
+}
 
 /** The list's cards: each entry with what a glance needs, read from its catalog or the lock. */
 export function listed(
   entries: readonly CatalogEntry[],
   live: CatalogSet,
   lock: Lock,
+  pictures: PictureSource = {},
 ): ListedEntry[] {
   const sources = { live: catalogItems(live), lock: lockItems(lock) };
-  return entries.map((e) => {
+  return entries.map((entry) => {
+    const photo = pictures.photo?.(entry);
+    const e = { ...entry, ...(photo ? { photo } : {}) };
+    if (entry.project) {
+      const r = pictures.own?.get(entry.id);
+      const figure = r && projectFigure(r);
+      return { ...e, ...(figure ? { figure } : {}) };
+    }
     const found = (e.live ? sources.live : sources.lock).item(e.id);
     const bar = found.ok ? found.bar : undefined;
-    if (!bar) return e;
+    if (!bar) {
+      const figure = found.ok ? itemFigure(found.item as Item) : undefined;
+      return { ...e, ...(figure ? { figure } : {}) };
+    }
     const [[x0, y0], [x1, y1]] = bar.section.bbox_mm;
     const tol = Math.max(x1 - x0, y1 - y0) / 100;
     const ring = (r: readonly (readonly [number, number])[]) =>
@@ -199,7 +230,7 @@ export interface OfferCard {
   in_stock?: boolean;
 }
 
-export interface ItemCard {
+export interface ItemCard extends ItemPictures {
   schema: "alukit.catalog-item/1";
   entry: CatalogEntry;
   /** The item as the catalogs (or the lock) hold it; a project item as the document writes it. */
@@ -260,10 +291,12 @@ function projectCard(entry: CatalogEntry, r: ResolvedProjectItem): ItemCard {
   if (mass) data.push({ key: "mass_kg", value: Number(mass.v.toFixed(3)), src: mass.src });
   data.push({ key: "supplier", value: r.supplier ?? "unsourced" });
   if (r.price) data.push({ key: "price_minor", value: r.price.v, src: r.price.src });
+  const figure = projectFigure(r);
   return {
     schema: "alukit.catalog-item/1",
     entry,
     item: r.def,
+    ...(figure ? { figure } : {}),
     data,
     options: {},
     offers: [],
@@ -272,7 +305,7 @@ function projectCard(entry: CatalogEntry, r: ResolvedProjectItem): ItemCard {
 
 /**
  * An item card: the browser's detail view of one item. `own` holds the document's own items,
- * resolved as derive resolves them.
+ * resolved as derive resolves them; `photo` gives an item's photo.
  */
 export function itemCard(
   id: string,
@@ -280,6 +313,7 @@ export function itemCard(
   lock: Lock,
   entries: readonly CatalogEntry[],
   own?: ReadonlyMap<string, ResolvedProjectItem>,
+  photoOf?: PictureSource["photo"],
 ): ItemCard | undefined {
   const entry = entries.find((e) => e.id === id);
   if (!entry) return undefined;
@@ -323,6 +357,8 @@ export function itemCard(
     }
   }
   const section = found.bar ? viewSection(found.bar.section) : undefined;
+  const photo = photoOf?.(entry);
+  const figure = found.bar ? undefined : itemFigure(item);
   const offers: OfferCard[] = source.offers(id).map((f) => ({
     sku: f.sku,
     code: f.code,
@@ -344,6 +380,8 @@ export function itemCard(
     schema: "alukit.catalog-item/1",
     entry,
     item,
+    ...(photo ? { photo } : {}),
+    ...(figure ? { figure } : {}),
     data,
     options: (item.options ?? {}) as Record<string, readonly string[]>,
     ...(section

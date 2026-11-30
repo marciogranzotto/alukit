@@ -5,6 +5,8 @@ import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import type { CatalogSet } from "#catalog/link.ts";
+import { BUILTIN_DIR } from "#catalog/open.ts";
+import { localId } from "#catalog/search.ts";
 import { bomJson } from "#core/bom/format.ts";
 import { CHECK_SCHEMA } from "#core/check/check.ts";
 import { checkedBom, checkedCutList, checkedMachining, checkedOrder } from "#core/check/outputs.ts";
@@ -56,6 +58,7 @@ import {
   type Snapshot,
 } from "./host.ts";
 import { removeOwner, writeOwner } from "./owner.ts";
+import { type Photo, type PhotoDirs, Photos, photoDirs } from "./photos.ts";
 import { RevisionIndex } from "./revisions.ts";
 import {
   checkFetchSite,
@@ -94,7 +97,8 @@ import { viewModel } from "./view.ts";
  * | `GET /api/revisions/verify?name=` | as `alukit revision verify --json`, byte for byte |
  * | `GET /api/catalog` | the catalogs the document names, as vendor › kind › family with counts (§8) |
  * | `GET /api/catalog/items` `[?q=&vendor=&kind=&family=&prefer=&limit=&offset=]` | items matching a search; `prefer` ranks a kind first |
- * | `GET /api/catalog/item?id=<catalog>:<code>` | one item's card: key data, section, options, offers |
+ * | `GET /api/catalog/item?id=<catalog>:<code>` | one item's card: key data, pictures, section, options, offers |
+ * | `GET /api/catalog/picture?id=<catalog>:<code>[&v=]` | a built-in catalog's item's photo on this computer (`photos.ts`), as WebP; with the version its entry gives, the browser may keep it |
  * | `GET /api/log` | the log of steps, undos and redos |
  * | `GET /api/events` | the event stream: SSE wire format, read with `fetch` |
  * | `POST /api/commands` | `{ commands, source, id?, baseRev?, strict?, dryRun? }`: one step; with `dryRun`, what the step would do, writing nothing |
@@ -162,6 +166,8 @@ export interface SessionOptions {
   /** The built app to serve. Without one, a request for the app's files goes to `next`. */
   distDir?: string;
   builtinDir?: string;
+  /** Where each built-in catalog's photos are (`photos.ts`); by default, as `photoDirs` says. */
+  photoDirs?: PhotoDirs;
   /** Passed to the project host: watching, its settle time and poll interval, today's date. */
   host?: Omit<HostOptions, "dir" | "builtinDir">;
 }
@@ -284,6 +290,8 @@ interface Ctx {
    * ship with AluKit and do not change while it runs, unlike the project's own (opened afresh).
    */
   builtins: () => Promise<BuiltinCatalog[]>;
+  builtinDir: string;
+  photos: Photos;
   /** The saved revisions, each file read once while it stays the same. */
   revisions: RevisionIndex;
   /** The current state's content hash (§4.13's stamp), once per revision. */
@@ -309,6 +317,23 @@ async function catalogEntries(ctx: Ctx): Promise<CatalogIndex> {
   const entries = [...fromCatalogs, ...projectEntries(own)].sort((x, y) => compareIds(x.id, y.id));
   ctx.catalog = { live, named, lock, doc, own, fromCatalogs, entries };
   return ctx.catalog;
+}
+
+/**
+ * A lookup of the photos of the built-in catalogs' items. A photo is a built-in catalog's, so a
+ * project's own catalog that takes its id gets none, and neither does an item only the lock knows.
+ */
+async function photoLookup(
+  ctx: Ctx,
+  live: CatalogSet,
+): Promise<(e: CatalogEntry) => Photo | undefined> {
+  const indexes = new Map<string, ReadonlyMap<string, Photo>>();
+  for (const cat of live.catalogs.values()) {
+    // A catalog's folder is written relative to the project's when it is inside it.
+    if (resolve(ctx.project.dir, cat.dir) !== resolve(ctx.builtinDir, cat.id)) continue;
+    indexes.set(cat.id, await ctx.photos.index(cat.id));
+  }
+  return (e) => (e.live ? indexes.get(e.catalog)?.get(localId(e.id) ?? "") : undefined);
 }
 
 /** A whole number from a query, or undefined; anything else is the caller's 400. */
@@ -653,7 +678,7 @@ async function api(
           sendJson(res, 400, { ok: false, message: "limit and offset take whole numbers" });
           return;
         }
-        const { live, lock, entries } = await catalogEntries(ctx);
+        const { live, lock, entries, own } = await catalogEntries(ctx);
         const opt = (k: string) => query.get(k) ?? undefined;
         const found = searchCatalog(entries, {
           ...(opt("q") !== undefined ? { q: opt("q") } : {}),
@@ -664,15 +689,46 @@ async function api(
           ...(limit !== undefined ? { limit } : {}),
           ...(offset !== undefined ? { offset } : {}),
         });
-        sendJson(res, 200, { total: found.total, items: listed(found.items, live, lock) });
+        const photo = await photoLookup(ctx, live);
+        const items = listed(found.items, live, lock, { photo, own });
+        sendJson(res, 200, { total: found.total, items });
         return;
       }
       case "/api/catalog/item": {
         const id = query.get("id") ?? "";
         const { live, lock, entries, own } = await catalogEntries(ctx);
-        const card = itemCard(id, live, lock, entries, own);
+        const card = itemCard(id, live, lock, entries, own, await photoLookup(ctx, live));
         if (!card) sendJson(res, 404, { ok: false, message: `no item ${id}` });
         else sendJson(res, 200, card);
+        return;
+      }
+      case "/api/catalog/picture": {
+        // The id finds the photo, through the catalogs and the manifest; nothing a request says
+        // is ever a path. Its version, when given, must be the photo's: an answer the browser
+        // keeps under it never changes. The browser keeps it for this token alone (`Vary`).
+        const id = query.get("id") ?? "";
+        const v = query.get("v");
+        const { live, entries } = await catalogEntries(ctx);
+        const entry = entries.find((e) => e.id === id);
+        const photo = entry && (await photoLookup(ctx, live))(entry);
+        const file =
+          entry && photo && (v === null || v === photo.v)
+            ? await ctx.photos.read(entry.catalog, localId(entry.id) ?? "")
+            : undefined;
+        if (!file || file.v !== photo?.v) {
+          sendJson(res, 404, { ok: false, message: `no photo of ${id}` });
+          return;
+        }
+        res
+          .writeHead(200, {
+            ...COMMON,
+            "content-type": file.type,
+            "content-length": String(file.bytes.length),
+            "cache-control": v === null ? "no-store" : "private, max-age=31536000, immutable",
+            vary: "Authorization",
+            "cross-origin-resource-policy": "same-origin",
+          })
+          .end(file.bytes);
         return;
       }
       case "/api/log":
@@ -895,6 +951,8 @@ export async function openSession(options: SessionOptions): Promise<Session> {
       }
       return got;
     },
+    builtinDir: options.builtinDir ?? BUILTIN_DIR,
+    photos: new Photos(options.photoDirs ?? photoDirs()),
     revisions: new RevisionIndex(dir),
     stamp: undefined,
     streams: new Set(),
