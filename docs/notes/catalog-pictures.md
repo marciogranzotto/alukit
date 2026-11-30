@@ -711,3 +711,138 @@ points (p = 1.0000) and ×0.993 (p = 0.0332).
   only the version with photos had any, in both halves (0.026% of its frames with the lower load and
   0.087% with the higher). This does not rule out that the load changed the size of a difference.
 - **The earlier runs** against `105bcb9` stay apart, and are not combined with these.
+
+### The plan after phase A
+
+Written 2026-11-30 at 20:07 (UTC−3), before either test below ran. It replaces point 2 of the
+changed plan: **phase B is not run**. It would take about 5 hours, and its version that fetches and
+decodes every photo before the scroll cannot tell fetching, adding the image, decoding and uploading
+apart. Two shorter tests, under Chrome's trace, look for the causes instead. They cannot show that a
+fix works: only phase A, run again, can.
+
+**What was known then.** Phase A's results were known: they were committed at 19:42:15, and accepted
+as a real slowdown in three cases (SwiftShader without photos and with them, and the GPU with them).
+No planned block of phase B or C had run. Trials had, and their files hold times, which no one had
+read:
+
+- **Before phase A,** trials of B ended at 17:48:41 (GPU) and 17:49:56 (SwiftShader), and of C at
+  17:51:50 (SwiftShader) and 17:52:38 (GPU). Only the browser's details, when whole trials and
+  blocks started and ended, each page's state and the names of the trace's events had been read.
+  That was not quite nothing: for one run without photos on each renderer, the names had been
+  listed from the most time to the least, though without the times. After phase A, some names in
+  the trial of C on the GPU were listed again, in alphabetical order, to see what the trace can
+  tell apart. How long that trial and the one on SwiftShader took, 42.5 s and 45.9 s for a block of
+  ten versions, gave the first estimate of how long the tests would take.
+- **After the new scripts were written,** one whole block of each test below ran as a trial, on
+  SwiftShader (19:59:13 to 20:00:14) and on the GPU (20:00:28 to 20:00:43). They printed only that
+  every run passed its checks, and how long the whole trial took, 66.2 s and 19.9 s. Only those and
+  the start and end times have been used. Their files are kept, but their frame and trace times
+  stay unread, and they do not count in the results.
+
+**A correction by the coordinator, to their own rule,** made after phase A's results were known and
+before any traced run. Their rule asked for evidence in each slow version, but phase C's versions
+with photos could test only H1 and H5, so H4 and H6 could never be settled there. The versions and
+blocks below, and the rule after them, include the correction:
+
+- three more versions on SwiftShader: everything off without photos, as in phase B, and with photos,
+  44 px pictures (H4), alone and with the clip off too (H6);
+- 26 blocks on SwiftShader, not 20, and 132 on the GPU, not 128, so that every version takes each
+  place in the order equally often;
+- each slow version is decided on its own, and a fix needs a named cause in every slow case. H6 is
+  not one.
+
+#### What each hypothesis predicts
+
+**Read from code**, and written before the tests. The list is not windowed, and its 80 generic items
+are all in the page from the start, with no drawing among them, so making drawings cannot be a cause
+here. All the branch's rows have the 56 px box and its clip, and all but those with a photo of the
+item itself have a word more than main's. Only rows without photos have the dashed border and the symbol. Only rows with photos have images, and an
+observer each. A row makes its observer when its photo is not loaded yet, and keeps it until the row
+goes or its photo changes, even after the photo loads (`src/ui/catalog/ItemPicture.tsx`). At most
+four photos are fetched at once, and each is kept as one blob URL (`src/ui/catalog/photos.ts`).
+
+On SwiftShader, "removes it" means the rule's test of the work, in that version. No hypothesis is
+favoured:
+
+| | Hypothesis | Without photos, if true | With photos, if true | If false |
+|---|---|---|---|---|
+| H0 | no page work: slow frames are spent waiting for the machine | waiting grows most in the slow frames | the same | page work grows most |
+| H1 | the rounded clip | clip off removes it, and raster or GPU work grows most | the same | clip off does not remove it |
+| H2 | the dashed border | a solid one removes it, and raster, GPU or paint work grows most | cannot apply: the border is solid | a solid one does not remove it |
+| H3 | the symbol | hiding it removes it, and raster, GPU or paint work grows most | cannot apply: there is none | hiding it does not remove it |
+| H4 | the 56 px pictures | 44 px ones remove it, and raster, GPU, paint or layout work grows most | the same | they do not remove it |
+| H5 | decoding or uploading the photos | cannot apply: there are none | hiding the images removes it, and decoding or uploading grows most | hiding them does not, or something else grows most |
+| H6 | a combination | no one change removes it, and all four together do | no one change removes it, and clip off with 44 px pictures does. H2 and H3 cannot apply, and the images still show, so H5 is not part of it | one does alone, or all together do not |
+| H7 | the row's extra word ("no picture", "product photo"), or the box's own border and background | no version turns these off, so nothing may pass, or only part of the work go | the same | not tested |
+
+H2, H3 and H5 cannot explain both cases on their own. H1 and H4 could, but a cause found in one
+case says nothing about the other. H7 comes from reading the code, and these tests cannot name it.
+
+On the GPU only the version with photos was slower, so H5 is split into its parts. "Preloading" is
+the version whose photos are all fetched and decoded before the scroll:
+
+| | Part | If true | What preloading can tell |
+|---|---|---|---|
+| H5a | the rows' observers | working out what is in view (observer) grows most, or their callbacks (script) | nothing: its rows keep their observers |
+| H5b | fetching a photo and making its blob URL | script grows most, beside the network's events, which have no length | it removes the fetches, but the trace cannot tell their script from other script |
+| H5c | the state change that adds the `<img>` | script, layout or paint grows most | it removes them, but the trace cannot tell their script from other script, or their layout and paint from the rest |
+| H5d | decoding | decoding grows most, and preloading removes most of it | it can name decoding or uploading, as one cause |
+| H5e | uploading or drawing the image | uploading (counted with decoding), raster or GPU work grows most | it still draws the images, so it cannot name raster or GPU work |
+| H5f | garbage collection | garbage collection grows most, and preloading removes most of it | it can name it |
+| H5g | no page work (H0) | waiting grows most | nothing |
+
+The clip, the 56 px pictures (H1, H4) and H7 are in the version without photos too, which was within
+the margins on the GPU. So they are unlikely to be the whole cause there, but that does not rule them
+out along with the photos, and this test does not turn them off.
+
+A frame that only just misses its moment waits for the next one. Its time can be mostly waiting,
+even when a little work made it late, and the tests then name no cause. Waiting is a limitation, not
+proof that the page is fast.
+
+#### The traced tests
+
+Both tests use phase A's copies of main and the branch, its scenario and its browsers. They run one
+at a time, SwiftShader first, each in one browser under `nice`. The scripts are new, and phase A's
+scripts do not change. **Every run is under Chrome's trace**, so its times are never compared with
+phase A's. Every block counts, as in phase A, and a block in which a run fails is kept and replaced,
+up to 8. No one looks at a result until both tests have finished. Other work may run on the machine
+at the same time. The load is recorded, and versions are only compared within a block. No block is
+left out for the load, and the load is not used to explain away a result.
+
+- **SwiftShader: phase C, with 13 versions and 26 blocks.** main twice. Without photos: the branch
+  as it is, then with the clip off, a solid border, no symbol, 44 px pictures, and all four. With
+  photos: the branch as it is, then with the clip off, 44 px pictures, both, and the images hidden.
+  The order turns by one each block and reverses in the second 13, so each version takes each place
+  exactly twice.
+- **The GPU: 3 versions and 132 blocks.** main, the branch with photos, and preloading. All six
+  orders take turns, 22 times each, so each version takes each place 44 times. If a block fails in
+  either test, its replacement takes the next order, and these counts can shift. The analysis
+  prints the counts.
+- **Checks after each scroll:** phase A's, and every change that a version makes or leaves out: the
+  box's size and clip, the border's style, the symbol, and whether the images show. For preloading,
+  all 80 photos must be loaded and each `decode()` must succeed before the scroll, and all 80 must
+  still be loaded after it. `decode()` does not prove that a photo stays decoded, so each run also
+  keeps how many image decodes its trace shows during the scroll, and the rule below uses that.
+- **Kept for each run:** phase C's planned totals for each event during the scroll; the length of
+  each of its 120 frames, between two `requestAnimationFrame` calls; each frame's time in each type
+  of work; and how many image decodes, uploads and network events the scroll had.
+
+**The types of work:** script, observer, layout (with style), paint (with commit), raster, GPU
+tasks, decoding (with uploading), garbage collection, fetching, compositing, other, and no traced
+page work. A frame's time is split like this:
+
+- Only the page's threads count: every thread of its renderer process, and the GPU process's main,
+  display and compositor threads. The browser's other processes, such as the network's, do not.
+- On each thread, each moment counts once, for its innermost event with a type. An event with no
+  type of its own counts as its parent's, or as "other" if none has one.
+- Across threads, a type's time is the part of the frame in which at least one thread did that
+  work. The types are not added together, since threads work at the same time.
+- "No traced page work" is the part of the frame in which no page thread had an event. It can be
+  waiting, or work that these trace categories leave out.
+- A run fails, and so does its block, if its trace lacks the scroll's marks, the names of its threads, the page's main
+  thread or any GPU thread with work, or if its clock and the page's differ by over 1 ms.
+
+**What the trace cannot tell apart:** an observer's callback, a blob and the state change that adds
+an image are all script, and only the observers' own geometry has a type. Fetching has no timed
+events in these categories, so its few events are counted, and their time is not known. Decoding
+and uploading are one type.
