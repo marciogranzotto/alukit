@@ -842,27 +842,39 @@ describe("the catalogs' connectors (bc)", () => {
   // Nothing Forseti prints gives a bracket's whole profile, and two readings of its drawings
   // didn't meet the rules fixed for them: the family file's review says why. So a real shape needs
   // new evidence and its own review first, and then a deliberate change to this test.
-  it("gives no Forseti connector a shape, and draws every CT100 and CT38 as its box", () => {
+  it("gives no Forseti connector a shape, and draws every CT100 as its box", () => {
     const forseti = items.filter(([id]) => id.startsWith("forseti:"));
     expect(forseti.filter(([, i]) => i.shape !== undefined).map(([id]) => id)).toEqual([]);
-    const brackets = forseti.filter(([id]) => /^forseti:CT(100|38)-/.test(id));
-    const boxed = brackets.filter(([, i]) => i.bbox_mm !== undefined);
-    // All four CT100s have a box. A CT38 is drawn only where its data gives one.
-    const ct100 = ["286", "388", "788", "888"].map((n) => `forseti:CT100-${n}`);
-    expect(boxed.map(([id]) => id).filter((id) => id.startsWith("forseti:CT100-"))).toEqual(ct100);
-    for (const [id, item] of boxed) {
+    const ct100 = forseti.filter(([id]) => id.startsWith("forseti:CT100-"));
+    expect(ct100.map(([id]) => id)).toEqual(
+      ["286", "388", "788", "888"].map((n) => `forseti:CT100-${n}`),
+    );
+    for (const [id, item] of ct100) {
+      expect(item.bbox_mm, id).toBeDefined();
       expect(connectorDrawing(item), id).toEqual({
         fidelity: "box",
         shape: { kind: "box", box: item.bbox_mm },
         estimated: [],
       });
     }
-    for (const [id, item] of brackets) {
-      if (item.bbox_mm === undefined) expect(connectorDrawing(item), id).toBeUndefined();
+  });
+
+  // A connector's box is also its body when it is placed as a part, where it can move a hole to
+  // another face of a bar. So giving one to a CT38 is a change of its own, not only a drawing.
+  it("gives no CT38 a box, mounts or a shape, so none is drawn", () => {
+    const ct38 = items.filter(([id]) => id.startsWith("forseti:CT38-"));
+    expect(ct38).toHaveLength(9);
+    for (const [id, item] of ct38) {
+      expect([item.bbox_mm, item.mounts, item.shape], id).toEqual([
+        undefined,
+        undefined,
+        undefined,
+      ]);
+      expect(connectorDrawing(item), id).toBeUndefined();
     }
   });
 
-  it("have none that is a pin and a corner too", () => {
+  it("have only one that is a pin and a corner too, made to be both, and it is drawn as its box", () => {
     const heads = items.filter(
       ([, i]) => i.dims?.dw_mm !== undefined || i.dims?.dk_mm !== undefined,
     );
@@ -870,7 +882,15 @@ describe("the catalogs' connectors (bc)", () => {
     // Both kinds are there to compare.
     expect(heads.map(([id]) => id)).toContain("forseti:CN40-01");
     expect(corners.map(([id]) => id)).toContain("forseti:CT100-388");
-    expect(heads.filter(([id]) => corners.some(([other]) => other === id))).toEqual([]);
+    const both = heads.filter(([id]) => corners.some(([other]) => other === id));
+    expect(both.map(([id]) => id)).toEqual(["test-bc:B38-HEAD"]);
+    for (const [id, item] of both) {
+      expect(connectorDrawing(item), id).toEqual({
+        fidelity: "box",
+        shape: { kind: "box", box: item.bbox_mm },
+        estimated: [],
+      });
+    }
   });
 
   it("gives each drawing a whole shape, its own estimates, and the level its shape has", () => {
