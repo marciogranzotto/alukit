@@ -340,9 +340,11 @@
 }
 
 /*
- * The orientation gizmo: bottom left, where S3.9 put it; its ends are buttons. Not lower: at 6 px
- * from the canvas's foot Chrome draws it a sub-pixel differently once the toolbar's layers change
- * (measured in view.spec's section test, 168 pixels; none at 24 px).
+ * The orientation gizmo: bottom left, where S3.9 put it; its ends are buttons. At 6 px from the
+ * canvas's foot, view.spec's section test once found 168 pixels of it drawn differently after the
+ * toolbar had changed and changed back, and none at 24 px. With it at 24 px, 4 pixels of the
+ * toolbar's Joints icon differ the same way on Linux, so its place is not what keeps that test's
+ * pictures equal: the test now compares the canvas's own pixels (docs/notes/ci-e2e.md, item 3).
  */
 .gizmo {
   position: absolute;
