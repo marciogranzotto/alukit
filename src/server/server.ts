@@ -58,7 +58,7 @@ import {
   type Snapshot,
 } from "./host.ts";
 import { removeOwner, writeOwner } from "./owner.ts";
-import { type Photo, type PhotoDirs, Photos, photoDirs } from "./photos.ts";
+import { type Photo, type PhotoDir, Photos, photoDir } from "./photos.ts";
 import { RevisionIndex } from "./revisions.ts";
 import {
   checkFetchSite,
@@ -98,7 +98,7 @@ import { viewModel } from "./view.ts";
  * | `GET /api/catalog` | the catalogs the document names, as vendor › kind › family with counts (§8) |
  * | `GET /api/catalog/items` `[?q=&vendor=&kind=&family=&prefer=&limit=&offset=]` | items matching a search; `prefer` ranks a kind first |
  * | `GET /api/catalog/item?id=<catalog>:<code>` | one item's card: key data, pictures, section, options, offers |
- * | `GET /api/catalog/picture?id=<catalog>:<code>[&v=]` | a built-in catalog's item's photo on this computer (`photos.ts`), as WebP; with the version its entry gives, the browser may keep it |
+ * | `GET /api/catalog/picture?id=<catalog>:<code>[&v=]` | a built-in catalog's item's photo (`photos.ts`), as WebP; with the version its entry gives, the browser may keep it |
  * | `GET /api/log` | the log of steps, undos and redos |
  * | `GET /api/events` | the event stream: SSE wire format, read with `fetch` |
  * | `POST /api/commands` | `{ commands, source, id?, baseRev?, strict?, dryRun? }`: one step; with `dryRun`, what the step would do, writing nothing |
@@ -166,8 +166,8 @@ export interface SessionOptions {
   /** The built app to serve. Without one, a request for the app's files goes to `next`. */
   distDir?: string;
   builtinDir?: string;
-  /** Where each built-in catalog's photos are (`photos.ts`); by default, as `photoDirs` says. */
-  photoDirs?: PhotoDirs;
+  /** Where each built-in catalog's photos are; by default, in its folder (`photos.ts`). */
+  photoDir?: PhotoDir;
   /** Passed to the project host: watching, its settle time and poll interval, today's date. */
   host?: Omit<HostOptions, "dir" | "builtinDir">;
 }
@@ -952,7 +952,7 @@ export async function openSession(options: SessionOptions): Promise<Session> {
       return got;
     },
     builtinDir: options.builtinDir ?? BUILTIN_DIR,
-    photos: new Photos(options.photoDirs ?? photoDirs()),
+    photos: new Photos(options.photoDir ?? photoDir(options.builtinDir)),
     revisions: new RevisionIndex(dir),
     stamp: undefined,
     streams: new Set(),

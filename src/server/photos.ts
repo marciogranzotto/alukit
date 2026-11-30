@@ -2,24 +2,24 @@ import { createHash } from "node:crypto";
 import { constants } from "node:fs";
 import { open, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import { BUILTIN_DIR } from "#catalog/open.ts";
 
 /**
- * The photos of a built-in catalog's items, kept on this computer (design §7.1, §7.2, §8;
- * notes/catalog-pictures.md, "cp"). `import_forseti.py pictures` fetches them into a folder git
- * ignores, with a manifest (`alukit.pictures/1`): each item's photo and what it may be said to
- * show, and each file's hash. Without the folder there are no photos, and the app draws what it
- * can. The browser never asks the shop: it asks this server, for an item's photo by the item's id.
+ * The photos of a built-in catalog's items (design §3, §7.1, §7.2, §8;
+ * notes/catalog-pictures.md, "cp"): the catalog's `pictures` folder, which its importer builds,
+ * with a manifest (`alukit.pictures/1`) of each item's photo, what it may be said to show, and
+ * each file's source and hash. A catalog without the folder has no photos, and the app draws what
+ * it can. The browser never asks the shop: it asks this server, for an item's photo by its id.
  *
  * A file several items have is never said to show one of them alone. The importer works that out
  * from the shop's image ids, which do not say that one picture was uploaded twice; the hashes do.
  *
- * The folder holds what was downloaded, so none of it is trusted. A file's place comes from its
+ * The files came from outside, so none of them is trusted. A file's place comes from its
  * hash alone, never from a path the manifest or a request gives. A photo is served only when the
  * file, opened without following a link, is of the size and hash recorded and starts as a WebP
- * does; else there is none, and the app shows what it shows without one. Nothing here is part of
- * the catalogs, so no photo is pinned in a lock or changes an output.
+ * does; else there is none, and the app shows what it shows without one. The catalog's loader
+ * does not read the folder, so no photo is part of its content, pinned in a lock, or in an output.
  */
 
 export const PICTURES_SCHEMA = "alukit.pictures/1";
@@ -34,21 +34,22 @@ export interface Photo {
   options?: Record<string, string>;
 }
 
-/** Where each built-in catalog's photos are, by its id. */
-export type PhotoDirs = Readonly<Record<string, string>>;
+/** Where a built-in catalog's photos are, by its id. */
+export type PhotoDir = (catalog: string) => string | undefined;
 
-const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-
-/** Forseti's: `FORSETI_PICTURES`, as the importer's other inputs, else the checkout's cache. */
-export function photoDirs(
+/**
+ * Each catalog's `pictures` folder. `FORSETI_PICTURES` names another in the same form for
+ * Forseti's: one `build-pictures` made, to look at before it replaces the catalog's.
+ */
+export function photoDir(
+  builtinDir: string = BUILTIN_DIR,
   env: Readonly<Record<string, string | undefined>> = process.env,
-  root = ROOT,
-): PhotoDirs {
-  return { forseti: env.FORSETI_PICTURES || join(root, ".cache", "forseti", "pictures") };
+): PhotoDir {
+  return (id) => (id === "forseti" && env.FORSETI_PICTURES) || join(builtinDir, id, "pictures");
 }
 
 /** The importer's own limit on a file, and one no manifest comes near. */
-const MAX_FILE = 2_000_000;
+const MAX_FILE = 300_000;
 const MAX_MANIFEST = 8_000_000;
 const TYPE = "image/webp";
 
@@ -146,16 +147,16 @@ async function readPlain(path: string, size: number): Promise<Buffer | undefined
 
 /** The photos of each built-in catalog, by its items' local ids. */
 export class Photos {
-  readonly #dirs: ReadonlyMap<string, string>;
+  readonly #dirOf: PhotoDir;
   readonly #index = new Map<string, Index>();
 
-  constructor(dirs: PhotoDirs) {
-    this.#dirs = new Map(Object.entries(dirs));
+  constructor(dirOf: PhotoDir) {
+    this.#dirOf = dirOf;
   }
 
   /** The catalog's manifest, read again only when it has changed, so new photos show at once. */
   async #read(catalog: string): Promise<Omit<Index, "stamp">> {
-    const dir = this.#dirs.get(catalog);
+    const dir = this.#dirOf(catalog);
     if (dir === undefined) return NONE;
     const path = join(dir, "manifest.json");
     let stamp: string | undefined;
@@ -185,7 +186,7 @@ export class Photos {
   ): Promise<{ bytes: Buffer; type: string; v: string } | undefined> {
     const { files } = await this.#read(catalog);
     const file = files.get(item);
-    const dir = this.#dirs.get(catalog);
+    const dir = this.#dirOf(catalog);
     if (!file || dir === undefined) return undefined;
     const bytes = await readPlain(join(dir, "files", `${file.sha256}.webp`), file.bytes);
     if (!bytes || !isWebp(bytes)) return undefined;

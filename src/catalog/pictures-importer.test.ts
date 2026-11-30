@@ -23,6 +23,6 @@ describe("the photo importer (importers/forseti)", () => {
     const text = `${r.stdout}${r.stderr}`;
     expect(r.status, text).toBe(0);
     // Not a run that found no tests.
-    expect(Number(/^Ran (\d+) tests? in /m.exec(text)?.[1]), text).toBeGreaterThanOrEqual(39);
+    expect(Number(/^Ran (\d+) tests? in /m.exec(text)?.[1]), text).toBeGreaterThanOrEqual(45);
   });
 });

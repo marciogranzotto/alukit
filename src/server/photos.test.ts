@@ -7,12 +7,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { BUILTIN_DIR } from "#catalog/open.ts";
 import { capture } from "../cli/testing.ts";
 import type { ItemCard, ListedEntry } from "./catalog.ts";
-import { Photos, photoDirs } from "./photos.ts";
+import { type PhotoDir, Photos, photoDir } from "./photos.ts";
 import { type RunningServer, startServer } from "./server.ts";
 import { fixtureImage, writePhotos } from "./testing.ts";
 
 /**
- * The shop photos on this computer (design §7.1, §7.2; notes/catalog-pictures.md, "cp"): found by
+ * A built-in catalog's photos (design §7.1, §7.2; notes/catalog-pictures.md, "cp"): found by
  * an item's id through the folder's manifest, checked each time they are served, behind the same
  * checks as the rest of the API. The images are the tests' own.
  */
@@ -26,15 +26,23 @@ afterAll(() => rm(scratch, { recursive: true, force: true }));
 
 const fresh = () => join(scratch, `f${n++}`);
 
-describe("photoDirs: where each catalog's photos are", () => {
-  it("is FORSETI_PICTURES, else the checkout's cache, which git ignores", () => {
-    expect(photoDirs({ FORSETI_PICTURES: "/somewhere/else" })).toEqual({
-      forseti: "/somewhere/else",
-    });
-    expect(photoDirs({}, "/checkout")).toEqual({
-      forseti: join("/checkout", ".cache", "forseti", "pictures"),
-    });
-    expect(photoDirs({ FORSETI_PICTURES: "" }, "/checkout").forseti).toMatch(/\.cache/);
+/** Photos for Forseti alone, in the folder given. */
+const only =
+  (dir: string): PhotoDir =>
+  (id) =>
+    id === "forseti" ? dir : undefined;
+
+describe("photoDir: where each catalog's photos are", () => {
+  it("is the catalog's own pictures folder, or FORSETI_PICTURES for Forseti's", () => {
+    const plain = photoDir("/catalogs", {});
+    expect(plain("forseti")).toBe(join("/catalogs", "forseti", "pictures"));
+    expect(plain("std")).toBe(join("/catalogs", "std", "pictures"));
+    const other = photoDir("/catalogs", { FORSETI_PICTURES: "/somewhere/else" });
+    expect(other("forseti")).toBe("/somewhere/else");
+    expect(other("std")).toBe(join("/catalogs", "std", "pictures"));
+    expect(photoDir("/catalogs", { FORSETI_PICTURES: "" })("forseti")).toBe(plain("forseti"));
+    // By default they come with the checkout: nothing has to be fetched first.
+    expect(photoDir(undefined, {})("forseti")).toBe(join(BUILTIN_DIR, "forseti", "pictures"));
   });
 });
 
@@ -49,7 +57,7 @@ describe("Photos: a folder's manifest and its files", () => {
       A: { image: "square", shows: "item" },
       B: { image: "tall", shows: "product", options: { finish: "black" } },
     });
-    const photos = new Photos({ forseti: dir });
+    const photos = new Photos(only(dir));
     const index = await photos.index("forseti");
     expect([...index.keys()]).toEqual(["A", "B"]);
     const sha = (k: string) => m.images[`https://shop.invalid/${k}.webp`]?.sha256 as string;
@@ -68,7 +76,7 @@ describe("Photos: a folder's manifest and its files", () => {
 
   it("has none without a folder, a manifest, or a manifest it can read", async () => {
     const none = async (d: string) => {
-      const photos = new Photos({ forseti: d });
+      const photos = new Photos(only(d));
       expect((await photos.index("forseti")).size).toBe(0);
       expect(await photos.read("forseti", "A")).toBeUndefined();
     };
@@ -79,8 +87,8 @@ describe("Photos: a folder's manifest and its files", () => {
       await writeFile(join(dir, "manifest.json"), text);
       await none(dir);
     }
-    expect((await new Photos({}).index("forseti")).size).toBe(0);
-    expect((await new Photos({ forseti: dir }).index("std")).size).toBe(0);
+    expect((await new Photos(() => undefined).index("forseti")).size).toBe(0);
+    expect((await new Photos(only(dir)).index("std")).size).toBe(0);
   });
 
   it("leaves out an item with no photo, or whose photo was not fetched", async () => {
@@ -91,7 +99,7 @@ describe("Photos: a folder's manifest and its files", () => {
       LATER: { image: "https://shop.invalid/later.webp", sku: "X", match: "sku", shows: "item" },
     };
     await writeFile(join(dir, "manifest.json"), JSON.stringify({ ...m, items }));
-    const photos = new Photos({ forseti: dir });
+    const photos = new Photos(only(dir));
     expect([...(await photos.index("forseti")).keys()]).toEqual(["A"]);
     expect(await photos.read("forseti", "NONE")).toBeUndefined();
     expect(await photos.read("forseti", "LATER")).toBeUndefined();
@@ -111,7 +119,7 @@ describe("Photos: a folder's manifest and its files", () => {
     const items = { ...m.items, C: { ...m.items.C, image: again } };
     const images = { ...m.images, [again]: m.images["https://shop.invalid/square.webp"] };
     await writeFile(join(dir, "manifest.json"), JSON.stringify({ ...m, items, images }));
-    const index = await new Photos({ forseti: dir }).index("forseti");
+    const index = await new Photos(only(dir)).index("forseti");
     expect([...index].map(([id, p]) => [id, p.shows])).toEqual([
       ["A", "product"],
       ["B", "item"],
@@ -125,7 +133,7 @@ describe("Photos: a folder's manifest and its files", () => {
     const entry = m.images[url] as { sha256: string; bytes: number };
     const file = join(dir, "files", `${entry.sha256}.webp`);
     const good = await fixtureImage("square");
-    const photos = new Photos({ forseti: dir });
+    const photos = new Photos(only(dir));
     const served = async () => (await photos.read("forseti", "A")) !== undefined;
     expect(await served()).toBe(true);
 
@@ -162,7 +170,7 @@ describe("Photos: a folder's manifest and its files", () => {
     const write = async (over: Record<string, unknown>) => {
       const images = { [url]: { ...entry, ...over } };
       await writeFile(join(dir, "manifest.json"), JSON.stringify({ ...m, images }));
-      return new Photos({ forseti: dir });
+      return new Photos(only(dir));
     };
     // Its own name for the file is not read.
     const renamed = await write({ file: "../../secret.txt" });
@@ -187,7 +195,7 @@ describe("Photos: a folder's manifest and its files", () => {
   });
 
   it("sees photos fetched while it runs, and reads the manifest again only when it changes", async () => {
-    const photos = new Photos({ forseti: dir });
+    const photos = new Photos(only(dir));
     expect((await photos.index("forseti")).size).toBe(0);
     await writePhotos(dir, { A: { image: "square", shows: "item" } });
     const first = await photos.index("forseti");
@@ -252,7 +260,7 @@ describe("GET /api/catalog/picture", () => {
     s = await startServer({
       dir: project(),
       distDir: dist,
-      photoDirs: { forseti: dir },
+      photoDir: only(dir),
       host: { watch: false },
     });
   });
@@ -371,7 +379,7 @@ describe("GET /api/catalog/picture", () => {
     const t = await startServer({
       dir: other,
       distDir: dist,
-      photoDirs: { forseti: broken },
+      photoDir: only(broken),
       host: { watch: false },
     });
     try {
@@ -394,7 +402,7 @@ describe("GET /api/catalog/picture", () => {
     const t = await startServer({
       dir: own,
       distDir: dist,
-      photoDirs: { forseti: dir },
+      photoDir: only(dir),
       host: { watch: false },
     });
     try {

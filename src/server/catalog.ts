@@ -143,7 +143,7 @@ export interface Thumb {
 }
 
 /**
- * An item's pictures ("cp", notes/catalog-pictures.md): its photo on this computer, which
+ * An item's pictures ("cp", notes/catalog-pictures.md): its photo, which
  * `GET /api/catalog/picture` answers, and what it is drawn from without one. A bar has no figure
  * here: it is drawn from its section, which the answer holds already.
  */
