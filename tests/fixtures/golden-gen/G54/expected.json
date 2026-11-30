@@ -1,0 +1,603 @@
+{
+  "case": "G54",
+  "rule": "a corner bracket's pose is always a rotation, y = z x x: at a bar's end b, below a rail and at a mirrored joint it is turned, never reflected, so a handed bracket takes another place there. Across a face its holes' grooves say where it stands: a wide face may have several places, in order of across_mm, which is measured along the station's u whichever way the bracket is turned, and which a chosen side names. Its mount planes, not its origin, are on the faces (a butt's connectors in 3D, bc 2, bc 3 and bc 7)",
+  "design": "A 40x40 post under a 40x40 rail, butting with its end b, flush with the rail's end: B100 on +x at (40, 0, -20), its z down and its y -Y. The top corner mirrored across x = 300: on -x at (560, 0, 20), its x -X and y -Y. On 80x80 bars, with grooves 20 either side of the centre, B38 has two places on +x: assumed at -20 across; 20 across when chosen; both placed for two brackets, 28 wide and 40 apart. From below, the bracket's y runs along -Y and the order across is the same. A 78 wide bracket with rows 40 apart has one place, at 0 across; one whose standing hole is 10 off its base hole's row has none. A handed bracket, its standing hole 40 along its y from its base hole, stands at -20 across on top, and at 20 across at the mirrored joint and from below. A bracket whose mount planes are at x = 3 and z = 5 has its origin at (37, 0, 15)",
+  "expect": {
+    "connectors": [
+      {
+        "id": "c1.k1",
+        "connection": "c1",
+        "item": "test-bc:B100",
+        "end": "b2.b",
+        "fidelity": "box",
+        "pose": {
+          "origin": [40, 0, -20],
+          "x": [1, 0, 0],
+          "y": [0, -1, 0],
+          "z": [0, 0, -1]
+        },
+        "side": {
+          "face": "+x",
+          "across_mm": 0
+        },
+        "status": "placed",
+        "by": "fit"
+      }
+    ],
+    "hardware": {
+      "test-bc:B100": 1
+    },
+    "errors": []
+  },
+  "cases": [
+    {
+      "name": "the top corner, mirrored across x = 300",
+      "patch": {
+        "bars": {
+          "b2": {
+            "a": [580, 0, 0],
+            "b": [580, 0, 520]
+          }
+        },
+        "connections": {
+          "c1": {
+            "ends": ["b2.a"],
+            "connector": "test-bc:B100"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B100",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [560, 0, 20],
+              "x": [-1, 0, 0],
+              "y": [0, -1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "-x",
+              "across_mm": 0
+            },
+            "status": "placed",
+            "by": "fit"
+          }
+        ],
+        "hardware": {
+          "test-bc:B100": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "two 80 faces",
+      "patch": {
+        "bars": {
+          "b1": {
+            "item": "test-bc:Q80"
+          },
+          "b2": {
+            "item": "test-bc:Q80",
+            "a": [40, 0, 0],
+            "b": [40, 0, 640]
+          }
+        },
+        "connections": {
+          "c1": {
+            "ends": ["b2.a"],
+            "connector": "test-bc:B38"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [80, -20, 40],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": -20
+            },
+            "status": "assumed",
+            "why": "sides",
+            "choices": [
+              {
+                "face": "+x",
+                "across_mm": -20
+              },
+              {
+                "face": "+x",
+                "across_mm": 20
+              }
+            ]
+          }
+        ],
+        "hardware": {
+          "test-bc:B38": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "two 80 faces, 20 across chosen",
+      "patch": {
+        "bars": {
+          "b1": {
+            "item": "test-bc:Q80"
+          },
+          "b2": {
+            "item": "test-bc:Q80",
+            "a": [40, 0, 0],
+            "b": [40, 0, 640]
+          }
+        },
+        "connections": {
+          "c1": {
+            "ends": ["b2.a"],
+            "connector": "test-bc:B38",
+            "connector_sides": {
+              "b2.a": [
+                {
+                  "face": "+x",
+                  "across_mm": 20
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [80, 20, 40],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 20
+            },
+            "status": "placed",
+            "by": "chosen",
+            "choices": [
+              {
+                "face": "+x",
+                "across_mm": -20
+              },
+              {
+                "face": "+x",
+                "across_mm": 20
+              }
+            ]
+          }
+        ],
+        "hardware": {
+          "test-bc:B38": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "two 80 faces, two brackets",
+      "patch": {
+        "bars": {
+          "b1": {
+            "item": "test-bc:Q80"
+          },
+          "b2": {
+            "item": "test-bc:Q80",
+            "a": [40, 0, 0],
+            "b": [40, 0, 640]
+          }
+        },
+        "connections": {
+          "c1": {
+            "ends": ["b2.a"],
+            "connector": "test-bc:B38",
+            "qty": 2
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [80, -20, 40],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": -20
+            },
+            "status": "placed",
+            "by": "fit"
+          },
+          {
+            "id": "c1.k2",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [80, 20, 40],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 20
+            },
+            "status": "placed",
+            "by": "fit"
+          }
+        ],
+        "hardware": {
+          "test-bc:B38": 2
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "two 80 faces, from below",
+      "patch": {
+        "bars": {
+          "b1": {
+            "item": "test-bc:Q80"
+          },
+          "b2": {
+            "item": "test-bc:Q80",
+            "a": [40, 0, -640],
+            "b": [40, 0, 0]
+          }
+        },
+        "connections": {
+          "c1": {
+            "ends": ["b2.b"],
+            "connector": "test-bc:B38"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.b",
+            "fidelity": "box",
+            "pose": {
+              "origin": [80, -20, -40],
+              "x": [1, 0, 0],
+              "y": [0, -1, 0],
+              "z": [0, 0, -1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": -20
+            },
+            "status": "assumed",
+            "why": "sides",
+            "choices": [
+              {
+                "face": "+x",
+                "across_mm": -20
+              },
+              {
+                "face": "+x",
+                "across_mm": 20
+              }
+            ]
+          }
+        ],
+        "hardware": {
+          "test-bc:B38": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "two 80 faces, a wide two-row bracket",
+      "patch": {
+        "bars": {
+          "b1": {
+            "item": "test-bc:Q80"
+          },
+          "b2": {
+            "item": "test-bc:Q80",
+            "a": [40, 0, 0],
+            "b": [40, 0, 640]
+          }
+        },
+        "connections": {
+          "c1": {
+            "ends": ["b2.a"],
+            "connector": "test-bc:B78"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B78",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [80, 0, 40],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "status": "placed",
+            "by": "fit"
+          }
+        ],
+        "hardware": {
+          "test-bc:B78": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "two 80 faces, a standing row off every groove",
+      "patch": {
+        "bars": {
+          "b1": {
+            "item": "test-bc:Q80"
+          },
+          "b2": {
+            "item": "test-bc:Q80",
+            "a": [40, 0, 0],
+            "b": [40, 0, 640]
+          }
+        },
+        "connections": {
+          "c1": {
+            "ends": ["b2.a"],
+            "connector": "test-bc:B38-OFFSET"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38-OFFSET",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "no-side",
+            "text": "+x: no groove lines up; -x: no groove lines up"
+          }
+        ],
+        "hardware": {
+          "test-bc:B38-OFFSET": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "a handed bracket",
+      "patch": {
+        "bars": {
+          "b1": {
+            "item": "test-bc:Q80"
+          },
+          "b2": {
+            "item": "test-bc:Q80",
+            "a": [40, 0, 0],
+            "b": [40, 0, 640]
+          }
+        },
+        "connections": {
+          "c1": {
+            "ends": ["b2.a"],
+            "connector": "test-bc:B38-HAND"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38-HAND",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [80, -20, 40],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": -20
+            },
+            "status": "placed",
+            "by": "fit"
+          }
+        ],
+        "hardware": {
+          "test-bc:B38-HAND": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "a handed bracket at the mirrored joint",
+      "patch": {
+        "bars": {
+          "b1": {
+            "item": "test-bc:Q80"
+          },
+          "b2": {
+            "item": "test-bc:Q80",
+            "a": [560, 0, 0],
+            "b": [560, 0, 640]
+          }
+        },
+        "connections": {
+          "c1": {
+            "ends": ["b2.a"],
+            "connector": "test-bc:B38-HAND"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38-HAND",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [520, 20, 40],
+              "x": [-1, 0, 0],
+              "y": [0, -1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "-x",
+              "across_mm": 20
+            },
+            "status": "placed",
+            "by": "fit"
+          }
+        ],
+        "hardware": {
+          "test-bc:B38-HAND": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "a handed bracket from below",
+      "patch": {
+        "bars": {
+          "b1": {
+            "item": "test-bc:Q80"
+          },
+          "b2": {
+            "item": "test-bc:Q80",
+            "a": [40, 0, -640],
+            "b": [40, 0, 0]
+          }
+        },
+        "connections": {
+          "c1": {
+            "ends": ["b2.b"],
+            "connector": "test-bc:B38-HAND"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38-HAND",
+            "end": "b2.b",
+            "fidelity": "box",
+            "pose": {
+              "origin": [80, 20, -40],
+              "x": [1, 0, 0],
+              "y": [0, -1, 0],
+              "z": [0, 0, -1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 20
+            },
+            "status": "placed",
+            "by": "fit"
+          }
+        ],
+        "hardware": {
+          "test-bc:B38-HAND": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "mount planes off the bracket's origin",
+      "patch": {
+        "bars": {
+          "b2": {
+            "a": [20, 0, 0],
+            "b": [20, 0, 520]
+          }
+        },
+        "connections": {
+          "c1": {
+            "ends": ["b2.a"],
+            "connector": "test-bc:B38-PLANES"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38-PLANES",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [37, 0, 15],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "status": "placed",
+            "by": "fit"
+          }
+        ],
+        "hardware": {
+          "test-bc:B38-PLANES": 1
+        },
+        "errors": []
+      }
+    }
+  ]
+}

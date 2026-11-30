@@ -1,0 +1,15 @@
+{
+  "schema": "alukit.project/1",
+  "name": "G52",
+  "catalogs": ["../../catalogs/test-bc"],
+  "defaults": {
+    "cutting": { "kerf_mm": 3, "trim_mm": 0 }
+  },
+  "bars": {
+    "b1": { "item": "test-bc:Q40", "a": [0, 0, 0], "b": [600, 0, 0], "label": "a 40x40 rail" },
+    "b2": { "item": "test-bc:Q40", "a": [20, 0, 0], "b": [20, 0, 520], "label": "a 40x40 post on it, flush with its end" }
+  },
+  "connections": {
+    "c1": { "type": "butt", "through": "b1", "ends": ["b2.a"], "connector": "test-bc:B100" }
+  }
+}

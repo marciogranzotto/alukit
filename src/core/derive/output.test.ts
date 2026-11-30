@@ -1,8 +1,9 @@
+import { existsSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ConnectorJson } from "../../mesh/model.ts";
 import { openProject } from "../project/open.ts";
-import { FIXTURES, fixtureProjects } from "../testing.ts";
+import { FIXTURES, fixtureProjects, readJson } from "../testing.ts";
 import { derive } from "./derive.ts";
 import { connectorJson, derivedJson } from "./output.ts";
 import type { ConnectorInstance } from "./types.ts";
@@ -18,17 +19,52 @@ const PROJECTS = [
   ...["ends", "lattice", "move"].map((name) => join(FIXTURES, "ux", name)),
 ];
 
+/**
+ * The records of every project but the goldens that work theirs by hand, as id, item, end, status
+ * and why. Worked out from the documents and catalogs alone: these are the only butts whose
+ * connector, or one that its sets hold, has a body. Four are pins with a head derive seats; the
+ * others have no head, and no mounts or one.
+ */
+const RECORDED: Record<string, string[]> = {
+  cart: ["c33.k1 test-geo:PLT-8 b32.b unplaced no-rule"],
+  "golden-gen/G30": ["c1.k1 test-joint:BUSH-END b2.a unplaced no-rule"],
+  "golden-gen/G31": ["c1.k1 test-joint:END-AX b2.b unplaced no-rule"],
+  "golden-gen/G47": ["c1.k1 test-qc:QC40 b2.a placed seat"],
+  "golden-gen/G49": ["c1.k1 test-cover:HC40 b2.a placed seat"],
+  "golden-gen/G50": [
+    "c1.k1 test-cover:HC40 b2.a placed seat",
+    "c1.k2 test-cover:HC40 b2.a placed seat",
+  ],
+};
+
+/** A golden's own records for its document as written, when it works them by hand. */
+function byHand(dir: string): unknown[] | undefined {
+  const path = join(dir, "expected.json");
+  if (!existsSync(path)) return undefined;
+  return (readJson(path) as { expect?: { connectors?: unknown[] } }).expect?.connectors;
+}
+
 describe("connectors in alukit.derived/1 (bc 10)", () => {
   it.each(PROJECTS.map((dir) => [relative(FIXTURES, dir), dir]))(
     "are always written, after the hardware and recipes and before the diagnostics: %s",
-    async (_name, dir) => {
+    async (name, dir) => {
       const project = await openProject(dir);
       const derived = derive(project.raw, project.items);
       const json = derivedJson(derived);
       const keys = Object.keys(json);
       expect(keys.slice(-2)).toEqual(["connectors", "diagnostics"]);
       expect(keys.at(-3)).toBe(derived.recipes.length > 0 ? "recipes" : "hardware");
-      expect(json.connectors).toEqual([]);
+      const worked = byHand(dir);
+      if (worked) expect(json.connectors).toEqual(worked);
+      else {
+        expect(
+          derived.connectors.map((c) => {
+            const why = c.status === "placed" ? c.by : c.status === "assumed" ? c.why : c.reason;
+            return `${c.id} ${c.item} ${c.end} ${c.status} ${why}`;
+          }),
+        ).toEqual(RECORDED[name] ?? []);
+      }
+      expect(json.connectors).toEqual(derived.connectors.map(connectorJson));
       // The view model and a lock's stamp change neither where the key is nor what it holds.
       const stamped = derivedJson(derived, { lock: "sha256:0" });
       expect(Object.keys(stamped).slice(-2)).toEqual(["connectors", "diagnostics"]);
@@ -86,6 +122,18 @@ const RECORDS: Record<string, { in: ConnectorInstance; out: string }> = {
       choices: [{ face: "-y", across: 0.004 }],
     },
     out: '{"id":"c1.k1","connection":"c1","item":"test-bc:B100","end":"b2.a","fidelity":"estimated","pose":{"origin":[40,0,20],"x":[1,0,0],"y":[0,1,0],"z":[0,0,1]},"status":"assumed","why":"sides","choices":[{"face":"-y","across_mm":0}]}',
+  },
+  "assumed, the only place left in a conflict": {
+    in: {
+      ...record,
+      fidelity: "box",
+      pose,
+      side: { face: "+x", across: 20 },
+      status: "assumed",
+      why: "conflict",
+      choices: [{ face: "+x", across: 20 }],
+    },
+    out: '{"id":"c1.k1","connection":"c1","item":"test-bc:B100","end":"b2.a","fidelity":"box","pose":{"origin":[40,0,20],"x":[1,0,0],"y":[0,1,0],"z":[0,0,1]},"side":{"face":"+x","across_mm":20},"status":"assumed","why":"conflict","choices":[{"face":"+x","across_mm":20}]}',
   },
   unplaced: {
     in: {

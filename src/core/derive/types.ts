@@ -496,6 +496,13 @@ export type ConnectorInstance =
       refs?: readonly string[];
     });
 
+/** A joined bar whose system a connector doesn't fit, or that has none, with its item. */
+export interface SystemMisfit {
+  bar: string;
+  item: string;
+  system?: string;
+}
+
 /**
  * The connectors a butt counts in one place at one butting end: what `hardware.ts` hands over
  * (`GenOut.units`), and all that placement reads from it.
@@ -510,8 +517,17 @@ export interface ConnectorUnit {
   at?: readonly [number, number];
   /** How many stand at this place. */
   qty: number;
-  /** False when derive reports that the connector does not fit the joined bars. */
+  /**
+   * Whether every joined bar is held, as derive judges it (its `fit` error says which isn't). A
+   * through bar can be held by a sleeve, a screw through it or another butt's fastener, none of
+   * which uses its grooves, so this doesn't say that a connector fits them (`systems`).
+   */
   fits: boolean;
+  /**
+   * For the butt's own connector, by system alone and whatever else holds a bar: the systems it
+   * fits, and the through bar and this end's bar where theirs is none of them.
+   */
+  systems?: { fits: readonly string[]; misfits: readonly SystemMisfit[] };
   /** A spacer or a stack lies between the two faces. */
   lifted: boolean;
   /** Where derive seated this pin's head. */
