@@ -350,6 +350,47 @@ function castRays(figure: Figure, N: number) {
   return { hits, layered, wrong };
 }
 
+/**
+ * The lines that spill onto a nearer face: a line is wider than its edge, so beside it, by almost
+ * half the card's 1 px line, what was painted before it must not be in front of it.
+ */
+function spills(figure: Figure) {
+  const view = viewOf(figure);
+  const faces = figureFaces(figure);
+  const flat = (p: V3) => [dot(p, view.right), dot(p, view.up)] as const;
+  const at = (f: Face3, x: number, y: number) => {
+    const rel = dot(f.normal, f.rings[0]?.[0] as V3);
+    const off = x * dot(f.normal, view.right) + y * dot(f.normal, view.up);
+    return (rel - off) / dot(f.normal, view.toward);
+  };
+  const pts = faces.flatMap((f) => f.rings.flat()).map(flat);
+  const span = (k: 0 | 1) => Math.max(...pts.map((p) => p[k])) - Math.min(...pts.map((p) => p[k]));
+  // The drawing's 90 of 100 units are about 142 px of the card's 158.
+  const half = (0.4 * Math.max(span(0), span(1))) / 142;
+  let lines = 0;
+  let spilt = 0;
+  faces.forEach((f, j) => {
+    for (const [a, b] of f.lines) {
+      const [[ax, ay], [bx, by]] = [flat(a), flat(b)];
+      const l = Math.hypot(bx - ax, by - ay);
+      if (l < 1e-9) continue;
+      lines++;
+      const beside = [0.15, 0.35, 0.5, 0.65, 0.85].flatMap((t) => [-half, half].map((w) => [t, w]));
+      const bad = beside.some(([t, w]) => {
+        const x = ax + (t as number) * (bx - ax) - ((by - ay) / l) * (w as number);
+        const y = ay + (t as number) * (by - ay) + ((bx - ax) / l) * (w as number);
+        const shown = faces.findLastIndex((g, i) => i < j && inside(g, flat, x, y));
+        const later = faces.some((g, i) => i >= j && inside(g, flat, x, y));
+        const here =
+          dot(a, view.toward) * (1 - (t as number)) + dot(b, view.toward) * (t as number);
+        return !later && shown >= 0 && at(faces[shown] as Face3, x, y) > here + 1;
+      });
+      if (bad) spilt++;
+    }
+  });
+  return { lines, spilt };
+}
+
 describe("figureFaces: what is drawn last is what is nearest", () => {
   it.each(FIGURES)("%s, checked by ray casting", (name, figure) => {
     const { hits, layered, wrong } = castRays(figure, 90);
@@ -384,6 +425,20 @@ describe("figureFaces: what is drawn last is what is nearest", () => {
     expect(slotted.filter((id) => layered.get(id) === 0)).toEqual([]);
   });
 
+  it("draws no line over a face in front of it, on any T-slot bar Forseti sells", () => {
+    const source = catalogItems(forseti);
+    let bars = 0;
+    for (const li of forseti.catalogs.get("forseti")?.items.values() ?? []) {
+      const found = source.item(li.id);
+      if (!found.ok || found.bar?.shape !== "tslot") continue;
+      bars++;
+      const { lines, spilt } = spills(barFigure(viewSection(found.bar.section)));
+      expect(lines, li.id).toBeGreaterThan(20);
+      expect(spilt, li.id).toBe(0);
+    }
+    expect(bars).toBe(27);
+  });
+
   it("draws no face turned away from the eye", () => {
     for (const [name, figure] of FIGURES) {
       const { toward } = viewOf(figure);
@@ -392,6 +447,53 @@ describe("figureFaces: what is drawn last is what is nearest", () => {
         expect(Math.hypot(...f.normal), name).toBeCloseTo(1, 9);
       }
     }
+  });
+
+  it("closes each seam between two faces with no line there, under the later one, and no other", () => {
+    const key = ([p, q]: readonly [V3, V3]) =>
+      [p, q]
+        .map((v) => v.map((x) => x.toFixed(6)).join(","))
+        .sort()
+        .join(" ");
+    let seen = 0;
+    for (const [name, figure] of FIGURES) {
+      const faces = figureFaces(figure).filter((f) => !f.mark);
+      const lined = new Set(faces.flatMap((f) => f.lines.map(key)));
+      const first = new Map<string, number>();
+      const want: string[] = [];
+      faces.forEach((f, i) => {
+        for (const r of f.rings) {
+          r.forEach((p, k) => {
+            const e = key([p, r[(k + 1) % r.length] as V3]);
+            const before = first.get(e);
+            if (before === undefined) first.set(e, i);
+            else if (!lined.has(e)) want.push(`${before} ${e}`);
+          });
+        }
+      });
+      const got = faces.flatMap((f, i) => f.seams.map((s) => `${i} ${key(s)}`));
+      expect(got.sort(), name).toEqual(want.sort());
+      seen += got.length;
+    }
+    expect(seen).toBeGreaterThan(20);
+  });
+
+  it("closes the seams inside a nut's bore, and none at its hexagon's sharp edges", () => {
+    const walls = figureFaces({
+      kind: "turned",
+      slabs: [{ form: "hex", across: 13, z: [0, 6.8], bore: 8 }],
+    }).filter((f) => f.rings.length === 1);
+    // A wall's middle is 4 mm or less from the axis in the bore, 6.5 mm on the hexagon.
+    const off = (f: Face3) => {
+      const r = f.rings[0] as V3[];
+      return Math.hypot(...[0, 1].map((k) => r.reduce((s, p) => s + (p[k] as number), 0) / 4));
+    };
+    const bore = walls.filter((f) => off(f) < 4.1);
+    const hex = walls.filter((f) => off(f) > 6);
+    expect([bore.length > 4, hex.length]).toEqual([true, 3]);
+    // The bore's walls that show are in one run: one seam between each two neighbours.
+    expect(bore.reduce((n, f) => n + f.seams.length, 0)).toBe(bore.length - 1);
+    expect(hex.reduce((n, f) => n + f.seams.length, 0)).toBe(0);
   });
 });
 

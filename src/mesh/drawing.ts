@@ -34,6 +34,12 @@ export interface Face3 {
   /** A hole's mouth, or a socket. */
   mark: boolean;
   lines: (readonly [V3, V3])[];
+  /**
+   * Its smooth edges with faces painted after it. Two fills that meet along an edge let what is
+   * behind show through as a hairline, so each such edge is first drawn in this face's tone and
+   * the later face covers its half. Nothing else is widened, so no line is painted over.
+   */
+  seams: (readonly [V3, V3])[];
 }
 
 /** The tones faces are drawn in, 0 the darkest. */
@@ -43,6 +49,8 @@ export interface DrawingPath {
   d: string;
   /** A face's tone, a mark, or lines. */
   tone: number | "hole" | "edge";
+  /** Lines in a face's tone: its seams. */
+  seam?: true;
 }
 
 /** Paths in paint order, in a square from 0 to 100, y down. */
@@ -132,16 +140,17 @@ function backToFront(walls: readonly Wall[], pu: number, pv: number): Wall[] {
       else if (d > EPS) behind(j, i);
     }
   }
-  // The first wall, in the ring's order, that nothing still to be painted is behind.
+  // Of the walls that nothing still to be painted is behind, the farthest, by its nearer end. The
+  // others do not hide it, but a line is wider than its edge: one on a wall beside them, painted
+  // after them, would spill onto them, as a slot's inner lines did onto the corner in front.
+  const nearest = spans.map((s) => Math.max(s.y0, s.y1));
   const out: Wall[] = [];
   const left = new Set(walls.keys());
   while (left.size > 0) {
     let next: number | undefined;
     for (const i of left) {
-      if (waits[i] === 0) {
-        next = i;
-        break;
-      }
+      if (waits[i] !== 0) continue;
+      if (next === undefined || (nearest[i] as number) < (nearest[next] as number)) next = i;
     }
     // Only walls that cross could leave none; the rings of a figure do not cross themselves.
     const i = next ?? (left.values().next().value as number);
@@ -184,6 +193,7 @@ function solidFaces(s: Solid, { toward }: View): Face3[] {
         normal,
         mark: false,
         lines: s.foot ? [[foot(a), foot(b)]] : [],
+        seams: [],
       };
       const wall: Wall = { a, b, normal, face };
       walls.push(wall);
@@ -215,7 +225,8 @@ function solidFaces(s: Solid, { toward }: View): Face3[] {
     const end = toward[W] > 0 ? top : foot;
     const rings = [s.ring, ...s.holes].map((r) => r.map(end));
     const lines = rings.flatMap((r) => r.map((p, i) => [p, r[(i + 1) % r.length] as V3] as const));
-    faces.push({ rings, normal: point(0, 0, Math.sign(toward[W])), mark: false, lines });
+    const normal = point(0, 0, Math.sign(toward[W]));
+    faces.push({ rings, normal, mark: false, lines, seams: [] });
   }
 
   for (const m of s.marks) {
@@ -229,6 +240,7 @@ function solidFaces(s: Solid, { toward }: View): Face3[] {
         normal: m.normal,
         mark: true,
         lines: ring,
+        seams: [],
       });
   }
   return faces;
@@ -248,10 +260,38 @@ function lastOn(faces: readonly Face3[], host: Face3): number {
   return i;
 }
 
+/** An edge, whichever way along it, to a millionth of a millimetre. */
+function edgeKey(a: V3, b: V3): string {
+  const k = (p: V3) => p.map((x) => Math.round(x * 1e6)).join();
+  const [ka, kb] = [k(a), k(b)];
+  return ka < kb ? `${ka} ${kb}` : `${kb} ${ka}`;
+}
+
+/** Gives the first painted of two faces each edge they share with no line on it, as its seam. */
+function closeSeams(faces: readonly Face3[]): void {
+  const lined = new Set(faces.flatMap((f) => f.lines.map(([a, b]) => edgeKey(a, b))));
+  const firstOn = new Map<string, Face3>();
+  for (const face of faces) {
+    if (face.mark) continue;
+    for (const ring of face.rings) {
+      ring.forEach((a, i) => {
+        const b = ring[(i + 1) % ring.length] as V3;
+        const key = edgeKey(a, b);
+        const first = firstOn.get(key);
+        if (!first) firstOn.set(key, face);
+        else if (!lined.has(key)) first.seams.push([a, b]);
+      });
+    }
+  }
+}
+
 /** Every face of a figure turned to the eye, in the order they are painted. */
 export function figureFaces(f: Figure): Face3[] {
   const view = viewOf(f);
-  return figureSolids(f).flatMap((s) => solidFaces(s, view));
+  const faces = figureSolids(f).flatMap((s) => solidFaces(s, view));
+  // Over all of it, since a domed head's layers meet along smooth edges too.
+  closeSeams(faces);
+  return faces;
 }
 
 const round = (x: number) => `${Number(x.toFixed(2))}`;
@@ -287,14 +327,14 @@ export function figureDrawing(f: Figure): Drawing {
   const paths: DrawingPath[] = [];
   for (const face of faces) {
     const lit = Math.max(0, dot(face.normal, light));
+    const tone = face.mark ? "hole" : Math.min(TONES - 1, Math.floor(lit * TONES));
+    const along = (all: Face3["lines"]) => all.map(([p, q]) => `M${xy(p)}L${xy(q)}`).join("");
     paths.push({
       d: face.rings.map((r) => `${r.map((p, i) => `${i ? "L" : "M"}${xy(p)}`).join("")}Z`).join(""),
-      tone: face.mark ? "hole" : Math.min(TONES - 1, Math.floor(lit * TONES)),
+      tone,
     });
-    if (face.lines.length > 0) {
-      const d = face.lines.map(([p, q]) => `M${xy(p)}L${xy(q)}`).join("");
-      paths.push({ d, tone: "edge" });
-    }
+    if (face.seams.length > 0) paths.push({ d: along(face.seams), tone, seam: true });
+    if (face.lines.length > 0) paths.push({ d: along(face.lines), tone: "edge" });
   }
   return { paths };
 }
