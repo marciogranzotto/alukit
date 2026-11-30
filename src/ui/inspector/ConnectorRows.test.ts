@@ -551,10 +551,16 @@ class FakeNode {
     while (at && at !== body) at = at.parentNode;
     return at === body;
   }
+  /**
+   * As a browser does: what leaves the page takes the focus with it, and putting it back doesn't
+   * return it. Preact moves elements this way too, where a browser has no `moveBefore`.
+   */
   remove(): void {
     const all = this.parentNode?.childNodes;
     all?.splice(all.indexOf(this), 1);
     this.parentNode = null;
+    const page = this.ownerDocument;
+    if (page.focused && !page.focused.isConnected) page.focused = undefined;
   }
 }
 
@@ -572,14 +578,22 @@ class FakeElement extends FakeNode {
   childNodes: FakeNode[] = [];
   style: Record<string, string> = {};
   // What Preact sets as properties; all else is an attribute, as a page keeps them, in lower case.
-  disabled = false;
   value = "";
   attrs = new Map<string, string>();
+  #disabled = false;
   #on = new Map<string, (this: FakeElement, e: unknown) => void>();
   constructor(namespace: string, name: string, page: FakePage) {
     super(1, page);
     this.namespaceURI = namespace;
     this.localName = name;
+  }
+  get disabled(): boolean {
+    return this.#disabled;
+  }
+  /** A browser can take the focus from a control that is disabled, and doesn't give it back. */
+  set disabled(v: boolean) {
+    this.#disabled = v;
+    if (v && this.ownerDocument.focused === this) this.ownerDocument.focused = undefined;
   }
   get firstChild(): FakeNode | null {
     return this.childNodes[0] ?? null;
@@ -604,7 +618,7 @@ class FakeElement extends FakeNode {
     this.#on.delete(type);
   }
   focus(): void {
-    this.ownerDocument.focused = this;
+    if (!this.disabled && this.isConnected) this.ownerDocument.focused = this;
   }
   /** As a browser does: a control that is disabled or gone can't be used. */
   click(): void {
@@ -650,11 +664,14 @@ describe("the rows", () => {
   let sent: unknown[][];
   /** What to answer the next requests with, instead of the host's answer. */
   let answer: unknown;
+  /** What happens after the host has its answer, and before the page does. */
+  let answering: (() => Promise<void>) | undefined;
 
   beforeEach(() => {
     page = new FakePage();
     sent = [];
     answer = undefined;
+    answering = undefined;
     vi.stubGlobal("document", page);
     vi.stubGlobal("sessionStorage", { getItem: () => null });
     vi.stubGlobal("fetch", async (_path: string, o: { body: string }) => {
@@ -664,6 +681,7 @@ describe("the rows", () => {
       sent.push(request.commands);
       if (answer) return { status: 422, json: async () => answer };
       const r = await host?.commands(request as never);
+      await answering?.();
       const refused = r && !r.ok && r.kind === "refused" ? 422 : 409;
       return { status: r?.ok ? 200 : refused, json: async () => r };
     });
@@ -891,8 +909,8 @@ describe("the rows", () => {
   it("clear nothing on a page older than another's edit, and say so where it is", async () => {
     await open(await project("G56", WIDE));
     await draw("c1");
-    // Another writer leaves one side, before this page has drawn it.
-    const theirs = { "b2.a": [{ face: "+x", across_mm: 20 }] };
+    // Another writer takes out the side this page clears, before this page has drawn that.
+    const theirs = { "b2.a": [{ face: "+x", across_mm: -20 }] };
     const r = await host?.commands({ commands: clearing("c1", theirs) as never, source: "cli" });
     expect(r?.ok).toBe(true);
     const saved = (await view()).doc;
@@ -929,7 +947,7 @@ describe("the rows", () => {
   it("keep the focus when another's edit takes away the button that has it, and only then", async () => {
     await open(await project("G56", WIDE));
     await draw("c1");
-    const theirs = { "b2.a": [{ face: "+x", across_mm: 20 }] };
+    const theirs = { "b2.a": [{ face: "+x", across_mm: -20 }] };
     get("clear-b2.a-1").focus();
     await host?.commands({ commands: clearing("c1", theirs) as never, source: "cli" });
     await draw("c1");
@@ -942,6 +960,96 @@ describe("the rows", () => {
     await host?.redo("cli");
     await draw("c1");
     expect(page.activeElement).toBe(page.body);
+  });
+
+  /** Another writer's edit of c1's sides, which this page has not drawn yet. */
+  async function theyLeave(of: O | null): Promise<void> {
+    const r = await host?.commands({ commands: clearing("c1", of) as never, source: "cli" });
+    expect(r?.ok, JSON.stringify(r)).toBe(true);
+  }
+  /** What has the focus, by its test id: comparing the elements themselves prints them whole. */
+  const focused = () => page.activeElement.attrs.get("data-testid");
+
+  // The saved sides, the one whose button has the focus, what another writer leaves, and where
+  // that side is then. Where it isn't there, or can't be told from another, the focus goes to the
+  // end's connectors.
+  it.each<[string, unknown[], number, unknown[], number | undefined]>([
+    ["it is removed, and another takes its place", [LEFT, RIGHT], 0, [RIGHT], undefined],
+    ["the one before it is removed", [LEFT, RIGHT], 1, [RIGHT], 0],
+    ["one is put before it", [RIGHT], 0, [LEFT, RIGHT], 1],
+    ["it and the one after it change places", [LEFT, RIGHT], 0, [RIGHT, LEFT], 1],
+    ["it and the one before it change places", [LEFT, RIGHT], 1, [RIGHT, LEFT], 0],
+    ["it is written another way", ["-x"], 0, [{ face: "-x", across_mm: 0 }], undefined],
+    ["one the same as it is removed, and it was first", [LEFT, LEFT], 0, [LEFT], undefined],
+    ["one the same as it is removed, and it was second", [LEFT, LEFT], 1, [LEFT], undefined],
+    ["one the same as it is added", [LEFT], 0, [LEFT, LEFT], undefined],
+    ["one of two others that are the same is removed", [LEFT, LEFT, RIGHT], 2, [LEFT, RIGHT], 1],
+    ["it can't be used and is removed", ["+y", "-x"], 0, ["-x"], undefined],
+    ["one before it that can't be used is removed", ["+y", "-x"], 1, ["-x"], 0],
+    ["it can't be used and the one before it is removed", ["-x", "+y"], 1, ["+y"], 0],
+  ])("never put the focus on another side's button when %s", async (_, from, index, to, now) => {
+    await open(await project("G56", WIDE, sides("c1", { "b2.a": from })));
+    await draw("c1");
+    const button = get(`clear-b2.a-${index}`);
+    button.focus();
+    await theyLeave({ "b2.a": to });
+    const m = await draw("c1");
+    expect(focused()).toBe(now === undefined ? "connectors-b2.a" : `clear-b2.a-${now}`);
+    expect(page.activeElement === button).toBe(now !== undefined);
+    expect(sent).toEqual([]);
+    // Pressing what has the focus clears that side, or nothing.
+    await act(async () => {
+      page.activeElement.click();
+      await vi.waitFor(() => expect(busy.value).toBe(false));
+    });
+    const left = to.filter((_, i) => i !== now);
+    expect(sent).toEqual(
+      now === undefined ? [] : [clearing("c1", left.length > 0 ? { "b2.a": left } : null)],
+    );
+    expect((await view()).rev).toBe(now === undefined ? m.rev : m.rev + 1);
+  });
+
+  it.each<[string, unknown[], number, unknown[], string, string]>([
+    ["it goes", [LEFT, RIGHT], 0, [RIGHT], "row-sides-errors", "connectors-b2.a"],
+    ["one the same goes", [LEFT, LEFT], 0, [LEFT], "row-sides-errors", "connectors-b2.a"],
+    ["it can't be used and goes", ["+y", "-x"], 0, ["-x"], "row-sides-errors", "connectors-b2.a"],
+    ["it moves up", [LEFT, RIGHT], 1, [RIGHT], "row-side-b2.a-0-errors", "clear-b2.a-0"],
+  ])("%s: a refusal stays by its side, or after the rows", async (_, from, index, to, at, on) => {
+    for (const early of [false, true]) {
+      await open(await project("G56", WIDE, sides("c1", { "b2.a": from })));
+      await draw("c1");
+      await theyLeave({ "b2.a": to });
+      const { doc } = await view();
+      sent = [];
+      // The revision that it's refused for can be drawn before the answer comes, or after it.
+      answering = early ? async () => void (await draw("c1")) : undefined;
+      expect((await click(`clear-b2.a-${index}`, "c1")).doc).toEqual(doc);
+      answering = undefined;
+      expect(sent).toHaveLength(1);
+      const when = early ? "drawn first" : "answered first";
+      const refusals = page.body
+        .all((el) => /^row-.*-errors$/.test(el.attrs.get("data-testid") ?? ""))
+        .map((el) => el.attrs.get("data-testid"));
+      expect(refusals, when).toEqual([at]);
+      expect(get(at).text).toContain("the project changed meanwhile");
+      expect(focused(), when).toBe(on);
+      await act(() => render(null, page.body as never));
+      await close();
+    }
+  });
+
+  it("keep the focus when another writer clears the last side of a butt with no connector", async () => {
+    const none = { connections: { c1: { connector: null } } };
+    await open(await project("G56", sides("c1", { "b2.a": ["+x"] }), none));
+    await draw("c1");
+    get("clear-b2.a-0").focus();
+    await theyLeave(null);
+    await draw("c1");
+    expect(page.activeElement.text).toBe("No sides are saved now.");
+    // It's still there, with the focus, at the next revision.
+    await draw("c1");
+    expect(page.activeElement.text).toBe("No sides are saved now.");
+    expect(sent).toEqual([]);
   });
 
   it("leave the focus where the person has moved it meanwhile", async () => {

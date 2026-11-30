@@ -122,8 +122,10 @@ export function estimatesOf(m: Model, connection: string): ItemEstimates[] {
 
 /** One of the sides a butt names for an end, as saved, whether derive uses it or not. */
 export interface SavedSide {
+  /** What it is, wherever it is in the list (`sideKeys`). */
+  key: string;
   index: number;
-  /** Where derive reports a problem with it. */
+  /** Where it is in the list, which is where derive reports a problem with it. */
   field: string;
   words: string;
   problems: Diagnostic[];
@@ -139,6 +141,20 @@ export interface EndRows {
   problems: Diagnostic[];
   /** Whether one of its saved sides may be one that meets another, which draws neither. */
   mayMeet: boolean;
+}
+
+/**
+ * A key for each of an end's saved sides: the end and the side as written, so it stays with the
+ * side when the list changes, and no other side takes it over. Sides written the same are numbered
+ * out of how many there are: when that changes, nothing tells which of them went, so none of them
+ * keeps its key.
+ */
+export function sideKeys(end: string, sides: readonly unknown[]): string[] {
+  const texts = sides.map((side) => JSON.stringify(side));
+  return texts.map((text, i) => {
+    const nth = texts.slice(0, i).filter((t) => t === text).length;
+    return JSON.stringify([end, text, nth, texts.filter((t) => t === text).length]);
+  });
 }
 
 /** A saved side in words, or as it is written when it is none. */
@@ -166,8 +182,11 @@ export function connectorModel(
   const ends = [...new Set([...own, ...named])].flatMap((end) => {
     const field = `${FIELD}/${end}`;
     const lines = connectorLines(m, id, end);
-    const saved = savedSides(written, end).map((side, index) => {
-      return { index, field: `${field}/${index}`, words: savedWords(m, end, side) };
+    const sides = savedSides(written, end);
+    const keys = sideKeys(end, sides);
+    const saved = sides.map((side, index) => {
+      const key = keys[index] as string;
+      return { key, index, field: `${field}/${index}`, words: savedWords(m, end, side) };
     });
     return lines.length + saved.length > 0 ? [{ end, field, lines, saved }] : [];
   });
@@ -319,9 +338,12 @@ export function ConnectorRows({
 }) {
   const { ends, estimates, problems } = connectorModel(m, id, w);
   const { outcome, send } = useSideEdit();
-  // The side last cleared, whose refusal is below it (or after the rows, once it isn't in them),
-  // and whether one was: with nothing left to say, a line still says that, for the focus to be on.
+  // The key of the side last cleared: a refusal is below it, or after the rows once it isn't there.
   const [last, setLast] = useState<string>();
+  // Whether a side has been shown: with nothing left to say, a line still says that, for the
+  // focus to be on.
+  const had = useRef(false);
+  if (ends.some((e) => e.saved.length > 0)) had.current = true;
   const lists = useRef(new Map<string, HTMLElement>());
   const none = useRef<HTMLDivElement>(null);
   const asked = useRef<Asked | undefined>(undefined);
@@ -347,14 +369,16 @@ export function ConnectorRows({
     else focusEnd(a.end);
   }, [now, off, outcome]);
 
-  // Any revision, another tab's too, can take away the control that has the focus. This reads
-  // which one that is before the rows are drawn again, so a focus moved elsewhere is never taken.
+  // Any revision, another tab's too, can take away the control that has the focus, or move it,
+  // which drops the focus in a browser that has no `moveBefore`. This reads which control that is
+  // before the rows are drawn again, so a focus moved elsewhere is never taken.
   const controls = useRef(new Map<string, { el: HTMLElement; end: string }>());
   const held = [...controls.current.values()].find((c) => c.el === document.activeElement);
   useLayoutEffect(() => {
-    if (!held || held.el.isConnected) return;
     const active = document.activeElement;
-    if (!active || active === document.body) focusEnd(held.end);
+    if (!held || (active && active !== document.body)) return;
+    if (held.el.isConnected) held.el.focus();
+    else focusEnd(held.end);
   });
 
   /** Whether the sides are still the ones these rows show: the store can have a later revision. */
@@ -364,7 +388,7 @@ export function ConnectorRows({
   };
   const clear = (end: string, side: SavedSide, from: HTMLElement) => {
     asked.current = { end, from, was: now };
-    setLast(side.field);
+    setLast(side.key);
     void send(
       asShown()
         ? clearSideEdit(id, written, end, side.index)
@@ -374,7 +398,7 @@ export function ConnectorRows({
   };
 
   if (ends.length === 0 && problems.length === 0) {
-    if (last === undefined) return null;
+    if (!had.current) return null;
     return (
       <>
         <Row label="Sides" fields={[FIELD]}>
@@ -417,9 +441,9 @@ export function ConnectorRows({
           {e.saved.map((s) => {
             const name =
               e.saved.length > 1 ? `side ${s.index + 1} of ${e.saved.length}` : "the side";
-            const refusal = s.field === last ? outcome : undefined;
+            const refusal = s.key === last ? outcome : undefined;
             return (
-              <Fragment key={s.field}>
+              <Fragment key={s.key}>
                 <Row
                   label={e.saved.length > 1 ? `Side ${s.index + 1}` : "Side"}
                   fields={[s.field]}
@@ -428,8 +452,8 @@ export function ConnectorRows({
                   {s.words}{" "}
                   <button
                     ref={(el: HTMLElement | null) => {
-                      if (el) controls.current.set(s.field, { el, end: e.end });
-                      else controls.current.delete(s.field);
+                      if (el) controls.current.set(s.key, { el, end: e.end });
+                      else controls.current.delete(s.key);
                     }}
                     type="button"
                     class="btn"
@@ -450,7 +474,7 @@ export function ConnectorRows({
         </Fragment>
       ))}
       <SideProblems id={about(FIELD)} field={FIELD} list={problems} />
-      {!ends.some((e) => e.saved.some((s) => s.field === last)) && (
+      {!ends.some((e) => e.saved.some((s) => s.key === last)) && (
         <EditErrors outcome={outcome} name="sides" />
       )}
       <Estimates list={estimates} />
