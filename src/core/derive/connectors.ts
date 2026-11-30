@@ -16,6 +16,7 @@ import { centreLine, faceLocal, facePlane, onBar } from "./place.ts";
 import type { ButtSeats } from "./seats.ts";
 import type {
   ButtFace,
+  ConnectorChoice,
   ConnectorInstance,
   ConnectorPose,
   ConnectorReason,
@@ -150,6 +151,14 @@ type Body<T = ConnectorInstance> = T extends unknown ? Omit<T, "id"> : never;
 interface Draft {
   body: Body;
   place?: number;
+}
+
+/**
+ * Whether a group has several places on a face, blocked ones included, so that the face alone
+ * doesn't say which. Reading a saved side, listing the choices and naming a place all ask this.
+ */
+function several(g: Group, face: Face): boolean {
+  return (g.sides.find((s) => s.face === face)?.places.length ?? 0) > 1;
 }
 
 const mm = (x: number) => (Math.abs(x) < 0.005 ? 0 : x).toFixed(2);
@@ -641,23 +650,17 @@ class Placement {
   private brackets(
     g: Group,
     number: number,
-    { state, missing }: Choice,
+    { state, missing, choices: listed }: Choice,
     meets: readonly (readonly number[])[],
   ): Draft[] {
     const u = g.unit;
     if (g.turned) return this.repeat(u, { reason: "turned", ...g.turned });
     const is = (...are: PlaceState[]) =>
       g.places.filter((p) => are.includes(state[p] as PlaceState));
-    const other = (q: number) => this.places[q]?.group !== number;
-    // What it could still take: whatever no other group's settled bracket is in the way of.
-    const drawn = new Set(is("chosen", "fit", "held", "sides", "conflict"));
-    const choices = g.places
-      .filter(
-        (p) =>
-          drawn.has(p) ||
-          !meets[p]?.some((q) => other(q) && (state[q] === "chosen" || state[q] === "fit")),
-      )
-      .map((p) => (this.places[p] as Place).side);
+    const choices = (listed[number] as readonly number[]).map((p): ConnectorChoice => {
+      const { side } = this.places[p] as Place;
+      return several(g, side.face) ? { ...side, several: true } : side;
+    });
     const posed = (p: number) => {
       const { pose, side } = this.places[p] as Place;
       return { ...this.record(u), pose, side };
@@ -701,8 +704,8 @@ class Placement {
   /** A place's side in words: the face, and how far across it when it has others. */
   private label(p: number): string {
     const { group, side } = this.places[p] as Place;
-    const same = this.groups[group]?.sides.find((s) => s.face === side.face);
-    return (same?.places.length ?? 0) > 1 ? `${side.face} at ${mm(side.across)}` : side.face;
+    const others = several(this.groups[group] as Group, side.face);
+    return others ? `${side.face} at ${mm(side.across)}` : side.face;
   }
 
   /** Whose some places are, seen from a group: `c2's at b3.a and its own on -x`. */
@@ -733,8 +736,9 @@ class Placement {
   /**
    * Why a group's other brackets have no place, side by side. A side with no place says the step
    * that failed. On any other, each place not drawn has a certain cause (another group's settled
-   * bracket, or one of its own), or one the rule gives: `because` names a guess only where another
-   * of its brackets could have stood but for it.
+   * bracket, or a bracket or choice of its own), or one the rule gives: `because` names another
+   * group's guess or conflicting choice only where another of its brackets could have stood but for
+   * it. A conflicting choice isn't drawn, so it has words of its own, which say what to change.
    */
   private whyNone(
     g: Group,
@@ -753,30 +757,37 @@ class Placement {
       }
       const causes = new Set<string>();
       const others = new Set<number>();
+      const refused = new Set<number>();
       const taken = side.places.filter(isDrawn).length;
       if (taken > 0)
         causes.add(taken > 1 ? "its own brackets are there" : "its own bracket is there");
       for (const p of side.places) {
         if (isDrawn(p)) continue;
         if (state[p] === "conflicting") causes.add("a place chosen there meets another");
-        for (const q of because.get(p) ?? []) others.add(q);
+        for (const q of because.get(p) ?? []) {
+          (state[q] === "conflicting" ? refused : others).add(q);
+        }
         if (state[p] !== "free" && state[p] !== "gone") continue;
         for (const q of meets[p] ?? []) {
           const owner = (this.places[q] as Place).group;
           if (owner !== number && (state[q] === "chosen" || state[q] === "fit")) others.add(q);
-          if (owner !== number || !isDrawn(q)) continue;
+          const conflicts = state[q] === "conflicting";
+          if (owner !== number || !(isDrawn(q) || conflicts)) continue;
           const there = (this.places[q] as Place).side.face;
           causes.add(
             there === side.face
               ? "two of its own places meet"
-              : `one would meet its own on ${there}`,
+              : `one would meet its own on ${there}${conflicts ? ", which is chosen but conflicts" : ""}`,
           );
         }
       }
-      if (others.size > 0) {
-        const names = this.namesOf([...others], number);
+      for (const inWay of [others, refused]) {
+        if (inWay.size === 0) continue;
+        const names = this.namesOf([...inWay], number);
         for (const r of names.refs) refs.add(r);
-        causes.add(`one would meet ${names.text}`);
+        const joints = new Set([...inWay].map((q) => (this.places[q] as Place).group)).size;
+        const are = joints > 1 ? "which are chosen but conflict" : "which is chosen but conflicts";
+        causes.add(`one would meet ${names.text}${inWay === refused ? `, ${are}` : ""}`);
       }
       return `${side.face}: ${clauses([...causes])}`;
     });
@@ -953,7 +964,7 @@ class Placement {
         );
         return;
       }
-    } else if (side.places.length > 1) {
+    } else if (several(g, face)) {
       fail(
         `${u.end}'s side ${face} has ${side.places.length} places, so it needs an across_mm (${its}) and is not used`,
       );

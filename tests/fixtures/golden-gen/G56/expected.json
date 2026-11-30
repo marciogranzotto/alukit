@@ -429,11 +429,13 @@
             "choices": [
               {
                 "face": "+x",
-                "across_mm": -20
+                "across_mm": -20,
+                "several": true
               },
               {
                 "face": "+x",
-                "across_mm": 20
+                "across_mm": 20,
+                "several": true
               }
             ]
           },
@@ -782,28 +784,10 @@
             "item": "test-bc:B50",
             "end": "b2.a",
             "fidelity": "box",
-            "pose": {
-              "origin": [80, 20, 40],
-              "x": [1, 0, 0],
-              "y": [0, 1, 0],
-              "z": [0, 0, 1]
-            },
-            "side": {
-              "face": "+x",
-              "across_mm": 20
-            },
-            "status": "assumed",
-            "why": "conflict",
-            "choices": [
-              {
-                "face": "+x",
-                "across_mm": -20
-              },
-              {
-                "face": "+x",
-                "across_mm": 20
-              }
-            ]
+            "status": "unplaced",
+            "reason": "clash",
+            "text": "+x at -20.00 meets c2's at b3.a, which is chosen too",
+            "refs": ["b3", "c2"]
           },
           {
             "id": "c1.k2",
@@ -812,9 +796,9 @@
             "end": "b2.a",
             "fidelity": "box",
             "status": "unplaced",
-            "reason": "clash",
-            "text": "+x at -20.00 meets c2's at b3.a, which is chosen too",
-            "refs": ["b3", "c2"]
+            "reason": "no-side",
+            "text": "+x: a place chosen there meets another, and two of its own places meet; -x: a hole is past b1's end",
+            "refs": ["b1"]
           },
           {
             "id": "c2.k1",
@@ -1029,15 +1013,18 @@
             "choices": [
               {
                 "face": "+x",
-                "across_mm": -40
+                "across_mm": -40,
+                "several": true
               },
               {
                 "face": "+x",
-                "across_mm": 0
+                "across_mm": 0,
+                "several": true
               },
               {
                 "face": "+x",
-                "across_mm": 40
+                "across_mm": 40,
+                "several": true
               }
             ]
           }
@@ -1110,15 +1097,18 @@
             "choices": [
               {
                 "face": "+x",
-                "across_mm": -40
+                "across_mm": -40,
+                "several": true
               },
               {
                 "face": "+x",
-                "across_mm": 0
+                "across_mm": 0,
+                "several": true
               },
               {
                 "face": "+x",
-                "across_mm": 40
+                "across_mm": 40,
+                "several": true
               }
             ]
           },
@@ -1144,15 +1134,18 @@
             "choices": [
               {
                 "face": "+x",
-                "across_mm": -40
+                "across_mm": -40,
+                "several": true
               },
               {
                 "face": "+x",
-                "across_mm": 0
+                "across_mm": 0,
+                "several": true
               },
               {
                 "face": "+x",
-                "across_mm": 40
+                "across_mm": 40,
+                "several": true
               }
             ]
           }
@@ -1216,19 +1209,23 @@
             "choices": [
               {
                 "face": "+x",
-                "across_mm": -20
+                "across_mm": -20,
+                "several": true
               },
               {
                 "face": "+x",
-                "across_mm": 20
+                "across_mm": 20,
+                "several": true
               },
               {
                 "face": "-x",
-                "across_mm": -20
+                "across_mm": -20,
+                "several": true
               },
               {
                 "face": "-x",
-                "across_mm": 20
+                "across_mm": 20,
+                "several": true
               }
             ]
           },
@@ -1253,11 +1250,13 @@
             "choices": [
               {
                 "face": "-x",
-                "across_mm": -20
+                "across_mm": -20,
+                "several": true
               },
               {
                 "face": "-x",
-                "across_mm": 20
+                "across_mm": 20,
+                "several": true
               }
             ]
           },
@@ -1333,27 +1332,33 @@
             "choices": [
               {
                 "face": "+x",
-                "across_mm": -40
+                "across_mm": -40,
+                "several": true
               },
               {
                 "face": "+x",
-                "across_mm": 0
+                "across_mm": 0,
+                "several": true
               },
               {
                 "face": "+x",
-                "across_mm": 40
+                "across_mm": 40,
+                "several": true
               },
               {
                 "face": "-x",
-                "across_mm": -40
+                "across_mm": -40,
+                "several": true
               },
               {
                 "face": "-x",
-                "across_mm": 0
+                "across_mm": 0,
+                "several": true
               },
               {
                 "face": "-x",
-                "across_mm": 40
+                "across_mm": 40,
+                "several": true
               }
             ]
           },
@@ -1378,15 +1383,18 @@
             "choices": [
               {
                 "face": "-x",
-                "across_mm": -40
+                "across_mm": -40,
+                "several": true
               },
               {
                 "face": "-x",
-                "across_mm": 0
+                "across_mm": 0,
+                "several": true
               },
               {
                 "face": "-x",
-                "across_mm": 40
+                "across_mm": 40,
+                "several": true
               }
             ]
           },

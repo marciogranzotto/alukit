@@ -5,6 +5,7 @@ import type { ItemSource } from "../items.ts";
 import { openProject } from "../project/open.ts";
 import { FIXTURES, mergePatch } from "../testing.ts";
 import { type Derived, derive } from "./derive.ts";
+import { connectorJson } from "./output.ts";
 
 /**
  * Where the connectors that butts count stand (bc; docs/notes/butt-connectors-3d-plan.md §2).
@@ -458,5 +459,250 @@ describe("a corner bracket with something between its faces (bc, §2.1 check 6)"
     );
     expect(errors(two)).toEqual([]);
     expect(two.connectors).toEqual([lifted(`b4 and b10 lie ${tail}`, "b1", "b2", "b4", "b10")]);
+  });
+});
+
+describe("a conflicting choice keeps its place from any guess (bc 5)", () => {
+  type P = readonly [number, number, number];
+  const bar = (a: P, b: P): Json => ({ item: "test-bc:Q40", a, b });
+  /** A post on the lower rail, whose axis is at z = 0, or under an upper one. */
+  const upright = (x: number, from: number, to: number) => bar([x, 0, from], [x, 0, to]);
+  const butt = (through: string, end: string, sides?: string[], more: Json = {}): Json => ({
+    type: "butt",
+    through,
+    ends: [end],
+    connector: "test-bc:B100",
+    ...(sides ? { connector_sides: { [end]: sides } } : {}),
+    ...more,
+  });
+  /** Rails along X, b1 at z = 0 and b4 above it, with what each case puts between them. */
+  const frame = (b4: Json, bars: Json, connections: Json, more: Json = {}): Json => ({
+    schema: "alukit.project/1",
+    name: "conflict",
+    catalogs: ["../../catalogs/test-bc"],
+    bars: { b1: bar([0, 0, 0], [900, 0, 0]), b4, ...bars },
+    connections,
+    ...more,
+  });
+  const b4 = (from: number, to: number, z: number) => bar([from, 0, z], [to, 0, z]);
+  const recordOf = (d: Derived, id: string) => d.connectors.find((c) => c.id === id);
+
+  /**
+   * b2 is on b1 alone. b3 is between the rails, which are 200 apart: c2's bracket stands on it
+   * from z = 20 to 120 and c3's from 80 to 180. c1 and c2 name the sides that face each other,
+   * whose base pads meet, so both conflict. So c3's bracket on that same side would meet c2's.
+   */
+  const shared = (right: boolean, from = 0): Json =>
+    frame(
+      b4(from, 900, 200),
+      {
+        b2: upright(right ? 450 : 300, 0, 160),
+        b3: upright(right ? 300 : 450, 0, 200),
+      },
+      {
+        c1: butt("b1", "b2.a", [right ? "-x" : "+x"]),
+        c2: butt("b1", "b3.a", [right ? "+x" : "-x"]),
+        c3: butt("b4", "b3.b"),
+      },
+    );
+
+  it.each([
+    [
+      "its -x, as +x would meet c2's",
+      true,
+      '{"id":"c3.k1","connection":"c3","item":"test-bc:B100","end":"b3.b","fidelity":"box","pose":{"origin":[280,0,180],"x":[-1,0,0],"y":[0,1,0],"z":[0,0,-1]},"side":{"face":"-x","across_mm":0},"status":"assumed","why":"conflict","choices":[{"face":"-x","across_mm":0}]}',
+      ["-x", "+x"],
+    ],
+    [
+      "its +x, as -x would meet c2's",
+      false,
+      '{"id":"c3.k1","connection":"c3","item":"test-bc:B100","end":"b3.b","fidelity":"box","pose":{"origin":[470,0,180],"x":[1,0,0],"y":[0,-1,0],"z":[0,0,-1]},"side":{"face":"+x","across_mm":0},"status":"assumed","why":"conflict","choices":[{"face":"+x","across_mm":0}]}',
+      ["+x", "-x"],
+    ],
+  ] as const)("draws and lists only the side that can be saved: %s", (_n, right, want, sides) => {
+    const d = derive(shared(right), items);
+    expect(outcomes(d)).toEqual([
+      "c1.k1 unplaced clash",
+      "c2.k1 unplaced clash",
+      "c3.k1 assumed conflict",
+    ]);
+    const c3 = recordOf(d, "c3.k1");
+    expect(c3 && JSON.stringify(connectorJson(c3))).toBe(want);
+    // It can be saved, and the side it leaves out can't.
+    const save = (side: string) =>
+      derive(
+        mergePatch(shared(right), {
+          connections: { c3: { connector_sides: { "b3.b": [side] } } },
+        }) as Json,
+        items,
+      );
+    const [listed, left] = sides;
+    expect(outcomes(save(listed)).at(-1)).toBe("c3.k1 placed chosen");
+    expect(errors(save(listed)).filter((e) => e.includes(" c3 "))).toEqual([]);
+    expect(outcomes(save(left)).at(-1)).toBe("c3.k1 unplaced clash");
+    expect(errors(save(left)).filter((e) => e.includes(" c3 "))).toEqual([
+      `connection c3 connector_sides/b3.b/0: connector_sides: b3.b's side ${left} meets c2's at b3.a, which is chosen too, so its bracket is not drawn`,
+    ]);
+  });
+
+  /** What c3's (or another's) bracket with no pose says. */
+  const says = (doc: Json, id = "c3.k1", from: ItemSource = items) => {
+    const c = recordOf(derive(doc, from), id);
+    if (c?.status !== "unplaced") throw new Error(`${id} is ${c?.status}`);
+    return { reason: c.reason, text: c.text, refs: c.refs };
+  };
+
+  it("names one that a forced place clashes with", () => {
+    // b4 starts at 260, so c3's -x (a hole at 245) is off it, and +x is its only place.
+    expect(says(shared(true, 260))).toEqual({
+      reason: "clash",
+      text: "+x: one would meet c2's at b3.a, which is chosen but conflicts; -x: a hole is past b4's end",
+      refs: ["b3", "b4", "c2"],
+    });
+  });
+
+  it("names several together: c2's beside the post, and c4's under the rail", () => {
+    // b2 is between the rails too, and c4's -x under b4 meets c1's on the same side of b2, so it
+    // conflicts. c3's +x would meet c2's on b3, and c4's under b4 (330 to 420).
+    const doc = mergePatch(shared(true, 260), {
+      bars: { b2: { b: [450, 0, 200] } },
+      connections: { c4: butt("b4", "b2.b", ["-x"]) },
+    }) as Json;
+    expect(says(doc)).toEqual({
+      reason: "clash",
+      text: "+x: one would meet c2's at b3.a and c4's at b2.b, which are chosen but conflict; -x: a hole is past b4's end",
+      refs: ["b2", "b3", "b4", "c2", "c4"],
+    });
+  });
+
+  it("names the one in the way of each side, where it had more than one place", () => {
+    // c2 has a bracket chosen on each side of b3, and each meets a neighbour's. c3 has a place on
+    // each side too, so it isn't forced, but neither is open.
+    const doc = frame(
+      b4(0, 900, 200),
+      {
+        b2: upright(600, 0, 160),
+        b3: upright(450, 0, 200),
+        b5: upright(300, 0, 160),
+      },
+      {
+        c1: butt("b1", "b2.a", ["-x"]),
+        c2: butt("b1", "b3.a", ["+x", "-x"], { qty: 2 }),
+        c3: butt("b4", "b3.b"),
+        c4: butt("b1", "b5.a", ["+x"]),
+      },
+    );
+    const it = "one would meet c2's at b3.a, which is chosen but conflicts";
+    expect(says(doc)).toEqual({
+      reason: "clash",
+      text: `+x: ${it}; -x: ${it}`,
+      refs: ["b3", "c2"],
+    });
+  });
+
+  it("gives it a clause of its own, beside a held bracket and a guess", () => {
+    // The rails are 236 apart. On b1, c1 (b2) and c2 (b3) conflict. Under b4, b5 has both sides and
+    // c3 guesses +x (330 to 430). b4 ends at 640, so b6 has only -x (480 to 580), and the box p1 is
+    // in its corner: c4 is held. c5 is b3's other end: its +x would meet c4's held bracket, and its
+    // -x both c3's guess and c2's choice, on the same side of b3 (z = 116 to 120).
+    const doc = frame(
+      b4(0, 640, 236),
+      {
+        b2: upright(300, 0, 115),
+        b3: upright(450, 0, 236),
+        b5: upright(310, 121, 236),
+        b6: upright(600, 100, 236),
+      },
+      {
+        c1: butt("b1", "b2.a", ["+x"]),
+        c2: butt("b1", "b3.a", ["-x"]),
+        c3: butt("b4", "b5.b"),
+        c4: butt("b4", "b6.b"),
+        c5: butt("b4", "b3.b"),
+      },
+      { parts: { p1: { item: "test-bc:BOX20", at: { pos: [540, 0, 160] } } } },
+    );
+    expect(outcomes(derive(doc, items))).toEqual([
+      "c1.k1 unplaced clash",
+      "c2.k1 unplaced clash",
+      "c3.k1 assumed sides",
+      "c4.k1 assumed clearance",
+      "c5.k1 unplaced clash",
+    ]);
+    expect(says(doc, "c5.k1")).toEqual({
+      reason: "clash",
+      text: "+x: one would meet c4's at b6.b; -x: one would meet c3's at b5.b, and one would meet c2's at b3.a, which is chosen but conflicts",
+      refs: ["b3", "b5", "b6", "c2", "c3", "c4"],
+    });
+  });
+
+  it("names its own on the other side, when that alone leaves no side", () => {
+    // B38 with a box that reaches 30 back over its post, so its brackets on +x (290 to 358) and -x
+    // (242 to 310) meet. c1's +x is chosen, and meets c2's chosen -x on b3 (342 to 380). Saving
+    // another side for c1 would leave room for -x, so the words say what is in the way. G56 has
+    // the same for two places on one side.
+    const back = changed({
+      "other:BACK": (from) => ({
+        ...connectorOf(from, "test-bc:B38"),
+        fits: ["test-bc:s40q"],
+        bbox_mm: [
+          [-30, -14, 0],
+          [38, 14, 38],
+        ],
+      }),
+    });
+    const doc = joint("B38", {
+      bars: { b3: upright(400, 0, 520) },
+      connections: {
+        c1: { connector: "other:BACK", qty: 2, connector_sides: { "b2.a": ["+x"] } },
+        c2: butt("b1", "b3.a", ["-x"], { connector: "test-bc:B38" }),
+      },
+    });
+    expect(outcomes(derive(doc, back))).toEqual([
+      "c1.k1 unplaced clash",
+      "c1.k2 unplaced no-side",
+      "c2.k1 unplaced clash",
+    ]);
+    expect(says(doc, "c1.k2", back)).toEqual({
+      reason: "no-side",
+      text: "+x: a place chosen there meets another; -x: one would meet its own on +x, which is chosen but conflicts",
+      refs: undefined,
+    });
+  });
+});
+
+describe("a listed choice, saved beside another for the same end (bc 7)", () => {
+  it("can meet it, and each entry then has its own error: `choices` is for one side alone", () => {
+    // 50 wide brackets on an 80 face: at -20 (-45 to 5) and 20 (-5 to 45), they overlap by 10. With
+    // -20 chosen, the second bracket is a guess on -x, and both records list all four places.
+    const at = (across_mm: number) => ({ face: "+x", across_mm });
+    const saved = (...sides: Json[]) =>
+      derive(
+        joint(
+          "B50",
+          all(rail("Q80"), post("Q80"), {
+            connections: { c1: { qty: 2, connector_sides: { "b2.a": sides } } },
+          }),
+        ),
+        items,
+      );
+    const one = saved(at(-20));
+    expect(errors(one)).toEqual([]);
+    expect(outcomes(one)).toEqual(["c1.k1 placed chosen", "c1.k2 assumed sides"]);
+    for (const c of one.connectors) {
+      expect(c.status !== "unplaced" && c.choices?.map((x) => `${x.face} ${x.across}`)).toEqual([
+        "+x -20",
+        "+x 20",
+        "-x -20",
+        "-x 20",
+      ]);
+    }
+    // Each can be saved alone, but these two can't be saved together.
+    expect(outcomes(saved(at(20)))).toEqual(["c1.k1 placed chosen", "c1.k2 assumed sides"]);
+    const two = saved(at(-20), at(20));
+    expect(outcomes(two)).toEqual(["c1.k1 unplaced clash", "c1.k2 unplaced clash"]);
+    const error = (i: number, side: string, other: string) =>
+      `connection c1 connector_sides/b2.a/${i}: connector_sides: b2.a's side +x at ${side} meets its own on +x at ${other}, which is chosen too, so its bracket is not drawn`;
+    expect(errors(two)).toEqual([error(0, "-20.00", "20.00"), error(1, "20.00", "-20.00")]);
   });
 });

@@ -16,14 +16,20 @@ The rules (docs/notes/butt-connectors-3d-plan.md, section 2.4, as its build chan
   other. A joint with no more places than brackets, none of which meet, is forced: they are settled
   ("fit"), or held ("clearance") where a box reaches a member. Only settled places remove others.
 - Forced places of different joints that meet clash, and neither is drawn. So do chosen places that
-  meet, in one joint or two, each with an error; each uses up one of its joint's brackets.
+  meet, in one joint or two, each with an error; each uses up one of its joint's brackets. It still
+  keeps its place: no guess is drawn over it, whichever joint it is in.
 - A set of linked joints is contradictory when something clashes, or when settling and holding all
   that is forced leaves a joint room for fewer brackets than it has alone. It keeps round 1 only.
 - What is left is picked joint by joint, in id order: the first places in order, clear ones first,
   that leave room for the most brackets the joint can stand. A pick is assumed: "conflict" in a
   contradictory set where the joint had no other place to choose, "sides" otherwise.
+- A joint's choices are the places that meet no other joint's chosen or settled place, drawn or
+  conflicting: each can be saved as its joint's only choice. One whose side has another place says
+  `several`, even when that other is not a choice: a saved side needs its across_mm wherever the
+  bracket could stand in two places on the side.
 - A bracket left over is `clash` when one of its joint's places clashed, or when it could have
-  stood but for another joint's guess (a held or picked place). Otherwise it is `no-side`.
+  stood but for another joint's guess (a held or picked place) or conflicting choice. Otherwise it
+  is `no-side`: there is no room for it while its own joint's choices stay as they are.
 """
 
 import json
@@ -103,12 +109,13 @@ class Joint:
 ORDER = ("chosen", "fit", "held", "pick")
 
 
-def records(joints, members, outcome, meets=(), conflict=()):
+def records(joints, members, outcome, meets=(), conflict=(), refused=()):
     """
     The records of a case. `outcome` gives, for each joint, its drawn places and what each became,
     and the words of each bracket with none: (reason, text, refs). `meets` lists every pair of
     places that meet, which the script works out too. `conflict` lists the joints whose picks
-    are the only ones left in a contradictory set.
+    are the only ones left in a contradictory set. `refused` lists the chosen places that meet
+    another: they aren't drawn, but each keeps its place.
     """
     members = {**{j.post_id: j.body() for j in joints}, **members}
     worked = [j.places(members) for j in joints]
@@ -124,20 +131,33 @@ def records(joints, members, outcome, meets=(), conflict=()):
     for pair in found:
         a, b = pair
         assert not (a in state and b in state), f"two drawn places meet: {a}, {b}"
+    saved = [k for k, st in state.items() if st == "chosen"] + list(refused)
+
+    def meeting(k, others):
+        return [q for q in others if frozenset((k, q)) in found]
+
+    for k in refused:
+        assert k in flat and k not in state and meeting(k, saved), f"{k} is not a conflicting choice"
+    for k, st in state.items():
+        if st in ("held", "pick"):
+            assert not meeting(k, saved), f"a guess is drawn over a saved side: {k}"
     ids, out = {}, []
     count = {}
     for j, (places, _) in zip(joints, worked):
         drawn, left = outcome[(j.conn, j.end)]
         keys = [(j.conn, j.end, name) for name in places]
 
-        def blocked(k):
-            return any(
-                k in pair and state.get(next(iter(pair - {k}))) in ("chosen", "fit")
-                and next(iter(pair - {k}))[:2] != k[:2]
-                for pair in found
-            )
-
-        choices = [flat[k]["side"] for k in keys if k in state or not blocked(k)]
+        taken = saved + [k for k, st in state.items() if st == "fit"]
+        listed = [k for k in keys if not meeting(k, [q for q in taken if q[:2] != k[:2]])]
+        for k in keys:
+            if state.get(k) in ("chosen", "held", "pick"):
+                assert k in listed, f"{k} is drawn, and isn't one of its joint's choices"
+        # Counted over all of the joint's places, the ones that are no choice included.
+        faces = [p["side"]["face"] for p in places.values()]
+        choices = [
+            {**flat[k]["side"], **({"several": True} if faces.count(flat[k]["side"]["face"]) > 1 else {})}
+            for k in listed
+        ]
         here = sorted((k for k in keys if k in state), key=lambda k: ORDER.index(state[k]))
         for k in here:
             p, st = flat[k], state[k]
@@ -258,6 +278,7 @@ def chosen_meet():
                 ("c2", "b3.a"): ({}, [("clash", "-x meets c1's at b2.a, which is chosen too", ["b2", "c1"])]),
             },
             meets=INNER,
+            refused=[("c1", "b2.a", "+x"), ("c2", "b3.a", "-x")],
         ),
         "errors": [error("c1", "b2.a/0", ["b2", "b3", "c2"]), error("c2", "b3.a/0", ["b3", "b2", "c1"])],
     }
@@ -277,6 +298,7 @@ def chosen_one_butt():
                 ("c1", "b3.a"): ({}, [("clash", "-x meets c1's at b2.a, which is chosen too", ["b2", "c1"])]),
             },
             meets=[(("c1", "b2.a", "+x"), ("c1", "b3.a", "-x"))],
+            refused=[("c1", "b2.a", "+x"), ("c1", "b3.a", "-x")],
         ),
         "errors": [error("c1", "b2.a/0", ["b2", "b3", "c1"]), error("c1", "b3.a/0", ["b3", "b2", "c1"])],
     }
@@ -312,6 +334,7 @@ def same_group_chosen():
                 ("clash", "+x at 20.00 meets its own on +x at -20.00, which is chosen too", []),
             ]),
             meets=PAIR,
+            refused=[("c1", "b2.a", "+x -20"), ("c1", "b2.a", "+x 20")],
         ),
         "errors": [error("c1", "b2.a/0", ["b2"]), error("c1", "b2.a/1", ["b2"])],
     }
@@ -351,10 +374,11 @@ def held(with_box):
 def conflict_beside():
     """
     80 x 80 bars. b2 stands at the rail's end with two 50 wide brackets, and its +x/-20 is chosen; so
-    is b3's -x/-20, and the two meet (102 to 118 along the rail). Both are conflicting. b2's other
-    place, +20, overlaps its own conflicting one, so it isn't forced: which of the two goes is
-    still open. It is b2's only free place, so it is picked, and the set is contradictory:
-    "conflict". b3's choice has used up its one bracket, so none of its other places is used.
+    is b3's -x/-20, and the two meet (102 to 118 along the rail). Both are conflicting: neither is
+    drawn, but each keeps its place. b2's other place, +20 (-5 to 45 across), overlaps its own
+    conflicting one (-45 to 5), so nothing can stand there while -20 is saved, and its -x side is
+    off the rail. Its second bracket has no side. b3's choice has used up its one bracket, so none
+    of its other places is used.
     """
     joints = [
         Joint("c1", "b2.a", "B50", 40, (0, 600), (40, 640), section="Q80", qty=2),
@@ -364,8 +388,10 @@ def conflict_beside():
         "connectors": records(
             joints, {},
             {
-                ("c1", "b2.a"): ({"+x 20": "pick"}, [
+                ("c1", "b2.a"): ({}, [
                     ("clash", "+x at -20.00 meets c2's at b3.a, which is chosen too", ["b3", "c2"]),
+                    ("no-side", "+x: a place chosen there meets another, and two of its own places meet; "
+                                f"-x: {PAST}", ["b1"]),
                 ]),
                 ("c2", "b3.a"): ({}, [
                     ("clash", "-x at -20.00 meets c1's at b2.a, which is chosen too", ["b2", "c1"]),
@@ -376,7 +402,7 @@ def conflict_beside():
                 (("c1", "b2.a", "+x -20"), ("c2", "b3.a", "-x -20")),
                 (("c1", "b2.a", "+x 20"), ("c2", "b3.a", "-x 20")),
             ],
-            conflict=("c1",),
+            refused=[("c1", "b2.a", "+x -20"), ("c2", "b3.a", "-x -20")],
         ),
         "errors": [error("c1", "b2.a/0", ["b2", "b3", "c2"]), error("c2", "b3.a/0", ["b3", "b2", "c1"])],
     }

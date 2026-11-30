@@ -427,6 +427,16 @@ export interface ConnectorSidePlace {
   across: number;
 }
 
+/** A side that `choices` lists. */
+export interface ConnectorChoice extends ConnectorSidePlace {
+  /**
+   * Its face has other places, so a saved side (`connector_sides`) needs its `across_mm`. They
+   * count even when another connector is in their way, so that `choices` leaves them out. The flag
+   * itself is never saved.
+   */
+  several?: true;
+}
+
 /** Why a connector has no pose: the first that applies. */
 export type ConnectorReason =
   | "no-rule"
@@ -475,8 +485,8 @@ export type ConnectorInstance =
       status: "placed";
       /** `fit`: the only place left. `chosen`: connector_sides. `seat`: a pin at derive's seat. */
       by: "fit" | "chosen" | "seat";
-      /** When `chosen`: the sides it could take, its own included. */
-      choices?: readonly ConnectorSidePlace[];
+      /** When `chosen`: as below. */
+      choices?: readonly ConnectorChoice[];
     })
   | (PosedConnector & {
       status: "assumed";
@@ -485,7 +495,12 @@ export type ConnectorInstance =
        * `conflict`: the only place left, but the connectors near it don't all fit.
        */
       why: "sides" | "clearance" | "conflict";
-      choices: readonly ConnectorSidePlace[];
+      /**
+       * Its end's sides that meet no other connector's saved side or certain bracket, its own side
+       * among them. Each can be saved (`connector_sides`) as its end's only side. Two of them saved
+       * together can meet, and each is then an error.
+       */
+      choices: readonly ConnectorChoice[];
     })
   | (ConnectorRecord & {
       status: "unplaced";
