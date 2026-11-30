@@ -16,7 +16,7 @@ import { cmp, type Key, optText, type Reason, readOf, type Work } from "./types.
  * | `check-error` | block | the suppliers of the entities an error names; all when it names none |
  * | `open-item` | block | an open item's scope, or all; a cost line's `blocks`: its supplier |
  * | `placeholder` | block | its own line's group: its supplier, else "unsourced"; no other |
- * | `missing-price` | block | the line's supplier: no offer, no exchange rate, unpriced services |
+ * | `missing-price` | block | the line's supplier: no offer, no price, no exchange rate, unpriced services |
  * | `est-price` | block | the supplier whose price is an estimate (call 13), a project item's too |
  * | `out-of-stock` | block | the supplier, as read |
  * | `option-not-sold` | block | the supplier that sells the item, but not in these options |
@@ -71,7 +71,7 @@ export function orderReasons(ctx: RuleContext): Map<Key, Reason[]> {
     to: Iterable<Key> | "all",
     message: string,
     entities: readonly string[] = [],
-    about: Pick<Reason, "services"> = {},
+    about: Pick<Reason, "services" | "offer"> = {},
   ) => {
     const action = rules[rule];
     if (action === "off") return;
@@ -138,7 +138,12 @@ export function orderReasons(ctx: RuleContext): Map<Key, Reason[]> {
       continue;
     }
     if (w.missing === "no-offer") add("missing-price", at, `${withOpt}: no offer`, [item]);
-    if (w.missing === "no-price") add("missing-price", at, `${item}: no price`, [item]);
+    if (w.missing === "no-price") {
+      // An item may have an offer with a price besides the one bought, so the offer is named.
+      if (w.offer)
+        add("missing-price", at, `${withOpt}, offer ${what}: no price`, [item], { offer: what });
+      else add("missing-price", at, `${item}: no price`, [item]);
+    }
     if (w.missing === "by-length")
       add("missing-price", at, `${withOpt}: no offer sells it by length`, [item]);
     if (w.missing === "rate")
@@ -158,6 +163,10 @@ export function orderReasons(ctx: RuleContext): Map<Key, Reason[]> {
       e.count += s.count;
       services.set(k, e);
     }
+    // Stock is the offer's, with a price or without one.
+    if (w.offer?.in_stock === false && !w.line.covered_by) {
+      add("out-of-stock", at, `${what}: out of stock as read on ${w.offer.price.read}`, [item]);
+    }
     // A priced line: an offer's, or a project item's own price (§4.8).
     if (!w.field || w.line.covered_by) continue;
     if (w.field.src === "est") {
@@ -165,9 +174,6 @@ export function orderReasons(ctx: RuleContext): Map<Key, Reason[]> {
         ? `${what}: the price of ${item} is an estimate`
         : `${item}: its price is an estimate`;
       add("est-price", at, message, [item]);
-    }
-    if (w.offer?.in_stock === false) {
-      add("out-of-stock", at, `${what}: out of stock as read on ${w.offer.price.read}`, [item]);
     }
     const read = readOf(w);
     const age = read === undefined ? 0 : daysBetween(read, ctx.asOf);

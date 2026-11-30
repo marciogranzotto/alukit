@@ -366,7 +366,11 @@ function ProfileStep({ c }: { c: ProfileChoice }) {
               {c.ofSize.map((e, i) => (
                 <option key={e.id} value={e.id} title={`${e.name} (${e.code ?? e.id})`}>
                   {short[i] ?? e.name}
-                  {e.from ? ` · ${money(e.from.minor)}${e.from.per === "m" ? "/m" : ""}` : ""}
+                  {e.from
+                    ? ` · ${money(e.from.minor)}${e.from.per === "m" ? "/m" : ""}`
+                    : e.no_price
+                      ? " · no price"
+                      : ""}
                 </option>
               ))}
             </select>

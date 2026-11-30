@@ -202,11 +202,11 @@ use the arrow keys; the sizes are kept in your browser):
   group it by tag. The arrow keys walk it, Enter selects.
 - **The catalog** opens wide over the left column and the 3D view with `/` or **Browse catalog…**:
   a search (a size such as `40x40`, a code, a name), a row of kinds that follows the active tool,
-  vendor › kind › family, and the results with their size, mass per metre and lowest price. A
-  card says the item's data in words with its source, its options (only a value someone sells is
-  preselected) and its offers. **Use for drawing** (or **Use for placing**) arms it, **Add to bin**
-  keeps it at hand, **Replace selected** gives the selected bars or parts this item, and **Make it
-  the default** writes the project's default bar. `Esc` closes it; it keeps its search and card.
+  vendor › kind › family, and the results with their size, mass per metre and lowest price, or "no
+  price" when the shop gives none. A card says the item's data in words with its source, its
+  options (only a value someone sells is preselected) and its offers. **Use for drawing** (or
+  **Use for placing**) arms it, **Add to bin** keeps it at hand, **Replace selected** gives the
+  selected bars or parts this item, and **Make it the default** writes the project's default bar. `Esc` closes it; it keeps its search and card.
   Every item has a picture, with words for what it is. A photo may be of **this item**, or the
   **product's**, which may show another size, colour or version: check the size in the name and
   the data. With no photo, the item is **drawn** from its own data, and its card says how exactly
@@ -602,7 +602,15 @@ and the totals follow, in the project's currency. A cost line that covers an ite
 drilling it, say) replaces the item's price. A supplier's machining (holes, taps, angled cuts)
 has no price until a cost line covers its services: Problems says "2 machining services on
 Profile 40x40 have no price", selects the bars that carry them, and gives the cost line to add
-with `alukit do`'s `addCost` (`"covers": { "supplier": "…", "services": true }`). The rules, and what each blocks:
+with `alukit do`'s `addCost` (`"covers": { "supplier": "…", "services": true }`).
+
+An offer whose price the shop does not give is never free. The order takes an offer with a price
+when there is one; otherwise the line reads "no price", is left out of the totals and holds the
+order. In a catalog of your own, write such a price as `null`: a 0 is read as no price too, and
+`alukit catalog check` warns about it. For a part you already have, add a cost line of 0 that
+covers it (`"covers": { "items": ["forseti:CA40-01"] }`).
+
+The rules, and what each blocks:
 
 | Rule | Blocks by default | When |
 |---|---|---|

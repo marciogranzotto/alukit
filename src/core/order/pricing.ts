@@ -62,7 +62,15 @@ export function priceLines(
   /** Bands that select some catalog-priced line, whether or not a more specific one wins it. */
   const selected = new Set<number>();
   for (const w of works) {
-    if (!w.money || !w.field) continue;
+    if (!w.money || !w.field) {
+      // An offer with no price has nothing to band, but the band that names it is no misspelling.
+      if (w.offer) {
+        for (const h of matching(bands, w.line.item, w.offer.supplier, w.line.kind)) {
+          selected.add(h.i);
+        }
+      }
+      continue;
+    }
     let m: Money = w.money;
     if (w.money.quoted) w.line.range = "quote";
     else if (w.offer) {
@@ -104,6 +112,24 @@ export function priceLines(
   });
 }
 
+/** The bands that select a line, each by its index and how specific it is. */
+function matching(
+  bands: readonly PriceBand[],
+  item: string,
+  supplier: string,
+  kind: string,
+): { i: number; r: number }[] {
+  const rank = (b: PriceBand) =>
+    b.item !== undefined ? 3 : b.supplier !== undefined && b.kind !== undefined ? 2 : 1;
+  return bands.flatMap((b, i) =>
+    (b.item === undefined || b.item === item) &&
+    (b.supplier === undefined || b.supplier === supplier) &&
+    (b.kind === undefined || b.kind === kind)
+      ? [{ i, r: rank(b) }]
+      : [],
+  );
+}
+
 /** The most specific band for a line, or undefined; an error when two tie. */
 function bandFor(
   bands: readonly PriceBand[],
@@ -113,15 +139,7 @@ function bandFor(
   selected: Set<number>,
   d: Diagnostics,
 ): number | undefined {
-  const rank = (b: PriceBand) =>
-    b.item !== undefined ? 3 : b.supplier !== undefined && b.kind !== undefined ? 2 : 1;
-  const hits = bands.flatMap((b, i) =>
-    (b.item === undefined || b.item === item) &&
-    (b.supplier === undefined || b.supplier === supplier) &&
-    (b.kind === undefined || b.kind === kind)
-      ? [{ i, r: rank(b) }]
-      : [],
-  );
+  const hits = matching(bands, item, supplier, kind);
   for (const h of hits) selected.add(h.i);
   if (hits.length === 0) return undefined;
   const top = Math.max(...hits.map((h) => h.r));

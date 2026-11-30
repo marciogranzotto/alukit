@@ -141,6 +141,11 @@ export interface Reason {
    * docs/ux/recheck-fixes-core-decisions.md 15).
    */
   services?: { of: string; count: number };
+  /**
+   * On the `missing-price` reason for an offer that gives no price (§3.2; "zp"): that offer. The
+   * problem list words it from this, as `services`.
+   */
+  offer?: string;
 }
 
 export interface SupplierOrder {
@@ -236,7 +241,7 @@ export interface Work {
   conv?: Money;
   /** The entities it serves: bars, the connections that cut pieces, parts. */
   sources: Set<string>;
-  /** Why it has no price: `no-price` is a project item that gives none (§4.8). */
+  /** Why it has no price: `no-price` is an offer (§3.2) or a project item (§4.8) that gives none. */
   missing?: "no-offer" | "by-length" | "option" | "rate" | "placeholder" | "no-price";
   /** For `missing: "option"`: the options the item's offers sell it in, in words (BE-7). */
   sold?: string;

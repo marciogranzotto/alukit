@@ -77,6 +77,24 @@ describe("the index", () => {
     expect(new Set(entries.map((e) => e.id)).size).toBe(n);
   });
 
+  it("never lists an item from 0, and its card says which offer gives no price", async () => {
+    const opened = await openLiveCatalogs(CART, { catalogs: ["forseti"] });
+    const entries = catalogIndex(opened.set, undefined, opened.named);
+    const priced = entries.filter((e) => e.from !== undefined);
+    expect(priced.length).toBeGreaterThan(900);
+    expect(priced.filter((e) => (e.from?.minor ?? 0) <= 0).map((e) => e.id)).toEqual([]);
+
+    // Two offers, one with a price: the list gives it, the card gives both as they are.
+    const entry = entries.find((e) => e.id === "forseti:CA40-01");
+    expect(entry).toMatchObject({ from: { minor: 2753, currency: "BRL", per: "unit" }, offers: 2 });
+    expect(entry).not.toHaveProperty("no_price");
+    const card = itemCard("forseti:CA40-01", opened.set, lock, entries);
+    expect(card?.offers.map((o) => [o.code, o.price.regular_minor, o.price.sale_minor])).toEqual([
+      ["CA40-01", 2753, null],
+      ["CA40-01-00", null, null],
+    ]);
+  });
+
   it("shows what only the lock pins when its catalog is not at hand", () => {
     const entries = catalogIndex(linkCatalogs([]).set, lock);
     expect(entries.length).toBe(Object.keys(lock.items).length);

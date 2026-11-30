@@ -5,9 +5,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { bom } from "#core/bom/bom.ts";
+import { cutList } from "#core/cutlist/cutlist.ts";
+import { derive } from "#core/derive/derive.ts";
+import { catalogItems } from "#core/items.ts";
+import { order } from "#core/order/order.ts";
+import { basisPrice } from "#core/order/price.ts";
 import { run } from "../cli/cli.ts";
 import { checkCatalog } from "./check.ts";
-import { BUILTIN_DIR, openCatalog } from "./open.ts";
+import { BUILTIN_DIR, builtinIds, openCatalog } from "./open.ts";
 import { isValuedObject } from "./schema/common.ts";
 
 const snapshot = process.env.FORSETI_SNAPSHOT;
@@ -33,6 +39,85 @@ describe("the built-in catalogs", () => {
       expect(report.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
     });
   }
+});
+
+describe("a price no source gives (docs/notes/zero-price.md)", () => {
+  /** An offer as its file writes it, read here without AluKit's reader. */
+  interface RawOffer {
+    item: string;
+    options?: Record<string, string>;
+    price: {
+      regular_minor: null | number | { v: number };
+      sale_minor?: null | number | { v: number };
+    };
+  }
+  const written = (x: RawOffer["price"]["sale_minor"]) =>
+    typeof x === "object" && x !== null ? x.v : (x ?? null);
+
+  it("is never read as free, in any offer of any built-in catalog", async () => {
+    const unpriced: string[] = [];
+    let seen = 0;
+    for (const id of await builtinIds()) {
+      const path = join(BUILTIN_DIR, id, "offers.json");
+      if (!existsSync(path)) continue;
+      const offers: Record<string, RawOffer> = JSON.parse(readFileSync(path, "utf8")).offers;
+      const items = catalogItems((await check(id)).set);
+      for (const [key, raw] of Object.entries(offers)) {
+        seen++;
+        const item = raw.item.includes(":") ? raw.item : `${id}:${raw.item}`;
+        const sku = `${id}:${key}`;
+        const read = items.offers(item).find((o) => o.sku === sku);
+        if (!read) throw new Error(`${sku} is not among ${item}'s offers`);
+        for (const basis of ["regular", "sale", "lowest"] as const) {
+          const price = basisPrice(read.price, basis);
+          expect(price === undefined || price.v > 0, `${sku} on ${basis}`).toBe(true);
+        }
+        const regular = written(raw.price.regular_minor);
+        // The data says it has none; it never says 0, which would be a number.
+        expect([regular, written(raw.price.sale_minor)], sku).not.toContain(0);
+        if (regular !== null) continue;
+        unpriced.push(sku);
+
+        // Chosen, the offer holds the order; left to choose, the order never takes it while
+        // another offer of the item, in the same options, has a price.
+        const buy = (choose: boolean) => {
+          const doc = {
+            schema: "alukit.project/1",
+            name: "one unit",
+            catalogs: [id],
+            currency: "BRL",
+            parts: {
+              p1: { item, opt: raw.options ?? {}, qty: 1, unplaced: true, why: "a test" },
+            },
+            ...(choose ? { order: { [item]: { offer: sku } } } : {}),
+          };
+          const derived = derive(doc, items);
+          const cl = cutList({ derived, items });
+          const b = bom({ derived, items });
+          const diagnostics = [...derived.diagnostics, ...cl.diagnostics, ...b.diagnostics];
+          return order({ derived, items, bom: b, cutList: cl, diagnostics, asOf: "2026-11-26" });
+        };
+        const chosen = buy(true);
+        expect(chosen.status, sku).toBe("BLOCKED");
+        expect(
+          chosen.suppliers.flatMap((s) => s.reasons.map((r) => [r.rule, r.entities])),
+          sku,
+        ).toEqual([["missing-price", [item]]]);
+        expect([chosen.totals.unpriced, chosen.totals.total.likely_minor], sku).toEqual([1, 0]);
+
+        const left = buy(false);
+        const lines = left.suppliers.flatMap((s) => s.lines);
+        expect(lines, sku).toHaveLength(1);
+        if (left.status === "READY") {
+          expect(lines[0]?.offer, sku).not.toBe(sku);
+          expect(lines[0]?.likely_minor, sku).toBeGreaterThan(0);
+        } else expect(left.totals.unpriced, sku).toBe(1);
+      }
+    }
+    // Forseti's 1,208 offers at least, and the six variations its shop lists at 0.
+    expect(seen).toBeGreaterThanOrEqual(1208);
+    expect(unpriced).toHaveLength(6);
+  });
 });
 
 describe("Forseti (design §12, M2a done-when)", () => {

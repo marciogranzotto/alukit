@@ -155,9 +155,28 @@ export function orderLines(ctx: LineContext): Work[] {
   };
   const covered = (c: CostLine) => ({ key: keyOf(c.supplier), covered_by: c.id });
 
-  const priced = (o: OfferInfo, f: (minor: number) => number) => {
+  /**
+   * `count` of a line's units bought at an offer, each priced by `one`, or together by `whole` (a
+   * line minimum). An offer that gives no price on the basis leaves the line with no amount, so
+   * no total counts it and `missing-price` says so (§5.5): an unknown price is never 0.
+   */
+  const bought = (
+    o: OfferInfo,
+    count: number,
+    one: (minor: number) => number = (x) => x,
+    whole?: (minor: number) => number,
+  ): {
+    work: Pick<Work, "offer" | "field" | "money" | "missing">;
+    price: Pick<OrderLine, "per" | "list_minor" | "unit_price_minor">;
+  } => {
     const field = basisPrice(o.price, basis);
-    return { field, one: fieldMoney(field, f) };
+    if (!field) return { work: { offer: o, missing: "no-price" }, price: {} };
+    const each = fieldMoney(field, one);
+    const money = whole ? fieldMoney(field, whole) : { ...times(each, count), quoted: each.quoted };
+    return {
+      work: { offer: o, field, money },
+      price: { per: o.price.per, list_minor: field.v, unit_price_minor: each.likely },
+    };
   };
 
   // --- Bars, as the cut list sells them (§5.3) ----------------------------------------------
@@ -205,7 +224,6 @@ export function orderLines(ctx: LineContext): Work[] {
       const sale = o.sale;
       for (const l of g.lines) {
         const billed = l.billed_mm as number;
-        const { field, one: piece } = priced(o, (x) => amount(x, o.price.per, billed));
         // A line minimum (`bill: "line"`): the line's pieces together bill at least min_bill_mm.
         const lineMin =
           sale?.bill === "line" &&
@@ -213,15 +231,15 @@ export function orderLines(ctx: LineContext): Work[] {
           l.count * billed < sale.min_bill_mm
             ? sale.min_bill_mm
             : undefined;
-        const money =
-          lineMin === undefined
-            ? { ...times(piece, l.count), quoted: piece.quoted }
-            : fieldMoney(field, (x) => amount(x, o.price.per, lineMin));
+        const { work, price } = bought(
+          o,
+          l.count,
+          (x) => amount(x, o.price.per, billed),
+          lineMin === undefined ? undefined : (x) => amount(x, o.price.per, lineMin),
+        );
         works.push({
           key: keyOf(o.supplier),
-          offer: o,
-          field,
-          money,
+          ...work,
           sources: sourcesOf(l.sources),
           line: {
             ...base,
@@ -232,9 +250,7 @@ export function orderLines(ctx: LineContext): Work[] {
             length_mm: l.ordered_mm as number,
             billed_mm: billed,
             ...(lineMin !== undefined ? { line_billed_mm: lineMin } : {}),
-            per: o.price.per,
-            list_minor: field.v,
-            unit_price_minor: piece.likely,
+            ...price,
             bom: bomOf(l.count),
             pieces: piecesOf([l]),
             ...withServices(countServices(lineServices(l, l.count), "supplier")),
@@ -251,7 +267,7 @@ export function orderLines(ctx: LineContext): Work[] {
         const o = offers.find((x) => x.sku === sku) as OfferInfo;
         const bars = stock.filter((b) => b.sku === sku);
         const len = o.sale?.length_mm as number;
-        const { field, one: bar } = priced(o, (x) => amount(x, o.price.per, len));
+        const { work, price } = bought(o, bars.length, (x) => amount(x, o.price.per, len));
         const inBars = new Set(bars.flatMap((b) => b.pieces.map((p) => p.source)));
         const ls = g.lines.flatMap((l) => {
           const sources = l.sources.filter((s) => inBars.has(s));
@@ -263,9 +279,7 @@ export function orderLines(ctx: LineContext): Work[] {
         });
         works.push({
           key: keyOf(o.supplier),
-          offer: o,
-          field,
-          money: { ...times(bar, bars.length), quoted: bar.quoted },
+          ...work,
           sources: sourcesOf(inBars),
           line: {
             ...base,
@@ -274,9 +288,7 @@ export function orderLines(ctx: LineContext): Work[] {
             qty: bars.length,
             unit: "bar",
             length_mm: len,
-            per: o.price.per,
-            list_minor: field.v,
-            unit_price_minor: bar.likely,
+            ...price,
             bom: bomOf(inBars.size),
             pieces: piecesOf(ls),
             ...withServices(countServices(names, "buyer")),
@@ -382,12 +394,10 @@ export function orderLines(ctx: LineContext): Work[] {
       }
       if (provided > take) surplus.push({ item: c.item, opt, qty: provided - take });
     }
-    const { field, one } = priced(o, (x) => x);
+    const { work, price } = bought(o, count);
     works.push({
       key: keyOf(o.supplier),
-      offer: o,
-      field,
-      money: { ...times(one, count), quoted: one.quoted },
+      ...work,
       sources,
       line: {
         ...unitBase(n),
@@ -396,9 +406,7 @@ export function orderLines(ctx: LineContext): Work[] {
         qty: count,
         unit: "kit",
         kit: kit.map((c) => ({ item: c.item, opt: optOf(c), qty: c.qty })),
-        per: o.price.per,
-        list_minor: field.v,
-        unit_price_minor: one.likely,
+        ...price,
         bom: served,
         ...(surplus.length > 0 ? { surplus } : {}),
       },
@@ -407,19 +415,29 @@ export function orderLines(ctx: LineContext): Work[] {
 
   /**
    * The cheapest cover among the offers comparable in the project's currency; offers with no
-   * exchange rate are used only when nothing else is offered (their lines then lack a rate).
+   * exchange rate are used only when nothing else is offered (their lines then lack a rate), and
+   * offers that give no price only when no offer gives one (their lines then have none). Those
+   * cost nothing only in this last pool, where every price is unknown: the least surplus wins.
    */
   const coverOf = (
     need: number,
     offers: readonly OfferInfo[],
     size: (o: OfferInfo) => number,
   ): { offer: OfferInfo; count: number }[] => {
-    const withPrice = offers.map((o) => ({ o, v: basisPrice(o.price, basis).v }));
-    const comparable = withPrice.flatMap(({ o, v }) => {
+    const withPrice = offers.flatMap((o) => {
+      const p = basisPrice(o.price, basis);
+      return p ? [{ o, c: p.v }] : [];
+    });
+    const comparable = withPrice.flatMap(({ o, c: v }) => {
       const c = ctx.comparable(o, v);
       return c === undefined ? [] : [{ o, c }];
     });
-    const pool = comparable.length > 0 ? comparable : withPrice.map(({ o, v }) => ({ o, c: v }));
+    const pool =
+      comparable.length > 0
+        ? comparable
+        : withPrice.length > 0
+          ? withPrice
+          : offers.map((o) => ({ o, c: 0 }));
     const bySku = new Map(pool.map((p) => [p.o.sku, p.o]));
     const c = cheapestCover(
       need,
@@ -473,21 +491,19 @@ export function orderLines(ctx: LineContext): Work[] {
       n.remaining = 0;
       continue;
     }
-    const bought = chosen
+    const cover = chosen
       ? [{ offer: chosen, count: Math.ceil(n.remaining / chosen.pack) }]
       : coverOf(n.remaining, candidates, (o) => o.pack);
     // Each line serves what it can, in SKU order; the last carries the surplus.
     let left = n.remaining;
-    bought.forEach(({ offer: o, count }, i) => {
+    cover.forEach(({ offer: o, count }, i) => {
       const units = count * o.pack;
-      const take = i === bought.length - 1 ? left : Math.min(left, units);
+      const take = i === cover.length - 1 ? left : Math.min(left, units);
       left -= take;
-      const { field, one } = priced(o, (x) => x);
+      const { work, price } = bought(o, count);
       works.push({
         key: keyOf(o.supplier),
-        offer: o,
-        field,
-        money: { ...times(one, count), quoted: one.quoted },
+        ...work,
         sources: new Set(n.sources),
         line: {
           ...unitBase(n),
@@ -496,9 +512,7 @@ export function orderLines(ctx: LineContext): Work[] {
           qty: count,
           unit: o.pack > 1 ? "pack" : "unit",
           ...(o.pack > 1 ? { pack: o.pack } : {}),
-          per: o.price.per,
-          list_minor: field.v,
-          unit_price_minor: one.likely,
+          ...price,
           bom: bomOf(n, take),
           ...(units > take ? { surplus: bomOf(n, units - take) } : {}),
         },

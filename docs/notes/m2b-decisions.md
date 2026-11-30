@@ -20,7 +20,7 @@ data turned up. M2b changes no schema.*
 | 1 | "Orderable" is the survey's definition: every variation, and every product that has none (198 + 998). `src/catalog/forseti-orderable-skus.json` holds the list (`import_forseti.py skus <snapshot>` prints it); the test checks it against the offers, and, when `FORSETI_SNAPSHOT` is set, against the raw dump's product and variation files | The dump is not in the repository, so the list is, and the test runs everywhere. The build refuses to write when a SKU has no offer or an offer orders a SKU the shop does not list |
 | 2 | "Exactly one offer per SKU" holds except for the two 80x80 SKUs (PF40-03-c7, PF40-03B-c7), sold in 1, 2 and 3 m: one stock offer per length (m2a #8). The test requires every offer of a multi-offer SKU to be a stock offer | The M2a schema decision stands |
 | 3 | Eight products the shop types `simple` also have variations (CA40-01, CA40-03, CMU02-01, CPT01-01, PF45-02-c8, PFT30-01-C4, PLU40-01-PP, PRP40-01). The shop prices and sells them, so they get offers; they are not on the orderable list, and the test names them | Not emitting a purchasable product would lose it; counting it as required would make the list depend on the shop's typing |
-| 4 | Six variations are listed at a price of 0 (CA40-01-00, CA40-03-00, CMU02-01-00, CPT01-01-00, PRP40-01-00, PLU40-01-PP-K): each has an offer whose `regular_minor` is `{ v: 0, note: "listed at a price of 0 by the shop; no real price" }`. A `-00` placeholder variation of a simple product is the same item as its parent | M2a skipped PLU40-01-PP-K; every SKU now maps, and the zero says what it is. PLU40-01-K ("with fixings") is an offer of PLU40-01 with no contents, for the same reason (the shop does not state the fixings) |
+| 4 | Six variations are listed at a price of 0 (CA40-01-00, CA40-03-00, CMU02-01-00, CPT01-01-00, PRP40-01-00, PLU40-01-PP-K): each has an offer whose `regular_minor` is `{ v: 0, note: "listed at a price of 0 by the shop; no real price" }`. A `-00` placeholder variation of a simple product is the same item as its parent. *Corrected 2026-11-30: `regular_minor` is null and the note is the price's own, since every reader took the 0 as a price and bought these items for nothing. Each item has another offer with a price, which the order now takes ([zero-price](zero-price.md))* | M2a skipped PLU40-01-PP-K; every SKU now maps. *The zero did not say what it was: only its note did.* PLU40-01-K ("with fixings") is an offer of PLU40-01 with no contents, for the same reason (the shop does not state the fixings) |
 
 ## Kinds
 
@@ -56,7 +56,7 @@ data turned up. M2b changes no schema.*
 | 22 | The other printed masses of the new profiles agree with area × 2700 within 1.5 % (PF30-04, PF40-04 and PF40-03B are M2a's overrides) | The build reports any that do not |
 | 23 | Shop weights of profile products do not match their descriptions in several places (survey §7 #9–13): not used | — |
 | 24 | PF50-01 (p. 20) carries PF45-12's table | Not used: the 50x50 has no area or I |
-| 25 | The 6 zero prices and the 8 priced products with variations (#3, #4) | Each offer says so |
+| 25 | The 6 zero prices and the 8 priced products with variations (#3, #4) | Each offer with no price says so. *Corrected 2026-11-30: as null, not as a 0 with a note ([zero-price](zero-price.md)). The six are variations of six of those eight products. An offer of a priced product says nothing of its variations* |
 
 ## Open
 

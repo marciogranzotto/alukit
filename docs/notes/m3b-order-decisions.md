@@ -57,7 +57,7 @@ supplier-less cost lines into the unsourced group).
 | 20 | Specificity: a band naming an item beats one naming supplier and kind, which beats supplier or kind alone. A tie is an error `price-band` on the item; the line keeps low = likely = high. A band that selects no line warns | §5.5 lists "two equally specific price bands" as an error |
 | 21 | An offer's quoted range (`low`/`high` on its price field) wins over any band (`range: "quote"`), times the quantity | §5.4: "from the offer's own range, else from a price band" |
 | 22 | The project's currency is `currency`; with none, the one currency every price uses; with several and none named, the first by name and an error `currency` | Totals need one currency |
-| 23 | Conversion is per line and per bound: `round(minor × rate)` for low, likely and high. Offers in different currencies are compared for the cover in the project's currency; one with no rate only when nothing else sells the item, and then it is a `missing-price` | §4.11 "converted per line" |
+| 23 | Conversion is per line and per bound: `round(minor × rate)` for low, likely and high. Offers in different currencies are compared for the cover in the project's currency; one with no rate only when nothing else sells the item, and then it is a `missing-price`. *Since 2026-11-30 an offer that gives no price comes after those, by the same rule ([zero-price](zero-price.md) 3)* | §4.11 "converted per line" |
 | 24 | The cut list's nesting compares lengths, not currencies: mixed-currency cut offers of one item are not converted when choosing one | A limitation; no fixture has them |
 
 ## Costs and totals (§4.11)
