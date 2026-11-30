@@ -286,6 +286,33 @@ export const HoleFaces = z
   );
 export type HoleFaces = z.infer<typeof HoleFaces>;
 
+/**
+ * A side a corner bracket stands on (bc 7): the butting bar's face, and, on a face with more than
+ * one place, how far across it.
+ */
+export const ConnectorSide = z.union([
+  Face,
+  z.strictObject({
+    face: Face,
+    across_mm: z
+      .number()
+      .describe("the bracket's origin from the face's centre line, along the station's u (§4.3)"),
+  }),
+]);
+export type ConnectorSide = z.infer<typeof ConnectorSide>;
+
+/**
+ * Per butting end, the sides its brackets stand on (bc 7); AluKit's rule chooses for any bracket
+ * left. A side is the physical one, so it turns with its bar: `hole_faces` names a connector's
+ * own positions, which do not.
+ */
+export const ConnectorSides = z
+  .record(EndRef, z.array(ConnectorSide).min(1))
+  .describe(
+    "per butting end, the sides of the butting bar its brackets stand on: a face, or { face, across_mm } where a face has more than one place; AluKit chooses for the rest",
+  );
+export type ConnectorSides = z.infer<typeof ConnectorSides>;
+
 export const Butt = z.strictObject({
   type: z.literal("butt"),
   through: z
@@ -309,6 +336,7 @@ export const Butt = z.strictObject({
     "a butt through the same bar whose through-fastener holds these ends too: c<number>",
   ),
   hole_faces: HoleFaces.optional(),
+  connector_sides: ConnectorSides.optional(),
   ...ConnCommon,
 });
 

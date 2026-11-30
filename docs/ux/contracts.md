@@ -931,3 +931,50 @@ Each adds to an interface above; the owner stays the stream that made it. S2 own
 - **Tests** (`tests/e2e/helpers.ts`): `serveNew` takes the server's extra `env`, and `dev` a
   `prepare`, as `serve` does. `FORSETI_PICTURES` names another photos folder, or a missing one
   to show the catalog without them.
+
+## Butt connectors: the shared contract
+
+*Step 0 of drawing a butt's connectors in 3D ([the plan](../notes/butt-connectors-3d-plan.md),
+"bc"): types, optional fields and stubs. **Nothing is placed or drawn yet**, and a document's
+`connector_sides` has no effect, so this is not merged to `main` on its own. The owners are the
+plan's: A (core and CLI), B (geometry, export and catalogs) and C (app). After step 0, an
+interface changes only when all three know.*
+
+| Interface | File | Owner | Now, and what comes |
+|---|---|---|---|
+| What a connector is drawn from: `ConnectorFidelity`, `ConnectorShape`, `ConnectorEstimate`, `ConnectorDrawing`, `connectorDrawing(item)` | `src/core/connector-shape.ts` | B | `connectorDrawing` returns undefined for every item. Derive reads a record's `fidelity` from it (`none` when undefined), and the catalog check, `display.ts` and the pictures their shapes; none of them repeats its rules. It imports nothing from `src/mesh/` or `src/ui/`, and no three.js (a test) |
+| Triangles and edges: `connectorMesh(shape, neck?)`, `connectorEdges(shape, neck?)` | `src/mesh/connectors.ts` | B | Both throw "… is not built yet", and nothing calls them. They may use three.js's triangulator, so nothing the core or the catalog reaches may import this file, `display.ts` included (a test) |
+| A connector item's optional `shape` | `src/catalog/schema/items.ts` | B | The schema alone; a joint recipe has none. `catalog check` will check the whole profile, and that every value has its own `src` and every estimate `low`, `high` and a `note` |
+| Records: `ConnectorInstance`, `ConnectorPose`, `ConnectorSidePlace`, `ConnectorReason`; `Derived.connectors` | `src/core/derive/types.ts`, `derive.ts` | A | Always empty |
+| `ConnectorUnit`, in `GenOut.units` | `src/core/derive/types.ts`, `fastenings.ts` | A | What `hardware.ts` will hand to placement, and all that placement reads from it. Nothing fills or reads it |
+| `connectors` in `alukit.derived/1`: `connectorJson` | `src/core/derive/output.ts` | A | Always written, after `recipes` and before `diagnostics`; `[]` today. `derive --select connectors` answers it |
+| The same records for the viewer: `ConnectorJson`, `ConnectorSideJson`, `MeshInput.connectors` | `src/mesh/model.ts` | B | The names of the JSON (`at_mm`, `across_mm`, `neck_mm`). `output.ts` imports nothing from `src/mesh/`; `output.test.ts` (A) holds `connectorJson`'s type to `ConnectorJson`, field by field for each status, when the types are checked. A change to either needs both owners |
+| The items' drawings: `MeshInput.display.connectors` | `src/mesh/model.ts`, `display.ts` | B | By full item id, for the items that have a drawing; `{}` today. A record's `item` finds its drawing, and its `neck_mm` says how much of a pin's neck to draw |
+| `Model.derived.connectors`, `Model.display.connectors`, `meshInput` | `src/ui/model.ts` | C | Passed to the viewer as the model has them |
+| `ConnectorSide`, `ConnectorSides`; a butt's optional `connector_sides` | `src/core/project/schema.ts` | A | Read and kept, with no effect. The rules for its references, for reversing, mirroring, splitting and copying it, and for its errors come with placement |
+| `revision verify` and `connectors` | `src/core/revision/revision.ts` | A | A stored derived model without the key is not compared on it. One that has the key is, also when it is `[]`. Every other key is compared as before |
+
+**An angle's profile.** Its points are `[x, z]`, and it is swept along y from `y0` to `y1`.
+
+- `ring` is its outline, and `holes` its openings. `holes` is always there, and is `[]` without one:
+  a strut closes off an opening, so a strutted angle has one.
+- By the sign of `area2` (`src/core/derive/polygon.ts`) of those points, `ring` is
+  counter-clockwise (positive) and each hole clockwise (negative).
+- The outline is simple. Each hole is simple and strictly inside it, and no two holes touch or
+  overlap. The area left, the sum of their `area2`, is positive.
+- The mesh cuts the holes through both end faces and walls them inside, and the edges include
+  them. A shape that breaks these rules is not made: its item is drawn as its box.
+
+**An estimate's `field`** is its path in the item: the keys down to the value, from the item
+itself, joined by `/`, as the catalog names a field (`getAt` in `src/catalog/merge.ts`).
+`shape/stand_mm`, `shape/strut/t_mm` and `dims/k_mm` are examples. It leads to the estimated value,
+and the value, range and note beside it in `estimated` are that value's own (a test).
+
+**The catalog's pictures** will use `connectorDrawing` and `ConnectorShape`, never
+`connectorMesh`: they paint prisms with holes, not triangles. B adds that once the pictures are on
+`main`: a kind of `Figure` that holds the `ConnectorDrawing`, with its cases in `figureSolids`
+(`figure.ts`), `viewOf` (`drawing.ts`) and `itemFigure` (`item-figure.ts`), and its words in
+`src/ui/catalog/picture.ts`. Until then, those files and their tests stay as they are. Its tests
+compare the two renderers' bounds, volume, hole count and orientation for each kind of shape. A
+pin's have `neck` 0 and state a tolerance for its dome, and anything the two share for the dome
+goes in a file without three.js.

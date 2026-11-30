@@ -35,6 +35,7 @@ import { area2, ccw, clip, discArea, type P2 } from "./polygon.ts";
 import { holePoint, selectHoles } from "./rails.ts";
 import type {
   ButtHead,
+  ConnectorUnit,
   DerivedPart,
   FaceResult,
   FaceStation,
@@ -102,6 +103,8 @@ export interface GenOut {
   recipes: HardwareUse[];
   /** Per butt, its connector's screw heads, seated (F2b). */
   heads: Map<string, ButtHead[]>;
+  /** The connectors each butt counts, for their placement (bc). Nothing fills or reads it yet. */
+  units: ConnectorUnit[];
 }
 
 interface BodyFace {

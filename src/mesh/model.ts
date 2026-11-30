@@ -1,3 +1,5 @@
+import type { ConnectorDrawing, ConnectorFidelity } from "#core/connector-shape.ts";
+import type { ConnectorReason } from "#core/derive/types.ts";
 import type { HoleType } from "#core/project-items/resolve.ts";
 import type { P2 } from "./outline.ts";
 
@@ -62,6 +64,60 @@ export interface PartJson {
   /** Context, not part of the build (gap X11). */
   context?: boolean;
 }
+
+/** A side of a butting bar as a connector's record names it: its face, and how far across it. */
+export interface ConnectorSideJson {
+  face: "+x" | "-x" | "+y" | "-y";
+  /** The connector's origin from the face's centre line, along the station's u (§4.3). */
+  across_mm: number;
+}
+
+interface ConnectorRecordJson {
+  /** `<connection>.k<n>`: a view id, which can change when a side is chosen. Nothing stores it. */
+  id: string;
+  connection: string;
+  item: string;
+  /** The butting end, `b2.a`. */
+  end: string;
+  /** The mount hole it stands at, when a fastener set holds it. */
+  at_mm?: P2;
+  fidelity: ConnectorFidelity;
+  /** Its joint is context (X11). */
+  context?: true;
+}
+
+interface PosedConnectorJson extends ConnectorRecordJson {
+  /** The item frame (§3.2) in the world. */
+  pose: { origin: V3; x: V3; y: V3; z: V3 };
+  /** A bracket's side; a pin has none. */
+  side?: ConnectorSideJson;
+  /** A pin: how much of its neck is known. */
+  neck_mm?: number;
+  /** Members and connectors its box goes into: the box, not proof of a collision. */
+  reaches?: readonly string[];
+}
+
+/**
+ * A butt's connector as `alukit.derived/1` reports it (`connectorJson`, whose type a test holds to
+ * this one): `ConnectorInstance` (`src/core/derive/types.ts`) with its lengths in mm by name.
+ */
+export type ConnectorJson =
+  | (PosedConnectorJson & {
+      status: "placed";
+      by: "fit" | "chosen" | "seat";
+      choices?: readonly ConnectorSideJson[];
+    })
+  | (PosedConnectorJson & {
+      status: "assumed";
+      why: "sides" | "clearance";
+      choices: readonly ConnectorSideJson[];
+    })
+  | (ConnectorRecordJson & {
+      status: "unplaced";
+      reason: ConnectorReason;
+      text: string;
+      refs?: readonly string[];
+    });
 
 export interface ViewSection {
   fidelity: string;
@@ -165,10 +221,17 @@ export interface ViewFastener {
 export interface MeshInput {
   bars: Record<string, BarJson>;
   parts: Record<string, PartJson>;
+  /** The butts' connectors, in the derived model's order. */
+  connectors: readonly ConnectorJson[];
   display: {
     bars: Record<string, ViewBar>;
     sections: Record<string, ViewSection>;
     parts: Record<string, ViewPart>;
     fasteners: ViewFastener[];
+    /**
+     * What each connector item that has a drawing is drawn from, by full item id. A record's
+     * `item` finds it, and its `neck_mm` says how much of a pin's neck to draw.
+     */
+    connectors: Record<string, ConnectorDrawing>;
   };
 }

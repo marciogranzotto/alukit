@@ -1,4 +1,6 @@
+import type { ConnectorFidelity } from "../connector-shape.ts";
 import type { BarItemInfo } from "../items.ts";
+import type { Face } from "../project/schema.ts";
 import type { V3 } from "../vec.ts";
 
 /**
@@ -405,4 +407,110 @@ export interface FaceResult {
   stack: { item: string; qty: number }[];
   /** Every layer is context (gap X11): the context's own joint, its fasteners not counted. */
   context?: true;
+}
+
+// ---------------------------------------------------------------------------------------------
+// A butt's connectors in 3D (docs/notes/butt-connectors-3d-plan.md §2.7, "bc"). Display only:
+// no count, cut, hole, seat or check reads them.
+
+/** The item frame (§3.2) in the world: y = z × x, so never a reflection. */
+export interface ConnectorPose {
+  origin: V3;
+  x: V3;
+  y: V3;
+  z: V3;
+}
+
+/** A side of a butting bar: its face, and the origin's offset across it, in the station's u. */
+export interface ConnectorSidePlace {
+  face: Face;
+  across: number;
+}
+
+/** Why a connector has no pose: the first that applies. */
+export type ConnectorReason =
+  | "no-rule"
+  | "unresolved"
+  | "body"
+  | "end-face"
+  | "fit"
+  | "lifted"
+  | "angled"
+  | "turned"
+  | "no-side"
+  | "clash"
+  | "counted"
+  | "no-seat";
+
+interface ConnectorRecord {
+  /** `<connection>.k<n>`, from 1. It is a view id, never a reference in the document. */
+  id: string;
+  /** The connection that counts it; on a pattern's copy, the copy's id. */
+  connection: string;
+  /** Full item id, `<catalog>:<code>`. */
+  item: string;
+  /** The butting end, `b2.a`. */
+  end: string;
+  /** The mount hole it stands at, when a fastener set holds it: in the butting bar's section. */
+  at?: readonly [number, number];
+  /** What its shape would be drawn from (`connector-shape.ts`), also when it has no pose. */
+  fidelity: ConnectorFidelity;
+  /** Its joint is context (X11). */
+  context?: true;
+}
+
+interface PosedConnector extends ConnectorRecord {
+  pose: ConnectorPose;
+  /** A bracket's side; a pin has none. */
+  side?: ConnectorSidePlace;
+  /** A pin: how much of its neck, from its bearing face toward the butting bar, is known. */
+  neck?: number;
+  /** Members and connectors its box goes into (the box, not proof of a collision), in id order. */
+  reaches?: readonly string[];
+}
+
+/** One connector with a body that a butt counts: where it stands, or why it has no pose. */
+export type ConnectorInstance =
+  | (PosedConnector & {
+      status: "placed";
+      /** `fit`: the only place left. `chosen`: connector_sides. `seat`: a pin at derive's seat. */
+      by: "fit" | "chosen" | "seat";
+      /** When `chosen`: the sides it could take, its own included. */
+      choices?: readonly ConnectorSidePlace[];
+    })
+  | (PosedConnector & {
+      status: "assumed";
+      /** `sides`: others fit equally well. `clearance`: its only place may hit a member. */
+      why: "sides" | "clearance";
+      choices: readonly ConnectorSidePlace[];
+    })
+  | (ConnectorRecord & {
+      status: "unplaced";
+      reason: ConnectorReason;
+      /** One sentence in the same words as diagnostics: ids, faces and numbers to 0.01. */
+      text: string;
+      /** The entities it names, in id order. */
+      refs?: readonly string[];
+    });
+
+/**
+ * The connectors a butt counts in one place at one butting end: what `hardware.ts` hands over
+ * (`GenOut.units`), and all that placement reads from it.
+ */
+export interface ConnectorUnit {
+  connection: string;
+  /** False on a pattern's copy, whose template reports the errors. */
+  report: boolean;
+  end: string;
+  item: string;
+  /** Absent: the butt's own connector. Otherwise the mount hole it stands at. */
+  at?: readonly [number, number];
+  /** How many stand at this place. */
+  qty: number;
+  /** False when derive reports that the connector does not fit the joined bars. */
+  fits: boolean;
+  /** A spacer or a stack lies between the two faces. */
+  lifted: boolean;
+  /** Where derive seated this pin's head. */
+  seat?: { point: V3; neck: number; cross?: Face };
 }

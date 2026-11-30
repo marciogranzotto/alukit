@@ -133,6 +133,48 @@ describe("alukit revision", () => {
     expect(w.out).toMatch(/drift: \(no variant\), cutlist: 1 field\n {6}oldest_read: /);
   });
 
+  it("verifies a save made before connectors were written, and hides no other drift (bc 10)", async () => {
+    const { dir } = await cart();
+    await capture(["revision", "save", dir, "r1", "--as-of", AS_OF]);
+    const path = join(dir, "revisions", "r1.json");
+    // As an earlier AluKit stored it: its derived model has no `connectors`.
+    await editJson(path, (r) => {
+      for (const o of r.outputs) delete o.derived.connectors;
+    });
+    const v = await capture(["revision", "verify", dir, "r1"]);
+    expect(v.out).toContain("verified: zero drift in 1 variant");
+    expect(v.code).toBe(0);
+    // The rule covers that key alone: the same save with another value changed, and with another
+    // key gone, still drifts, and says so for just those.
+    await editJson(path, (r) => {
+      r.outputs[0].derived.bars.b1.cut_mm += 1;
+      delete r.outputs[0].derived.pieces;
+    });
+    const w = JSON.parse((await capture(["revision", "verify", dir, "r1", "--json"])).out);
+    expect(w.ok).toBe(false);
+    expect(
+      w.drift.map((d: { output: string; changes: { path: string }[] }) => [
+        d.output,
+        d.changes.map((c) => c.path),
+      ]),
+    ).toEqual([["derived", ["bars/b1/cut_mm", "pieces"]]]);
+  });
+
+  it("compares the connectors a save wrote, an empty list included (bc 10)", async () => {
+    const { dir } = await cart();
+    await capture(["revision", "save", dir, "r1", "--as-of", AS_OF]);
+    const path = join(dir, "revisions", "r1.json");
+    expect(JSON.parse(readFileSync(path, "utf8")).outputs[0].derived.connectors).toEqual([]);
+    expect((await capture(["revision", "verify", dir, "r1"])).code).toBe(0);
+    await editJson(path, (r) => {
+      r.outputs[0].derived.connectors = [{ id: "c1.k1", status: "unplaced" }];
+    });
+    const w = JSON.parse((await capture(["revision", "verify", dir, "r1", "--json"])).out);
+    expect(w.drift).toMatchObject([{ output: "derived", changes: [{ path: "connectors" }] }]);
+    expect(w.drift).toHaveLength(1);
+    expect(w.drift[0].changes).toHaveLength(1);
+  });
+
   it("verifies by replay: the live catalogs and the project's files are not read", async () => {
     const { root, dir } = await cart();
     await capture(["revision", "save", dir, "r1", "--as-of", AS_OF]);

@@ -2,7 +2,14 @@ import { compareIds } from "../ids.ts";
 import { QUANTUM, quantize } from "../quantum.ts";
 import type { V3 } from "../vec.ts";
 import type { Derived, DerivedBar, ResolvedOp } from "./derive.ts";
-import type { DerivedPart, EndReport, FaceResult, HardwareUse } from "./types.ts";
+import type {
+  ConnectorInstance,
+  ConnectorSidePlace,
+  DerivedPart,
+  EndReport,
+  FaceResult,
+  HardwareUse,
+} from "./types.ts";
 
 /**
  * `derive --json` (design §7.3, §9): the derived model as `alukit.derived/1`, a contract for
@@ -15,8 +22,9 @@ export const DERIVED_SCHEMA = "alukit.derived/1";
 
 const len = (x: number) => quantize(x, QUANTUM.len_mm);
 const ang = (x: number) => quantize(x, QUANTUM.ang_deg);
-const pt = (v: V3) => v.map(len);
-const dir = (v: V3) => v.map((c) => quantize(c, 1e9));
+const cosine = (x: number) => quantize(x, 1e9);
+const pt = (v: V3): V3 => [len(v[0]), len(v[1]), len(v[2])];
+const dir = (v: V3): V3 => [cosine(v[0]), cosine(v[1]), cosine(v[2])];
 
 function sortedObject<T>(entries: Iterable<[string, T]>): Record<string, T> {
   return Object.fromEntries([...entries].sort(([a], [b]) => compareIds(a, b)));
@@ -217,6 +225,61 @@ function hardwareJson(hw: readonly HardwareUse[]) {
   );
 }
 
+const sideJson = (s: ConnectorSidePlace) => ({ face: s.face, across_mm: len(s.across) });
+
+/** The sides a connector could take. */
+function choicesJson(list: readonly ConnectorSidePlace[]): readonly ReturnType<typeof sideJson>[] {
+  return list.map(sideJson);
+}
+
+/**
+ * A butt's connector as `alukit.derived/1` reports it (bc): the fields of `ConnectorInstance`, in
+ * its order. The viewer reads it as `ConnectorJson` (`src/mesh/model.ts`). Its type is left to be
+ * inferred from what is written here, so `output.test.ts` can hold the two to each other.
+ */
+export function connectorJson(c: ConnectorInstance) {
+  const at: readonly [number, number] | undefined = c.at && [len(c.at[0]), len(c.at[1])];
+  const record = {
+    id: c.id,
+    connection: c.connection,
+    item: c.item,
+    end: c.end,
+    ...(at ? { at_mm: at } : {}),
+    fidelity: c.fidelity,
+    ...(c.context ? { context: c.context } : {}),
+  };
+  if (c.status === "unplaced") {
+    return {
+      ...record,
+      status: c.status,
+      reason: c.reason,
+      text: c.text,
+      ...(c.refs ? { refs: c.refs } : {}),
+    };
+  }
+  const posed = {
+    ...record,
+    pose: {
+      origin: pt(c.pose.origin),
+      x: dir(c.pose.x),
+      y: dir(c.pose.y),
+      z: dir(c.pose.z),
+    },
+    ...(c.side ? { side: sideJson(c.side) } : {}),
+    ...(c.neck !== undefined ? { neck_mm: len(c.neck) } : {}),
+    ...(c.reaches ? { reaches: c.reaches } : {}),
+  };
+  if (c.status === "assumed") {
+    return { ...posed, status: c.status, why: c.why, choices: choicesJson(c.choices) };
+  }
+  return {
+    ...posed,
+    status: c.status,
+    by: c.by,
+    ...(c.choices ? { choices: choicesJson(c.choices) } : {}),
+  };
+}
+
 /**
  * The derived model as `alukit.derived/1`. With `lock`, the content hash of the lock it was
  * derived from, it states it (the stamp, §5.4, §9); it carries no prices, so no basis and no read
@@ -228,7 +291,7 @@ export function derivedJson(d: Derived, stamp: { lock?: string } = {}): Record<s
     ...(d.variant !== undefined ? { variant: d.variant } : {}),
     ...(stamp.lock !== undefined ? { lock: stamp.lock } : {}),
     params: Object.fromEntries([...d.params].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
-    nodes: sortedObject([...d.nodes].map(([id, v]) => [id, pt(v)] as [string, number[]])),
+    nodes: sortedObject([...d.nodes].map(([id, v]) => [id, pt(v)] as [string, V3])),
     bars: sortedObject([...d.bars].map(([id, b]) => [id, barJson(b)] as [string, unknown])),
     runs: sortedObject(
       [...d.runs].map(([id, r]) => [id, { bars: r.bars.map((b) => b.id), len_mm: len(r.len) }]),
@@ -280,6 +343,8 @@ export function derivedJson(d: Derived, stamp: { lock?: string } = {}): Record<s
     })),
     hardware: hardwareJson(d.hardware),
     ...(d.recipes.length > 0 ? { recipes: hardwareJson(d.recipes) } : {}),
+    // Always written, also when empty, so a save from before it is told apart (§4.13, bc 10).
+    connectors: d.connectors.map(connectorJson),
     diagnostics: d.diagnostics,
   };
 }

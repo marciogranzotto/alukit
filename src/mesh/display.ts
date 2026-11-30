@@ -128,6 +128,8 @@ export function meshDisplay(derived: Derived, items: ItemSource): MeshInput["dis
     sections,
     parts: displayParts(derived, own),
     fasteners: displayFasteners(derived, own),
+    // No connector has a drawing yet (bc).
+    connectors: {},
   };
 }
 

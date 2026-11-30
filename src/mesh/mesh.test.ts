@@ -43,8 +43,8 @@ beforeAll(async () => {
   for (const p of ["cart", "golden-ends/G27"]) {
     const h = await ProjectHost.open({ dir: join(root, p), watch: false });
     const m = viewModel(h.snapshot());
-    const d = m.derived as { bars: MeshInput["bars"]; parts: MeshInput["parts"] };
-    models[p] = { bars: d.bars, parts: d.parts, display: m.display };
+    const d = m.derived as unknown as Pick<MeshInput, "bars" | "parts" | "connectors">;
+    models[p] = { bars: d.bars, parts: d.parts, connectors: d.connectors, display: m.display };
     await h.close();
   }
 });

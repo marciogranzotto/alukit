@@ -60,6 +60,7 @@ export function attach(
     hardware: [],
     recipes: [],
     heads: new Map(),
+    units: [],
   };
   generateFaces(ctx, bars, runs, parts, out);
   connectorHardware(ctx, bars, out, stacks, new Covers(ctx, bars, parts));

@@ -14,6 +14,7 @@ import { nodePoint, placeBar, placePivot, placeRun } from "./place.ts";
 import { type ButtSeats, buttSeats } from "./seats.ts";
 import type {
   BarLengths,
+  ConnectorInstance,
   DerivedPart,
   EndFace,
   EndReport,
@@ -156,6 +157,11 @@ export interface Derived {
    */
   recipes: readonly HardwareUse[];
   /**
+   * The connectors with a body that the butts count, each with its pose or why it has none, by
+   * connection id and then in each one's own order (bc). Nothing places them yet: always empty.
+   */
+  connectors: readonly ConnectorInstance[];
+  /**
    * What is context, not part of the build (gap X11): the bars and placed parts marked so, and
    * the connections whose every member is (`context-ids.ts`). Each is flagged where it is
    * derived too (a bar, a part, a face connection's result, the hardware, pieces and recipes
@@ -258,6 +264,7 @@ export function derive(raw: unknown, items: ItemSource, opts: DeriveOptions = {}
     pieces,
     hardware: uses(gen.hardware),
     recipes: uses(gen.recipes),
+    connectors: [],
     context,
     diagnostics: ctx.d.sorted(),
   };

@@ -53,8 +53,13 @@ beforeAll(async () => {
   gltf = await load(first);
   const project = await openProject(CART);
   const derived = derive(project.raw, project.items);
-  const json = derivedJson(derived) as unknown as Pick<MeshInput, "bars" | "parts">;
-  input = { bars: json.bars, parts: json.parts, display: meshDisplay(derived, project.items) };
+  const json = derivedJson(derived) as unknown as Pick<MeshInput, "bars" | "parts" | "connectors">;
+  input = {
+    bars: json.bars,
+    parts: json.parts,
+    connectors: json.connectors,
+    display: meshDisplay(derived, project.items),
+  };
 });
 
 /** Every node under the root, by its name as written. */
