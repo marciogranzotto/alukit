@@ -24,7 +24,8 @@ import { boxMesh } from "./solids.ts";
  * The one piece of three.js here is its triangulator (`ShapeUtils.triangulateShape`, earcut) for
  * the end faces of an outline, which may be concave: the same one a section's extrusion uses in
  * `bars.ts`. No geometry class, no renderer. The prisms themselves are `shapes.ts`'s, which the
- * checks' `bbox()` reads too (§4.9).
+ * checks' `bbox()` reads too (§4.9). `connectors.ts` draws a connector's angle and box with the
+ * same prism, openings and all (bc).
  */
 
 /** How far a hole's marker stands proud of a face, so it shows (mm). */
@@ -37,11 +38,24 @@ type PlateShape = Extract<ViewShape, { kind: "plate" }>;
 type AngleShape = Extract<ViewShape, { kind: "bent-angle" }>;
 
 /**
- * A shape's prism (`shapes.ts`: its clean, counter-clockwise ring in the (u, v) plane, extruded
- * along w from 0 to `depth`): both end faces triangulated, one flat quad per side.
+ * A prism that may have openings, between two planes square to w. In the (u, v) plane, `ring` is
+ * clean and runs counter-clockwise, and each of `holes` is clean, lies inside it apart from the
+ * others, and runs clockwise. `axes` is as `Prism` has it.
  */
-function prism({ ring, depth, axes }: Prism): MeshData {
-  const n = ring.length;
+export interface OpenPrism {
+  ring: readonly P2[];
+  holes: readonly (readonly P2[])[];
+  from: number;
+  to: number;
+  axes: Prism["axes"];
+}
+
+/**
+ * A prism's mesh: both end faces triangulated, with its openings cut through them, and one flat
+ * quad per side of its outline and of each opening.
+ */
+export function prismMesh({ ring, holes, from, to, axes }: OpenPrism): MeshData {
+  const corners = [...ring, ...holes.flat()];
   const positions: number[] = [];
   const normals: number[] = [];
   const indices: number[] = [];
@@ -58,38 +72,41 @@ function prism({ ring, depth, axes }: Prism): MeshData {
     normals.push(...q);
   };
 
-  // The end faces: earcut's triangles, each turned to face out (+w at w = depth, −w at w = 0).
-  const triangles = ShapeUtils.triangulateShape(
-    ring.map(([u, v]) => new Vector2(u, v)),
-    [],
-  );
+  // The end faces: earcut's triangles, each turned to face out (+w at `to`, −w at `from`). It
+  // numbers the outline's corners, then each opening's, as `corners` holds them.
+  const points = (r: readonly P2[]) => r.map(([u, v]) => new Vector2(u, v));
+  const triangles = ShapeUtils.triangulateShape(points(ring), holes.map(points));
   for (const [w, sign] of [
-    [depth, 1],
-    [0, -1],
+    [to, 1],
+    [from, -1],
   ] as const) {
     const base = positions.length / 3;
-    for (const [u, v] of ring) put(u, v, w, 0, 0, sign);
+    for (const [u, v] of corners) put(u, v, w, 0, 0, sign);
     for (const t of triangles) {
       const [a, b, c] = t as [number, number, number];
-      const ccw = area2([ring[a] as P2, ring[b] as P2, ring[c] as P2]) > 0;
+      const ccw = area2([corners[a] as P2, corners[b] as P2, corners[c] as P2]) > 0;
       if (ccw === sign > 0) indices.push(base + a, base + b, base + c);
       else indices.push(base + a, base + c, base + b);
     }
   }
 
-  // The sides: a counter-clockwise ring's outward normal along an edge (du, dv) is (dv, −du).
-  for (let i = 0; i < n; i++) {
-    const [u0, v0] = ring[i] as P2;
-    const [u1, v1] = ring[(i + 1) % n] as P2;
-    const l = Math.hypot(u1 - u0, v1 - v0);
-    const nu = (v1 - v0) / l;
-    const nv = -(u1 - u0) / l;
-    const base = positions.length / 3;
-    put(u0, v0, 0, nu, nv, 0);
-    put(u1, v1, 0, nu, nv, 0);
-    put(u1, v1, depth, nu, nv, 0);
-    put(u0, v0, depth, nu, nv, 0);
-    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  // The sides: a counter-clockwise ring's outward normal along an edge (du, dv) is (dv, −du). An
+  // opening runs the other way, so the same normal points into it, out of the solid.
+  for (const r of [ring, ...holes]) {
+    const n = r.length;
+    for (let i = 0; i < n; i++) {
+      const [u0, v0] = r[i] as P2;
+      const [u1, v1] = r[(i + 1) % n] as P2;
+      const l = Math.hypot(u1 - u0, v1 - v0);
+      const nu = (v1 - v0) / l;
+      const nv = -(u1 - u0) / l;
+      const base = positions.length / 3;
+      put(u0, v0, from, nu, nv, 0);
+      put(u1, v1, from, nu, nv, 0);
+      put(u1, v1, to, nu, nv, 0);
+      put(u0, v0, to, nu, nv, 0);
+      indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
   }
 
   return {
@@ -97,6 +114,11 @@ function prism({ ring, depth, axes }: Prism): MeshData {
     normals: Float32Array.from(normals),
     indices: Uint32Array.from(indices),
   };
+}
+
+/** A project shape's prism (`shapes.ts`), which has no openings, from 0 to its depth. */
+function prism({ ring, depth, axes }: Prism): MeshData {
+  return prismMesh({ ring, holes: [], from: 0, to: depth, axes });
 }
 
 /** A plate: its outline extruded along z through its thickness. */

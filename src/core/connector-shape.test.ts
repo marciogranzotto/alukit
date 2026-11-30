@@ -4,13 +4,21 @@ import { getAt, type Tree } from "#catalog/merge.ts";
 import { BUILTIN_DIR, openCatalog } from "#catalog/open.ts";
 import { isValuedObject } from "#catalog/schema/common.ts";
 import { ConnectorItem } from "#catalog/schema/items.ts";
-import { type ConnectorDrawing, connectorDrawing } from "./connector-shape.ts";
-import { area2 } from "./derive/polygon.ts";
+import {
+  type ConnectorDrawing,
+  connectorDrawing,
+  connectorShapeProblems,
+  cornerPlanes,
+  pinHead,
+  profileProblem,
+} from "./connector-shape.ts";
+import { area2, type P2 } from "./derive/polygon.ts";
 import { FIXTURES, subdirs } from "./testing.ts";
 
 /**
- * What a connector is drawn from (docs/notes/butt-connectors-3d-plan.md §4, "bc"): the contract.
- * No connector has a drawing yet.
+ * What a connector is drawn from (docs/notes/butt-connectors-3d-plan.md §4, "bc"): the contract,
+ * the rules that make a shape, and what each catalog's connectors give. Expected points are worked
+ * out by hand from the lengths beside them.
  */
 
 /** What is wrong with a drawing's estimates: each must be its item's own estimated value. */
@@ -25,75 +33,108 @@ function estimateProblems(item: ConnectorItem, d: ConnectorDrawing): string[] {
   });
 }
 
-/** An angle with a strut whose unprinted lengths are estimates, as a catalog writes it. */
-const ITEM: ConnectorItem = ConnectorItem.parse({
-  kind: "connector",
-  subtype: "bracket",
-  name: "a synthetic strutted angle",
-  fits: ["s40-c8"],
-  prov: { src: "src", ref: "synthetic" },
+const src = (v: number) => ({ v, src: "src" as const });
+const est = (v: number, low: number, high: number) => ({
+  v,
+  src: "est" as const,
+  low,
+  high,
+  note: "synthetic",
+});
+
+interface Mount {
+  plane: { point_mm: number[]; normal: number[] };
+  holes: { at_mm: number[]; d_mm: number }[];
+}
+
+/** The two mounts of a corner (the plan, §2.3), its heel at (x0, z0). */
+const mounts = (x0 = 0, z0 = 0): [Mount, Mount] => [
+  {
+    plane: { point_mm: [x0, 0, z0], normal: [0, 0, -1] },
+    holes: [{ at_mm: [x0 + 25, 0, z0], d_mm: 9 }],
+  },
+  {
+    plane: { point_mm: [x0, 0, z0], normal: [-1, 0, 0] },
+    holes: [{ at_mm: [x0, 0, z0 + 25], d_mm: 9 }],
+  },
+];
+
+/** A synthetic connector, as a catalog writes it; `undefined` takes a field out. */
+function connector(fields: Record<string, unknown>): ConnectorItem {
+  const raw: Record<string, unknown> = {
+    kind: "connector",
+    subtype: "bracket",
+    name: "a synthetic connector",
+    fits: ["s40-c8"],
+    prov: { src: "src", ref: "synthetic" },
+    ...fields,
+  };
+  for (const k of Object.keys(raw)) if (raw[k] === undefined) delete raw[k];
+  return ConnectorItem.parse(raw);
+}
+
+/** 100 × 100 legs, 38 wide, with a strut whose unprinted lengths are estimates. */
+const STRUTTED_FIELDS = {
   bbox_mm: [
     [0, -19, 0],
     [100, 19, 100],
   ],
+  mounts: mounts(),
   shape: {
     kind: "angle",
-    base_mm: { v: 8, src: "src" },
-    stand_mm: { v: 7.8, src: "est", low: 7.5, high: 8.1, note: "synthetic; a second reading, 7.9" },
-    strut: {
-      base_at_mm: { v: 70, src: "est", low: 69, high: 71, note: "synthetic" },
-      stand_at_mm: { v: 70, src: "est", low: 69, high: 71, note: "synthetic" },
-      t_mm: { v: 8, src: "src" },
-    },
+    base_mm: src(8),
+    stand_mm: est(7.8, 7.5, 8.1),
+    strut: { base_at_mm: est(70, 69, 71), stand_at_mm: est(70, 69, 71), t_mm: src(8) },
   },
+};
+const STRUTTED = connector({
+  ...STRUTTED_FIELDS,
   dims: { k_mm: { v: 4.48, src: "est", low: 4.3, high: 4.7, note: "synthetic" }, d_mm: 7.8 },
 });
 
-const DRAWING: ConnectorDrawing = {
-  fidelity: "estimated",
-  // By hand, from the lengths above: the legs are 8 and 7.8 thick, and the strut's outer face
-  // runs from (70, 8) to (7.8, 70). The opening between the strut and the legs is a triangle.
-  shape: {
-    kind: "angle",
-    ring: [
-      [0, 0],
-      [100, 0],
-      [100, 8],
-      [70, 8],
-      [7.8, 70],
-      [7.8, 100],
-      [0, 100],
-    ],
-    holes: [
-      [
-        [7.8, 8],
-        [7.8, 58.7],
-        [58.67, 8],
-      ],
-    ],
-    y0: -19,
-    y1: 19,
-  },
-  estimated: [
-    {
-      field: "shape/stand_mm",
-      value: 7.8,
-      low: 7.5,
-      high: 8.1,
-      note: "synthetic; a second reading, 7.9",
-    },
-    { field: "shape/strut/base_at_mm", value: 70, low: 69, high: 71, note: "synthetic" },
-    { field: "shape/strut/stand_at_mm", value: 70, low: 69, high: 71, note: "synthetic" },
-    { field: "dims/k_mm", value: 4.48, low: 4.3, high: 4.7, note: "synthetic" },
+/** 38 × 38 legs, 28 wide, 6 thick, every length printed. */
+const PLAIN_FIELDS = {
+  bbox_mm: [
+    [0, -14, 0],
+    [38, 14, 38],
   ],
+  mounts: mounts(),
+  shape: { kind: "angle", base_mm: src(6), stand_mm: src(5) },
 };
+
+const PIN_DIMS = { dk_mm: 18, d_mm: 7.8, k_mm: 4.48, rf_mm: 17.5 };
+
+function angleOf(item: ConnectorItem) {
+  const d = connectorDrawing(item);
+  if (d?.shape.kind !== "angle") throw new Error(`not an angle: ${JSON.stringify(d)}`);
+  return { ...d, shape: d.shape };
+}
+
+const net = (s: { ring: readonly P2[]; holes: readonly (readonly P2[])[] }) =>
+  [s.ring, ...s.holes].reduce((a, r) => a + area2(r), 0);
+
+function closeTo(got: readonly P2[], want: readonly P2[]) {
+  expect(got).toHaveLength(want.length);
+  for (const [i, p] of want.entries()) {
+    expect(got[i]?.[0], `point ${i} x`).toBeCloseTo(p[0], 9);
+    expect(got[i]?.[1], `point ${i} z`).toBeCloseTo(p[1], 9);
+  }
+}
 
 describe("a connector's drawing: the contract (bc)", () => {
   it("names each estimate by its path in the item, which leads to its value and range", () => {
-    expect(estimateProblems(ITEM, DRAWING)).toEqual([]);
+    const d = angleOf(STRUTTED);
+    expect(d.fidelity).toBe("estimated");
+    // What the shape uses, in the schema's order: not the item's other estimate, dims/k_mm.
+    expect(d.estimated).toEqual([
+      { field: "shape/stand_mm", value: 7.8, low: 7.5, high: 8.1, note: "synthetic" },
+      { field: "shape/strut/base_at_mm", value: 70, low: 69, high: 71, note: "synthetic" },
+      { field: "shape/strut/stand_at_mm", value: 70, low: 69, high: 71, note: "synthetic" },
+    ]);
+    expect(estimateProblems(STRUTTED, d)).toEqual([]);
     // Each wrong one is found: another separator, no prefix, a printed value, a bare number, a
     // group of fields, and a value or a range that is not the item's.
-    const [first] = DRAWING.estimated;
+    const [first] = d.estimated;
     if (!first) throw new Error("no estimate");
     for (const [wrong, problem] of [
       [{ ...first, field: "shape.stand_mm" }, "shape.stand_mm: no valued field there"],
@@ -104,52 +145,730 @@ describe("a connector's drawing: the contract (bc)", () => {
       [{ ...first, value: 7.9 }, "shape/stand_mm: another value"],
       [{ ...first, low: undefined }, "shape/stand_mm: another value"],
     ] as const) {
-      expect(estimateProblems(ITEM, { ...DRAWING, estimated: [wrong] })).toEqual([problem]);
+      expect(estimateProblems(STRUTTED, { ...d, estimated: [wrong] })).toEqual([problem]);
     }
   });
 
-  it("holds a strut's opening beside the outline, wound the other way", () => {
-    const { shape } = DRAWING;
-    if (shape.kind !== "angle") throw new Error("not an angle");
-    expect(area2(shape.ring)).toBeGreaterThan(0);
-    expect(shape.holes).toHaveLength(1);
-    for (const h of shape.holes) expect(area2(h)).toBeLessThan(0);
-    const net = [shape.ring, ...shape.holes].reduce((a, r) => a + area2(r), 0);
-    expect(net).toBeGreaterThan(0);
-    expect(net).toBeLessThan(area2(shape.ring));
-    // It travels as JSON, as the view model sends it.
-    expect(JSON.parse(JSON.stringify(DRAWING))).toEqual(DRAWING);
+  it("gives the same drawing each time, and one that travels as JSON", () => {
+    for (const item of [
+      STRUTTED,
+      connector(PLAIN_FIELDS),
+      connector({ dims: PIN_DIMS }),
+      connector({ bbox_mm: PLAIN_FIELDS.bbox_mm }),
+    ]) {
+      const d = connectorDrawing(item);
+      expect(d).toBeDefined();
+      expect(connectorDrawing(item)).toEqual(d);
+      expect(JSON.parse(JSON.stringify(d))).toEqual(d);
+    }
   });
 });
 
-describe("connectorDrawing, not built yet (bc)", () => {
+describe("an angle's profile (bc, §4)", () => {
+  it("is an L from its legs, its box's lengths and its mounts' planes, all printed: parametric", () => {
+    const d = angleOf(connector(PLAIN_FIELDS));
+    expect(d.fidelity).toBe("parametric");
+    expect(d.estimated).toEqual([]);
+    expect(d.shape).toEqual({
+      kind: "angle",
+      ring: [
+        [0, 0],
+        [38, 0],
+        [38, 6],
+        [5, 6],
+        [5, 38],
+        [0, 38],
+      ],
+      holes: [],
+      y0: -14,
+      y1: 14,
+    });
+    // 38 × 6 + 5 × 32.
+    expect(area2(d.shape.ring)).toBe(388);
+  });
+
+  it("stands at its heel wherever that is, in either order of its mounts", () => {
+    const fields = {
+      ...PLAIN_FIELDS,
+      bbox_mm: [
+        [10, -14, -3],
+        [48, 14, 35],
+      ],
+    };
+    const d = angleOf(connector({ ...fields, mounts: mounts(10, -3) }));
+    closeTo(d.shape.ring, [
+      [10, -3],
+      [48, -3],
+      [48, 3],
+      [15, 3],
+      [15, 35],
+      [10, 35],
+    ]);
+    const turned = angleOf(connector({ ...fields, mounts: mounts(10, -3).reverse() }));
+    expect(turned).toEqual(d);
+  });
+
+  it("rounds each tip's corner away from its mounting face, in 8 chords", () => {
+    const d = angleOf(
+      connector({ ...PLAIN_FIELDS, shape: { ...PLAIN_FIELDS.shape, tip_r_mm: src(4) } }),
+    );
+    const { ring } = d.shape;
+    // The L's corners at (38, 6) and (5, 38) become 9 points each.
+    expect(ring).toHaveLength(22);
+    expect(ring.slice(0, 2)).toEqual([
+      [0, 0],
+      [38, 0],
+    ]);
+    const base = ring.slice(2, 11);
+    const stand = ring.slice(12, 21);
+    for (const [arc, centre, from, to] of [
+      [base, [34, 2], [38, 2], [34, 6]],
+      [stand, [1, 34], [5, 34], [1, 38]],
+    ] as const) {
+      expect(arc[0]).toEqual(from);
+      expect(arc[8]).toEqual(to);
+      for (const [i, p] of arc.entries()) {
+        expect(Math.hypot(p[0] - centre[0], p[1] - centre[1])).toBeCloseTo(4, 12);
+        // Equal steps of 11.25°.
+        const deg = (Math.atan2(p[1] - centre[1], p[0] - centre[0]) * 180) / Math.PI;
+        expect(deg).toBeCloseTo(11.25 * i, 9);
+      }
+    }
+    expect(ring[11]).toEqual([5, 6]);
+    expect(ring[21]).toEqual([0, 38]);
+    // Each corner loses the square less the 8 triangles its chords make: (16 − 4 · 16 sin 11.25°).
+    const cut = 16 - 64 * Math.sin((11.25 * Math.PI) / 180);
+    expect(area2(ring)).toBeCloseTo(388 - 2 * cut, 9);
+  });
+
+  it("takes a tip radius as large as a leg is thick, without repeating a corner", () => {
+    const d = angleOf(
+      connector({
+        ...PLAIN_FIELDS,
+        shape: { ...PLAIN_FIELDS.shape, stand_mm: src(6), tip_r_mm: src(6) },
+      }),
+    );
+    expect(d.shape.ring).toHaveLength(20);
+    expect(profileProblem(d.shape.ring, d.shape.holes)).toBeUndefined();
+  });
+
+  it("leaves a strut's opening open: a triangle beside the outline, wound the other way", () => {
+    const { shape } = angleOf(STRUTTED);
+    // The strut's outer face runs from (70, 8) to (7.8, 70): 62.2 along x and 62 along z from the
+    // corner (7.8, 8), which is h = 62.2 · 62 / √(62.2² + 62²) = 43.911 from it. Its inner face is
+    // 8 nearer, so the opening is that triangle scaled by 1 − 8 / h.
+    const h = (62.2 * 62) / Math.sqrt(62.2 ** 2 + 62 ** 2);
+    const k = 1 - 8 / h;
+    closeTo(shape.ring, [
+      [0, 0],
+      [100, 0],
+      [100, 8],
+      [70, 8],
+      [7.8, 70],
+      [7.8, 100],
+      [0, 100],
+    ]);
+    expect(shape.holes).toHaveLength(1);
+    closeTo(shape.holes[0] as P2[], [
+      [7.8, 8],
+      [7.8, 8 + 62 * k],
+      [7.8 + 62.2 * k, 8],
+    ]);
+    expect(area2(shape.ring)).toBeGreaterThan(0);
+    expect(area2(shape.holes[0] as P2[])).toBeLessThan(0);
+    // The legs, 100 × 8 + 7.8 × 92, and the strut, the two triangles' difference.
+    expect(net(shape)).toBeCloseTo(800 + 7.8 * 92 + (62.2 * 62 * (1 - k * k)) / 2, 9);
+  });
+
+  it("lets a strut reach the edge of a tip, and be thin", () => {
+    const at = (base_at: number, t: number, tip?: number) =>
+      angleOf(
+        connector({
+          ...STRUTTED_FIELDS,
+          shape: {
+            ...STRUTTED_FIELDS.shape,
+            ...(tip ? { tip_r_mm: src(tip) } : {}),
+            strut: { base_at_mm: src(base_at), stand_at_mm: src(70), t_mm: src(t) },
+          },
+        }),
+      );
+    expect(at(100, 8).shape.ring).toHaveLength(6);
+    expect(at(96, 8, 4).shape.ring.length).toBe(at(95, 8, 4).shape.ring.length - 1);
+    expect(at(70, 0.02).shape.holes).toHaveLength(1);
+  });
+});
+
+describe("what is not a shape is its box, or nothing (bc, §4)", () => {
+  const box = { kind: "box", box: PLAIN_FIELDS.bbox_mm };
+  const shape = PLAIN_FIELDS.shape;
+  const strut = { base_at_mm: src(30), stand_at_mm: src(30), t_mm: src(3) };
+  const withShape = (over: Record<string, unknown>) => ({ shape: { ...shape, ...over } });
+  const [base, stand] = mounts();
+  const plane = (point_mm: number[], normal: number[]) => ({ plane: { point_mm, normal } });
+
+  it.each([
+    // Its values.
+    ["a leg with no thickness", withShape({ base_mm: src(0) }), "shape/base_mm", "0.01"],
+    ["a negative thickness", withShape({ stand_mm: src(-5) }), "shape/stand_mm", "0.01"],
+    ["a base as thick as its box", withShape({ base_mm: src(38) }), "shape/base_mm", "no leg"],
+    ["a leg as thick as its box", withShape({ stand_mm: src(38) }), "shape/stand_mm", "no leg"],
+    ["a tip radius of 0", withShape({ tip_r_mm: src(0) }), "shape/tip_r_mm", "0.01"],
+    ["a tip rounder than its leg", withShape({ tip_r_mm: src(5.5) }), "shape/tip_r_mm", "thick"],
+    // Its strut.
+    [
+      "a strut with no thickness",
+      withShape({ strut: { ...strut, t_mm: src(0) } }),
+      "shape/strut/t_mm",
+      "0.01",
+    ],
+    [
+      "a strut that leaves no opening",
+      withShape({ strut: { ...strut, t_mm: src(18) } }),
+      "shape/strut/t_mm",
+      "opening",
+    ],
+    [
+      "a strut that starts inside the standing leg",
+      withShape({ strut: { ...strut, base_at_mm: src(5) } }),
+      "shape/strut/base_at_mm",
+      "standing leg",
+    ],
+    [
+      "a strut that starts inside the base leg",
+      withShape({ strut: { ...strut, stand_at_mm: src(4) } }),
+      "shape/strut/stand_at_mm",
+      "base leg",
+    ],
+    [
+      "a strut past the base leg's end",
+      withShape({ strut: { ...strut, base_at_mm: src(38.1) } }),
+      "shape/strut/base_at_mm",
+      "past",
+    ],
+    [
+      "a strut on the standing leg's rounded tip",
+      withShape({ tip_r_mm: src(4), strut: { ...strut, stand_at_mm: src(34.1) } }),
+      "shape/strut/stand_at_mm",
+      "past",
+    ],
+    // Its sources.
+    ["a bare number", withShape({ base_mm: 6 }), "shape/base_mm", "src"],
+    ["a value with no source", withShape({ stand_mm: { v: 5 } }), "shape/stand_mm", "src"],
+    [
+      "an estimate with no low",
+      withShape({ stand_mm: { v: 5, src: "est", high: 5.2, note: "synthetic" } }),
+      "shape/stand_mm",
+      "low",
+    ],
+    [
+      "an estimate with no high",
+      withShape({ stand_mm: { v: 5, src: "est", low: 4.8, note: "synthetic" } }),
+      "shape/stand_mm",
+      "high",
+    ],
+    [
+      "an estimate with a blank note",
+      withShape({ stand_mm: { ...est(5, 4.8, 5.2), note: " " } }),
+      "shape/stand_mm",
+      "note",
+    ],
+    // Its box and mounts.
+    [
+      "a box that starts behind its standing mount",
+      {
+        bbox_mm: [
+          [-1, -14, 0],
+          [38, 14, 38],
+        ],
+      },
+      "bbox_mm",
+      "mounts",
+    ],
+    ["no mounts", { mounts: undefined }, "mounts", "two mounts"],
+    ["one mount", { mounts: [base] }, "mounts", "two mounts"],
+    ["three mounts", { mounts: [base, stand, stand] }, "mounts", "two mounts"],
+    ["two base mounts", { mounts: [base, base] }, "mounts", "two mounts"],
+    [
+      "a standing mount that faces the other way",
+      { mounts: [base, { ...plane([0, 0, 0], [1, 0, 0]), holes: stand.holes }] },
+      "mounts",
+      "two mounts",
+    ],
+    [
+      "a tilted mount",
+      { mounts: [base, { ...plane([0, 0, 0], [-1, 0, 1e-6]), holes: stand.holes }] },
+      "mounts",
+      "two mounts",
+    ],
+    [
+      "a mount with no hole",
+      { mounts: [base, plane([0, 0, 0], [-1, 0, 0])] },
+      "mounts",
+      "two mounts",
+    ],
+    [
+      "a hole off its mount's plane",
+      { mounts: [{ ...base, holes: [{ at_mm: [25, 0, 1], d_mm: 9 }] }, stand] },
+      "mounts",
+      "two mounts",
+    ],
+  ] as [string, Record<string, unknown>, string, string][])("%s", (_, over, field, word) => {
+    const item = connector({ ...PLAIN_FIELDS, ...over });
+    const problems = connectorShapeProblems(item);
+    expect(problems.map((p) => p.field)).toContain(field);
+    expect(problems.find((p) => p.field === field)?.message).toContain(word);
+    expect(connectorDrawing(item)).toEqual({
+      fidelity: "box",
+      shape: { ...box, box: item.bbox_mm },
+      estimated: [],
+    });
+  });
+
+  it("has no drawing when there is no box to fall back to", () => {
+    const item = connector({ ...PLAIN_FIELDS, bbox_mm: undefined });
+    expect(connectorShapeProblems(item).map((p) => p.field)).toEqual(["bbox_mm"]);
+    expect(connectorDrawing(item)).toBeUndefined();
+    expect(connectorDrawing(connector({}))).toBeUndefined();
+  });
+
+  it("finds no body in a box with no room in it", () => {
+    for (const k of [0, 1, 2]) {
+      const lo = [0, -14, 0];
+      const hi = [38, 14, 38];
+      hi[k] = lo[k] as number;
+      expect(connectorDrawing(connector({ bbox_mm: [lo, hi] }))).toBeUndefined();
+    }
+  });
+
+  it("says nothing about a connector that gives no shape", () => {
+    expect(connectorShapeProblems(connector({}))).toEqual([]);
+    expect(connectorShapeProblems(connector({ bbox_mm: PLAIN_FIELDS.bbox_mm }))).toEqual([]);
+  });
+});
+
+describe("an estimate's range (bc, §4)", () => {
+  const withTip = (stand: ReturnType<typeof est>) =>
+    connector({
+      ...PLAIN_FIELDS,
+      shape: { ...PLAIN_FIELDS.shape, stand_mm: stand, tip_r_mm: src(4) },
+    });
+
+  it("may hold any value that makes a shape, its ends included", () => {
+    expect(connectorShapeProblems(withTip(est(5, 4, 6)))).toEqual([]);
+    expect(connectorDrawing(withTip(est(5, 4, 6)))?.fidelity).toBe("estimated");
+  });
+
+  it("refuses the shape when some value in it makes none, though its own value does", () => {
+    const item = withTip(est(5, 3.9, 6));
+    const [problem, ...rest] = connectorShapeProblems(item);
+    expect(rest).toEqual([]);
+    expect(problem?.field).toBe("shape/stand_mm");
+    expect(problem?.message).toContain("3.9");
+    expect(connectorDrawing(item)?.fidelity).toBe("box");
+  });
+
+  it("finds one that only two ends together break, and names both", () => {
+    const strutted = (t: ReturnType<typeof est>, at: ReturnType<typeof est>) =>
+      connector({
+        ...PLAIN_FIELDS,
+        shape: {
+          ...PLAIN_FIELDS.shape,
+          strut: { base_at_mm: at, stand_at_mm: src(30), t_mm: t },
+        },
+      });
+    // From the corner (5, 6) the strut's outer face is 24 away along z and 25, or 15 at the low
+    // end, along x: 17.31 and 12.72 square to it. 12 fits both, and 14 fits only the first.
+    const t = est(12, 11, 14);
+    const at = est(30, 20, 30);
+    expect(connectorShapeProblems(strutted(est(12, 11, 12.5), at))).toEqual([]);
+    expect(connectorShapeProblems(strutted(t, est(30, 29, 30)))).toEqual([]);
+    const [problem] = connectorShapeProblems(strutted(t, at));
+    expect(problem?.field).toBe("shape/strut/base_at_mm");
+    expect(problem?.message).toContain("shape/strut/base_at_mm 20");
+    expect(problem?.message).toContain("shape/strut/t_mm 14");
+  });
+
+  it("counts a printed value's range too", () => {
+    const shape = { ...PLAIN_FIELDS.shape, stand_mm: { ...src(5), low: 3.9, high: 5.1 } };
+    const item = connector({ ...PLAIN_FIELDS, shape: { ...shape, tip_r_mm: src(4) } });
+    expect(connectorShapeProblems(item).map((p) => p.field)).toEqual(["shape/stand_mm"]);
+  });
+});
+
+describe("the whole profile's rules (bc, the contract)", () => {
+  const SQUARE: P2[] = [
+    [0, 0],
+    [10, 0],
+    [10, 10],
+    [0, 10],
+  ];
+  const hole = (x: number, z: number, s = 2): P2[] => [
+    [x, z],
+    [x, z + s],
+    [x + s, z + s],
+    [x + s, z],
+  ];
+
+  it("accepts a simple outline with openings inside it", () => {
+    expect(profileProblem(SQUARE, [])).toBeUndefined();
+    expect(profileProblem(SQUARE, [hole(1, 1), hole(6, 6)])).toBeUndefined();
+  });
+
+  it.each([
+    ["two corners", SQUARE.slice(0, 2), [], "three corners"],
+    ["not a number", [...SQUARE.slice(0, 3), [0, Number.NaN]], [], "not finite"],
+    ["a repeated corner", [SQUARE[0], ...SQUARE], [], "repeats a corner"],
+    ["an outline run the wrong way", [...SQUARE].reverse(), [], "counter-clockwise"],
+    [
+      "an outline that crosses itself",
+      [
+        [0, 0],
+        [10, 0],
+        [0, 10],
+        [10, 12],
+      ],
+      [],
+      "crosses or touches itself",
+    ],
+    [
+      "an outline that touches itself",
+      [
+        [0, 0],
+        [10, 0],
+        [10, 10],
+        [5, 0],
+        [0, 10],
+      ],
+      [],
+      "crosses or touches itself",
+    ],
+    [
+      "an outline that turns back on itself",
+      [
+        [0, 0],
+        [10, 0],
+        [10, 10],
+        [10, 5],
+        [0, 5],
+      ],
+      [],
+      "crosses or touches itself",
+    ],
+    ["an opening run the wrong way", SQUARE, [hole(1, 1).reverse()], "clockwise"],
+    ["an opening on the outline", SQUARE, [hole(0, 4)], "touches the outline"],
+    ["an opening across the outline", SQUARE, [hole(9, 4)], "touches the outline"],
+    ["an opening outside the outline", SQUARE, [hole(20, 4)], "outside the outline"],
+    ["openings that touch", SQUARE, [hole(1, 1), hole(3, 1)], "touch"],
+    ["openings that cross", SQUARE, [hole(1, 1), hole(2, 2)], "touch"],
+    ["an opening inside another", SQUARE, [hole(1, 1, 8), hole(4, 4)], "inside another"],
+    ["the same the other way round", SQUARE, [hole(4, 4), hole(1, 1, 8)], "inside another"],
+  ] as [string, P2[], P2[][], string][])("refuses %s", (_, ring, holes, word) => {
+    expect(profileProblem(ring, holes) ?? "no problem").toContain(word);
+  });
+
+  it("holds for every angle its lengths allow", () => {
+    // A fixed sequence (mulberry32), so a failure can be repeated.
+    let seed = 20261130;
+    const random = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    // Often an end of its range, and sometimes past it, where the limits are.
+    const pick = (lo: number, hi: number) => {
+      const r = random();
+      if (r < 0.1) return lo;
+      if (r < 0.2) return hi;
+      return Math.round((lo + random() * (hi - lo) * 1.05) * 1000) / 1000;
+    };
+    let made = 0;
+    let refused = 0;
+    for (let i = 0; i < 4000; i++) {
+      const [X, Z] = [pick(5, 120), pick(5, 120)];
+      const [tb, ts] = [pick(0.01, Z / 3), pick(0.01, X / 3)];
+      const r = random() < 0.5 ? pick(0.01, Math.min(tb, ts)) : undefined;
+      const strut =
+        random() < 0.6
+          ? {
+              base_at_mm: src(pick(ts, X - (r ?? 0))),
+              stand_at_mm: src(pick(tb, Z - (r ?? 0))),
+              t_mm: src(pick(0.01, Math.min(X, Z) / 3)),
+            }
+          : undefined;
+      const item = connector({
+        bbox_mm: [
+          [0, -5, 0],
+          [X, 5, Z],
+        ],
+        mounts: mounts(),
+        shape: {
+          kind: "angle",
+          base_mm: src(tb),
+          stand_mm: src(ts),
+          ...(r === undefined ? {} : { tip_r_mm: src(r) }),
+          ...(strut ? { strut } : {}),
+        },
+      });
+      const problems = connectorShapeProblems(item);
+      // Only the lengths' own limits may refuse one: the whole profile's rules never have to.
+      expect(
+        problems.filter((p) => p.field === "shape"),
+        JSON.stringify(item.shape),
+      ).toEqual([]);
+      if (problems.length > 0) {
+        refused++;
+        continue;
+      }
+      made++;
+      const { shape } = angleOf(item);
+      expect(profileProblem(shape.ring, shape.holes)).toBeUndefined();
+      const xs = shape.ring.map((p) => p[0]);
+      const zs = shape.ring.map((p) => p[1]);
+      expect([Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]).toEqual([
+        0,
+        X,
+        0,
+        Z,
+      ]);
+    }
+    // Both sides of the limits were tried.
+    expect(made).toBeGreaterThan(1000);
+    expect(refused).toBeGreaterThan(300);
+  });
+});
+
+describe("a corner's two planes (bc, §2.3)", () => {
+  it("are its base's z and its standing leg's x, to 1e-9", () => {
+    expect(cornerPlanes(connector({ mounts: mounts(10, -3) }))).toEqual({ x0: 10, z0: -3 });
+    const [a, b] = mounts();
+    const near = { plane: { point_mm: [0, 0, 0], normal: [-1, 0, 1e-10] }, holes: b.holes };
+    expect(cornerPlanes(connector({ mounts: [a, near] }))).toEqual({ x0: 0, z0: 0 });
+    expect(cornerPlanes(connector({ mounts: [a] }))).toBeUndefined();
+  });
+});
+
+describe("a pin (bc, §4)", () => {
+  const pin = (dims: Record<string, unknown>, over: Record<string, unknown> = {}) =>
+    connectorDrawing(connector({ subtype: "end-connector", dims, ...over }));
+
+  it("is its head and its neck's diameter, in part", () => {
+    expect(pin(PIN_DIMS)).toEqual({
+      fidelity: "partial",
+      shape: { kind: "pin", head_d: 18, head_h: 4.48, dome_r: 17.5, neck_d: 7.8 },
+      estimated: [],
+    });
+    // The head's diameter is dw_mm, or else dk_mm.
+    expect(pin({ ...PIN_DIMS, dw_mm: 16 })?.shape).toMatchObject({ head_d: 16 });
+    expect(pin({ dw_mm: 16, d_mm: 8, k_mm: 5 })?.shape).toEqual({
+      kind: "pin",
+      head_d: 16,
+      head_h: 5,
+      neck_d: 8,
+    });
+  });
+
+  it("names the estimates it uses, and only those", () => {
+    const k = { v: 4.48, src: "est", low: 4.3, high: 4.7, note: "synthetic" };
+    const rf = { v: 17.5, src: "est", note: "synthetic" };
+    const dk = { v: 18, src: "est" };
+    const item = connector({ dims: { ...PIN_DIMS, k_mm: k, rf_mm: rf, dk_mm: dk, dw_mm: 18 } });
+    const d = connectorDrawing(item) as ConnectorDrawing;
+    expect(d.estimated).toEqual([
+      { field: "dims/k_mm", value: 4.48, low: 4.3, high: 4.7, note: "synthetic" },
+      { field: "dims/rf_mm", value: 17.5, note: "synthetic" },
+    ]);
+    expect(estimateProblems(item, d)).toEqual([]);
+    // A radius that makes no dome is not used, so it is not named.
+    const flat = connectorDrawing(
+      connector({ dims: { ...PIN_DIMS, k_mm: k, rf_mm: { ...rf, v: 8 } } }),
+    );
+    expect(flat?.shape).not.toHaveProperty("dome_r");
+    expect(flat?.estimated.map((e) => e.field)).toEqual(["dims/k_mm"]);
+  });
+
+  it("has a flat head where its radius can't make a cap: too small, or taller than the head", () => {
+    // R = 9: rf 8.99 is under it, and rf 9 is a half sphere 9 tall.
+    for (const [rf, k, domed] of [
+      [8.99, 10, false],
+      [9, 10, true],
+      [9, 9, true],
+      [9, 8.99, false],
+      [0, 5, false],
+      [-20, 5, false],
+    ] as const) {
+      const shape = pin({ ...PIN_DIMS, rf_mm: rf, k_mm: k })?.shape;
+      expect(shape?.kind === "pin" && shape.dome_r !== undefined, `${rf}, ${k}`).toBe(domed);
+    }
+  });
+
+  it.each([
+    ["no height", { dk_mm: 18, d_mm: 7.8 }],
+    ["no neck", { dk_mm: 18, k_mm: 4.48 }],
+    ["no head diameter", { d_mm: 7.8, k_mm: 4.48 }],
+    ["a height of 0", { ...PIN_DIMS, k_mm: 0 }],
+    ["a negative neck", { ...PIN_DIMS, d_mm: -7.8 }],
+    ["a neck as wide as its head", { ...PIN_DIMS, d_mm: 18 }],
+    ["a dw_mm of 0 beside a good dk_mm", { ...PIN_DIMS, dw_mm: 0 }],
+  ])("is not one with %s: its box, or nothing", (_, dims) => {
+    expect(pin(dims)).toBeUndefined();
+    const bbox_mm = PLAIN_FIELDS.bbox_mm;
+    expect(pin(dims, { bbox_mm })).toEqual({
+      fidelity: "box",
+      shape: { kind: "box", box: bbox_mm },
+      estimated: [],
+    });
+  });
+
+  it("comes before a shape that isn't a corner's, and a joint recipe has no drawing at all", () => {
+    const item = connector({ ...PLAIN_FIELDS, mounts: undefined, dims: PIN_DIMS });
+    expect(connectorDrawing(item)?.fidelity).toBe("partial");
+    const recipe = { recipe: true, mounts: mounts() };
+    expect(connectorDrawing(connector(recipe))).toBeUndefined();
+  });
+
+  describe("that is a corner too contradicts itself, so it is neither (bc)", () => {
+    const { shape, bbox_mm } = PLAIN_FIELDS;
+    const box = { fidelity: "box", shape: { kind: "box", box: bbox_mm }, estimated: [] };
+    // A head is enough to make it one, whole or not.
+    const heads = [
+      ["a whole pin", PIN_DIMS, "dims/dk_mm"],
+      ["a dw_mm", { dw_mm: 16, d_mm: 8, k_mm: 5 }, "dims/dw_mm"],
+      ["both diameters", { ...PIN_DIMS, dw_mm: 16 }, "dims/dw_mm"],
+      ["a dk_mm alone", { dk_mm: 18 }, "dims/dk_mm"],
+    ] as const;
+
+    it.each(heads)("is its box, or nothing, with no shape: %s", (_, dims) => {
+      const item = connector({ mounts: mounts(), dims, bbox_mm });
+      expect(connectorDrawing(item)).toEqual(box);
+      expect(connectorDrawing(connector({ mounts: mounts(), dims }))).toBeUndefined();
+      // Nothing says it should have had one.
+      expect(connectorShapeProblems(item)).toEqual([]);
+    });
+
+    it.each(heads)("is refused with a shape, though that is valid: %s", (_, dims, field) => {
+      const item = connector({ ...PLAIN_FIELDS, dims });
+      expect(connectorShapeProblems(connector(PLAIN_FIELDS))).toEqual([]);
+      const problems = connectorShapeProblems(item);
+      expect(problems.map((p) => p.field)).toEqual([field]);
+      expect(problems[0]?.message).toContain("two mounts");
+      expect(connectorDrawing(item)).toEqual(box);
+      expect(connectorDrawing(connector({ shape, mounts: mounts(), dims }))).toBeUndefined();
+    });
+
+    it("needs both: a head's height is no head, and one mount is no corner", () => {
+      const tall = connector({ ...PLAIN_FIELDS, dims: { k_mm: 4.48, d_mm: 7.8 } });
+      expect(connectorDrawing(tall)?.fidelity).toBe("parametric");
+      const pin = connector({ mounts: mounts().slice(0, 1), dims: PIN_DIMS, bbox_mm });
+      expect(connectorDrawing(pin)?.fidelity).toBe("partial");
+    });
+  });
+
+  it("gives half its head's outline, from its bearing face's edge to the middle of its top", () => {
+    const flat = { kind: "pin", head_d: 18, head_h: 4.48, neck_d: 7.8 } as const;
+    expect(pinHead(flat)).toEqual([
+      [9, 0],
+      [9, -4.48],
+      [0, -4.48],
+    ]);
+    // The dome is 17.5 − √(17.5² − 9²) = 2.492 tall, so its rim is 1.988.
+    const domed = pinHead({ ...flat, dome_r: 17.5 });
+    const rim = 4.48 - (17.5 - Math.sqrt(17.5 ** 2 - 81));
+    expect(domed).toHaveLength(10);
+    expect(domed[0]).toEqual([9, 0]);
+    expect(domed[1]?.[0]).toBe(9);
+    expect(domed[1]?.[1]).toBeCloseTo(-rim, 12);
+    expect(domed[9]).toEqual([0, -4.48]);
+    for (const [r, z] of domed.slice(1)) {
+      expect(Math.hypot(r, z - (17.5 - 4.48))).toBeCloseTo(17.5, 12);
+    }
+    for (let i = 2; i < domed.length; i++) {
+      expect(domed[i]?.[0]).toBeLessThan(domed[i - 1]?.[0] as number);
+      expect(domed[i]?.[1]).toBeLessThan(domed[i - 1]?.[1] as number);
+    }
+    // A cap as tall as its head has no rim, and its bearing face's edge is not repeated.
+    const half = pinHead({ ...flat, head_h: 9, dome_r: 9 });
+    expect(half).toHaveLength(9);
+    expect(half[0]).toEqual([9, 0]);
+    expect(half[8]).toEqual([0, -9]);
+  });
+});
+
+describe("the catalogs' connectors (bc)", () => {
   const items: [string, ConnectorItem][] = [];
   beforeAll(async () => {
     const dirs = [join(BUILTIN_DIR, "forseti"), ...subdirs(join(FIXTURES, "catalogs"))];
+    const seen = new Set<string>();
     for (const dir of dirs) {
       const { set } = await openCatalog(dir, { cwd: dir });
       for (const catalog of set.catalogs.values()) {
         for (const li of catalog.items.values()) {
-          if (li.item.kind === "connector") items.push([li.id, li.item]);
+          if (li.item.kind !== "connector" || seen.has(li.id)) continue;
+          seen.add(li.id);
+          items.push([li.id, li.item]);
         }
       }
     }
   });
 
-  it("gives no connector a drawing, whatever its data", () => {
-    // Forseti's 100 alone are more than this; some have boxes, mounts and heads.
-    expect(new Set(items.map(([id]) => id)).size).toBeGreaterThan(100);
-    expect(items.some(([, i]) => i.bbox_mm && (i.mounts?.length ?? 0) === 2)).toBe(true);
-    expect(items.some(([, i]) => i.dims?.dk_mm !== undefined)).toBe(true);
-    for (const [id, item] of [["the synthetic angle", ITEM] as const, ...items]) {
-      expect(connectorDrawing(item), id).toBeUndefined();
-    }
+  it("draws Forseti's five boxes and one pin, and nothing else of its 100", () => {
+    const forseti = items.filter(([id]) => id.startsWith("forseti:"));
+    expect(forseti).toHaveLength(100);
+    const drawn = forseti.flatMap(([id, item]) => {
+      const d = connectorDrawing(item);
+      return d ? [`${id} ${d.fidelity}`] : [];
+    });
+    expect(drawn.sort()).toEqual([
+      "forseti:CN40-01 partial",
+      "forseti:CT100-286 box",
+      "forseti:CT100-388 box",
+      "forseti:CT100-788 box",
+      "forseti:CT100-888 box",
+      "forseti:PLU40-01 box",
+    ]);
+    const pin = connectorDrawing(
+      forseti.find(([id]) => id === "forseti:CN40-01")?.[1] as ConnectorItem,
+    );
+    expect(pin?.shape).toEqual({
+      kind: "pin",
+      head_d: 18,
+      head_h: 4.48,
+      dome_r: 17.5,
+      neck_d: 7.8,
+    });
+    expect(pin?.estimated.map((e) => e.field)).toEqual(["dims/k_mm", "dims/rf_mm"]);
   });
 
-  it("says where each drawing's estimates are, for every drawing there is (none yet)", () => {
+  it("have none that is a pin and a corner too", () => {
+    const heads = items.filter(
+      ([, i]) => i.dims?.dw_mm !== undefined || i.dims?.dk_mm !== undefined,
+    );
+    const corners = items.filter(([, i]) => cornerPlanes(i));
+    // Both kinds are there to compare.
+    expect(heads.map(([id]) => id)).toContain("forseti:CN40-01");
+    expect(corners.map(([id]) => id)).toContain("forseti:CT100-388");
+    expect(heads.filter(([id]) => corners.some(([other]) => other === id))).toEqual([]);
+  });
+
+  it("gives each drawing a whole shape, its own estimates, and the level its shape has", () => {
+    let drawings = 0;
     for (const [id, item] of items) {
       const d = connectorDrawing(item);
-      if (d) expect(estimateProblems(item, d), id).toEqual([]);
+      if (item.recipe) expect(d, id).toBeUndefined();
+      if (!d) continue;
+      drawings++;
+      expect(estimateProblems(item, d), id).toEqual([]);
+      const level = {
+        pin: ["partial"],
+        angle: ["parametric", "estimated"],
+        box: ["box"],
+      }[d.shape.kind];
+      expect(level, id).toContain(d.fidelity);
+      if (d.shape.kind === "angle") {
+        expect(profileProblem(d.shape.ring, d.shape.holes), id).toBeUndefined();
+        expect(d.fidelity === "estimated", id).toBe(d.estimated.length > 0);
+      }
     }
+    expect(drawings).toBeGreaterThan(10);
   });
 });
