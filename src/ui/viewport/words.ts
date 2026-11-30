@@ -117,14 +117,29 @@ export function placesAt(m: Model, connection: string, end: string): ConnectorSi
   );
 }
 
-/** Places in a sentence: `+x or -x`, with semicolons where a place has a comma of its own. */
+/** The most places a sentence lists. The inspector lists them all, however many there are. */
+const LISTED = 3;
+
+/** `+x, -x or +y`. */
+function joined(all: readonly string[], word: "or" | "and"): string {
+  const last = all[all.length - 1] ?? "";
+  return all.length > 1 ? `${all.slice(0, -1).join(", ")} ${word} ${last}` : last;
+}
+
+/**
+ * Places in a sentence: `+x or -x`, `+x (-20 mm across) or +x (20 mm across)`, and how many there
+ * are on which faces when they are more than a sentence can list: `6 places on +x or -x`.
+ */
 function listPlaces(places: readonly ConnectorSideJson[], word: "or" | "and"): string {
-  const all = places.map((p) => shortPlace(p, places));
-  const last = all.pop() ?? "";
-  if (all.length === 0) return last;
-  return [...all, last].some((x) => x.includes(","))
-    ? `${all.join("; ")}; ${word} ${last}`
-    : `${all.join(", ")} ${word} ${last}`;
+  if (places.length > LISTED) {
+    const faces = FACE_ORDER.filter((f) => places.some((p) => p.face === f));
+    return `${places.length} places on ${joined(faces, word)}`;
+  }
+  const all = places.map((p) => {
+    const several = places.some((x) => x.face === p.face && !samePlace(x, p));
+    return several ? `${p.face} (${num(p.across_mm)} mm across)` : p.face;
+  });
+  return joined(all, word);
 }
 
 type Assumed = Extract<ConnectorJson, { status: "assumed" }>;
@@ -137,15 +152,16 @@ function assumedWords({ why, choices }: Assumed): string {
   const only = choices.length === 1;
   switch (why) {
     case "sides":
-      return only ? listPlaces(choices, "or") : `${listPlaces(choices, "or")} fits`;
+      if (only) return listPlaces(choices, "or");
+      return `${listPlaces(choices, "or")} ${choices.length > LISTED ? "fit" : "fits"}`;
     case "clearance":
       return only
         ? `${listPlaces(choices, "or")} is the only side left, but it may not clear what's near it`
-        : `it may not clear what's near it; its sides are ${listPlaces(choices, "and")}`;
+        : `it may not clear what's near it; its choices are ${listPlaces(choices, "and")}`;
     case "conflict":
       return only
         ? `${listPlaces(choices, "or")} is the only side left, but the connectors near it don't all fit`
-        : `the connectors near it don't all fit; its sides are ${listPlaces(choices, "and")}`;
+        : `the connectors near it don't all fit; its choices are ${listPlaces(choices, "and")}`;
     default:
       return why satisfies never;
   }
