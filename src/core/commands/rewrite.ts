@@ -27,6 +27,12 @@ export function refusal(code: string, message: string, extra: Partial<CommandErr
 type O = Record<string, unknown>;
 type Vec = readonly [Expr, Expr, Expr];
 
+/** An entry of a butt's `connector_sides`, whichever form it is written in. */
+export interface Side {
+  face: Face;
+  across_mm?: number;
+}
+
 /** What each kind of reference becomes. Every method defaults to keeping what it gets. */
 export interface Rewriter {
   /** An entity id (a node, bar, run, connection, part or pattern), where one is named. */
@@ -49,6 +55,11 @@ export interface Rewriter {
   pose?(p: O, where: string): O;
   /** A face of a named bar, in an end plane `{ face: { bar, face } }`. */
   face?(bar: string, face: Face, where: string): Face;
+  /**
+   * A side of a butting bar that a butt's brackets stand on (bc 7), named before the rewrite: its
+   * face, and how far across it when that is written.
+   */
+  side?(bar: string, side: Side, where: string): Side;
   /** Whole entities, after their references: a bar's own fields, a part's roll, a pattern's step. */
   /** A list-form run or node arrives as its array, typed loosely: read it with care. */
   entity?(kind: Kind, id: string, value: O): unknown;
@@ -128,6 +139,30 @@ function holeFaces(c: O, rw: Rewriter): O {
   };
 }
 
+/**
+ * The sides a butt's brackets stand on (bc 7). Their keys follow the ends, as `hole_faces` keys do,
+ * but a side is the physical one, so it turns with its bar's section. Each entry keeps its form.
+ */
+function connectorSides(id: string, c: O, rw: Rewriter): O {
+  if (!isObject(c.connector_sides)) return {};
+  const entry = (e: unknown, end: string, i: number): unknown => {
+    if (!rw.side) return e;
+    const bar = end.slice(0, end.lastIndexOf("."));
+    const where = `${id}/connector_sides/${end}/${i}`;
+    if (typeof e === "string") return rw.side(bar, { face: e as Face }, where).face;
+    if (!isObject(e) || typeof e.face !== "string") return e;
+    return rw.side(bar, e as unknown as Side, where);
+  };
+  return {
+    connector_sides: Object.fromEntries(
+      Object.entries(c.connector_sides).map(([end, list]) => [
+        rw.end ? rw.end(end) : end,
+        Array.isArray(list) ? list.map((e, i) => entry(e, end, i)) : list,
+      ]),
+    ),
+  };
+}
+
 function bar(id: string, b: O, rw: Rewriter): O {
   const out: O = { ...b, a: point(b.a, rw, `${id}/a`) };
   if (isObject(b.b) && "len_mm" in b.b) {
@@ -174,7 +209,15 @@ function connection(id: string, c: O, rw: Rewriter): O {
       }
       const held = typeof c.held_by === "string" && rw.id ? { held_by: rw.id(c.held_by) } : {};
       const stack = Array.isArray(c.stack) ? { stack: ids(c.stack, rw) } : {};
-      return { ...c, through, ends: ends(c.ends, rw), ...held, ...stack, ...holeFaces(c, rw) };
+      return {
+        ...c,
+        through,
+        ends: ends(c.ends, rw),
+        ...held,
+        ...stack,
+        ...holeFaces(c, rw),
+        ...connectorSides(id, c, rw),
+      };
     }
     case "miter":
     case "splice":
