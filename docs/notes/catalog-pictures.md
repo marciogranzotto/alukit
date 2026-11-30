@@ -846,3 +846,94 @@ page work. A frame's time is split like this:
 an image are all script, and only the observers' own geometry has a type. Fetching has no timed
 events in these categories, so its few events are counted, and their time is not known. Decoding
 and uploading are one type.
+
+#### The rule that names a cause
+
+The rule is [`catalog-pictures-trace.py`](catalog-pictures-trace.py), committed and checked on
+made-up data before either traced test ran. It analyses both result files together, and shows
+nothing unless both tests finished as planned.
+
+**A slow frame** is one over 25 ms. **A normal frame** is one of the same run, of at most 18 ms and
+at least three frames from any slow frame. A slow frame's type is the one whose time grew most over
+the mean of its run's normal frames. Normal frames last about 16.7 ms, so that growth is the largest
+part of the time beyond it. If nothing grew, or the run has fewer than 20 normal frames, the slow
+frame has no type. It still counts in the number of slow frames, but supports nothing.
+
+**On SwiftShader,** each slow version (without photos, and with them) is decided on its own:
+
+1. **Its extra work** is the sum of phase C's planned kinds (raster tasks, GPU tasks, the page's
+   style, layout, paint and commit, and image decoding and upload), in ms a frame, less the mean of
+   main's two runs in the same block. This is an amount of work, not a time: some of it ran side by
+   side, and it is never compared with a frame's length. The interval is a 95% bootstrap over blocks
+   (20,000 draws). If it includes 0, the cause is not settled, since there is nothing to take half of.
+2. **A candidate passes** if turning it off in that version removes at least half of the extra work,
+   the 95% interval of the reduction is above 0, and the slow frames support it. They do if there
+   are at least 5, and the type of at least half of them is one that the candidate allows:
+
+   | Candidate | Turned off, without and with photos | Types that support it |
+   |---|---|---|
+   | H1 | `none-clip`; `photos-clip` | raster, GPU |
+   | H2 | `none-dash`; none | raster, GPU, paint |
+   | H3 | `none-symbol`; none | raster, GPU, paint |
+   | H4 | `none-box`; `photos-box` | raster, GPU, paint, layout |
+   | H5 | none; `photos-image` | decoding, which includes uploading |
+   | H6 | `none-all`; `photos-clip-box` | raster, GPU, paint, layout |
+
+   H1 to H4 share types on purpose. The slow frames say whether the extra time is in drawing the
+   page, and turning a candidate off says which one. Hiding the images also removes their drawing,
+   so H5 also needs decoding or uploading to be the type of at least half of the slow frames.
+3. **The result:** if exactly one candidate passes alone, it is named. If more than one does, it is
+   not settled. If none does and H6 passes, the result is a combination, and no part of it is named.
+   Anything else is not settled. That includes any case with fewer than 5 slow frames, and both
+   cases if main differs from itself (its two runs' work per frame, swapped within blocks, p below
+   0.05).
+
+**On the GPU,** with photos:
+
+1. With fewer than 5 slow frames, it is not settled. One type must also be the type of at least half
+   of them, with no tie. Otherwise, or if that is no type at all, it is not settled.
+2. Only decoding (with uploading) or garbage collection can be named: preloading cannot separate
+   any other type. If most slow frames are waiting, that is not a named cause.
+3. Preloading counts only if at least 95% of its runs show no image decode during the scroll (no
+   `ImageDecodeTask`, `Decode Image` or `Decode LazyPixelRef` event). Otherwise it does not separate
+   the causes, and it is not settled. Garbage collection needs this too.
+4. The type's time per frame is compared in frames of at most 25 ms, so that the rare slow frames
+   cannot decide it. The time with photos less main's must have a 95% interval above 0. Preloading
+   must remove at least half of it, with an interval above 0. If not, it is not settled.
+
+This does not compare how often slow frames happen, in any version. So it can miss a cause that
+shows only in the slow frames.
+
+**What follows.** A fix may start only if all three cases have a named cause: SwiftShader without
+photos, SwiftShader with them, and the GPU with them. If any case is H6 or not settled, everything
+is reported and no code changes. A named cause is fixed where it happens, starting with a failing
+test of the work itself and not of its time. Phase A's comparison then runs once more, with its
+plan committed first: main at `c662f04` against the fixed branch, with the same blocks, versions,
+measures, margins and rule. If any case is then real or not settled, the work stops there.
+
+**Checked before either test ran, on made-up data (not a result):**
+
+- **The rule:** all 26 made-up cases came out as expected. On SwiftShader: one cause in both
+  versions, different causes with and without photos, two that both pass, a combination, no extra
+  work, nothing different, too few slow frames, slow frames that were waiting, hidden images without
+  decoding, a cause found only without photos, and main differing from itself. On the GPU: decoding
+  and garbage collection, each removed by preloading; decoding that preloading does not remove, or
+  that shows only in slow frames; script, drawing, and waiting; four slow frames; no leading type,
+  and a tie; preloaded photos that still decode; and no normal frames. Also the final verdict, with
+  every case named, one a combination, and one not settled. The first version got two of these
+  wrong. The GPU part had used slow frames in step 4, and named a cause that showed only in them; it
+  now uses only the other frames. The other was the test's own mistake: where nothing differs,
+  either reason for "not settled" can come first, so it now expects only "not settled".
+- **Nothing different, but slow frames that all point at one type:** over 200 made-up experiments,
+  SwiftShader named a cause in 9 of 400 cases (2.25%) and a combination in one, and the GPU named
+  none in 200. So the rule can still name a wrong cause, most easily on SwiftShader.
+- **Whole made-up result files:** the script gave the expected result on two complete files, and
+  refused an unfinished file and a trial's. At first, it printed the SwiftShader results before it
+  refused the GPU file; now it checks both before it prints anything. It also prints how often each
+  version took each place in the order, 2 times and 44 times on these files, as planned.
+- **The frame breakdown:** its 8 checks on made-up trace events passed. They cover the event types,
+  an event inside another, work that overlaps on several threads, an event across two frames, other
+  processes, missing marks or threads, clocks that differ, and which events are counted.
+
+Real traces may not be spread like this made-up data. A cause that the rule names can still be
+wrong, and phase A run again is the only test of a fix.
