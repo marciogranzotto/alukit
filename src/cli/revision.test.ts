@@ -160,19 +160,33 @@ describe("alukit revision", () => {
     ).toEqual([["derived", ["bars/b1/cut_mm", "pieces"]]]);
   });
 
-  it("compares the connectors a save wrote, an empty list included (bc 10)", async () => {
+  it("compares the connectors a save wrote, record by record, and an empty list (bc 10)", async () => {
     const { dir } = await cart();
     await capture(["revision", "save", dir, "r1", "--as-of", AS_OF]);
     const path = join(dir, "revisions", "r1.json");
-    expect(JSON.parse(readFileSync(path, "utf8")).outputs[0].derived.connectors).toEqual([]);
+    const saved = JSON.parse(readFileSync(path, "utf8")).outputs[0].derived.connectors;
+    expect(saved).toMatchObject([{ id: "c33.k1", status: "unplaced", reason: "no-rule" }]);
     expect((await capture(["revision", "verify", dir, "r1"])).code).toBe(0);
+    const paths = async () => {
+      const w = JSON.parse((await capture(["revision", "verify", dir, "r1", "--json"])).out);
+      return w.drift.map((d: { output: string; changes: { path: string }[] }) => [
+        d.output,
+        d.changes.map((c) => c.path),
+      ]);
+    };
+    // A saved record that differs, and a save from before the cart's plate was recorded.
     await editJson(path, (r) => {
-      r.outputs[0].derived.connectors = [{ id: "c1.k1", status: "unplaced" }];
+      r.outputs[0].derived.connectors[0].reason = "fit";
     });
-    const w = JSON.parse((await capture(["revision", "verify", dir, "r1", "--json"])).out);
-    expect(w.drift).toMatchObject([{ output: "derived", changes: [{ path: "connectors" }] }]);
-    expect(w.drift).toHaveLength(1);
-    expect(w.drift[0].changes).toHaveLength(1);
+    const changed = await paths();
+    expect(changed).toHaveLength(1);
+    expect(changed[0][0]).toBe("derived");
+    expect(changed[0][1]).toHaveLength(1);
+    expect(changed[0][1][0]).toMatch(/^connectors/);
+    await editJson(path, (r) => {
+      r.outputs[0].derived.connectors = [];
+    });
+    expect(await paths()).toEqual([["derived", ["connectors"]]]);
   });
 
   it("verifies by replay: the live catalogs and the project's files are not read", async () => {
