@@ -249,6 +249,59 @@ test("m11, n1: the menu's access keys reach Duplicate by D; Delete's dialog focu
   expect(await page.evaluate(() => window.__alukit?.rev())).toBe(0);
 });
 
+test("m11: the menu opening under a resting pointer does not move the focus off a letter's entry", async ({
+  page,
+}) => {
+  // After a layout change under a still pointer the browser sends `pointerenter`, when it chooses
+  // (Pointer Events 3, 4.1.4; docs/notes/ci-e2e.md, item 4). The click on the row leaves the
+  // pointer where the menu opens. Both keys go in one task, with only microtasks between them for
+  // the menu to render, so no event of the browser's comes before the letter.
+  test.setTimeout(120_000);
+  served = await serveFrame();
+  await openTab(page, served, 0);
+  await pickRow(page, "b14");
+  await page.getByTestId("tree").locator('[data-id="b14"]').first().focus();
+  const r = await page.evaluate(async () => {
+    const action = () => document.activeElement?.getAttribute("data-action") ?? null;
+    let moves = 0;
+    document.addEventListener("pointermove", () => moves++, true);
+    const entered = new Promise<string>((ok) => {
+      document.addEventListener(
+        "pointerenter",
+        (e) => {
+          const id = e.target instanceof Element && e.target.getAttribute("data-action");
+          if (id) ok(id);
+        },
+        true,
+      );
+    });
+    const press = (key: string, shiftKey = false) =>
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true }),
+      );
+    press("F10", true);
+    for (let i = 0; i < 50 && !document.querySelector('[data-testid="context-menu"]'); i++)
+      await Promise.resolve();
+    press("d");
+    const typed = action();
+    const under = await entered;
+    // Past the entry's own handler and what it renders.
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    return { typed, under, moves, after: action() };
+  });
+  // The letter went to Duplicate, then the pointer, unmoved, was said to enter another entry.
+  expect(r.typed).toBe("duplicate");
+  expect(r.under).not.toBe("duplicate");
+  expect(r.moves).toBe(0);
+  expect(r.after).toBe("duplicate");
+  // The pointer moving is what takes the focus to the entry under it.
+  const other = page.getByTestId("context-menu").locator(`[data-action="${r.under}"]`);
+  const box = await other.boundingBox();
+  if (!box) throw new Error(`no ${r.under} entry`);
+  await page.mouse.move(box.x + box.width / 2 + 3, box.y + box.height / 2);
+  await expect(other).toBeFocused();
+});
+
 test("m8: Pattern draws its copies and reads its dry run before Create; its prompt moves on", async ({
   page,
 }) => {

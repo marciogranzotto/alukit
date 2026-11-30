@@ -23,7 +23,7 @@ with the version that takes it up. Calls left for the owner's review are marked 
 and calls 31–34; after the second acceptance run, 36–38; after the third, 39; after the fourth,
 40–44; call 6 has since been decided, under "UX redesign, S1" below; the later groups add theirs,
 up to 63–64 after the decided frame's ninth run, 65–67 for the traced sections, 68–71 for the end
-handles and the Move tool, 72–77 in "3D editing, E1", 78–79 in "3D editing, E0", 80–84 in "Gap X11", 85–89 in "3D editing, E2", 90–94 in "3D editing, E3", 95–99 in "3D editing, E4", 100–104 in "3D editing, E5", 105–107 in "3D editing, integration", 108 in "An end a failing joint claims", 109–114 in "Editing polish, core", 115–119 in "Editing polish, app", 120–124 in "Review fixes, joins", 125–129 in "Review fixes, machining and speed", 130–134 in "Review fixes, app", 135–137 in "Re-check fixes, core", 138–140 in "Re-check fixes, app" 141–143 in "The review's last items" and 160–167 in "Catalog pictures"). Changed text is marked *2.3*. The build was not changed for this draft, except as the
+handles and the Move tool, 72–77 in "3D editing, E1", 78–79 in "3D editing, E0", 80–84 in "Gap X11", 85–89 in "3D editing, E2", 90–94 in "3D editing, E3", 95–99 in "3D editing, E4", 100–104 in "3D editing, E5", 105–107 in "3D editing, integration", 108 in "An end a failing joint claims", 109–114 in "Editing polish, core", 115–119 in "Editing polish, app", 120–124 in "Review fixes, joins", 125–129 in "Review fixes, machining and speed", 130–134 in "Review fixes, app", 135–137 in "Re-check fixes, core", 138–140 in "Re-check fixes, app", 141–143 in "The review's last items", 144–146 in "CI on Linux" and 160–167 in "Catalog pictures"). Changed text is marked *2.3*. The build was not changed for this draft, except as the
 groups below record, from "After acceptance run 2" to "Catalog pictures". Notes are cited by
 name and decision number ("m4a 13" is decision 13 of
 [`notes/m4a-decisions.md`](notes/m4a-decisions.md)).
@@ -1007,6 +1007,22 @@ that failed first.
   term and numbers, never inside a function, in exact decimal arithmetic; the real value is
   unchanged, and the double within its rounding, which §5.2's quantum absorbs (rl 5–7; n3). Call
   143.
+
+### CI on Linux
+
+Three faults of the app that the end-to-end tests met on Linux, 2026-11-30, each fixed at its
+cause with a test that failed first ([`notes/ci-e2e.md`](notes/ci-e2e.md), cited as "ce" with
+its item). No schema field, command, diagnostic or output changes. The tests' own changes and
+CI's jobs are in the note.
+
+- §8 Draw: **arming a bar or a part shows the active tool again** while the pointer is over the
+  view, so a default bar that arms after the pointer has come to rest gives Draw its snap with
+  no further move; armed once the pointer has left the view, it brings no tip back (ce 1). Call
+  144.
+- §8 The context menu: **the pointer takes the focus to an entry when it moves over it**, not
+  when the menu opens under it, so a letter typed at once keeps its entry (ce 4). Call 145.
+- §8 The command bar: **its row ends inside its padding** at 1440 px, its items 6 px apart, so
+  text a few pixels wider, as on Linux, still fits (ce 2). Call 146.
 
 ### Catalog pictures
 
@@ -3426,7 +3442,9 @@ step: the revision does not move.
   its own access key**, underlined (an action may name it, as Delete's L; else its own key's
   letter, as Duplicate's D; else a word's first letter), and a typed letter goes to that entry
   without running it, else jumps as before; the `contextmenu` event Shift+F10 sends after itself
-  no longer opens the menu again over a letter typed at once (rfa 14). Call 132.
+  no longer opens the menu again over a letter typed at once (rfa 14). Call 132. *2.3* (CI on
+  Linux; [ce](notes/ci-e2e.md) 4): the pointer takes the focus to an entry **when it moves** over
+  it; the menu opening under a pointer at rest moves no focus. Call 145.
 - **The selection header's buttons** are the registry's edit and transform actions (Delete,
   Duplicate, Copy, Paste, Mirror…, Align to a face…), each its title and first key, greyed with
   its `when` while it cannot run, read-only included (e2 3, 4).
@@ -3488,7 +3506,8 @@ and what it comes to, and the tool's options. A value is the document's expressi
 param keeps driving it, any other as the number it comes to (D-UX-17; s5 1–4). A value-starting
 key over the view moves the keyboard into the bar; `=` starts a value with a param. `Esc` steps
 back one level: what is typed, the last pick, the gesture, the tool, then the selection (D-UX-18;
-s5 9).
+s5 9). *2.3* (CI on Linux; [ce](notes/ci-e2e.md) 2): at 1440 px the row's items, 6 px apart, end
+inside its padding, so text a few pixels wider still fits. Call 146.
 
 - **Select** (`V`): click, Ctrl/Cmd + click, a window or crossing box, the outline's group heads
   and the menu's verbs (above, Selecting). *2.3*: **Delete** goes at once when its dry
@@ -3514,7 +3533,10 @@ s5 9).
   4. R rolls the section a quarter turn; A cycles the anchor. *2.3*: R turns the anchor with the
      roll, so the bar keeps its side of the line it is drawn on (pu 1); the command bar's Anchor
      opens above the bar on the section's dots, and a pick closes it (pu 2). The item comes from
-     the palette (*2.3*: the bin's armed bar, the project's `defaults.bar` to start with).
+     the palette (*2.3*: the bin's armed bar, the project's `defaults.bar` to start with). *2.3*
+     (CI on Linux; [ce](notes/ci-e2e.md) 1): arming shows the active tool again while the pointer
+     is over the view, so the snap under a pointer at rest does not wait for it to move. Call
+     144.
   5. The gesture commits as one batch (*2.3*): `addBar`, then, with auto-connect on, an
      `autoConnect` with `optional: true` at each end (§4.5, §6). Points are written as the document would: a node by id, another bar's end as it
      is written (params kept), a point on a line as a station, anything else as coordinates.
@@ -4878,6 +4900,18 @@ reasons. Marking the room is the run's own change, in its project.
      unchanged; the double may differ in its last bits, as reassociated IEEE sums do (why GCC
      reassociates only under -fassociative-math), which the 0.01 mm quantum and `tol.snap` absorb:
      4000 random sums hold equal exactly and at the quantum, and no fixture output moves (rl 5–7).
+144. *New in 2.3, CI on Linux, open.* Arming a bar or a part, whoever arms it, shows the active
+     tool again where the pointer is, as typing a value does, but only while the pointer is over
+     the view: the tip and the marker do not come back to where it left (ce 1). Waiting to arm
+     the default bar before the first hover would only have moved the race.
+145. *New in 2.3, CI on Linux, open.* The menu's entries take the focus on `pointermove`, not
+     `pointerenter`, which browsers must also send when a layout change puts an entry under a
+     still pointer, and may send late (Pointer Events 3, 4.1.4). A pointer already over an entry
+     takes the focus to it once it moves (ce 4).
+146. *New in 2.3, CI on Linux, open.* The command row's items are 6 px apart, not 8: at 1440 px
+     Draw's row was longer than its box on every platform measured. The end-to-end test holds it
+     to its content box, to half a pixel, rather than to where the bar starts to scroll (ce 2).
+     Turning font hinting off in the tests would have hidden the fault, so it stays on.
 160. *New in 2.3, catalog pictures, open.* An item's photo is found through its offers, by the shop
      record its price names, whose SKU must be the one the offer orders; never by name. It may be
      said to show the item only when no other item has it, and otherwise its product: a variation

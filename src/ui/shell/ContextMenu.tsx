@@ -296,7 +296,12 @@ function MenuBox({ r }: { r: MenuRequest }) {
               data-action={e.id}
               tabIndex={i === focus ? 0 : -1}
               aria-disabled={why ? "true" : undefined}
-              onPointerEnter={() => move(i)}
+              // Only a pointer that moves takes the focus. When the menu opens under a still one,
+              // the browser sends `pointerenter` when it chooses, which took the focus from a
+              // letter typed at once (docs/notes/ci-e2e.md, item 4).
+              onPointerMove={() => {
+                if (focusRef.current !== i) move(i);
+              }}
               onClick={() => activate(i)}
             >
               <span class="label">

@@ -36,6 +36,68 @@ async function derivedParts(dir: string): Promise<Record<string, { item: string;
   return (JSON.parse(r.out) as { parts: Record<string, { item: string; bar?: string }> }).parts;
 }
 
+test("Draw shows its snap once the default bar arms, with the pointer at rest", async ({
+  page,
+}) => {
+  // The default bar arms when its catalog card comes, which can be after the pointer's last move
+  // (docs/notes/ci-e2e.md, item 1). The card is held here until the pointer rests on b1's end.
+  served = await serve("base-frame/cli");
+  let release = () => {};
+  const held = new Promise<void>((ok) => {
+    release = ok;
+  });
+  await page.route("**/api/catalog/item?*", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await openTab(page, served, 0);
+  await expect.poll(() => page.evaluate(() => window.__alukit?.camera()?.moving)).toBe(false);
+  await page.keyboard.press("b");
+  const [x, y] = await screen(page, [0, 0, 0]);
+  await page.mouse.move(x, y, { steps: 4 });
+  const tool = () => page.evaluate(() => window.__alukit?.tool());
+  await expect.poll(async () => (await tool())?.hint ?? "").toMatch(/^no bar in the palette/);
+  // The bar arms, and nothing moves the pointer again.
+  release();
+  await expect(page.getByTestId("palette-bar")).toHaveAttribute("data-id", "test:TS40");
+  await expect.poll(async () => (await tool())?.snap ?? "").toBe("end b1.a");
+  expect((await tool())?.hint).toBe("end b1.a");
+});
+
+test("a bar armed after the pointer has left the view brings no tip back into it", async ({
+  page,
+}) => {
+  // Arming shows the tool again only where the pointer is: not where it was when it left.
+  served = await serve("base-frame/cli");
+  let release = () => {};
+  const held = new Promise<void>((ok) => {
+    release = ok;
+  });
+  await page.route("**/api/catalog/item?*", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await openTab(page, served, 0);
+  await expect.poll(() => page.evaluate(() => window.__alukit?.camera()?.moving)).toBe(false);
+  await page.keyboard.press("b");
+  const [x, y] = await screen(page, [0, 0, 0]);
+  await page.mouse.move(x, y, { steps: 4 });
+  const hint = () => page.evaluate(() => window.__alukit?.tool()?.hint);
+  await expect.poll(hint).toMatch(/^no bar in the palette/);
+  await page.getByTestId("statusbar").hover();
+  await expect.poll(hint).toBeUndefined();
+  release();
+  await expect(page.getByTestId("palette-bar")).toHaveAttribute("data-id", "test:TS40");
+  // Past the frames in which it would have been shown.
+  await page.evaluate(
+    () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))),
+  );
+  expect(await hint()).toBeUndefined();
+  // Back over the view, the tip says what is there.
+  await page.mouse.move(x, y, { steps: 4 });
+  await expect.poll(hint).toBe("end b1.a");
+});
+
 test("places a part on a face, patterns it along a bar, and measures", async ({ page }) => {
   test.setTimeout(120_000);
   served = await serve("base-frame/cli");
