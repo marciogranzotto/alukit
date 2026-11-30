@@ -115,8 +115,12 @@ counts):
    pair that stays unclear counts as the same. Both photos of such a pair are the product's, unless
    something shows that one is of that very item. A recolour does not show that.
 
-   **Decisions.** Every one of the 1,332 was looked at fitted onto its pair, small. 225 were enlarged
-   beside their differences, and 18 of them, those asked about and the closest, also drawn at 640 px:
+   **Decisions.** Every one of the 1,332 was looked at fitted onto its pair, small. 230 were enlarged
+   beside their differences, and 18 of them, those asked about and the closest, also drawn at 640 px.
+   Five of the 230 were picked on the small sheets but left off the list to enlarge by mistake, and
+   were enlarged only after phase A, with no change to any label: CT38-09-24-K345 with CTA20-01-K20
+   and with CT75-07-K45B, CT38-08-K4050 with the same two, and EPC3575-03 with EPC2550-03. They show
+   brackets of other shapes, and two different chains:
 
    | Pair (middle block) | Decision | Why |
    |---|---|---|
