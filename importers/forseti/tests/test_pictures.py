@@ -109,6 +109,40 @@ class Matching(unittest.TestCase):
         self.assertEqual((got["P-A"]["match"], got["P-A"]["shows"]), ("product", "product"))
         self.assertEqual((got["P-B"]["match"], got["P-B"]["shows"]), ("sku", "item"))
 
+    def test_a_products_photo_may_show_a_size_it_lists_but_no_longer_sells(self):
+        def listed(img: int, values: dict[str, list[str]], *each: dict[str, str]):
+            """P-A's plan, from a product that lists `values` and sells P-A as each of `each`."""
+            ids = range(11, 11 + len(each))
+            parent = {
+                **product(1, "P-XX", 100),
+                "attributes": [
+                    {"name": n, "has_variations": True,
+                     "terms": [{"name": v, "slug": v.replace(" ", "-").lower()} for v in vs]}
+                    for n, vs in values.items()],
+                "variations": [
+                    {"id": i, "attributes": [{"name": n, "value": v} for n, v in e.items()]}
+                    for i, e in zip(ids, each)],
+            }
+            got = plan([parent], [variation(i, 1, f"P-A-{i}", img) for i in ids],
+                       {"P-A": {"code": "P-A"}}, {f"P-A-{i}": offer("P-A", i) for i in ids})
+            return got["P-A"]["match"], got["P-A"]["shows"]
+
+        # 12 and 20 mm are listed and not sold: the main photo may be of either.
+        sizes = {"Diâmetro": ["12 MM", "20 MM", "25 MM"]}
+        self.assertEqual(listed(100, sizes, {"Diâmetro": "25 MM"}), ("product", "product"))
+        # The value may be the term's slug; a variation of its own photo is no one else's.
+        self.assertEqual(listed(100, {"Diâmetro": ["25 MM"]}, {"Diâmetro": "25-mm"}),
+                         ("offer", "item"))
+        self.assertEqual(listed(201, sizes, {"Diâmetro": "25 MM"}), ("offer", "item"))
+        # Packs are the same thing, and an attribute its own records differ in is its option.
+        self.assertEqual(listed(100, {"Unidades": ["1un", "10un"]}, {"Unidades": "10un"}),
+                         ("offer", "item"))
+        self.assertEqual(
+            listed(100, {"Tamanho": ["A", "B", "C"]}, {"Tamanho": "A"}, {"Tamanho": "B"}),
+            ("offer", "item"))
+        # Which value a record is may not be known: then it may be another.
+        self.assertEqual(listed(100, sizes, {}), ("product", "product"))
+
     def test_a_variations_own_photo_stays_its_own_when_the_products_gallery_lists_it_too(self):
         # Only the product's main photo is ever handed down (WC_Product_Variation::get_image_id).
         products = [product(1, "P-XX", 100, 201)]

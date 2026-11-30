@@ -7,8 +7,8 @@ must be the one the offer orders. Nothing is matched by name. What is recorded f
 
 - ``match``, how its photo was found: ``sku`` (its code is the SKU of the record the photo is on),
   ``offer`` (through its offer, whose SKU is another: a pack's, say), ``product`` (the record has
-  only its product's photo, and the product sells other items too) or ``reviewed`` (a correction
-  in ``tables.py``);
+  only its product's photo, and the product sells other items too, or lists versions it does not
+  sell) or ``reviewed`` (a correction in ``tables.py``);
 - ``shows``, what it may be said to show: ``item`` (this item alone has the photo), or ``product``
   (others have it too, or it is the product's, so it may show another size).
 
@@ -35,6 +35,7 @@ from __future__ import annotations
 import datetime
 import functools
 import hashlib
+import html
 import http.client
 import json
 import os
@@ -125,6 +126,32 @@ def _choose(item: dict, links: list[tuple[str, dict, dict]]) -> tuple[str, dict,
     return min(links, key=rank)
 
 
+def _fold(value: str | None) -> str:
+    return html.unescape(value or "").strip().casefold()
+
+
+def _lists_others(product: dict, records: list[dict]) -> bool:
+    """Whether a product lists a version of itself that is none of an item's records: another
+    value of an attribute its variations differ in. The shop goes on listing sizes it no longer
+    sells, and the product's main photo may be of one. A pack is not another version, and an
+    attribute the item's own records differ in is an option of the item."""
+    ids = {r["id"] for r in records}
+    own: dict[str, set[str]] = {}
+    for entry in product.get("variations") or []:
+        if entry["id"] in ids:
+            for a in entry["attributes"]:
+                own.setdefault(a["name"], set()).add(_fold(a["value"]))
+    for a in product.get("attributes") or []:
+        if not a.get("has_variations") or tables.ATTRIBUTE_CLASS.get(a["name"]) == "pack":
+            continue
+        # A record gives an attribute's value as its name or as its slug.
+        values = [{_fold(t["name"]), _fold(t["slug"])} for t in a.get("terms") or []]
+        mine = own.get(a["name"], set())
+        if len(values) > 1 and len(mine) < 2 and any(not v & mine for v in values):
+            return True
+    return False
+
+
 def rendition(image: dict, px: int = CARD_PX) -> str:
     """The smallest rendition whose longer side is at least `px`, or the largest there is.
 
@@ -196,6 +223,7 @@ def plan(
                 users.setdefault(image["id"], set()).add(item_id)
 
     chosen: dict[str, tuple[dict, dict, dict]] = {}
+    others_listed: dict[str, bool] = {}
     out: dict[str, dict] = {}
     for item_id in sorted(items, key=id_key):
         ls = links.get(item_id, [])
@@ -211,6 +239,7 @@ def plan(
             continue
         users.setdefault(image["id"], set()).add(item_id)
         chosen[item_id] = (image, rec, fix)
+        others_listed[item_id] = _lists_others(product_of(rec), [r for _, _, r in alone])
         entry: dict = {"sku": rec["sku"]}
         # Say which options the photo shows when the others' records have another photo.
         options = offer.get("options", {})
@@ -227,7 +256,7 @@ def plan(
         # own only when it is the one listed on a variation and is not its product's main photo.
         own = rec is not product and image is _first_image(rec) and (
             not product["images"] or image["id"] != product["images"][0]["id"])
-        of_product = not own and len(sold[product["id"]]) > 1
+        of_product = not own and (len(sold[product["id"]]) > 1 or others_listed[item_id])
         shared = of_product or len(users[image["id"]] - {item_id}) > 0
         match = ("reviewed" if fix else "product" if of_product
                  else "sku" if rec["sku"] == items[item_id].get("code") else "offer")

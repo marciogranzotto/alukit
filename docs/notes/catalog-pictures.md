@@ -19,18 +19,18 @@ counts):
 
 | Catalog, kind | Items | Photo of the item | Photo of the product | Drawing | No picture |
 |---|---|---|---|---|---|
-| `forseti` accessory | 151 | 20 | 131 | 0 | 0 |
+| `forseti` accessory | 151 | 19 | 132 | 0 | 0 |
 | `forseti` bar | 31 | 26 | 4 | 1 (section, exact) | 0 |
 | `forseti` carriage | 8 | 0 | 8 | 0 | 0 |
-| `forseti` connector | 100 | 31 | 69 | 0 | 0 |
-| `forseti` fastener | 235 | 8 | 227 | 0 | 0 |
-| `forseti` generic | 497 | 163 | 334 | 0 | 0 |
+| `forseti` connector | 100 | 29 | 71 | 0 | 0 |
+| `forseti` fastener | 235 | 6 | 229 | 0 | 0 |
+| `forseti` generic | 497 | 158 | 339 | 0 | 0 |
 | `forseti` panel | 12 | 3 | 9 | 0 | 0 |
 | `std` bar | 9 | 0 | 0 | 9 (section, parametric) | 0 |
 | `std` fastener | 10 | 0 | 0 | 9 (standard's sizes) | 1 |
 | `ref-hiwin` bar | 4 | 0 | 0 | 4 (section, parametric) | 0 |
 | `ref-hiwin` carriage | 8 | 0 | 0 | 8 (bounding box) | 0 |
-| **All** | **1,065** | **251** | **782** | **31** | **1** |
+| **All** | **1,065** | **241** | **792** | **31** | **1** |
 
 - **No picture**, one item: `std:anchor-M10-wedge`, whose data gives its thread alone.
 - **A drawing for want of a photo**, in Forseti: PF30-04 (decision 6).
@@ -52,7 +52,11 @@ counts):
    the API does not say which it is (**read from source**,
    [`WC_Product_Variation::get_image_id`](https://github.com/woocommerce/woocommerce/blob/trunk/plugins/woocommerce/includes/class-wc-product-variation.php)).
    So a photo is a variation's own only when it is that variation's first and is not its
-   product's main one. A label names the options a photo shows (a finish) when the others' differ.
+   product's main one. **A product's main photo is the product's** when the product sells other
+   items, and also when it only lists another version: the shop goes on listing sizes it no longer
+   sells (TEC-161's lists 12, 20 and 25 mm and sells the 25), and the photo may be of one. A
+   pack is not another version, and an attribute the item's own records differ in is its option (a
+   sheet's size). A label names the options a photo shows (a finish) when the others' differ.
 3. **The smallest rendition that is sharp in its largest use.** The card shows a photo at 160 CSS
    px, 320 device px on a 2x display. The choice is the smallest listed size whose longer side is
    at least 320 px, or the largest there is. It reads `srcset` and never `thumbnail`, since
@@ -69,22 +73,44 @@ counts):
    substitute for looking.
 5. **Copies.** Image ids do not say that one picture was uploaded twice. Photos were compared as
    files, by a 32 × 32 grey grid, and again cropped to their subjects, which finds one picture at
-   two scales. Each close pair was then judged by eye. `PICTURE_COPIES` lists 8 groups, 19
+   two scales, and each close pair was judged by eye. That missed copies whose colour or contrast
+   had been changed, so a last search compared what such a change keeps: the subject's outline,
+   its grey levels after removing their mean and spread, and its edges. It finds the four
+   pairs of known copies that are two files (edges 0.95 to 0.99, **measured**); the other four
+   groups are one file each, or are not shown. It listed 18 pairs, each looked at beside the other,
+   the closest also fitted to each other. They showed that the 1 cv and the 2 cv inverters, judged
+   different before, are one photo, sharpened (correlation 0.98 once fitted), and that a black
+   screw's photo is the one 41 others have, in black. `PICTURE_COPIES` lists 9 groups, 21
    images, whose pictures may not be said to show one item alone: hinges and couplings in several
-   sizes, a 220 V and a 380 V inverter, a NEMA 17 and a NEMA 23 motor. Two guards keep this true
-   for later snapshots: `build-pictures` refuses a file said to show one item when another has it
+   sizes, inverters, a NEMA 17 and a NEMA 23 motor. Two guards keep this true for later snapshots,
+   for identical files: `build-pictures` refuses a file said to show one item when another has it
    too, and the server lowers such a claim to the product.
 6. **PF30-04 has no photo.** Its first picture is PF40-04's at another scale: its corner chambers
    are lipped stars. PF30-04's are plain squares, in the section read from the catalogue and in
    the shop's own drawing of it. Its other two pictures are a factory floor and that drawing. It is
    drawn from its exact section instead.
-7. **What the review found**, in all: no placeholder image or logo; 129 items with a drawing, 18
-   whose shared picture was said to show one item (17, and a motor's once decision 4 gave another
-   the same file), and one wrong profile. A random sample of 72 matches, seed 20261130, compared
-   with their products' names after the corrections, had no errors. **Doubts left:** a shared
-   photo may show another colour or finish (a black sheet's shows the white one), which its label
-   says; near-copies whose shapes differ only slightly, such as the 1 cv and 2 cv inverters, were
-   judged different by eye.
+7. **What the reviews found**, in all: no placeholder image or logo; 129 items with a drawing,
+   18 whose shared picture was said to show one item (17, and a motor's once decision 4 gave
+   another the same file), and one wrong profile. A random sample of 72 matches, seed 20261130,
+   compared with their products' names after those corrections, had no errors, but it did not ask
+   whether a photo of one item shows that very size.
+   **A last look at all 413 photos**, with the items each is used for, asked that, and moved 10
+   items from "this item" to "the product". Four are sold in one size by a product that lists
+   others (decision 2: TEC-161, CT38-03, CF40-02-05 and PL60-40). Two are the copied inverters.
+   PCI6-16-ZP's photo is a recolour of the one 41 other screws have, and its screw is 3.2 times as
+   long as its thread is wide, where M6 × 16 is 2.7 (**measured**). PCP45-16's is 4.8 to 5.1 times
+   (**measured**). Two kits' pages give that screw's length, 16 mm (**read from source**), and only
+   its code gives a width, 4.5 mm (**inferred**), which together make 3.6. FES1610-01's, also in its
+   kit's picture, shows a bare screw with a plain end, where the shop's drawing has a nut and a
+   turned end. Photos that could be checked against a size and matched it kept their label
+   (**measured**): the M24 × 40 screw (1.8 times as long as wide, against 1.67, so this measure
+   reads up to 8% high), the 8 × 5 mm washer (its hole 0.63 of its width, against 0.625, seen
+   slightly from above), the 30 teeth of TEC-068 (counted around its unrolled rim) and the six
+   pieces of a drill kit.
+   **Doubts left:** most photos give no size to check, so "photo of this item" means the shop's
+   photo of it and no other item, not a measured size. A shared photo may show another colour or
+   finish (a black sheet's shows the white one), which its label says. The copy searches use
+   thresholds, so a heavily edited copy could be missed.
 
 ## The files
 
@@ -124,9 +150,12 @@ counts):
     keeps the files whose hash matches and removes its own that no item uses. `build-pictures`
     makes the catalog's folder from the snapshot, the catalog and those files, with no requests.
     It writes nothing unless every check passes. **Measured:** two builds are byte-identical, and
-    equal the committed folder.
-    **Measured**, the downloads on 2026-11-30: 523 photos first, then 39 after decision 4, then 1
-    to look at PF30-04's third picture. There were no errors or refusals.
+    equal the committed folder. So do builds from both snapshots of 2026-11-26, whose shop data
+    differs only in one item's stock. The later one also regenerates the rest of `catalogs/forseti`
+    byte for byte; the earlier one lacks some product pages that needs.
+    **Measured**, the 567 image requests of 2026-11-30: 523 photos first, then 39 after
+    decision 4, 1 to look at PF30-04's third picture, and 4 for FES1610-01 and its kit: their other
+    pictures, and their own again. There were no errors or refusals.
 
 ## Serving them
 
@@ -205,9 +234,11 @@ counts):
     before the seams, had WebGL's first drawing at 394.7 and 467.9 ms. Its cost on a GPU therefore
     varies, from 0.06 to 0.47 s here, perhaps with the driver's shader cache (**inferred**).
 
-    After the first, the renderer is quicker on the GPU for a bar, but it needs a second WebGL
-    context and two more shader programs, its first drawing can stall the page, and its pictures
-    depend on the GPU and must be drawn again for each theme. An SVG's cost is its size (a 40 × 40
+    After its first drawing the renderer takes 6 ms for the 40 × 40 bar on the GPU. The SVG takes
+    2.5 ms to compute, and its paint is too short to tell from the wait for a frame, so these times
+    do not say which is quicker. The renderer also needs a second WebGL context and two more shader
+    programs, its first drawing can stall the page, and its pictures depend on the GPU and must be
+    drawn again for each theme. An SVG's cost is its size (a 40 × 40
     bar is 577 elements, 61.6 kB), so a bar's piece is drawn on its card alone, and the list keeps
     its section. The 3D view gains no material and no shader program, and the list no context.
     Rejected: *one WebGL renderer, shared and lazy*, for those costs; *one context per item*,

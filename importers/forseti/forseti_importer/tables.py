@@ -730,6 +730,17 @@ PICTURE_BY_ITEM: dict[str, dict] = {
     # profile's are plain squares, in the section read from the catalogue and in the shop's own
     # drawing of it, its third picture (15570).
     "PF30-04": {"none": "its pictures are PF40-04's, a factory floor and a drawing"},
+    # A ball screw sold with its nut, its end turned to 12 and 10 mm: its second picture, 10917,
+    # is the drawing that says so. The first shows a bare screw with a plain end. The kit's other
+    # pictures are that same screw (10955) and its small parts.
+    "FES1610-01": {"shows": "product", "why": "it shows the screw without its nut or turned end"},
+    "FES1610-01-KS": {"shows": "product", "why": "it shows the screw without its nut"},
+    # The picture 41 other screws have (12197; the outlines agree to 0.97, the edges to 0.78), in
+    # black. Its screw is 3.2 times as long as wide, measured; M6 x 16 is 2.7.
+    "PCI6-16-ZP": {"shows": "product", "why": "other sizes of screw have the same picture, in steel"},
+    # Two kits' pages give its length, 16 mm; only its code gives a width, 4.5 mm, which makes it
+    # 3.6 times as long as wide. The picture's is 4.8 to 5.1 times, measured.
+    "PCP45-16": {"shows": "product", "why": "its screw is too slender to be 4.5 x 16 mm"},
 }
 
 #: The images that are dimensioned drawings, not photos. The shop gives them to a variation as its
@@ -750,13 +761,15 @@ PICTURE_DRAWINGS: tuple[int, ...] = (
 )
 
 #: Pictures uploaded more than once, so that the ids alone do not say they are shared. Each is the
-#: same file, or the same picture at another scale, as the others in its group, and none of them
-#: may be said to show its item alone. Found by comparing every photo with every other, as files
-#: and cropped to its subject, then by eye (2026-11-30).
+#: same file, or the same picture at another scale or sharpened, as the others in its group, and
+#: none of them may be said to show its item alone. Found by comparing every photo with every
+#: other, as files, cropped to its subject, and by its outline and edges, then by eye (2026-11-30).
 PICTURE_COPIES: tuple[tuple[tuple[int, ...], str], ...] = (
     ((4283, 4489), "the small and the large kit have the same picture"),
     ((9644, 9678), "two bracket kits have the same picture"),
     ((10510, 10548), "the 220 V and the 380 V inverter have the same picture"),
+    # One sharpened: once fitted, every label and mark on them agrees (correlation 0.98).
+    ((10473, 10482), "the 1 cv and the 2 cv inverter have the same picture"),
     ((5709, 5717), "the NEMA 17 and the NEMA 23 motors have the same picture"),
     ((10058, 10078), "two sizes of coupling have the same picture"),
     ((10081, 10096, 10122), "three sizes of coupling have the same picture"),
