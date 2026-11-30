@@ -8,6 +8,7 @@ import type { ProjectHost } from "../../server/host.ts";
 import type { Diagnostic, Model } from "../model.ts";
 import { busy, summary } from "../store.ts";
 import { viewOf } from "../testing.ts";
+import { sharesEnd } from "../viewport/words.ts";
 import {
   ConnectorRows,
   CopyConnectors,
@@ -45,6 +46,12 @@ beforeAll(async () => {
         base_mm: est(4, 3.8, 4.2, LONG),
         stand_mm: est(5, 4.5, 5.5, "Read off a photo."),
       },
+    };
+    // Made up too: no item there has a bracket in its fastener set and is one itself.
+    const [base, stand] = (c.items.B38?.mounts ?? []) as O[];
+    c.items["B38-PAIR"] = {
+      ...c.items.B38,
+      mounts: [{ ...base, fasteners: { s40q: [{ item: "B38", qty: 1 }] } }, stand],
     };
   });
 });
@@ -224,6 +231,80 @@ describe("a connector's line", () => {
       side: "+x (world +X)",
       choices: ["+x (world +X)", "-x (world -X)"],
     });
+  });
+});
+
+describe("brackets that share an end", () => {
+  const post: O = {
+    bars: {
+      b1: { item: "test-bc:Q80", b: [900, 0, 0] },
+      b2: { item: "test-bc:Q80", a: [450, 0, 0], b: [450, 0, 640] },
+      b3: null,
+    },
+  };
+  const butt = (c1: O): O => ({ connections: { c1, c2: null } });
+  const saved = { "b2.a": [{ face: "+x", across_mm: -20 }] };
+  const copies = { pt1: { template: ["b2", "c1"], along: "b1", pitch_mm: 200, count: 3 } };
+
+  /** Each record in its own words, and whether it shares its end. */
+  async function shares(name: string, ...changes: (string | O)[]): Promise<string[]> {
+    const m = await golden(name, ...changes);
+    return (m.derived.connectors ?? []).map((r) => {
+      const place = r.at_mm ? ` at ${r.at_mm.join(", ")}` : "";
+      return `${r.id}${place} ${r.status} ${sharesEnd(m, r)}`;
+    });
+  }
+
+  const cases: [name: string, golden: string, changes: (string | O)[], want: string[]][] = [
+    ["one", "G56", [ROOM], ["c1.k1 assumed false", "c2.k1 assumed false"]],
+    [
+      "two, with a side saved for one",
+      "G56",
+      [post, butt({ connector: "test-bc:B50", qty: 2, connector_sides: saved })],
+      ["c1.k1 placed true", "c1.k2 assumed true"],
+    ],
+    [
+      "two, with none saved",
+      "G56",
+      [post, butt({ connector: "test-bc:B50", qty: 2 })],
+      ["c1.k1 assumed true", "c1.k2 assumed true"],
+    ],
+    [
+      "two, one of them with no place",
+      "G56",
+      ["two wide brackets on one side"],
+      ["c1.k1 assumed true", "c1.k2 unplaced false"],
+    ],
+    [
+      "one, and one that its fastener set holds",
+      "G56",
+      [
+        { bars: { b1: { b: [700, 0, 0] }, b2: { a: [250, 0, 0], b: [250, 0, 520] } } },
+        butt({ connector: "test-bc:B38-PAIR" }),
+      ],
+      ["c1.k1 assumed false", "c1.k2 at 25, 0 unplaced false"],
+    ],
+    [
+      "two pins",
+      "G55",
+      [{ connections: { c1: { qty: 2 }, c2: null } }],
+      ["c1.k1 unplaced false", "c1.k2 unplaced false"],
+    ],
+    [
+      "one, and its pattern's copies",
+      "G56",
+      [
+        {
+          bars: { b1: { b: [1200, 0, 0] }, b2: { a: [300, 0, 0], b: [300, 0, 520] }, b3: null },
+          patterns: copies,
+        },
+        butt({ connector: "test-bc:B38" }),
+      ],
+      ["c1.k1 assumed false", "c1@1.k1 assumed false", "c1@2.k1 assumed false"],
+    ],
+  ];
+  it.each(cases)("are counted at one end of one joint: %s", async (_, name, changes, want) => {
+    expect((await shares(name, ...changes)).sort()).toEqual([...want].sort());
   });
 });
 
@@ -546,6 +627,17 @@ describe("the rows", () => {
 
   const TWO = "the inner sides chosen on two butts";
   const WIDE = "two wide brackets on one side, both chosen";
+  /** Two 50 wide brackets at one end, with places on grooves 40 apart: LEFT and RIGHT meet. */
+  const SHARED: O = {
+    bars: {
+      b1: { item: "test-bc:Q80", b: [900, 0, 0] },
+      b2: { item: "test-bc:Q80", a: [450, 0, 0], b: [450, 0, 640] },
+      b3: null,
+    },
+    connections: { c1: { connector: "test-bc:B50", qty: 2 }, c2: null },
+  };
+  const LEFT = { face: "+x", across_mm: -20 };
+  const RIGHT = { face: "+x", across_mm: 20 };
   const COPIED: O = {
     bars: { b1: { b: [1200, 0, 0] }, b2: { a: [300, 0, 0], b: [300, 0, 520] }, b3: null },
     connections: { c1: { connector: EST }, c2: null },
@@ -710,6 +802,81 @@ describe("the rows", () => {
     other.remove();
   });
 
+  it("say that places at one end may not work together, and never that they fit", async () => {
+    await open(await project("G56", SHARED, sides("c1", { "b2.a": [LEFT] })));
+    const m = await draw("c1");
+    const note = "each listed place is a possible side, but they may not all work together";
+    expect(get("together-b2.a").text).toBe(note);
+    const line = get("connector-c1.k2").text;
+    expect(line).toContain("its choices are 4 places on +x and -x");
+    expect(line).not.toMatch(/\bfits?\b/);
+    const places = connectorLines(m, "c1", "b2.a")[1]?.choices ?? [];
+    expect(places).toHaveLength(4);
+    for (const place of places) expect(line).toContain(place);
+
+    // A copy lists them too, so it says so too.
+    await close();
+    const copies = { pt1: { template: ["b2", "c1"], along: "b1", pitch_mm: 300, count: 2 } };
+    const long = { bars: { b1: { b: [1500, 0, 0] } }, patterns: copies };
+    await open(await project("G56", SHARED, long));
+    const copied = await view();
+    const copy = "c1@1";
+    await act(() => render(h(CopyConnectors, { m: copied, id: copy }), page.body as never));
+    expect(page.body.text).toContain(note);
+
+    // One bracket at an end has no other's place to meet.
+    await close();
+    await open(await project("G56", ROOM));
+    await draw("c1");
+    expect(page.body.text).not.toContain(note);
+  });
+
+  it("show what derive says of a place that meets one saved for its end, and clear it alone", async () => {
+    await open(await project("G56", SHARED, sides("c1", { "b2.a": [LEFT] })));
+    const before = await draw("c1");
+    expect(errors(before)).toEqual([]);
+    // Saved as the app's own edit will save it. It is one of the places listed for c1.k2.
+    const both = { "b2.a": [LEFT, RIGHT] };
+    const r = await host?.commands({ commands: clearing("c1", both) as never, source: "ui" });
+    expect(r?.ok).toBe(true);
+    const m = await draw("c1");
+    expect(errors(m)).toEqual(["c1 connector_sides/b2.a/0", "c1 connector_sides/b2.a/1"]);
+    for (const p of sideProblems(m, "c1")) {
+      expect(p.message).toContain("which is chosen too");
+      expect(get(`problems-${p.field}`).text).toContain(p.message);
+    }
+    expect(get("side-b2.a-0").text).toContain("+x, -20 mm across (world +X)");
+    expect(get("side-b2.a-1").text).toContain("+x, 20 mm across (world +X)");
+    // Neither has a place listed now, so nothing is offered or said of any.
+    expect(connectorLines(m, "c1", "b2.a").flatMap((l) => l.choices)).toEqual([]);
+    expect(find("together-b2.a")).toBeUndefined();
+
+    sent = [];
+    const after = await click("clear-b2.a-1", "c1");
+    expect(sent).toEqual([clearing("c1", { "b2.a": [LEFT] })]);
+    expect(after.doc).toEqual(before.doc);
+    expect(errors(after)).toEqual([]);
+    expect(statuses(after)).toEqual(statuses(before));
+  });
+
+  it("show the state of a record that lists no place, and offer it none", async () => {
+    await open(await project("G56", ROOM));
+    const m = await view();
+    // Made up: derive always lists an assumed record's own side.
+    const connectors = (m.derived.connectors ?? []).map((r) =>
+      r.status === "assumed" ? { ...r, choices: [] } : r,
+    );
+    const bare = { ...m, derived: { ...m.derived, connectors } };
+    const w = (m.doc.connections as Record<string, O>).c1 ?? {};
+    await act(() => render(h(ConnectorRows, { m: bare, id: "c1", w }), page.body as never));
+    const line = get("connector-c1.k1").text;
+    expect(line).toContain("side assumed");
+    expect(line).toContain("Side: +x (world +X)");
+    expect(line).toContain("no places are listed for it");
+    expect(line).not.toContain("Places");
+    expect(line).not.toContain("-x");
+  });
+
   it("can't change anything while the project is read-only", async () => {
     await open(await project("G56", TWO));
     summary.value = { status: { readOnly: true } } as never;
@@ -724,7 +891,8 @@ describe("the rows", () => {
     const m = await view();
     const copy = "c1@1";
     await act(() => render(h(CopyConnectors, { m, id: copy }), page.body as never));
-    const line = get(`connector-${copy}.k1`).text;
+    const record = "c1@1.k1";
+    const line = get(`connector-${record}`).text;
     for (const part of ["side assumed", "+x or -x fits", "-x (world -X)", "are estimated"]) {
       expect(line).toContain(part);
     }

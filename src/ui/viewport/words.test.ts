@@ -248,6 +248,30 @@ describe("a connector's words (bc)", () => {
     }
   });
 
+  it("says what it can of one with no place listed, and neither makes one up nor asks", () => {
+    // Made up: derive always lists an assumed record's own side.
+    const none = (why: Assumed["why"]) => ({ ...assumed(why, [at("+x")]), choices: [] });
+    const missing = "no places are listed for it";
+    const words: Record<Assumed["why"], string> = {
+      sides: `side assumed: ${missing}`,
+      clearance: `side assumed: it may not clear what's near it; ${missing}`,
+      conflict: `side assumed: the connectors near it don't all fit; ${missing}`,
+    };
+    for (const [why, want] of Object.entries(words)) {
+      expect(connectorStatus(none(why as Assumed["why"]), "here"), why).toBe(want);
+      expect(connectorStatus(none(why as Assumed["why"]), "here", true), why).toBe(want);
+    }
+  });
+
+  it("doesn't say that places fit beside the end's other brackets", () => {
+    const shared = (places: ConnectorSideJson[]) =>
+      connectorStatus(assumed("sides", places), "here", true);
+    expect(shared([at("+x"), at("-x")])).toBe(
+      "side assumed: its choices are +x and -x; choose it here",
+    );
+    expect(shared([at("+x")])).toBe("side assumed: +x; confirm it here");
+  });
+
   // One place, as many as a sentence lists, and more than that, for every reason.
   const ONE = [at("+x")];
   const THREE = [at("+x", -20), at("+x", 20), at("-x")];
@@ -427,8 +451,42 @@ describe("a connector's words, from what derive places (bc)", () => {
   const line = (m: Model, id: string) => hoverWords(m, id.split(".")[0] as string, [], id)[1];
   const BOX = "box only, its shape isn't sourced";
   const ROOM = "a longer rail, with room on both sides";
+  const TOGETHER = "each listed place is a possible side, but they may not all work together";
+  /**
+   * Two 50 wide brackets at one end, with four places on grooves 40 apart: two of them on one
+   * side meet. `saved` are the sides chosen for them.
+   */
+  const sharing = (...saved: object[]) => ({
+    bars: {
+      b1: { item: "test-bc:Q80", b: [900, 0, 0] },
+      b2: { item: "test-bc:Q80", a: [450, 0, 0], b: [450, 0, 640] },
+      b3: null,
+    },
+    connections: {
+      c1: {
+        connector: "test-bc:B50",
+        qty: 2,
+        ...(saved.length > 0 ? { connector_sides: { "b2.a": saved } } : {}),
+      },
+      c2: null,
+    },
+  });
 
   const real: [string, string, string | object, string, string][] = [
+    [
+      "one of two brackets at an end",
+      "G56",
+      sharing(),
+      "c1.k1",
+      `B50 · b2, side +x, -20 mm across (world +X) · side assumed: its choices are 4 places on +x and -x; choose it in the inspector · ${TOGETHER} · ${BOX}`,
+    ],
+    [
+      "one beside a side saved for the same end, which two of its places would meet",
+      "G56",
+      sharing({ face: "+x", across_mm: -20 }),
+      "c1.k2",
+      `B50 · b2, side -x, -20 mm across (world -X) · side assumed: its choices are 4 places on +x and -x; choose it in the inspector · ${TOGETHER} · ${BOX}`,
+    ],
     ["the only place", "G56", {}, "c1.k1", `B100 · b2, side +x (world +X) · placed · ${BOX}`],
     [
       "two sides that fit",
@@ -442,7 +500,7 @@ describe("a connector's words, from what derive places (bc)", () => {
       "G56",
       "two wide brackets on one side",
       "c1.k1",
-      `B50 · b2, side +x, -20 mm across (world +X) · side assumed: +x (-20 mm across) or +x (20 mm across) fits; choose it in the inspector · ${BOX}`,
+      `B50 · b2, side +x, -20 mm across (world +X) · side assumed: its choices are +x (-20 mm across) and +x (20 mm across); choose it in the inspector · ${TOGETHER} · ${BOX}`,
     ],
     [
       "six places",
@@ -470,7 +528,7 @@ describe("a connector's words, from what derive places (bc)", () => {
       "G56",
       "a conflicting choice beside its own place",
       "c1.k1",
-      `B50 · b2, side +x, 20 mm across (world +X) · side assumed: the connectors near it don't all fit; its choices are +x (-20 mm across) and +x (20 mm across); choose it in the inspector · ${BOX}`,
+      `B50 · b2, side +x, 20 mm across (world +X) · side assumed: the connectors near it don't all fit; its choices are +x (-20 mm across) and +x (20 mm across); choose it in the inspector · ${TOGETHER} · ${BOX}`,
     ],
     [
       "a pin in its seat",

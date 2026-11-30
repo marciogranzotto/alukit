@@ -148,23 +148,52 @@ function listPlaces(places: readonly ConnectorSideJson[], word: "or" | "and"): s
 type Assumed = Extract<ConnectorJson, { status: "assumed" }>;
 
 /**
- * Why a connector's side is assumed. Only `sides` means that others fit as well, so only its
- * words say so. Every reason has its own: one added later fails the type check here.
+ * Whether a bracket with a side is one of several that its butt counts at its end, those with no
+ * place included. A connector that a fastener set holds (`at_mm`) is never one of them, nor is a
+ * pin, which has no side; and a pattern copy's connection and end are its own.
  */
-function assumedWords({ why, choices }: Assumed): string {
-  const only = choices.length === 1;
+export function sharesEnd(m: Model, r: ConnectorJson): boolean {
+  if (r.status === "unplaced" || r.side === undefined || r.at_mm) return false;
+  const beside = (m.derived.connectors ?? []).filter(
+    (x) => x.connection === r.connection && x.end === r.end && x.item === r.item && !x.at_mm,
+  );
+  return beside.length > 1;
+}
+
+/**
+ * What is true of the places listed for a bracket that shares its end: each can be saved as the
+ * end's only side, so it may still meet a side saved for another bracket there. Which ones do
+ * isn't in the records, and isn't worked out here.
+ */
+export function togetherWords(m: Model, r: ConnectorJson): string | undefined {
+  if (r.status === "unplaced" || (r.choices?.length ?? 0) < 2 || !sharesEnd(m, r)) {
+    return undefined;
+  }
+  return "each listed place is a possible side, but they may not all work together";
+}
+
+/**
+ * Why a connector's side is assumed. Only `sides` means that others fit as well, so only its
+ * words say so, and never for a bracket that shares its end (`sharesEnd`). Every reason has its
+ * own: one added later fails the type check here.
+ */
+function assumedWords({ why, choices }: Assumed, shared: boolean): string {
+  const only = choices.length === 1 ? listPlaces(choices, "or") : undefined;
+  const list =
+    choices.length > 0
+      ? `its choices are ${listPlaces(choices, "and")}`
+      : "no places are listed for it";
+  const because = (near: string) =>
+    only === undefined ? `${near}; ${list}` : `${only} is the only side left, but ${near}`;
   switch (why) {
     case "sides":
-      if (only) return listPlaces(choices, "or");
+      if (only !== undefined) return only;
+      if (shared || choices.length === 0) return list;
       return `${listPlaces(choices, "or")} ${choices.length > LISTED ? "fit" : "fits"}`;
     case "clearance":
-      return only
-        ? `${listPlaces(choices, "or")} is the only side left, but it may not clear what's near it`
-        : `it may not clear what's near it; its choices are ${listPlaces(choices, "and")}`;
+      return because("it may not clear what's near it");
     case "conflict":
-      return only
-        ? `${listPlaces(choices, "or")} is the only side left, but the connectors near it don't all fit`
-        : `the connectors near it don't all fit; its choices are ${listPlaces(choices, "and")}`;
+      return because("the connectors near it don't all fit");
     default:
       return why satisfies never;
   }
@@ -180,19 +209,20 @@ export function statusWord(r: ConnectorJson): string {
 
 /**
  * Why a connector's side is assumed, or why it isn't placed, in derive's own sentence as written;
- * nothing for one that is placed. `ask` says where an assumed side can be changed.
+ * nothing for one that is placed. `ask` says where an assumed side can be changed, and `shared`
+ * that it is one of several brackets at its end (`sharesEnd`).
  */
-export function statusWhy(r: ConnectorJson, ask?: string): string | undefined {
+export function statusWhy(r: ConnectorJson, ask?: string, shared = false): string | undefined {
   if (r.status === "placed") return undefined;
   if (r.status === "unplaced") return r.text;
-  const verb = r.choices.length === 1 ? "confirm it" : "choose it";
-  const asked = ask !== undefined && r.choices.length > 0 ? `; ${verb} ${ask}` : "";
-  return `${assumedWords(r)}${asked}`;
+  const why = assumedWords(r, shared);
+  if (ask === undefined || r.choices.length === 0) return why;
+  return `${why}; ${r.choices.length === 1 ? "confirm it" : "choose it"} ${ask}`;
 }
 
 /** The two together: `placed`, `side assumed: +x or -x fits; …`, `not placed: …`. */
-export function connectorStatus(r: ConnectorJson, ask?: string): string {
-  const why = statusWhy(r, ask);
+export function connectorStatus(r: ConnectorJson, ask?: string, shared = false): string {
+  const why = statusWhy(r, ask, shared);
   return why === undefined ? statusWord(r) : `${statusWord(r)}: ${why}`;
 }
 
@@ -276,7 +306,9 @@ function connectorLine(m: Model, r: ConnectorJson): string {
   return [
     itemCode(m, r.item),
     `${barOfEnd(r.end)}${side ? `, side ${placeWords(m, r.end, side, among)}` : ""}`,
-    connectorStatus(r, "in the inspector"),
+    connectorStatus(r, "in the inspector", sharesEnd(m, r)),
+    // A chosen side's words list no other place.
+    r.status === "assumed" ? togetherWords(m, r) : undefined,
     connectorShapeWords(m, r, "details in the inspector"),
     reachWords(r),
     r.context ? "context, not part of the build" : undefined,

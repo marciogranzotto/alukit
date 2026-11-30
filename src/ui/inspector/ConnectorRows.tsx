@@ -11,9 +11,11 @@ import {
   placesAt,
   placeWords,
   reachWords,
+  sharesEnd,
   sideWords,
   statusWhy,
   statusWord,
+  togetherWords,
 } from "../viewport/words.ts";
 import { clearSideEdit, savedSides } from "./connection.ts";
 import { pointsAt, Row } from "./Fields.tsx";
@@ -73,7 +75,8 @@ export function connectorLines(
   return recordsOf(m, connection)
     .filter((r) => r.end === end)
     .map((r) => {
-      const why = r.status === "placed" && r.by === "fit" ? ONLY : statusWhy(r, ask);
+      const fit = r.status === "placed" && r.by === "fit";
+      const why = fit ? ONLY : statusWhy(r, ask, sharesEnd(m, r));
       const reaches = reachWords(r);
       const side = r.status === "unplaced" ? undefined : r.side;
       const own = r.status === "unplaced" ? [] : (r.choices ?? []);
@@ -187,29 +190,40 @@ export function connectorModel(
   };
 }
 
-/** An end's connectors, each with its status's mark and word, and all that is known of it. */
-function Lines({ lines }: { lines: readonly ConnectorLine[] }) {
+/**
+ * An end's connectors, each with its status's mark and word, and all that is known of it; then,
+ * once, what is true of the places listed for brackets that share it.
+ */
+function Lines({ m, id, end }: { m: Model; id: string; end: string }) {
+  const lines = connectorLines(m, id, end);
   if (lines.length === 0) return null;
+  const together = recordsOf(m, id)
+    .filter((r) => r.end === end)
+    .map((r) => togetherWords(m, r))
+    .find((words) => words !== undefined);
   return (
-    <ul class="connector-lines">
-      {lines.map((l) => (
-        <li key={l.id} data-testid={`connector-${l.id}`}>
-          <p>
-            <code>{l.id}</code> {l.item} <StatusMark status={l.status} word={l.word} />
-          </p>
-          {l.side !== undefined && <p>Side: {l.side}</p>}
-          {l.why !== undefined && <p>{l.why}</p>}
-          {l.choices.length > 0 && <p>Places: {l.choices.join("; ")}</p>}
-          <p class="sub">
-            {[
-              l.shape,
-              ...(l.reaches === undefined ? [] : [l.reaches]),
-              ...(l.context ? ["context, not part of the build"] : []),
-            ].join(" · ")}
-          </p>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul class="connector-lines">
+        {lines.map((l) => (
+          <li key={l.id} data-testid={`connector-${l.id}`}>
+            <p>
+              <code>{l.id}</code> {l.item} <StatusMark status={l.status} word={l.word} />
+            </p>
+            {l.side !== undefined && <p>Side: {l.side}</p>}
+            {l.why !== undefined && <p>{l.why}</p>}
+            {l.choices.length > 0 && <p>Places: {l.choices.join("; ")}</p>}
+            <p class="sub">
+              {[
+                l.shape,
+                ...(l.reaches === undefined ? [] : [l.reaches]),
+                ...(l.context ? ["context, not part of the build"] : []),
+              ].join(" · ")}
+            </p>
+          </li>
+        ))}
+      </ul>
+      {together !== undefined && <p data-testid={`together-${end}`}>{together}</p>}
+    </>
   );
 }
 
@@ -344,7 +358,7 @@ export function ConnectorRows({
               aria-label={`Connectors at ${e.end}`}
               data-testid={`connectors-${e.end}`}
             >
-              <Lines lines={e.lines} />
+              <Lines m={m} id={id} end={e.end} />
               {e.mayMeet && (
                 <p data-testid={`meets-${e.end}`}>
                   If two chosen sides meet, clear either one, then choose another if AluKit lists
@@ -402,7 +416,7 @@ export function CopyConnectors({ m, id }: { m: Model; id: string }) {
         <tbody>
           {ends.map((end) => (
             <Row key={end} label={`At ${end}`} testid={`row-connectors-${end}`}>
-              <Lines lines={connectorLines(m, id, end)} />
+              <Lines m={m} id={id} end={end} />
             </Row>
           ))}
           <Estimates list={estimatesOf(m, id)} />
