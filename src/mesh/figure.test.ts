@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { CatalogSet } from "#catalog/link.ts";
 import { BUILTIN_DIR, openCatalog } from "#catalog/open.ts";
 import type { Item } from "#catalog/schema/items.ts";
@@ -15,14 +15,27 @@ import type { V3 } from "./model.ts";
  * data gives, hidden faces hidden, and the same drawing every time.
  */
 
-let std: CatalogSet;
-let hiwin: CatalogSet;
-let forseti: CatalogSet;
-beforeAll(async () => {
-  const open = async (id: string) =>
-    (await openCatalog(join(BUILTIN_DIR, id), { cwd: BUILTIN_DIR })).set;
-  [std, hiwin, forseti] = await Promise.all([open("std"), open("ref-hiwin"), open("forseti")]);
-});
+const [std, hiwin, forseti] = (await Promise.all(
+  ["std", "ref-hiwin", "forseti"].map(
+    async (id) => (await openCatalog(join(BUILTIN_DIR, id), { cwd: BUILTIN_DIR })).set,
+  ),
+)) as [CatalogSet, CatalogSet, CatalogSet];
+
+/** Every bar of the built-in catalogs, each once (a set may hold a catalog another needs too). */
+const BARS = [
+  ...new Map(
+    [std, hiwin, forseti].flatMap((set) => {
+      const source = catalogItems(set);
+      return [...set.catalogs.values()].flatMap((cat) =>
+        [...cat.items.values()].flatMap(({ id }) => {
+          const found = source.item(id);
+          return found.ok && found.bar ? [[id, { id, bar: found.bar }] as const] : [];
+        }),
+      );
+    }),
+  ).values(),
+];
+const SLOTTED = BARS.filter(({ bar }) => bar.shape === "tslot");
 
 function item(set: CatalogSet, id: string): Item {
   const found = set.get("item", id, id.split(":")[0] as string);
@@ -401,42 +414,24 @@ describe("figureFaces: what is drawn last is what is nearest", () => {
     else expect(layered).toBe(0);
   });
 
-  it("holds for a piece of every bar in the built-in catalogs", () => {
-    const layered = new Map<string, number>();
-    const slotted: string[] = [];
-    for (const set of [std, hiwin, forseti]) {
-      const source = catalogItems(set);
-      for (const cat of set.catalogs.values()) {
-        for (const li of cat.items.values()) {
-          const found = source.item(li.id);
-          if (!found.ok || !found.bar) continue;
-          const r = castRays(barFigure(viewSection(found.bar.section)), 40);
-          expect(r.wrong, li.id).toBeUndefined();
-          expect(r.hits, li.id).toBeGreaterThan(100);
-          layered.set(li.id, r.layered);
-          if (found.bar.shape === "tslot") slotted.push(li.id);
-        }
-      }
-    }
-    // 31 of Forseti's, 9 of std's and 4 of ref-hiwin's. Every T-slot profile hides walls of its
-    // own behind its lips, so each gave the check something to order.
-    expect(layered.size).toBe(44);
-    expect(slotted).toHaveLength(27);
-    expect(slotted.filter((id) => layered.get(id) === 0)).toEqual([]);
+  it("has every bar of the built-in catalogs to check", () => {
+    // 31 of Forseti's, 9 of std's and 4 of ref-hiwin's.
+    expect(BARS).toHaveLength(44);
+    expect(SLOTTED).toHaveLength(27);
   });
 
-  it("draws no line over a face in front of it, on any T-slot bar Forseti sells", () => {
-    const source = catalogItems(forseti);
-    let bars = 0;
-    for (const li of forseti.catalogs.get("forseti")?.items.values() ?? []) {
-      const found = source.item(li.id);
-      if (!found.ok || found.bar?.shape !== "tslot") continue;
-      bars++;
-      const { lines, spilt } = spills(barFigure(viewSection(found.bar.section)));
-      expect(lines, li.id).toBeGreaterThan(20);
-      expect(spilt, li.id).toBe(0);
-    }
-    expect(bars).toBe(27);
+  it.each(BARS)("holds for a piece of $id", ({ bar }) => {
+    const r = castRays(barFigure(viewSection(bar.section)), 40);
+    expect(r.wrong).toBeUndefined();
+    expect(r.hits).toBeGreaterThan(100);
+    // Every T-slot profile hides walls of its own behind its lips, so each had something to order.
+    if (bar.shape === "tslot") expect(r.layered).toBeGreaterThan(0);
+  });
+
+  it.each(SLOTTED)("draws no line over a face in front of it, on $id", ({ bar }) => {
+    const { lines, spilt } = spills(barFigure(viewSection(bar.section)));
+    expect(lines).toBeGreaterThan(20);
+    expect(spilt).toBe(0);
   });
 
   it("draws no face turned away from the eye", () => {
