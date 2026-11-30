@@ -16,6 +16,10 @@ import { compareIds } from "../ids.ts";
  * stock bar, with no trim there: a bar holds at most two of them, f ≤ 2. A piece that names its
  * stock length goes only into that length, and its bar is never moved to another (G23): so
  * nesting never moves a hole. Without such pieces this is M3a's nesting exactly.
+ *
+ * A stock length whose offer gives no price (§3.2, "zp") has an unknown cost, not a low one: the
+ * fewest such bars come before the lowest cost, so it is used only for what no priced length
+ * holds. With a price on every length this is the nesting above exactly.
  */
 
 export interface NestPiece {
@@ -30,8 +34,8 @@ export interface NestPiece {
 export interface NestStock {
   sku: string;
   len: number;
-  /** Per bar, in minor units. */
-  price: number;
+  /** Per bar, in minor units; absent when its offer gives none. */
+  price?: number;
 }
 
 export interface NestBar {
@@ -44,7 +48,10 @@ export interface NestBar {
 
 export interface NestResult {
   bars: NestBar[];
+  /** The bars that have a price, in minor units. */
   cost: number;
+  /** How many bars have none, left out of the cost. */
+  unpriced: number;
   /** Pieces no allowed stock length can hold. */
   unplaced: NestPiece[];
 }
@@ -60,8 +67,16 @@ function holds(len: number, pieces: readonly NestPiece[], kerf: number, trim: nu
   return pieces.filter((p) => p.factory).length <= 2 && usedBy(pieces, kerf, trim) <= len;
 }
 
+/** By price, the lower first; an unknown one after every known one. */
+function cmpPrice(a: NestStock, b: NestStock): number {
+  if (a.price === undefined || b.price === undefined) {
+    return (a.price === undefined ? 1 : 0) - (b.price === undefined ? 1 : 0);
+  }
+  return a.price - b.price;
+}
+
 function cmpStock(a: NestStock, b: NestStock): number {
-  return a.len - b.len || a.price - b.price || (a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : 0);
+  return a.len - b.len || cmpPrice(a, b) || (a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : 0);
 }
 
 interface Open {
@@ -118,6 +133,16 @@ function longestOffcut(bars: readonly NestBar[]): number {
   return Math.max(0, ...bars.map((b) => b.stock.len - b.used));
 }
 
+/** The better result first: fewer bars with no price, the lower cost, fewer bars, the longer offcut. */
+function cmpResult(a: NestResult, b: NestResult): number {
+  return (
+    a.unpriced - b.unpriced ||
+    a.cost - b.cost ||
+    a.bars.length - b.bars.length ||
+    longestOffcut(b.bars) - longestOffcut(a.bars)
+  );
+}
+
 export function nest(
   pieces: readonly NestPiece[],
   stocks: readonly NestStock[],
@@ -130,7 +155,7 @@ export function nest(
   const fits = (p: NestPiece) => allowed(p).some((s) => holds(s.len, [p], kerf, trim));
   const unplaced = pieces.filter((p) => !fits(p));
   const placeable = pieces.filter(fits);
-  if (placeable.length === 0) return { bars: [], cost: 0, unplaced };
+  if (placeable.length === 0) return { bars: [], cost: 0, unpriced: 0, unplaced };
 
   let best: NestResult | undefined;
   for (const stock of sorted) {
@@ -144,21 +169,13 @@ export function nest(
         ? b.stock
         : sorted
             .filter((s) => holds(s.len, b.pieces, kerf, trim))
-            .reduce((m, s) => (s.price < m.price ? s : m));
+            .reduce((m, s) => (cmpPrice(s, m) < 0 ? s : m));
       return { stock: into, pieces: laidOut(b.pieces), used: usedBy(b.pieces, kerf, trim) };
     });
-    const cost = bars.reduce((s, b) => s + b.stock.price, 0);
-    const cand: NestResult = { bars, cost, unplaced };
-    if (
-      !best ||
-      cost < best.cost ||
-      (cost === best.cost && bars.length < best.bars.length) ||
-      (cost === best.cost &&
-        bars.length === best.bars.length &&
-        longestOffcut(bars) > longestOffcut(best.bars))
-    ) {
-      best = cand;
-    }
+    const cost = bars.reduce((s, b) => s + (b.stock.price ?? 0), 0);
+    const unpriced = bars.filter((b) => b.stock.price === undefined).length;
+    const cand: NestResult = { bars, cost, unpriced, unplaced };
+    if (!best || cmpResult(cand, best) < 0) best = cand;
   }
-  return best ?? { bars: [], cost: 0, unplaced: pieces.slice() };
+  return best ?? { bars: [], cost: 0, unpriced: 0, unplaced: pieces.slice() };
 }

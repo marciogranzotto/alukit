@@ -46,18 +46,21 @@ export const StockSale = z.strictObject({
 export const Sale = z.discriminatedUnion("mode", [CutSale, StockSale]);
 
 export const Price = z.strictObject({
-  regular_minor: Minor.describe(
-    "the regular price in minor units of the catalog's currency; with low and high, a quoted range",
+  regular_minor: Minor.nullable().describe(
+    "the regular price in minor units of the catalog's currency; with low and high, a quoted range; null when the source gives no price (a 0 is read as null)",
   ),
   sale_minor: Minor.nullable()
     .default(null)
-    .describe("null when there is no sale; with low and high, a quoted range"),
+    .describe(
+      "null when there is no sale (a 0 is read as null); with low and high, a quoted range",
+    ),
   per: z
     .enum(["unit", "m", "bar"])
     .describe("what the price is for: one offer unit, a metre, a whole bar"),
   read: IsoDate,
   src: Src,
   ref: SourceRef.optional(),
+  note: z.string().min(1).optional().describe("about the price: why the source gives none"),
 });
 
 export const Offer = z

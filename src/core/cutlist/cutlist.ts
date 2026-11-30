@@ -146,7 +146,8 @@ export function lineSpan(l: Pick<CutLine, "cut_mm" | "span_mm">): number {
 export interface StockBar {
   sku: string;
   length_mm: number;
-  price_minor: number;
+  /** On the project's price basis; absent when its offer gives none. */
+  price_minor?: number;
   /**
    * In order along the bar, each with its cut length and, angled, the span it takes from the bar;
    * a factory-drilled rail piece names the stock end it keeps.
@@ -175,8 +176,10 @@ export interface CutGroup {
   pieces: number;
   total_mm: number;
   stock?: StockBar[];
-  /** stock mode: the price of the stock bars on the project's price basis. */
+  /** stock mode: the price of the stock bars that have one, on the project's price basis. */
   cost_minor?: number;
+  /** stock mode: how many stock bars have no price, left out of `cost_minor`; absent when none. */
+  unpriced?: number;
 }
 
 export interface CutList {
@@ -605,19 +608,21 @@ export function cutBilling(span_mm: number, sale: SaleInfo): { ordered: number; 
 /**
  * The cheapest of several cut offers for a group's lines on the project's basis: each piece is
  * billed by the offer's own steps and priced once; ties go to SKU order (the offers come sorted).
+ * One that gives no price is not compared: when none gives one, the first in SKU order.
  */
 function cheapestCut(offers: readonly OfferInfo[], lines: readonly CutLine[], basis: Basis) {
   let best: { offer: OfferInfo; cost: number } | undefined;
   for (const o of offers) {
-    const p = basisPrice(o.price, basis).v;
+    const p = basisPrice(o.price, basis);
+    if (!p) continue;
     const sale = o.sale as SaleInfo;
     const cost = lines.reduce(
-      (s, l) => s + l.count * amount(p, o.price.per, cutBilling(lineSpan(l), sale).billed),
+      (s, l) => s + l.count * amount(p.v, o.price.per, cutBilling(lineSpan(l), sale).billed),
       0,
     );
     if (!best || cost < best.cost) best = { offer: o, cost };
   }
-  return best?.offer;
+  return best?.offer ?? offers[0];
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -634,8 +639,11 @@ export function cutList(input: CutListInput): CutList {
   const doc = derived.doc;
   const basis = doc.price_basis;
   const d = new Diagnostics();
-  /** The read dates of the offers chosen. */
+  /** The read dates of the prices of the offers chosen: an offer that gives none has no date. */
   const reads: (string | undefined)[] = [];
+  const readPrice = (o: OfferInfo | undefined) => {
+    if (o && basisPrice(o.price, basis)) reads.push(o.price.read);
+  };
   const pieces = derivedPieces(derived).map(canonical);
 
   const byGroup = new Map<string, Piece[]>();
@@ -709,7 +717,7 @@ export function cutList(input: CutListInput): CutList {
         (chosen?.sale?.mode === "cut" ? chosen : undefined) ??
         (cheapestCut(cutOffers, lines, basis) as OfferInfo);
       const sale = offer.sale as SaleInfo;
-      reads.push(offer.price.read);
+      readPrice(offer);
       group.offer = offer.sku;
       group.supplier = offer.supplier;
       if (offer.currency) group.currency = offer.currency;
@@ -748,11 +756,14 @@ export function cutList(input: CutListInput): CutList {
       group.kerf_mm = kerf;
       group.trim_mm = trim;
       const h = (x: number) => roundHalfAway(x * 100);
-      const stocks: NestStock[] = stockOffers.map((o) => ({
-        sku: o.sku,
-        len: h(o.sale?.length_mm as number),
-        price: barPrice(o, o.sale?.length_mm as number, basis),
-      }));
+      const stocks: NestStock[] = stockOffers.map((o) => {
+        const price = barPrice(o, o.sale?.length_mm as number, basis);
+        return {
+          sku: o.sku,
+          len: h(o.sale?.length_mm as number),
+          ...(price !== undefined ? { price } : {}),
+        };
+      });
       const supplierOf = new Map(stockOffers.map((o) => [o.sku, o]));
       // Each piece takes its span of the bar (v1: no two pieces share a cut; x4-stock-length).
       const lineOf = new Map(lines.flatMap((l) => l.sources.map((s) => [s, l] as const)));
@@ -782,12 +793,12 @@ export function cutList(input: CutListInput): CutList {
         );
       }
       group.stock = res.bars.map((b) => {
-        reads.push(supplierOf.get(b.stock.sku)?.price.read);
+        readPrice(supplierOf.get(b.stock.sku));
         const sum = b.pieces.reduce((s, p) => s + p.len, 0);
         return {
           sku: b.stock.sku,
           length_mm: b.stock.len / 100,
-          price_minor: b.stock.price,
+          ...(b.stock.price !== undefined ? { price_minor: b.stock.price } : {}),
           pieces: b.pieces.map((p) => {
             const l = lineOf.get(p.id) as CutLine;
             return {
@@ -803,6 +814,7 @@ export function cutList(input: CutListInput): CutList {
         };
       });
       group.cost_minor = res.cost;
+      if (res.unpriced > 0) group.unpriced = res.unpriced;
       const one = supplierOf.get(res.bars[0]?.stock.sku ?? "");
       if (one) {
         group.supplier = one.supplier;

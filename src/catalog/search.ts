@@ -2,7 +2,7 @@ import { compareIds } from "#core/ids.ts";
 import { catalogItems, type ItemSource } from "#core/items.ts";
 import type { Lock } from "#core/lock/schema.ts";
 import { lockItems } from "#core/lock/source.ts";
-import { type FromPrice, fromPrice } from "#core/order/price.ts";
+import { type FromPrice, fromPrice, noPrice } from "#core/order/price.ts";
 import type { CatalogSet } from "./link.ts";
 import type { Item } from "./schema/items.ts";
 
@@ -35,6 +35,8 @@ export interface CatalogEntry {
   size_mm?: readonly [number, number];
   /** The lowest regular price it is sold at, per metre or per unit (BE-12). */
   from?: FromPrice;
+  /** It is sold, but no offer of it gives a price ("zp"): a price is never shown as 0. */
+  no_price?: true;
   /**
    * How many offers sell it (finishes, lengths): with two profiles of one size and system, the
    * one sold in more ways is the common one, which the start card lists first (review M8).
@@ -123,6 +125,7 @@ export function catalogIndex(
         live: true,
         ...(size ? { size_mm: size } : {}),
         ...(from ? { from } : {}),
+        ...(noPrice(offers) ? { no_price: true as const } : {}),
         ...(offers.length > 0 ? { offers: offers.length } : {}),
         ...fitsOf(li.item, cat.id),
       });
@@ -149,6 +152,7 @@ export function catalogIndex(
       live: isLive,
       ...(size ? { size_mm: size } : {}),
       ...(from ? { from } : {}),
+      ...(noPrice(offers) ? { no_price: true as const } : {}),
       ...(offers.length > 0 ? { offers: offers.length } : {}),
       ...fitsOf(e.item, catalog),
     });

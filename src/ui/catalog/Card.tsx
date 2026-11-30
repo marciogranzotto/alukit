@@ -2,9 +2,10 @@ import { useEffect, useState } from "preact/hooks";
 import type { CardValue, ItemCard, OfferCard } from "../../server/catalog.ts";
 import { Errors } from "../Feedback.tsx";
 import { selection } from "../focus.ts";
-import { kgPerM, money } from "../format.ts";
+import { kgPerM } from "../format.ts";
 import { type OptionField, optionFields, pickedOptions } from "../options.ts";
 import { busy, type CommandOutcome, model, sendCommands, summary } from "../store.ts";
+import { offerPrice } from "./price.ts";
 import { SectionThumb } from "./SectionThumb.tsx";
 import { arm, cardOf, closeCatalog, pin } from "./state.ts";
 
@@ -363,12 +364,8 @@ export function Card({
                 </td>
                 <td>{sellsText(o)}</td>
                 <td class="n">
-                  {money(o.price.regular_minor)} {o.currency ?? ""}/{o.price.per}
-                  {o.price.sale_minor !== null && (
-                    <div class="sub">
-                      sale {money(o.price.sale_minor)} {o.currency ?? ""}
-                    </div>
-                  )}
+                  {offerPrice(o).price}
+                  {offerPrice(o).sale && <div class="sub">{offerPrice(o).sale}</div>}
                   <div class="sub">read {o.price.read}</div>
                 </td>
               </tr>

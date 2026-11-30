@@ -123,13 +123,18 @@ export function cutListMarkdown(cl: CutList): string {
           )
           .join(", ");
         out.push(
-          `| ${i + 1}: ${b.sku} | ${mm(b.length_mm)} | ${b.price_minor} | ${pieces} | ${mm(b.offcut_mm)} | ${mm(b.waste_mm)} |`,
+          `| ${i + 1}: ${b.sku} | ${mm(b.length_mm)} | ${b.price_minor ?? "no price"} | ${pieces} | ${mm(b.offcut_mm)} | ${mm(b.waste_mm)} |`,
         );
       });
       const currency = g.currency ? `${g.currency} ` : "";
+      const n = g.unpriced ?? 0;
+      const left =
+        n > 0
+          ? ` ${plural(n, "stock bar")} ${n === 1 ? "has" : "have"} no price and ${n === 1 ? "is" : "are"} left out.`
+          : "";
       out.push(
         "",
-        `${plural(g.stock.length, "stock bar")}, ${g.cost_minor} ${currency}minor units.`,
+        `${plural(g.stock.length, "stock bar")}, ${g.cost_minor} ${currency}minor units.${left}`,
       );
     }
     out.push("");

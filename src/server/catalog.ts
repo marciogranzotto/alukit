@@ -195,7 +195,8 @@ export interface OfferCard {
   pack: number;
   kit?: OfferInfo["kit"];
   sale?: OfferInfo["sale"];
-  price: { regular_minor: number; sale_minor: number | null; per: string; read: string };
+  /** `regular_minor` is null when the offer gives no price, `sale_minor` when it has no sale. */
+  price: { regular_minor: number | null; sale_minor: number | null; per: string; read: string };
   in_stock?: boolean;
 }
 
@@ -333,7 +334,7 @@ export function itemCard(
     ...(f.kit ? { kit: f.kit } : {}),
     ...(f.sale ? { sale: f.sale } : {}),
     price: {
-      regular_minor: f.price.regular.v,
+      regular_minor: f.price.regular?.v ?? null,
       sale_minor: f.price.sale?.v ?? null,
       per: f.price.per,
       read: f.price.read,
