@@ -256,7 +256,45 @@ counts):
 19. **Words.** In the list a picture is decorative (`aria-hidden`, empty `alt`), since the row
     names the item, and the row adds "product photo", "drawing", "drawn as its box" or "no
     picture". The card's picture has a text alternative and a visible caption: "Photo of this
-    item.", or "The shop's photo for this product. It may show another size, colour or version."
+    item. It may show more or less than you get.", or "The shop's photo for this product. It may
+    show another size, colour or version, and more or less than you get."
+20. **How many you get, and what comes with it.** A photo says neither, and the source often says
+    neither. So every photo's caption, whoever's photo it is, says that it may show more or less
+    than you get, and no label says or implies what is included. One rule covers them all, with no
+    list of photos to keep. Only photos need it, so drawings do not say it.
+    - **What was looked at.** All 413 photos, on contact sheets, for several units, or anything
+      besides the item. 95 of the photos labelled as the item's were compared with the offers'
+      packs and kits, and with the whole text of the pages of the products and their variations
+      (**read from source**, the 2026-11-26 snapshot). They include some that show one of a pack.
+      A first comparison read only the first 700 characters of each page, and missed "Acompanha
+      motor NEMA 17" (a motor is included) on the page of ALC20-01, so it was done again.
+    - **More than you get, or than the source says you get.** CCN03-01 shows three cubes and
+      hardware, where its pack has 2, "PARAFUSOS NÃO INCLUSOS" (screws not included). CIN15-01
+      shows several sheets, and each of its offers is one. Fifteen bracket kits are shown on a
+      length of profile, which none of their pages lists: CT38-03-K20, -06-K30, -07-K345,
+      -08-K4050, -09-24-K345, -09-4-K345, -09-4-K40T and -10-K45B, CT75-05-K30, -06-K40-50,
+      -07-K45B and -07-K45P, CTA20-01-K20 and -01P-K20, and CTP01-01-K30. ALC20-01-PP and
+      ALC20-02-PP show a motor; their pages name only a mount for one, or motors that fit it. The
+      pages of DMP02-01 (a heat sink) and EPC1850-03 (loose dividers) do not say whether those come
+      with them, and no text was found that names MPC20-01-1's knob. Whether PSC01-01's photo
+      shows driver modules is not clear at this size, and its page says only which drivers fit.
+    - **Less than you get.** GGT02-01 and EEV02-01 show 2 of a pack of 4, ABP36-100 one tie of 50
+      and PEF08-175-2 one pulley of a kit of 2. The Makerlink connectors CCI01-01 to CCI09-01 are
+      shown one at a time with their screws, which their pages include, and are sold in packs of 8.
+      The bracket kits show one bracket, where many of them have 4 or 24.
+    - **As many as you get.** SAP01-01 (4); BBG08-01, CBL08-01, CTR08-08 and CAE08-10-2 (2 each);
+      BKF12-01's two supports; and BMM-3A10's six taps, which its page lists.
+    - **Parts shown that the source says come with it:** ALC20-01 and ALC20-02 (a motor), DMP01-01
+      (a heat sink), ARD-01 and PMC01-01 (a cable; ARD-01's pins too), FCJ70-01 (a cable),
+      LRF522-01-1 (a kit), SF40-01-PMT (nuts, screws and fasteners), PTA01-250 (nuts and a seal),
+      CT38-09-4-K40T (a wood screw), and STV-LIGHT and STV-PRO (castors, and STV-PRO's shelf). A
+      kit's list was not compared with its photo part by part.
+    - **Unclear.** FEC09-01 (sold singly) and PTD20-05 (in packs of 10) may show two pieces, or two
+      sides of one. Their pages do not say, and nor does the label.
+    - **Rejected:** *a list of the photos that show more*, which is a judgement to make again for
+      every new photo, and would leave the unlisted ones seeming exact; *the pack size or kit beside
+      the photo*, which the offers on the card already give where there is one; *cropping or
+      replacing these photos*, which would no longer be what the shop published.
 
 ## Elsewhere
 

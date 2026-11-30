@@ -70,12 +70,12 @@ describe("what its label says", () => {
 
   it("claims a photo for this item only when it is this item's alone", () => {
     const one = words(item({ photo: own }));
-    expect(one.caption).toBe("Photo of this item.");
+    expect(one.caption).toBe("Photo of this item. It may show more or less than you get.");
     expect(one.alt).toBe("Photo of Thing");
     expect(one.list).toBeUndefined();
     const many = words(item({ photo: shared }));
-    expect(many.caption).toMatch(
-      /^The shop's photo for this product\. It may show another size, colour or version/,
+    expect(many.caption).toBe(
+      "The shop's photo for this product. It may show another size, colour or version, and more or less than you get.",
     );
     expect(many.caption).not.toMatch(/this item/);
     expect(many.alt).toMatch(/product.*may show another size, colour or version/);
@@ -85,8 +85,24 @@ describe("what its label says", () => {
   it("names the options a photo shows when the others look different", () => {
     const photo = { ...own, options: { finish: "anodised" } };
     const w = words(item({ photo }));
-    expect(w.caption).toBe("Photo of this item, with finish anodised.");
+    expect(w.caption).toBe(
+      "Photo of this item, with finish anodised. It may show more or less than you get.",
+    );
     expect(w.alt).toBe("Photo of Thing, with finish anodised");
+  });
+
+  it("never takes a photo for how many you get, or for what comes with it", () => {
+    // Some show several of an item, or one of a pack; some show parts that neither its offers nor
+    // the shop's page say are included (cp 20). Every photo says so, whoever's it is.
+    const options = { finish: "anodised" };
+    for (const photo of [own, shared, { ...own, options }, { ...shared, options }]) {
+      const { caption: c } = words(item({ photo }));
+      expect(c).toMatch(/more or less than you get\.$/);
+      expect(c).not.toMatch(/includ|comes with|\bkit|pack/i);
+    }
+    // Only a photo can be taken for what you get.
+    for (const p of [item({ figure: turned }), item({ figure: box }), item()])
+      expect(words(p).caption).not.toMatch(/you get/);
   });
 
   it("says how exact each drawing is", () => {
