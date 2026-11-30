@@ -508,6 +508,26 @@ on as it was committed, with no block dropped, repeated or added. If this load l
 of phase A, it runs beside the last blocks on SwiftShader and all those on the GPU, so the two
 renderers were not measured under the same load.
 
+**More load, found out at 19:20** (written at 19:22, after the blocks on SwiftShader and during
+those on the GPU, and before any result was read). Blocks are numbered from 0 on each renderer, and
+local time is UTC−3. A block keeps its start and not its end, so it is taken to last until the next
+one starts. Where a time is only approximate, the range is all the blocks it could have overlapped.
+To find them, only each block's number, start and load, and SwiftShader's end line, were read: a
+block's come before its frame times, and the end line has only its time and block counts.
+
+| Load | When (local) | Blocks it could have overlapped (approximate) |
+|---|---|---|
+| a script, one process under `nice -n 15`, for 14.6 s | ended at about 18:45 | SwiftShader 171 to 180 |
+| another, the same, for 16.0 s | ended at about 18:48 | SwiftShader 182 to 191 |
+| a fourth task, reading the vendor's catalogue drawings with short scripts under `nice`. Some of its short commands may have overlapped, and `date`, `shasum` and `mktemp` ran without `nice`. The whole period counts, since its exact times are not known here | 18:58:11 to 19:11:08 | GPU 35 to 84 |
+| the three tasks above: small checks of placement, code tests with one worker, and scripts that read the vendor's PDF, the kinds of work planned above. Not every time is known | from about 18:33 | SwiftShader from about 131, and all on the GPU |
+| short git, search and hash commands that coordinate the work, without `nice`. Not every time is known | all through phase A | all on both renderers |
+
+The first two were outside the planned load. No block is dropped, repeated or added for any of
+this, no analysis leaves these blocks out, and none of it explains a result away. The near-duplicate
+search's last step, a fit of 4,148 pairs (one process under `nice`), started at 18:29:06, was
+expected to end at about 19:10, and was still running at 19:20.
+
 This task's own work ran beside phase A too. Written at 18:22, during its blocks on SwiftShader and
 before any result was read:
 
