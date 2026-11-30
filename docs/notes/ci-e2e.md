@@ -1,0 +1,87 @@
+# CI: the end-to-end failures on Linux
+
+Work in progress, from `main` at 105bcb9. The aim is a green CI run on GitHub because the causes
+are fixed.
+
+## How the tables are kept
+
+Each item has a table of hypotheses, kept as the work goes. A row's test and its expected results
+(if true, if false) are written before the test runs; the observation and the verdict are filled in
+after it. A row whose expectation was not written beforehand says so. **When these first rows were
+written, no hypothesis had been tested**: only the tests, the workflow, the Playwright config and
+`viewport.css` had been read.
+
+- **Labels.** *Measured*: run and seen. *Read from code*: with the file and line, or the source's
+  URL. *Inferred*: with what it is inferred from. A finding keeps its label when it is repeated.
+- **Verdicts.** *Confirmed*: measured, and changing only that cause makes the failure appear or go
+  away. *Ruled out*: with the observation that did it. *Not settled*: anything else. A cause that
+  is not confirmed is called the likely cause, with what would settle it. A fix that makes a test
+  pass does not prove its cause.
+- **Failure counts** given as the reason for a row come from an earlier reading of the logs of the
+  51 completed runs on `main` from 2026-11-27 12:18 UTC. They have not been rechecked here yet.
+
+## All items: the environment
+
+| # | Hypothesis, and what suggested it | Test | Expected if true | Expected if false | Observed | Verdict |
+|---|---|---|---|---|---|---|
+| 0.1 | The runner image changed between the last green run (5b94f67) and the first red one (5cbe395). Suggested by: `ubuntu-latest` is not pinned (*read from code*, `.github/workflows`, `runs-on`), and the images have not been compared | Compare the runner image version printed in the logs of all the completed runs | The version differs between the green and the red runs, at or near 5cbe395 | The last green and the first red runs print the same version | *Measured* (the logs of all 51 completed runs): neither expected result fits. [5b94f67](https://github.com/marciogranzotto/alukit/actions/runs/46015936020), green, ran on ubuntu-26.04 20261116.202.1, and [5cbe395](https://github.com/marciogranzotto/alukit/actions/runs/46017405491), red, on 20261122.9.1. But both versions are on both sides: green runs on 20261122.9.1 ([841ee46](https://github.com/marciogranzotto/alukit/actions/runs/46006931559), 6de7329, 1ac3b20), and red ones on 20261116.202.1 ([eeacb34](https://github.com/marciogranzotto/alukit/actions/runs/46017542888), the run after 5cbe395, among others). Every run has the same runner version, 2.338.2 | A change of image at 5cbe395 as the reason for the red runs: ruled out, by the green runs on the newer image and the red ones on the older. Whether the image matters to item 3 alone is row 3.5 |
+
+## Item 1: editing.spec, "A5 by pointer (review B3)"
+
+Reason for the rows: 6 failures in 6 completed runs, at the first hover, where the snap stays `""`
+for 5 s, before any click. The joins after it have never been reached on CI.
+
+| # | Hypothesis, and what suggested it | Test | Expected if true | Expected if false | Observed | Verdict |
+|---|---|---|---|---|---|---|
+| 1.1 | Something drawn over the canvas takes the pointer at that point on Linux. Suggested by: the labels, gizmo and toolbars lie over the canvas (*read from code*, `src/ui/styles/viewport.css`), and their sizes may depend on the platform (*inferred* from that) | On CI, at the failure, record the pointer's position and `document.elementsFromPoint` there | The top element is not the canvas | The top element is the canvas | | Not tested |
+| 1.2 | The hover is lost in a race: the moves are handled before Draw is ready, and nothing moves after them. Suggested by: the test moves the pointer once, straight after pressing B, then only polls (*read from code*, `onto` in the test) | On CI, once the snap has stayed empty, move the pointer by 1 px and back, then read the snap | The snap becomes b3's | The snap stays empty | | Not tested |
+| 1.3 | A real user could be hitting this. A lead given at the start, with no mechanism | Once the cause is known, reproduce it on Linux with ordinary pointer input and none of the test's helpers | The hover finds no face there either | The hover finds b3's face, and only the test's own steps fail | | Not tested |
+| 1.4 | The pointer arrives before the default bar is armed, and the preview is not shown again once it is. Suggested by: with no bar in the palette, `drawPreview` shows "no bar in the palette" and gives no snap, which the test's hook reads as `""` (*read from code*, `src/ui/tools/wire/draw.ts`, `drawPreview`; `src/ui/tools/state.ts`, the `tool` hook). What arms the bar, how late, and whether arming it shows the preview again had not been read when this row was written | On CI, at the failure, record the hook's `hint` text, whether a bar is armed, and when it was armed against the pointer's moves. Then, on any machine, hold back what arms the bar until after the hover, and release it with no further move | On CI the hint says no bar is in the palette and the bar was armed after the last move. With it held back, the snap stays `""` after the release on the old code, every time | On CI the hint says something else or a bar was armed before the last move; or, with it held back, the snap becomes b3's after the release | The second half only, *measured* on an arm64 Mac at 105bcb9, one run a side (a probe that holds `GET /api/catalog/item`, the card the default bar is armed from). Held: no bar armed, the hint is "no bar in the palette: arm one in the parts bin or the catalog", no snap. Released, with no move: `forseti:PF40-01` is armed, and the hint and the missing snap are unchanged 2.5 s later. After a 1 px move and back: "b3 +x face at 100". Not held: that snap from the start. In both, the canvas is the top element at the point. *Read from code*: the default is armed after that request (`src/ui/catalog/state.ts`, `armDefault`), and Draw's palette subscription resets the anchor but does not show the preview again (`src/ui/tools/wire/draw.ts`, `offPalette`) | Not settled. A late card gives this symptom, as expected if true, but whether CI's card is late has not been measured |
+
+## Item 2: recheck.spec, "N3: at 1440 px the command bar's words are whole"
+
+Reason for the rows: 36 failures in 36 runs. The per-element checks pass, then the bar's
+`scrollWidth <= clientWidth` fails in Draw. The frame tool's half has never run on CI.
+
+| # | Hypothesis, and what suggested it | Test | Expected if true | Expected if false | Observed | Verdict |
+|---|---|---|---|---|---|---|
+| 2.1 | Some of the bar's text falls back to a wider system font on Linux. Suggested by: the app bundles only the latin and latin-ext subsets of IBM Plex Sans (latin only for Mono) (*read from code*, `src/ui/fonts`), so other characters need a system font (*inferred* from that) | On CI and on the Mac, record the width of each of the bar's children, and the fonts drawn for each (DevTools protocol, `CSS.getPlatformFontsForNode`) | A child uses a different font on CI, and its extra width accounts for the overflow | Every child uses the same fonts at the same width on both | The Mac's side only, *measured* at 105bcb9, one run: every child's text is IBM Plex except 1 glyph of the Options summary and 2 of the result's chip, drawn in the system font (`.SF NS`). That these are the `▾` and two of the arrows is *inferred* from the text. `scrollWidth` = `clientWidth` = 836. The bar's right edge is at 1114 and its last child's at 1110.98, 3.02 px inside it; the first child starts 8 px in from the bar's left edge, so with the same padding on the right (*read from code*, `.command-row`) the last child is already 4.98 px into the padding. The armed profile's name has shrunk to 0 px, so nothing is left to give way | Not settled: needs the same record on CI |
+| 2.2 | It is 1 px of rounding. Suggested by: `whole()` allows 1 px and the bar's check allows none (*read from code*, the test) | On CI, record the bar's `scrollWidth`, `clientWidth` and fractional widths | `scrollWidth` is exactly 1 more than `clientWidth` | It is more than 1 px over | The Mac's side only, in row 2.1: no overflow, with 3.02 px to spare | Not settled: needs CI's numbers |
+
+## Item 3: view.spec, "the section plane cuts the view along an axis, and nothing else"
+
+Reason for the rows: 33 failures in the 43 red runs, always with exactly 4 pixels different, and
+none in the 8 green runs. At least 6 pairs of runs on identical code had one pass and one fail, so
+it is intermittent.
+
+| # | Hypothesis, and what suggested it | Test | Expected if true | Expected if false | Observed | Verdict |
+|---|---|---|---|---|---|---|
+| 3.1 | The change to the viewport's CSS stacking in 5cbe395 causes it. A lead given at the start: 5cbe395 is the first red merge, and its comment on `.gizmo` records a similar difference (*read from code*, `src/ui/styles/viewport.css`) | On CI, at least 30 repeats a side over at least 3 jobs: 5b94f67, 5cbe395, 105bcb9, and 105bcb9 with only those stacking rules put back as they were | No failure on 5b94f67 or with the rules put back; failures on 5cbe395 and 105bcb9 | 105bcb9 fails about as often with the rules put back, or 5b94f67 fails too | | Not tested |
+| 3.2 | The 4 pixels are page elements drawn over the canvas, not the 3D picture. Suggested by: `locator("canvas").screenshot()` can include what is drawn over the canvas | On CI, at both moments, save the screenshot and a copy of the canvas's own pixels, and record where the pixels differ and which elements are there | The canvas's copies are identical, and the 4 pixels lie on an element over it | The canvas's copies differ at the same 4 pixels | | Not tested |
+| 3.3 | The camera or the scene is not quite as it was after the section is turned off. Suggested by: the test clicks in the view and moves the plane between its two pictures (*read from code*, the test) | In the same runs as 3.2, also record the camera's matrices at both moments | The canvas's copies differ; if the camera is the reason, its matrices differ too | The canvas's copies and the matrices are identical | | Not tested |
+| 3.4 | The `.gizmo` comment is right that 24 px from the canvas's foot avoids the difference. Suggested by: the comment (168 pixels at 6 px, none at 24 px, on the machine it was measured on) | Place 3.2's pixels against the gizmo's box, at its present 24 px | None of the 4 pixels lies in the gizmo's box | Some do, so the comment is wrong | | Not tested |
+| 3.5 | The intermittent failure follows the runner image. Suggested by: row 0.1, both images in use at once. Known before this row was written: c8442b6 passed this test and 105bcb9 failed it, both on 20261122.9.1, so the image cannot be the whole reason | Count this test's passes and failures by image, over the completed runs from 5cbe395 on | One image has no failures, or a failure rate far from the other's | The rates are close | *Measured* (the logs of the 43 completed runs from 5cbe395 on; 33 failures and 10 passes in all, which rechecks the count above): 20261122.9.1 has 25 failures and 5 passes, 20261116.202.1 has 8 failures and 5 passes. Before 5cbe395 the test passed in 8 runs, 3 of them on 20261122.9.1 and 4 on 20261116.202.1 (1 on 20261116.88.1) | As the whole reason: ruled out, by passes and failures on both images. Whether it changes the rate (25 of 30 against 8 of 13): not settled, too few runs |
+| 3.6 | It follows the host the runner gets (a different processor, so different compiled code in the software renderer). Suggested by: identical code passing and failing (*inferred* from that). The logs give the region, not the processor | Count passes and failures by region in the logs; then, in the CI repeats, record the processor (`lscpu`) of each job with its results | Jobs on one processor fail every time, or nearly, and on another never | Passes and failures occur on the same processor, in the same job | First half only, *measured* (the same 43 runs): four regions have both (eastus 5 failures and 2 passes, eastus2 4 and 3, centralus 3 and 2, us-west-2 2 and 2); westus3 has 8 failures and no pass. The logs do not name the processor, and a region has more than one kind (*inferred*, not checked) | Region as the whole reason: ruled out, by the four regions with both. The processor: not settled, until the CI repeats record it |
+
+## Item 4: review-fixes.spec, "m11, n1" (the menu's access keys)
+
+Reason for the rows: 1 failure in 5 runs
+([run 46098122748](https://github.com/marciogranzotto/alukit/actions/runs/46098122748), d15f367),
+where the focus was on `select-connected` and not `duplicate`. 4a5ccfe, the same code, passed.
+
+| # | Hypothesis, and what suggested it | Test | Expected if true | Expected if false | Observed | Verdict |
+|---|---|---|---|---|---|---|
+| 4.1 | The `contextmenu` event that Shift+F10 sends arrives after D, and opens the menu again or moves its focus. Suggested by: the test's comment says this event must not open the menu again (*read from code*, the test) | Hold that event until D has been handled, then release it; load on the machine is not changed | The focus leaves `duplicate` for `select-connected`, every time | The focus stays on `duplicate` | Not run. *Measured* on the Mac, where row 4.3's probe saw no `contextmenu` event after Shift+F10, so the Mac cannot test this. *Read from code*: `outlineMenu` returns at once when a menu is open (`src/ui/shell/ContextMenu.tsx`) | Not settled: needs the events on Linux |
+| 4.2 | The menu's own first focus is set late, after D has moved it. Suggested by: the test presses D without waiting for the menu to show (*read from code*, the test). Whether the menu sets its focus late has not been read yet | Read how the menu sets its focus; if that is deferred, hold that step until D has been handled, then release it | The late step moves the focus to `select-connected`, every time | The focus is set before any key can be handled, or it stays on `duplicate` | *Read from code*: the first focus is set in a layout effect (`MenuBox`). *Measured* on the Mac, 2 runs (row 4.3's probe): it goes to `select-all`, not `select-connected`, 2 to 3 ms before D is handled. The step was not held back | Ruled out on the Mac as the reason for `select-connected`, by the first focus going to `select-all`. On Linux: not settled, until its events are recorded |
+| 4.3 | A resting pointer takes the focus: the menu opens under it, and the browser then sends `pointerenter` to the entry there though the pointer has not moved. Suggested by: an entry's `onPointerEnter` moves the focus, and a menu that would pass the page's foot is moved up (*read from code*, `src/ui/shell/ContextMenu.tsx`, `MenuBox`). The test leaves the pointer on the b14 row it clicked (*read from code*, `pickRow`). That the menu covers that point is *inferred*, not checked | Record the menu's box, the entry under the pointer, and each `pointerenter` and `pointermove` with its time. Rest the pointer where an entry will appear, open the menu by the keyboard, press D, and wait for the event, sending no pointer move | `pointerenter` comes with no `pointermove` from the test, and the focus leaves `duplicate` for the entry under the pointer. For this to be the failure on CI, that entry is `select-connected` in the test's own layout | No such event comes, or the focus stays on `duplicate`, or the pointer is not over the menu in the test's layout | The Mac only, *measured* at 105bcb9, one run a side, changing only where the pointer rests. On the b14 row's middle (136, 372), where the click left it: the menu covers x 24 to 254 and y 239 to 796, so it covers the pointer, and the entry there is `select-connected`. D is handled and the focus goes to `duplicate`; 11 ms later `pointerenter` comes for `select-connected`, with no `pointermove` recorded, and the focus goes there and stays. Parked at (0, 0): no `pointerenter`, and the focus stays on `duplicate`. The test passes on the Mac when its poll reads the focus before that event (*inferred* from these times) | The mechanism is confirmed on the Mac, one run a side. It is the likely cause of CI's failure, which had the same entry. Reproducing it on Linux would settle it |
+
+## Item 5: the CI job's 15-minute limit
+
+Reason for the rows: 5 runs were cancelled at 15 minutes during `pnpm test:e2e`, and that step took
+about 12.7 min of 105bcb9's 14m14s job.
+
+| # | Hypothesis, and what suggested it | Test | Expected if true | Expected if false | Observed | Verdict |
+|---|---|---|---|---|---|---|
+| 5.1 | Some tests are abnormally slow on CI. A lead given at the start | Record each step's and each test's time on CI and on the Mac, and compare the ratio test by test | A few tests have a ratio far above the rest, and take a large share of the step | The ratio is about the same for every test | | Not tested |
+| 5.2 | The suite is simply this long. A lead given at the start | The same times as 5.1 | No test stands out, and the passing tests alone take most of the limit | Removing the outliers or the failures' waits leaves real headroom | | Not tested |
+| 5.3 | The failing tests' waits take up much of the step. Suggested by: a failing poll waits 5 s, and some of these tests allow 120 s (*read from code*, the tests) | From 5.1's times, add up the failing tests' | They are a large share of the 12.7 min | They are a small share of it | | Not tested |
