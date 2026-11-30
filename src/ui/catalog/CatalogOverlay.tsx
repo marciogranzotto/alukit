@@ -3,11 +3,12 @@ import { useEffect, useRef } from "preact/hooks";
 import type { CatalogTree, ListedEntry } from "../../server/catalog.ts";
 import { get } from "../api.ts";
 import { type CatalogItems, fetchCatalogItems } from "../client/catalog.ts";
-import { kgPerM, money } from "../format.ts";
+import { kgPerM } from "../format.ts";
 import { chord, describeKeys, onKey } from "../keys.ts";
 import { model } from "../store.ts";
 import { activeTool } from "../tools/state.ts";
 import { Card } from "./Card.tsx";
+import { fromWords } from "./price.ts";
 import { SectionThumb, sizeOf } from "./SectionThumb.tsx";
 import {
   type CatalogFilter,
@@ -152,9 +153,7 @@ function ResultRow({ e }: { e: ListedEntry }) {
     e.code ?? e.id,
     size ? `${size[0]} × ${size[1]}` : undefined,
     e.mass_kg_per_m !== undefined ? `${kgPerM(e.mass_kg_per_m)} kg/m` : undefined,
-    e.from
-      ? `from ${money(e.from.minor)}${e.from.currency ? ` ${e.from.currency}` : ""}/${e.from.per === "m" ? "m" : "unit"}`
-      : undefined,
+    fromWords(e),
     e.fidelity ? `${e.fidelity} section` : undefined,
     e.pinned ? "in use" : undefined,
     e.project ? "the project's own" : undefined,

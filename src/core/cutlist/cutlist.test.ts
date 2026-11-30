@@ -64,6 +64,28 @@ describe("nesting (design §5.3)", () => {
     expect(r.bars.map((b) => b.stock.sku)).toEqual(["s1000"]);
   });
 
+  it("takes stock with no price only for what no priced stock holds, and counts it", () => {
+    const priced = { sku: "s1000", len: h(1000), price: 900 };
+    const unpriced = { sku: "s1000x", len: h(1000) };
+    const long = { sku: "s3000x", len: h(3000) };
+    const skus = (pieces: number[], stocks: Parameters<typeof nest>[1]) => {
+      const r = nest(
+        pieces.map((len, i) => ({ id: `p${i + 1}`, len: h(len) })),
+        stocks,
+        0,
+        0,
+      );
+      return [r.bars.map((b) => b.stock.sku).sort(), r.cost, r.unpriced];
+    };
+    // An unknown price is not a low one, at the same length or at a longer one.
+    expect(skus([800], [unpriced, priced])).toEqual([["s1000"], 900, 0]);
+    expect(skus([800, 800], [long, priced])).toEqual([["s1000", "s1000"], 1800, 0]);
+    // Only the 3 m holds 2500; the 800 shares no bar with it and goes into the priced metre.
+    expect(skus([2500, 800], [long, priced])).toEqual([["s1000", "s3000x"], 900, 1]);
+    // With no price at all: the shortest that holds it.
+    expect(skus([800], [long, unpriced])).toEqual([["s1000x"], 0, 1]);
+  });
+
   it("breaks a cost tie by fewer bars", () => {
     const r = nest(
       [

@@ -119,7 +119,11 @@ export interface PriceField {
 }
 
 export interface OfferPrice {
-  regular: PriceField;
+  /**
+   * null when the source gives no price. An unknown price is never 0: a line bought at it has no
+   * price (`missing-price`, §5.5), and no choice of offers compares it (§5.4; "zp").
+   */
+  regular: PriceField | null;
   /** null when there is no sale. */
   sale: PriceField | null;
   /** What a price is for: one offer unit (a pack, a kit), a metre, a whole bar. */
@@ -245,8 +249,14 @@ export interface OfferHome {
   currency?: string;
 }
 
-/** A price as a valued field (§2): a bare number takes the price's provenance. */
-function priceField(x: Minor, src: Src): PriceField {
+/**
+ * A price as a valued field (§2), where a bare number takes the price's provenance; null when the
+ * source gives none. An offer's 0 is no price either (§3.2, "zp"): a shop lists 0 where it has
+ * none, and catalogs and locks written before `null` hold that 0. Every reader of an offer's
+ * price, live or locked, gets it from here, so none of them sees the 0.
+ */
+function priceField(x: Minor | null, src: Src): PriceField | null {
+  if (x === null || num(x) === 0) return null;
   if (!isValuedObject(x)) return { v: x as number, src };
   return {
     v: x.v,
@@ -302,7 +312,7 @@ export function offerInfo(home: OfferHome, key: string, offer: Offer): OfferInfo
     ...(sale ? { sale } : {}),
     price: {
       regular: priceField(p.regular_minor, p.src),
-      sale: p.sale_minor === null ? null : priceField(p.sale_minor, p.src),
+      sale: priceField(p.sale_minor, p.src),
       per: p.per,
       read: p.read,
     },

@@ -146,6 +146,14 @@ describe("ids and values (design §2)", () => {
     );
   });
 
+  it("takes null for a regular price the source does not give, and a note saying why", () => {
+    const price = { per: "unit", read: "2026-11-26", src: "src" };
+    const none = { ...price, regular_minor: null, note: "listed at 0" };
+    expect(Offer.safeParse({ item: "x", price: none }).success).toBe(true);
+    // It is said, never left out.
+    expect(Offer.safeParse({ item: "x", price }).success).toBe(false);
+  });
+
   it("takes a quoted price range on either price, in whole minor units (draft 2.1)", () => {
     const price = { per: "unit", read: "2026-11-26", src: "src" };
     const range = { v: 1000, low: 900, high: 1200, src: "src", ref: "a quote" };

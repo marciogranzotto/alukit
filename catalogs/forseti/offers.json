@@ -1726,16 +1726,13 @@
     "CA40-01-00": {
       "item": "CA40-01",
       "price": {
-        "regular_minor": {
-          "v": 0,
-          "src": "src",
-          "note": "listed at a price of 0 by the shop; no real price"
-        },
+        "regular_minor": null,
         "sale_minor": null,
         "per": "unit",
         "read": "2026-11-26",
         "src": "src",
-        "ref": "url:https://loja.forsetisolucoes.com.br/wp-json/wc/store/v1/products/11182"
+        "ref": "url:https://loja.forsetisolucoes.com.br/wp-json/wc/store/v1/products/11182",
+        "note": "listed at a price of 0 by the shop; no real price"
       },
       "in_stock": true,
       "url": "https://loja.forsetisolucoes.com.br/produto/placa-l-para-regulagem-de-angulo-p-perfil-base-30-40-e-45/",
@@ -1786,16 +1783,13 @@
     "CA40-03-00": {
       "item": "CA40-03",
       "price": {
-        "regular_minor": {
-          "v": 0,
-          "src": "src",
-          "note": "listed at a price of 0 by the shop; no real price"
-        },
+        "regular_minor": null,
         "sale_minor": null,
         "per": "unit",
         "read": "2026-11-26",
         "src": "src",
-        "ref": "url:https://loja.forsetisolucoes.com.br/wp-json/wc/store/v1/products/11183"
+        "ref": "url:https://loja.forsetisolucoes.com.br/wp-json/wc/store/v1/products/11183",
+        "note": "listed at a price of 0 by the shop; no real price"
       },
       "in_stock": true,
       "url": "https://loja.forsetisolucoes.com.br/produto/placa-x-para-regulagem-de-angulo-p-perfil-30-40-e-45/",
@@ -3189,16 +3183,13 @@
     "CMU02-01-00": {
       "item": "CMU02-01",
       "price": {
-        "regular_minor": {
-          "v": 0,
-          "src": "src",
-          "note": "listed at a price of 0 by the shop; no real price"
-        },
+        "regular_minor": null,
         "sale_minor": null,
         "per": "unit",
         "read": "2026-11-26",
         "src": "src",
-        "ref": "url:https://loja.forsetisolucoes.com.br/wp-json/wc/store/v1/products/11189"
+        "ref": "url:https://loja.forsetisolucoes.com.br/wp-json/wc/store/v1/products/11189",
+        "note": "listed at a price of 0 by the shop; no real price"
       },
       "in_stock": true,
       "url": "https://loja.forsetisolucoes.com.br/produto/chapa-motor-de-passo-universal/"
@@ -3639,16 +3630,13 @@
     "CPT01-01-00": {
       "item": "CPT01-01",
       "price": {
-        "regular_minor": {
-          "v": 0,
-          "src": "src",
-          "note": "listed at a price of 0 by the shop; no real price"
-        },
+        "regular_minor": null,
         "sale_minor": null,
         "per": "unit",
         "read": "2026-11-26",
         "src": "src",
-        "ref": "url:https://loja.forsetisolucoes.com.br/wp-json/wc/store/v1/products/11190"
+        "ref": "url:https://loja.forsetisolucoes.com.br/wp-json/wc/store/v1/products/11190",
+        "note": "listed at a price of 0 by the shop; no real price"
       },
       "in_stock": true,
       "url": "https://loja.forsetisolucoes.com.br/produto/chapa-polia-tensora/"
@@ -11978,16 +11966,13 @@
       "item": "PLU40-01",
       "options": { "finish": "black" },
       "price": {
-        "regular_minor": {
-          "v": 0,
-          "src": "src",
-          "note": "listed at a price of 0 by the shop; no real price"
-        },
+        "regular_minor": null,
         "sale_minor": null,
         "per": "unit",
         "read": "2026-11-26",
         "src": "src",
-        "ref": "url:https://loja.forsetisolucoes.com.br/wp-json/wc/store/v1/products/11881"
+        "ref": "url:https://loja.forsetisolucoes.com.br/wp-json/wc/store/v1/products/11881",
+        "note": "listed at a price of 0 by the shop; no real price"
       },
       "in_stock": true,
       "url": "https://loja.forsetisolucoes.com.br/produto/placa-de-uniao-simples-preta-p-perfil-base-40/?attribute_variacao=K",
@@ -13318,16 +13303,13 @@
     "PRP40-01-00": {
       "item": "PRP40-01",
       "price": {
-        "regular_minor": {
-          "v": 0,
-          "src": "src",
-          "note": "listed at a price of 0 by the shop; no real price"
-        },
+        "regular_minor": null,
         "sale_minor": null,
         "per": "unit",
         "read": "2026-11-26",
         "src": "src",
-        "ref": "url:https://loja.forsetisolucoes.com.br/wp-json/wc/store/v1/products/11244"
+        "ref": "url:https://loja.forsetisolucoes.com.br/wp-json/wc/store/v1/products/11244",
+        "note": "listed at a price of 0 by the shop; no real price"
       },
       "in_stock": true,
       "url": "https://loja.forsetisolucoes.com.br/produto/placa-para-fixacao-rodizio-40x40/",

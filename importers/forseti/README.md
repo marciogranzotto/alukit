@@ -66,7 +66,9 @@ date, which becomes the `read` of every shop fact the build emits.
 From it come items (name, code, finish options, thread, length, insertion, the dimensions a
 description tabulates, and the standard a screw is made to where its type fixes it, from
 `STANDARDS` in `tables.py`, as an estimate: the shop names none), offers (regular and sale price in minor units, pack, kit contents, stock
-length, cut rule, stock and shipping mass) and the material's identity.
+length, cut rule, stock and shipping mass) and the material's identity. A price the shop lists at 0
+is no price: the offer's `regular_minor` is null, with a note saying so beside its source
+([`docs/notes/zero-price.md`](../../docs/notes/zero-price.md)).
 
 **The catalogue**, `catalogo_forsetiA4.pdf` ("Catálogo técnico 2020", 96 pages). The build checks
 its SHA-256 against `forseti_importer/tables.py`: page numbers in the tables hold for that file

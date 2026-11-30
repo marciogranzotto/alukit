@@ -460,6 +460,20 @@ function checkOffers(set: CatalogSet, cat: LoadedCatalog, add: Add): void {
     if (offer.sale?.mode === "cut" && offer.sale.min_mm > offer.sale.max_mm) {
       add("error", "offer-sale", "min_mm is above max_mm", [file], entity, "sale");
     }
+    // A 0 is read as no price (§3.2, "zp"), so whoever meant it free is told how to say so.
+    for (const field of ["regular_minor", "sale_minor"] as const) {
+      const price = offer.price[field];
+      if (price !== null && num(price) === 0) {
+        add(
+          "warn",
+          "offer-price-zero",
+          "a price of 0 is read as no price: write null; for a part you already have, cover the item with a cost line of 0 in the project",
+          [file],
+          entity,
+          `price/${field}`,
+        );
+      }
+    }
     if (!item) continue; // reported by the linker
     const it = item.value.item;
     // A joint recipe has no body to sell: its fasteners are sold, its machining is a service.

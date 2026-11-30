@@ -13,16 +13,18 @@ export type Basis = "regular" | "sale" | "lowest";
 /**
  * The price an offer is bought at on the project's basis: the regular price by default; `sale`
  * takes the sale price where there is one, else the regular; `lowest` the lower of the two, the
- * regular on a tie.
+ * regular on a tie. Undefined when the offer gives no price on that basis: it is unknown, not 0.
  */
 export function basisPrice(
   price: OfferPrice,
   basis: Basis,
-): PriceField & { field: "regular" | "sale" } {
-  const sale = price.sale;
+): (PriceField & { field: "regular" | "sale" }) | undefined {
+  const { regular, sale } = price;
   const useSale =
-    sale !== null && (basis === "sale" || (basis === "lowest" && sale.v < price.regular.v));
-  return useSale ? { ...sale, field: "sale" } : { ...price.regular, field: "regular" };
+    sale !== null &&
+    (basis === "sale" || (basis === "lowest" && (regular === null || sale.v < regular.v)));
+  if (useSale) return { ...sale, field: "sale" };
+  return regular === null ? undefined : { ...regular, field: "regular" };
 }
 
 /**
@@ -33,9 +35,13 @@ export function amount(minor: number, per: OfferPrice["per"], len_mm?: number): 
   return per === "m" && len_mm !== undefined ? roundHalfAway((minor * len_mm) / 1000) : minor;
 }
 
-/** A stock bar's price on the basis, from an offer priced per bar, per metre or per unit. */
-export function barPrice(o: OfferInfo, len_mm: number, basis: Basis): number {
-  return amount(basisPrice(o.price, basis).v, o.price.per, len_mm);
+/**
+ * A stock bar's price on the basis, from an offer priced per bar, per metre or per unit;
+ * undefined when the offer gives none.
+ */
+export function barPrice(o: OfferInfo, len_mm: number, basis: Basis): number | undefined {
+  const price = basisPrice(o.price, basis);
+  return price && amount(price.v, o.price.per, len_mm);
 }
 
 /** The lowest regular price an item is sold at, as a list row shows it (BE-12). */
@@ -51,16 +57,16 @@ export interface FromPrice {
  * The lowest regular price of an item's offers ("from R$ 126.50/m"), for a list row: per metre
  * when it is sold by length (cut, or in stock lengths, whose bar price is over its length), else
  * per unit (a pack's price over its count). A kit is left out, its price being the kit's, and so
- * is an offer whose price cannot be put that way (a length priced per unit). The likely value of
- * a quoted range. Undefined with no such offer, or when the offers are in several currencies,
- * which no rate here compares.
+ * is an offer that gives no regular price, or one whose price cannot be put that way (a length
+ * priced per unit). The likely value of a quoted range. Undefined with no such offer, or when the
+ * offers are in several currencies, which no rate here compares.
  */
 export function fromPrice(offers: readonly OfferInfo[]): FromPrice | undefined {
   const byLength = offers.some((o) => o.sale !== undefined);
   let best: FromPrice | undefined;
   const currencies = new Set<string | undefined>();
   for (const o of offers) {
-    if (o.kit) continue;
+    if (o.kit || o.price.regular === null) continue;
     const v = o.price.regular.v;
     let minor: number | undefined;
     if (!byLength) minor = o.price.per === "unit" ? roundHalfAway(v / o.pack) : undefined;
@@ -80,6 +86,13 @@ export function fromPrice(offers: readonly OfferInfo[]): FromPrice | undefined {
     }
   }
   return currencies.size > 1 ? undefined : best;
+}
+
+/** True when an item is sold, but none of its offers gives a price, regular or sale. */
+export function noPrice(offers: readonly OfferInfo[]): boolean {
+  return (
+    offers.length > 0 && offers.every((o) => o.price.regular === null && o.price.sale === null)
+  );
 }
 
 /** Low, likely and high, in minor units. */

@@ -127,9 +127,10 @@ def minor(s: str | None) -> int | None:
     return None if s in (None, "") else int(s)
 
 
-def price(x: dict) -> tuple[int, int | None]:
-    """(regular, sale) in minor units. The shop reports a sale price equal to the regular one
-    when there is no sale; that is no sale."""
+def price(x: dict) -> tuple[int | None, int | None]:
+    """(regular, sale) in minor units, None where the shop gives none. It lists a price of 0 on
+    the variations left over under products it sells at their own price, which is no price. It
+    reports a sale price equal to the regular one when there is no sale; that is no sale."""
     pr = x["prices"]
     if pr.get("currency_minor_unit") != 2 or pr.get("currency_code") != "BRL":
         raise ValueError(f"{x['sku']}: unexpected currency {pr.get('currency_code')}")
@@ -137,7 +138,11 @@ def price(x: dict) -> tuple[int, int | None]:
     sale = minor(pr.get("sale_price"))
     if regular is None:
         raise ValueError(f"{x['sku']}: no regular price")
-    return regular, (sale if sale is not None and sale < regular else None)
+    regular = regular or None
+    sale = sale or None
+    if sale is not None and regular is not None and sale >= regular:
+        sale = None
+    return regular, sale
 
 
 def weight(x: dict) -> float | None:

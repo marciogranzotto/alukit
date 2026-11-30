@@ -379,6 +379,13 @@ function fromReason(r: Reason, ctx: Ctx): Draft {
         p.detail = `Prices in ${rate} cannot be converted into the project's currency: add the rate (fx) in the project's settings.`;
       } else if (services) {
         Object.assign(p, machiningWords(services.of, services.count, item, ctx));
+      } else if (r.offer !== undefined) {
+        // An offer that gives no price ("zp"), said from the reason's data: the catalog's, so
+        // the app has no price to set; what can be done is another offer, or a cost line.
+        const offer = r.offer;
+        p.title = `No price for ${name}`;
+        p.detailFor = (s) =>
+          `The order from ${s} waits for its price: its offer ${offer} gives no price. Choose another offer, price it in its catalog and update the lock, or cover it with a cost line.`;
       } else if (r.message.endsWith(": no price")) {
         p.title = `No price for ${name}`;
         p.detailFor = (s) => `The order from ${s} waits for its price.`;
