@@ -34,7 +34,9 @@ The CLI runs from the sources with no build step: `alias alukit="node $PWD/src/c
 `alukit serve <project>` starts the server and opens the app.
 
 **Before any merge, run the whole sequence above, in that order**, and treat any failure as
-blocking. CI runs the same steps, except the catalog checks, on every push.
+blocking. CI runs the same steps, except the catalog checks, on every push: one job runs lint,
+typecheck, the unit tests and the build, and four run the end-to-end tests in parts
+(`pnpm test:e2e --shard=n/4`), each test once and each part with one worker.
 
 Run one test file with `npx vitest run <path>` or `npx playwright test <spec> --workers=1`.
 

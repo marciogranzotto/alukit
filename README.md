@@ -199,8 +199,9 @@ pnpm exec playwright install chromium    # once, for the end-to-end tests and sn
 
 The gate before a change lands is: install, lint, typecheck, test, build, `test:e2e`, and
 `alukit catalog check` on `forseti`, `std` and `ref-hiwin`. CI
-([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the same steps on every push and pull
-request. Internal imports use `package.json` subpath imports (`#core/*`, `#catalog/*`), which
+([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the same steps, except the catalog
+checks, on every push and pull request, with the end-to-end tests split over four jobs. Internal
+imports use `package.json` subpath imports (`#core/*`, `#catalog/*`), which
 Node, TypeScript, Vite and Vitest all resolve.
 
 ## License
