@@ -12,14 +12,22 @@ must be the one the offer orders. Nothing is matched by name. What is recorded f
 - ``shows``, what it may be said to show: ``item`` (this item alone has the photo), or ``product``
   (others have it too, or it is the product's, so it may show another size).
 
-**Fetching** (`download`) keeps the photos out of the repository, in a folder that ignores itself
-(``.cache/forseti/pictures``): ``files/<sha256>.webp`` and ``manifest.json``, the plan with each
-file's URL, hash, size, type and the day it was fetched. It asks for one thing at a time, over a
+**Fetching** (`download`) keeps the files as the shop sends them, with the other raw downloads, in
+a folder that ignores itself (``.cache/forseti/pictures``): ``files/<sha256>.webp`` and
+``manifest.json``, the plan with each file's URL, hash, size, type and the day it was fetched. It asks for one thing at a time, over a
 second apart, follows robots.txt, takes only https URLs on the shop's own host (each redirect
 checked before it is followed), and stops at the first sign the shop does not want it: a 403, a
 429, a challenge or an error page. What arrives is untrusted: it must be a whole still WebP (what
 the shop publishes: every photo of the 2026-11-26 snapshot) within the limits below, that a
 decoder reads to the size its header gives. Run again, it asks only for what is missing.
+
+**Building** (`build`) makes the catalog's own copy, ``catalogs/forseti/pictures``, in the same
+form, from the plan and those downloads. It asks for nothing, and the same inputs give the same
+bytes. A file is copied as it was downloaded, unless it carries something besides its picture:
+then that is left out, the picture's own data is copied byte for byte, and the manifest records
+what was removed and the download's hash (`without_metadata`). It writes nothing unless every photo
+is there, is the one recorded, is within the limits, and is said to show one item only when no
+other item has the same file.
 """
 
 from __future__ import annotations
@@ -59,6 +67,9 @@ MAX_HOPS = 3
 #: The card shows a photo in a 160 px square, its largest use: 320 device px on a 2x display.
 CARD_PX = 320
 MAX_BYTES = 2_000_000
+#: The catalog's copy: the most one file, and all of them together, may be.
+MAX_FILE = 300_000
+MAX_TOTAL = 40_000_000
 #: Larger than any rendition asked for; a header that claims more is refused before decoding.
 MAX_SIDE = 4096
 DECODE_S = 30
@@ -402,6 +413,43 @@ def webp_size(data: bytes) -> tuple[int, int]:
     return w, h
 
 
+#: What a WebP is drawn from: its header, its colour profile, its transparency and its picture.
+DRAWN = (b"VP8X", b"ICCP", b"ALPH", b"VP8 ", b"VP8L")
+#: The header's flags that say it has Exif and XMP metadata.
+HAS_METADATA = 0x08 | 0x04
+
+
+def without_metadata(data: bytes) -> tuple[bytes, list[str]]:
+    """The same picture with nothing besides it, and the names of what was left out (Exif, XMP,
+    and any chunk the format does not define): they can name an author, a device or a place. The
+    chunks it is drawn from are copied byte for byte, the colour profile with them, since its
+    colours depend on it; only the header's flags for what is gone are cleared. A file with
+    nothing to leave out is returned as it is. `data` is a WebP `webp_size` accepts."""
+    chunks: list[bytes] = []
+    removed: set[str] = set()
+    at = 12
+    while at < len(data):
+        if at + 8 > len(data):
+            raise Refused("not a whole WebP image: a part of it is cut short")
+        tag, size = data[at : at + 4], struct.unpack("<I", data[at + 4 : at + 8])[0]
+        end = at + 8 + size + (size & 1)
+        if end > len(data):
+            raise Refused("not a whole WebP image: a part of it is cut short")
+        if tag in DRAWN:
+            chunks.append(data[at:end])
+        else:
+            removed.add("".join(c for c in tag.decode("latin1") if c.isascii() and c.isalnum()) or "unnamed")
+        at = end
+    if not removed:
+        return data, []
+    if chunks[0][:4] == b"VP8X":
+        head = bytearray(chunks[0])
+        head[8] &= ~HAS_METADATA & 0xFF
+        chunks[0] = bytes(head)
+    body = b"WEBP" + b"".join(chunks)
+    return b"RIFF" + struct.pack("<I", len(body)) + body, sorted(removed)
+
+
 Decoder = Callable[[bytes], tuple[int, int]]
 
 
@@ -454,6 +502,7 @@ def _write(path: str, data: bytes) -> None:
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(data)
+        os.chmod(tmp, 0o644)  # mkstemp's is the owner's alone
         os.replace(tmp, path)
     except BaseException:
         os.unlink(tmp)
@@ -563,6 +612,81 @@ def download(
     if stopped is not None:
         say(f"stopped: {stopped}. Nothing more was asked for; run it again later to go on.")
     return 0 if len(images) == len(urls) else 1
+
+
+def build(
+    folder: str,
+    out: str,
+    items: dict[str, dict],
+    read: str,
+    *,
+    max_file: int = MAX_FILE,
+    max_total: int = MAX_TOTAL,
+    say: Callable[[str], object] = print,
+) -> int:
+    """Makes the catalog's copy of a plan's photos in `out` from the downloads in `folder`, with no
+    requests; 0 when it is made, and 1, with nothing written, when anything is wrong."""
+    old = _old(os.path.join(folder, "manifest.json"))
+    files: dict[str, bytes] = {}
+    images: dict[str, dict] = {}
+    users: dict[str, list[str]] = {}
+    wrong: list[str] = []
+    for item_id, e in items.items():
+        url = e.get("image")
+        if url is None:
+            continue
+        if url not in images:
+            got = old.get(url)
+            if not _kept(os.path.join(folder, "files"), got):
+                wrong.append(f"{item_id}: its photo is not downloaded, or is damaged: {url}")
+                continue
+            with open(os.path.join(folder, "files", got["file"]), "rb") as f:
+                raw = f.read()
+            try:
+                clean, removed = without_metadata(raw)
+                if webp_size(raw) != webp_size(clean):
+                    raise Refused("its size changed")
+            except Refused as why:
+                wrong.append(f"{item_id}: {url}: {why}")
+                continue
+            if len(clean) > max_file:
+                wrong.append(f"{item_id}: {url}: {len(clean)} bytes, over {max_file}")
+            sha = hashlib.sha256(clean).hexdigest()
+            w, h = webp_size(clean)
+            files[f"{sha}.webp"] = clean
+            images[url] = {
+                "file": f"{sha}.webp", "sha256": sha, "bytes": len(clean), "type": TYPE,
+                "width": w, "height": h, "fetched": got["fetched"],
+                **({"removed": removed, "downloaded": {"sha256": got["sha256"], "bytes": len(raw)}}
+                   if removed else {}),
+            }
+        users.setdefault(images[url]["file"], []).append(item_id)
+    for ids in users.values():
+        alone = [i for i in ids if items[i]["shows"] == "item"]
+        if len(ids) > 1 and alone:
+            wrong.append(f"{', '.join(ids)} have the same photo, so it does not show {alone[0]} alone: "
+                         "add its image ids to tables.PICTURE_COPIES")
+    total = sum(len(b) for b in files.values())
+    if total > max_total:
+        wrong.append(f"{total} bytes in all, over {max_total}")
+    if wrong:
+        say("cannot build the catalog's photos:\n" + "\n".join(f"  {w}" for w in wrong))
+        return 1
+
+    to = os.path.join(out, "files")
+    os.makedirs(to, exist_ok=True)
+    for name in sorted(os.listdir(to)):
+        if re.fullmatch(r"[0-9a-f]{64}\.webp", name) and name not in files:
+            os.remove(os.path.join(to, name))
+    for name, data in files.items():
+        _write(os.path.join(to, name), data)
+    manifest = {"schema": SCHEMA, "catalog": CATALOG, "snapshot": read, "items": items, "images": images}
+    _write(os.path.join(out, "manifest.json"),
+           (json.dumps(manifest, indent=1, ensure_ascii=False) + "\n").encode())
+    cleaned = sum("removed" in e for e in images.values())
+    say(f"{len(files)} photos for {sum(map(len, users.values()))} items, {total} bytes, the largest "
+        f"{max(map(len, files.values()), default=0)}; metadata left out of {cleaned}, in {out}")
+    return 0
 
 
 def load_catalog(catalog: str) -> tuple[dict, dict]:

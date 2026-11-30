@@ -9,6 +9,7 @@ reaches the network: the shop is `FakeShop`, a function in this file.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import struct
@@ -611,6 +612,145 @@ class Downloading(unittest.TestCase):
         self.assertEqual(self.run_it(shop, (A,)), 0)
         self.assertEqual(shop.photos(), [A])
         self.assertEqual(self.manifest()["images"][A]["file"], m["images"][A]["sha256"] + ".webp")
+
+
+def with_chunks(name: str, *extra: tuple[bytes, bytes], icc: bytes = b"") -> bytes:
+    """A fixture as an extended WebP: its picture, and the chunks given after it."""
+    plain = webp(name)
+    w, h = pictures.webp_size(plain)
+    tags = [t for t, _ in extra]
+    flags = (0x20 if icc else 0) | (0x08 if b"EXIF" in tags else 0) | (0x04 if b"XMP " in tags else 0)
+    head = struct.pack("<I", flags) + (w - 1).to_bytes(3, "little") + (h - 1).to_bytes(3, "little")
+    body = b"".join(
+        tag + struct.pack("<I", len(d)) + d + b"\0" * (len(d) & 1)
+        for tag, d in ((b"VP8X", head), *([(b"ICCP", icc)] if icc else [])))
+    body += plain[12:] + b"".join(
+        tag + struct.pack("<I", len(d)) + d + b"\0" * (len(d) & 1) for tag, d in extra)
+    return b"RIFF" + struct.pack("<I", 4 + len(body)) + b"WEBP" + body
+
+
+class Metadata(unittest.TestCase):
+    """What a photo carries besides its picture is left out, and the picture is not touched."""
+
+    def test_leaves_out_everything_but_the_picture_and_its_colours(self):
+        data = with_chunks("square", (b"EXIF", b"camera and place"), (b"XMP ", b"<author/>"),
+                           (b"XMP\0", b"odd"), icc=b"profile")
+        self.assertEqual(pictures.webp_size(data), (40, 40))
+        clean, removed = pictures.without_metadata(data)
+        self.assertEqual(removed, ["EXIF", "XMP"])
+        for secret in (b"camera", b"author", b"odd", b"EXIF", b"XMP"):
+            self.assertNotIn(secret, clean)
+        self.assertIn(b"ICCP", clean)
+        self.assertIn(b"profile", clean)
+        # The image chunk is the same bytes, so the picture cannot have changed.
+        self.assertIn(webp("square")[12:], clean)
+        self.assertEqual(struct.unpack("<I", clean[4:8])[0] + 8, len(clean))
+        self.assertEqual(clean[20] & 0x0C, 0)  # no flag says that metadata is there
+        self.assertEqual(clean[20] & 0x20, 0x20)
+        self.assertEqual(pictures.webp_size(clean), (40, 40))
+        decode = pictures.find_decoder()
+        if decode is not None:
+            self.assertEqual(decode(clean), (40, 40))
+
+    def test_a_photo_without_metadata_is_kept_byte_for_byte(self):
+        for data in (webp("square"), webp("tall"), webp("wide"), with_chunks("wide", icc=b"p")):
+            self.assertEqual(pictures.without_metadata(data), (data, []))
+
+
+class Building(unittest.TestCase):
+    """The catalog's pictures folder, from the plan and the downloads, with no requests."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.folder = os.path.join(self.tmp.name, "downloads")
+        self.out = os.path.join(self.tmp.name, "catalog", "pictures")
+        self.said: list[str] = []
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def fetch(self, pages: dict, items: dict):
+        shop = FakeShop({u: (200, {"content-type": "image/webp"}, b) for u, b in pages.items()})
+        self.assertEqual(pictures.download(
+            self.folder, items, "2026-11-26", opener=shop.open, clock=lambda: shop.now,
+            sleep=shop.sleep, decode=pictures.webp_size, today="2026-11-30", say=self.said.append), 0)
+
+    def build(self, items: dict, out: str | None = None, **limits) -> int:
+        return pictures.build(self.folder, out or self.out, items, "2026-11-26",
+                              say=self.said.append, **limits)
+
+    @staticmethod
+    def item(url: str, shows: str = "item") -> dict:
+        return {"image": url, "sku": "S", "match": "sku", "shows": shows}
+
+    def tree(self, out: str | None = None) -> dict[str, bytes]:
+        found = {}
+        for base, _, names in os.walk(out or self.out):
+            for n in names:
+                path = os.path.join(base, n)
+                with open(path, "rb") as f:
+                    found[os.path.relpath(path, out or self.out)] = f.read()
+        return found
+
+    def test_records_each_photos_source_and_what_was_left_out_of_it(self):
+        raw = with_chunks("square", (b"XMP ", b"<author/>"))
+        items = {"A": self.item(A), "B": self.item(B), "NONE": {"none": "a drawing"}}
+        self.fetch({A: raw, B: webp("tall")}, items)
+        self.assertEqual(self.build(items), 0)
+        tree = self.tree()
+        m = json.loads(tree.pop("manifest.json"))
+        self.assertEqual((m["schema"], m["catalog"], m["snapshot"], m["items"]),
+                         ("alukit.pictures/1", "forseti", "2026-11-26", items))
+        clean, _ = pictures.without_metadata(raw)
+        a, b = m["images"][A], m["images"][B]
+        self.assertEqual((a["removed"], a["downloaded"]), (
+            ["XMP"], {"sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw)}))
+        self.assertEqual((a["sha256"], a["bytes"], a["width"], a["height"], a["fetched"]), (
+            hashlib.sha256(clean).hexdigest(), len(clean), 40, 40, "2026-11-30"))
+        # One saved exactly as it was downloaded says so by having neither.
+        self.assertFalse({"removed", "downloaded"} & set(b))
+        self.assertEqual(b["sha256"], hashlib.sha256(webp("tall")).hexdigest())
+        # Nothing but the files it names: no list of errors, nothing that hides the folder from git.
+        self.assertEqual(tree, {f"files/{a['file']}": clean, f"files/{b['file']}": webp("tall")})
+
+    def test_the_same_inputs_give_the_same_bytes_and_replace_what_was_there(self):
+        items = {"A": self.item(A), "B": self.item(B)}
+        self.fetch({A: webp("square"), B: webp("tall")}, items)
+        self.assertEqual(self.build(items), 0)
+        again = os.path.join(self.tmp.name, "again")
+        self.assertEqual(self.build(items, again), 0)
+        self.assertEqual(self.tree(), self.tree(again))
+        fewer = {"A": self.item(A)}
+        self.assertEqual(self.build(fewer), 0)
+        self.assertEqual(sorted(self.tree()), sorted(
+            ["manifest.json", f"files/{hashlib.sha256(webp('square')).hexdigest()}.webp"]))
+
+    def test_keeps_one_file_for_a_picture_uploaded_twice_and_claims_it_for_neither_item(self):
+        # They differ only in what is left out, so only now are they seen to be one picture.
+        pages = {A: with_chunks("square", (b"XMP ", b"one")), B: with_chunks("square", (b"XMP ", b"two"))}
+        mine = {"P-A": self.item(A), "P-B": self.item(B)}
+        self.fetch(pages, mine)
+        self.assertEqual(self.build(mine), 1)
+        self.assertFalse(os.path.exists(self.out))
+        self.assertTrue(any("P-A" in s and "P-B" in s for s in self.said), self.said)
+        shared = {i: {**e, "shows": "product"} for i, e in mine.items()}
+        self.assertEqual(self.build(shared), 0)
+        m = json.loads(self.tree()["manifest.json"])
+        self.assertEqual(m["images"][A]["file"], m["images"][B]["file"])
+        self.assertEqual(len(self.tree()), 2)
+
+    def test_writes_nothing_when_a_photo_is_missing_damaged_or_too_large(self):
+        items = {"A": self.item(A), "B": self.item(B)}
+        self.fetch({A: webp("square"), B: webp("tall")}, items)
+        self.assertEqual(self.build({**items, "C": self.item(C)}), 1)
+        self.assertEqual(self.build(items, max_file=100), 1)
+        self.assertEqual(self.build(items, max_total=150), 1)
+        path = os.path.join(self.folder, "files", hashlib.sha256(webp("tall")).hexdigest() + ".webp")
+        with open(path, "wb") as f:
+            f.write(b"damaged")
+        self.assertEqual(self.build(items), 1)
+        self.assertFalse(os.path.exists(self.out))
+        self.assertEqual(len([s for s in self.said if s.startswith("cannot build")]), 4, self.said)
 
 
 if __name__ == "__main__":
