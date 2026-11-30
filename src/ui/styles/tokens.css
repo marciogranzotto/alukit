@@ -112,6 +112,14 @@
   /* The tip by the pointer, over the canvas: dark in both themes, its text is `--tip-ink` */
   --bg-tip: rgb(15 18 22 / 0.88);
   --tip-ink: #e8ecf0;
+  /* A photo's ground, white in both themes: the shop's photos are cut out on white */
+  --photo-ground: #ffffff;
+  /* A drawing's faces, from the most shaded to the most lit; its outline, at least 3:1 on
+     `--bg-well`, its ground; and its holes */
+  --fig-shade: #39424c;
+  --fig-lit: #8d99a6;
+  --fig-edge: #c9d1d9;
+  --fig-hole: #14171b;
   /* The smallest text: pills, counts, stamps, a row's second line */
   --fs-tiny: 11px;
   /* Document literals (code) */
@@ -163,6 +171,10 @@
   --blocked-ink: #7a1f18;
   --blocked-ink-2: #8a2a22;
   --status-ink: #ffffff;
+  --fig-shade: #a4b0bc;
+  --fig-lit: #f1f4f7;
+  --fig-edge: #48515c;
+  --fig-hole: #5d6874;
 
   color-scheme: light;
 }

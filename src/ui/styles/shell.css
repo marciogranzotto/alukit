@@ -933,13 +933,136 @@
   vector-effect: non-scaling-stroke;
 }
 
-.thumb.none {
-  width: 44px;
-  height: 44px;
+/*
+ * An item's picture (src/ui/catalog/ItemPicture.tsx): a box of its full size from the start, so
+ * nothing moves when a photo arrives, with the whole photo or drawing in it, never cropped.
+ */
+.pic {
+  flex: none;
+  box-sizing: border-box;
+  width: 56px;
+  height: 56px;
   display: grid;
+  /* One cell of the box's own size: an automatic one grows to a tall photo, which is then cut */
+  grid-template: 100% / 100%;
   place-items: center;
+  overflow: hidden;
+  background: var(--bg-well);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
   color: var(--text-2);
-  text-transform: uppercase;
+}
+
+.pic.large {
+  width: 160px;
+  height: 160px;
+}
+
+.pic.photo {
+  background: var(--photo-ground);
+}
+
+.pic-load,
+.pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.pic > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* A bar's section keeps its own box (.thumb), without a second one around it */
+.pic.section {
+  border: 0;
+}
+
+/* No picture: its kind's drawing in a dashed box, unlike a drawing of the item itself */
+.pic.none {
+  border: 1px dashed var(--line-strong);
+}
+
+.pic.none > svg {
+  width: 60%;
+  height: 60%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A drawing (src/mesh/drawing.ts): its faces' tones from shaded to lit, the seams between them
+   and its lines. A face has no stroke, which would paint over the lines of faces before it. */
+.fig path {
+  fill: var(--tone);
+  fill-rule: evenodd;
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+/* As wide as a line at any size, or a small drawing's smooth faces look hatched */
+.fig .seam {
+  fill: none;
+  stroke: var(--tone);
+}
+
+.fig .t0 {
+  --tone: var(--fig-shade);
+}
+
+.fig .t1 {
+  --tone: color-mix(in srgb, var(--fig-lit) 20%, var(--fig-shade));
+}
+
+.fig .t2 {
+  --tone: color-mix(in srgb, var(--fig-lit) 40%, var(--fig-shade));
+}
+
+.fig .t3 {
+  --tone: color-mix(in srgb, var(--fig-lit) 60%, var(--fig-shade));
+}
+
+.fig .t4 {
+  --tone: color-mix(in srgb, var(--fig-lit) 80%, var(--fig-shade));
+}
+
+.fig .t5 {
+  --tone: var(--fig-lit);
+}
+
+.fig .hole {
+  --tone: var(--fig-hole);
+}
+
+.fig .edge {
+  fill: none;
+  stroke: var(--fig-edge);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.card-pictures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-4);
+}
+
+.card-picture {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  width: 160px;
+}
+
+.card-picture.section {
+  width: 96px;
 }
 
 .card-detail {
@@ -954,6 +1077,8 @@
   display: flex;
   gap: var(--sp-4);
   align-items: flex-start;
+  /* The problems' cards' padding (tables.css) would set its name in from its pictures */
+  padding: 0;
   margin-bottom: var(--sp-4);
 }
 
