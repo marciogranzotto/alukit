@@ -127,6 +127,8 @@ def record(item, rail, rail_ends, foot, post_axis, roll=0.0, post_len=520.0):
     first = {**base, **places[0]}
     if len(places) == 1:
         return {**first, "status": "placed", "by": "fit"}, notes
+    # Each side has one groove, so one place, and naming a side by its face alone is enough.
+    assert len({p["side"]["face"] for p in places}) == len(places)
     return {**first, "status": "assumed", "why": "sides", "choices": [p["side"] for p in places]}, notes
 
 

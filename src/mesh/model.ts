@@ -72,6 +72,16 @@ export interface ConnectorSideJson {
   across_mm: number;
 }
 
+/** A side a connector could take, as `choices` lists it. */
+export interface ConnectorChoiceJson extends ConnectorSideJson {
+  /**
+   * Its face has other places, so a saved side (`connector_sides`) needs its `across_mm`. They
+   * count even when another connector is in their way, so that `choices` leaves them out. The flag
+   * itself is never saved.
+   */
+  several?: true;
+}
+
 interface ConnectorRecordJson {
   /** `<connection>.k<n>`: a view id, which can change when a side is chosen. Nothing stores it. */
   id: string;
@@ -105,12 +115,12 @@ export type ConnectorJson =
   | (PosedConnectorJson & {
       status: "placed";
       by: "fit" | "chosen" | "seat";
-      choices?: readonly ConnectorSideJson[];
+      choices?: readonly ConnectorChoiceJson[];
     })
   | (PosedConnectorJson & {
       status: "assumed";
       why: "sides" | "clearance" | "conflict";
-      choices: readonly ConnectorSideJson[];
+      choices: readonly ConnectorChoiceJson[];
     })
   | (ConnectorRecordJson & {
       status: "unplaced";

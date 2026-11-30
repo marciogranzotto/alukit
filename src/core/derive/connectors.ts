@@ -16,6 +16,7 @@ import { centreLine, faceLocal, facePlane, onBar } from "./place.ts";
 import type { ButtSeats } from "./seats.ts";
 import type {
   ButtFace,
+  ConnectorChoice,
   ConnectorInstance,
   ConnectorPose,
   ConnectorReason,
@@ -150,6 +151,14 @@ type Body<T = ConnectorInstance> = T extends unknown ? Omit<T, "id"> : never;
 interface Draft {
   body: Body;
   place?: number;
+}
+
+/**
+ * Whether a group has several places on a face, blocked ones included, so that the face alone
+ * doesn't say which. Reading a saved side, listing the choices and naming a place all ask this.
+ */
+function several(g: Group, face: Face): boolean {
+  return (g.sides.find((s) => s.face === face)?.places.length ?? 0) > 1;
 }
 
 const mm = (x: number) => (Math.abs(x) < 0.005 ? 0 : x).toFixed(2);
@@ -648,9 +657,10 @@ class Placement {
     if (g.turned) return this.repeat(u, { reason: "turned", ...g.turned });
     const is = (...are: PlaceState[]) =>
       g.places.filter((p) => are.includes(state[p] as PlaceState));
-    const choices = (listed[number] as readonly number[]).map(
-      (p) => (this.places[p] as Place).side,
-    );
+    const choices = (listed[number] as readonly number[]).map((p): ConnectorChoice => {
+      const { side } = this.places[p] as Place;
+      return several(g, side.face) ? { ...side, several: true } : side;
+    });
     const posed = (p: number) => {
       const { pose, side } = this.places[p] as Place;
       return { ...this.record(u), pose, side };
@@ -694,8 +704,8 @@ class Placement {
   /** A place's side in words: the face, and how far across it when it has others. */
   private label(p: number): string {
     const { group, side } = this.places[p] as Place;
-    const same = this.groups[group]?.sides.find((s) => s.face === side.face);
-    return (same?.places.length ?? 0) > 1 ? `${side.face} at ${mm(side.across)}` : side.face;
+    const others = several(this.groups[group] as Group, side.face);
+    return others ? `${side.face} at ${mm(side.across)}` : side.face;
   }
 
   /** Whose some places are, seen from a group: `c2's at b3.a and its own on -x`. */
@@ -954,7 +964,7 @@ class Placement {
         );
         return;
       }
-    } else if (side.places.length > 1) {
+    } else if (several(g, face)) {
       fail(
         `${u.end}'s side ${face} has ${side.places.length} places, so it needs an across_mm (${its}) and is not used`,
       );

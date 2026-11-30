@@ -97,7 +97,7 @@ const RECORDS: Record<string, { in: ConnectorInstance; out: string }> = {
     in: {
       by: "chosen",
       choices: [
-        { across: -20.004, face: "+x" },
+        { several: true, across: -20.004, face: "+x" },
         { across: 20, face: "-x" },
       ],
       status: "placed",
@@ -110,7 +110,7 @@ const RECORDS: Record<string, { in: ConnectorInstance; out: string }> = {
       at: [-19.996, 20.004],
       ...record,
     },
-    out: '{"id":"c1.k1","connection":"c1","item":"test-bc:B100","end":"b2.a","at_mm":[-20,20],"fidelity":"partial","context":true,"pose":{"origin":[40,0,20],"x":[1,0,0],"y":[0,1,0],"z":[0,0,1]},"side":{"face":"+x","across_mm":-20},"neck_mm":3.79,"reaches":["b7","c2.k1"],"status":"placed","by":"chosen","choices":[{"face":"+x","across_mm":-20},{"face":"-x","across_mm":20}]}',
+    out: '{"id":"c1.k1","connection":"c1","item":"test-bc:B100","end":"b2.a","at_mm":[-20,20],"fidelity":"partial","context":true,"pose":{"origin":[40,0,20],"x":[1,0,0],"y":[0,1,0],"z":[0,0,1]},"side":{"face":"+x","across_mm":-20},"neck_mm":3.79,"reaches":["b7","c2.k1"],"status":"placed","by":"chosen","choices":[{"face":"+x","across_mm":-20,"several":true},{"face":"-x","across_mm":20}]}',
   },
   assumed: {
     in: {
@@ -131,9 +131,9 @@ const RECORDS: Record<string, { in: ConnectorInstance; out: string }> = {
       side: { face: "+x", across: 20 },
       status: "assumed",
       why: "conflict",
-      choices: [{ face: "+x", across: 20 }],
+      choices: [{ face: "+x", across: 20, several: true }],
     },
-    out: '{"id":"c1.k1","connection":"c1","item":"test-bc:B100","end":"b2.a","fidelity":"box","pose":{"origin":[40,0,20],"x":[1,0,0],"y":[0,1,0],"z":[0,0,1]},"side":{"face":"+x","across_mm":20},"status":"assumed","why":"conflict","choices":[{"face":"+x","across_mm":20}]}',
+    out: '{"id":"c1.k1","connection":"c1","item":"test-bc:B100","end":"b2.a","fidelity":"box","pose":{"origin":[40,0,20],"x":[1,0,0],"y":[0,1,0],"z":[0,0,1]},"side":{"face":"+x","across_mm":20},"status":"assumed","why":"conflict","choices":[{"face":"+x","across_mm":20,"several":true}]}',
   },
   unplaced: {
     in: {
@@ -172,10 +172,12 @@ describe("connectorJson (bc, §2.7)", () => {
    * A union of objects as one object: each key any of them has, with every type it takes, and
    * `undefined` where one of them lacks it. A spread such as `...(x ? { k: x } : {})` gives two
    * types, with the key and without, where an interface writes `k?`: joined, they are the same.
+   * So are the objects of a list (`choices`).
    */
   type Joined<U> = {
-    [K in Keys<U>]: U extends unknown ? (K extends keyof U ? U[K] : undefined) : never;
+    [K in Keys<U>]: U extends unknown ? (K extends keyof U ? Each<U[K]> : undefined) : never;
   };
+  type Each<V> = V extends readonly (infer E extends object)[] ? readonly Joined<E>[] : V;
   type Written = ReturnType<typeof connectorJson>;
   type Status = ConnectorJson["status"];
   type Of<U, S extends Status> = Joined<Extract<U, { status: S }>>;
@@ -209,5 +211,19 @@ describe("connectorJson (bc, §2.7)", () => {
     const widened: Same<Joined<{ a: "x" }>, Joined<{ a: string }>> = false;
     const nested: Same<Joined<{ a: { b_mm: 1 } }>, Joined<{ a: { b: 1 } }>> = false;
     expect([same, extra, renamed, widened, nested]).toEqual([true, false, false, false, false]);
+    // Written out in full: through an alias of its own, the compiler compares the alias's argument.
+    const listed: Same<
+      Joined<{ a: readonly ({ b: 1; c: 2 } | { b: 1; c?: undefined })[] }>,
+      Joined<{ a: readonly { b: 1; c?: 2 }[] }>
+    > = true;
+    const lacking: Same<
+      Joined<{ a: readonly { b: 1; c?: 2 }[] }>,
+      Joined<{ a: readonly { b: 1 }[] }>
+    > = false;
+    const other: Same<
+      Joined<{ a: readonly { b: 1; c?: 2 }[] }>,
+      Joined<{ a: readonly { b: 1; c?: 3 }[] }>
+    > = false;
+    expect([listed, lacking, other]).toEqual([true, false, false]);
   });
 });

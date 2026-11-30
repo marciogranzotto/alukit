@@ -117,11 +117,13 @@
             "choices": [
               {
                 "face": "+x",
-                "across_mm": -20
+                "across_mm": -20,
+                "several": true
               },
               {
                 "face": "+x",
-                "across_mm": 20
+                "across_mm": 20,
+                "several": true
               }
             ]
           }
@@ -183,11 +185,13 @@
             "choices": [
               {
                 "face": "+x",
-                "across_mm": -20
+                "across_mm": -20,
+                "several": true
               },
               {
                 "face": "+x",
-                "across_mm": 20
+                "across_mm": 20,
+                "several": true
               }
             ]
           }
@@ -309,11 +313,13 @@
             "choices": [
               {
                 "face": "+x",
-                "across_mm": -20
+                "across_mm": -20,
+                "several": true
               },
               {
                 "face": "+x",
-                "across_mm": 20
+                "across_mm": 20,
+                "several": true
               }
             ]
           }

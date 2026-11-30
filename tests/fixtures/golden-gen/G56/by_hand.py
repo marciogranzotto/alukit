@@ -24,7 +24,9 @@ The rules (docs/notes/butt-connectors-3d-plan.md, section 2.4, as its build chan
   that leave room for the most brackets the joint can stand. A pick is assumed: "conflict" in a
   contradictory set where the joint had no other place to choose, "sides" otherwise.
 - A joint's choices are the places that meet no other joint's chosen or settled place, drawn or
-  conflicting: each can be saved as its joint's only choice.
+  conflicting: each can be saved as its joint's only choice. One whose side has another place says
+  `several`, even when that other is not a choice: a saved side needs its across_mm wherever the
+  bracket could stand in two places on the side.
 - A bracket left over is `clash` when one of its joint's places clashed, or when it could have
   stood but for another joint's guess (a held or picked place) or conflicting choice. Otherwise it
   is `no-side`: there is no room for it while its own joint's choices stay as they are.
@@ -150,7 +152,12 @@ def records(joints, members, outcome, meets=(), conflict=(), refused=()):
         for k in keys:
             if state.get(k) in ("chosen", "held", "pick"):
                 assert k in listed, f"{k} is drawn, and isn't one of its joint's choices"
-        choices = [flat[k]["side"] for k in listed]
+        # Counted over all of the joint's places, the ones that are no choice included.
+        faces = [p["side"]["face"] for p in places.values()]
+        choices = [
+            {**flat[k]["side"], **({"several": True} if faces.count(flat[k]["side"]["face"]) > 1 else {})}
+            for k in listed
+        ]
         here = sorted((k for k in keys if k in state), key=lambda k: ORDER.index(state[k]))
         for k in here:
             p, st = flat[k], state[k]

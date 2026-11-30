@@ -108,11 +108,17 @@ def side(face, normals, post_x, post_y, members):
     }
 
 
+def listed(places):
+    """The choices. One whose face has another place says `several`: naming it needs its across."""
+    faces = [p["side"]["face"] for p in places]
+    return [{**p["side"], **({"several": True} if faces.count(p["side"]["face"]) > 1 else {})} for p in places]
+
+
 def records(post_x=20.0, post_y=0.0, normals=UNROLLED, members=None, qty=1, chosen=()):
     sides = [(f, side(f, normals, post_x, post_y, members or {})) for f in FACES]
     sides = [(f, s) for f, s in sides if s is not None]
     places = [s for _, s in sides if "pose" in s]
-    choices = [p["side"] for p in places]
+    choices = listed(places)
     out = []
 
     def add(body):

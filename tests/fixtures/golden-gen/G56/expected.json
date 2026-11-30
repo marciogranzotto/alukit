@@ -429,11 +429,13 @@
             "choices": [
               {
                 "face": "+x",
-                "across_mm": -20
+                "across_mm": -20,
+                "several": true
               },
               {
                 "face": "+x",
-                "across_mm": 20
+                "across_mm": 20,
+                "several": true
               }
             ]
           },
@@ -1011,15 +1013,18 @@
             "choices": [
               {
                 "face": "+x",
-                "across_mm": -40
+                "across_mm": -40,
+                "several": true
               },
               {
                 "face": "+x",
-                "across_mm": 0
+                "across_mm": 0,
+                "several": true
               },
               {
                 "face": "+x",
-                "across_mm": 40
+                "across_mm": 40,
+                "several": true
               }
             ]
           }
@@ -1092,15 +1097,18 @@
             "choices": [
               {
                 "face": "+x",
-                "across_mm": -40
+                "across_mm": -40,
+                "several": true
               },
               {
                 "face": "+x",
-                "across_mm": 0
+                "across_mm": 0,
+                "several": true
               },
               {
                 "face": "+x",
-                "across_mm": 40
+                "across_mm": 40,
+                "several": true
               }
             ]
           },
@@ -1126,15 +1134,18 @@
             "choices": [
               {
                 "face": "+x",
-                "across_mm": -40
+                "across_mm": -40,
+                "several": true
               },
               {
                 "face": "+x",
-                "across_mm": 0
+                "across_mm": 0,
+                "several": true
               },
               {
                 "face": "+x",
-                "across_mm": 40
+                "across_mm": 40,
+                "several": true
               }
             ]
           }
@@ -1198,19 +1209,23 @@
             "choices": [
               {
                 "face": "+x",
-                "across_mm": -20
+                "across_mm": -20,
+                "several": true
               },
               {
                 "face": "+x",
-                "across_mm": 20
+                "across_mm": 20,
+                "several": true
               },
               {
                 "face": "-x",
-                "across_mm": -20
+                "across_mm": -20,
+                "several": true
               },
               {
                 "face": "-x",
-                "across_mm": 20
+                "across_mm": 20,
+                "several": true
               }
             ]
           },
@@ -1235,11 +1250,13 @@
             "choices": [
               {
                 "face": "-x",
-                "across_mm": -20
+                "across_mm": -20,
+                "several": true
               },
               {
                 "face": "-x",
-                "across_mm": 20
+                "across_mm": 20,
+                "several": true
               }
             ]
           },
@@ -1315,27 +1332,33 @@
             "choices": [
               {
                 "face": "+x",
-                "across_mm": -40
+                "across_mm": -40,
+                "several": true
               },
               {
                 "face": "+x",
-                "across_mm": 0
+                "across_mm": 0,
+                "several": true
               },
               {
                 "face": "+x",
-                "across_mm": 40
+                "across_mm": 40,
+                "several": true
               },
               {
                 "face": "-x",
-                "across_mm": -40
+                "across_mm": -40,
+                "several": true
               },
               {
                 "face": "-x",
-                "across_mm": 0
+                "across_mm": 0,
+                "several": true
               },
               {
                 "face": "-x",
-                "across_mm": 40
+                "across_mm": 40,
+                "several": true
               }
             ]
           },
@@ -1360,15 +1383,18 @@
             "choices": [
               {
                 "face": "-x",
-                "across_mm": -40
+                "across_mm": -40,
+                "several": true
               },
               {
                 "face": "-x",
-                "across_mm": 0
+                "across_mm": 0,
+                "several": true
               },
               {
                 "face": "-x",
-                "across_mm": 40
+                "across_mm": 40,
+                "several": true
               }
             ]
           },

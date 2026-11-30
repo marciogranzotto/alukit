@@ -19,6 +19,8 @@ The rules (docs/notes/butt-connectors-3d-plan.md, section 2.3):
 - `across_mm` is the origin's offset from the side's centre line along the station's u, which is
   the post's +y (world +Y) on its x sides, whichever way the bracket's y runs. Places are ordered
   by side (+x before -x), then by across_mm.
+- A choice whose side has another place says `several`: a saved side needs its across_mm there. On an
+  80 face that is each side with both of its grooves, and on a 40 face none.
 - Its level, `fidelity`, says what it can be drawn from: each bracket here gives a box and no shape,
   so `box`.
 """
@@ -112,10 +114,16 @@ def places(bracket, w, post_x, up, length):
     return out, fails
 
 
+def listed(places):
+    """The choices. One whose face has another place says `several`: naming it needs its across."""
+    faces = [p["side"]["face"] for p in places]
+    return [{**p["side"], **({"several": True} if faces.count(p["side"]["face"]) > 1 else {})} for p in places]
+
+
 def records(bracket, w, post_x, up=1, length=520, qty=1, chosen=None):
     end = "b2.a" if up == 1 else "b2.b"
     found, fails = places(bracket, w, post_x, up, length)
-    choices = [p["side"] for p in found]
+    choices = listed(found)
     out = []
 
     def add(body):
