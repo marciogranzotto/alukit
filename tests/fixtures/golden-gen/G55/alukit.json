@@ -1,0 +1,17 @@
+{
+  "schema": "alukit.project/1",
+  "name": "G55",
+  "catalogs": ["../../catalogs/test-bc"],
+  "defaults": {
+    "cutting": { "kerf_mm": 3, "trim_mm": 0 }
+  },
+  "bars": {
+    "b1": { "item": "test-bc:Q40", "a": [0, 0, 0], "b": [600, 0, 0], "label": "a 40x40 rail" },
+    "b2": { "item": "test-bc:Q40", "a": [300, 0, 0], "b": [300, 0, 520], "label": "a 40x40 post on it, its end a on the rail's top" },
+    "b3": { "item": "test-bc:Q40", "a": [300, 0, -520], "b": [300, 0, 0], "label": "a 40x40 post under it, its end b on the rail's underside" }
+  },
+  "connections": {
+    "c1": { "type": "butt", "through": "b1", "ends": ["b2.a"], "connector": "test-bc:QC40" },
+    "c2": { "type": "butt", "through": "b1", "ends": ["b3.b"], "connector": "test-bc:QC40" }
+  }
+}

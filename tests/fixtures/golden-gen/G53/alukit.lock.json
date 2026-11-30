@@ -1,0 +1,23 @@
+{
+  "schema": "alukit.lock/1",
+  "catalogs": {
+    "test-bc": { "hash": "sha256:9bc206d35f975ef54c02367398f3427d0532b97b6b32f4f183b3ef4231af88b6", "name": "Butt connector placement test catalog (synthetic)", "vendor": "test-bc-vendor", "currency": "BRL" }
+  },
+  "items": {
+    "test-bc:B100": { "hash": "sha256:e143e7c6d257ad05a0557bca5dd7f01131153835f1684b8c079b4576c97edb15", "item": { "kind": "connector", "name": "Corner bracket, legs 100, 38 wide, two Ø9 holes in one row on each leg (synthetic)", "prov": { "src": "est", "note": "synthetic test data for placing a butt's connectors in 3D; the sections, groove, material, system and quick connector are copies of test-qc's, and no bracket, plate or pin here is a vendor's item" }, "subtype": "bracket", "fits": ["s40q"], "mass_kg": 0.2, "bbox_mm": [[0, -19, 0], [100, 19, 100]], "mounts": [{ "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] }, "holes": [{ "at_mm": [35, 0, 0], "d_mm": 9 }, { "at_mm": [90, 0, 0], "d_mm": 9 }] }, { "plane": { "point_mm": [0, 0, 0], "normal": [-1, 0, 0] }, "holes": [{ "at_mm": [0, 0, 35], "d_mm": 9 }, { "at_mm": [0, 0, 90], "d_mm": 9 }] }] } },
+    "test-bc:Q40": { "hash": "sha256:e3abd264bedb1c9bf0f0730b32566f53050b3542012e5b2c8e1c6904bd83427f", "item": { "kind": "bar", "name": "Profile 40x40, a centre core (synthetic)", "material": "al", "prov": { "src": "est", "note": "synthetic test data for placing a butt's connectors in 3D; the sections, groove, material, system and quick connector are copies of test-qc's, and no bracket, plate or pin here is a vendor's item" }, "shape": "tslot", "section": "Q40", "system": "s40q", "mass_kg_per_m": 1.5 } }
+  },
+  "offers": {},
+  "sections": {
+    "test-bc:Q40": { "hash": "sha256:bf9a39c4bea45d73c74c8b4ad380b5cda46b38aea7cd0713e7f230c6a0bb0e06", "section": { "schema": "alukit.section/1", "id": "Q40", "fidelity": "parametric", "props_ok": false, "generator": "tslot", "params": { "w_mm": 40, "h_mm": 40, "groove": "c8q", "bores": [{ "at_mm": [0, 0], "d_mm": 13.7 }] } } }
+  },
+  "materials": {
+    "test-bc:al": { "hash": "sha256:0f2c491bb49ace41658fc2f0b33c2ebe288af52522a3cc7500d3fdd515deaa6c", "material": { "name": "Aluminium (synthetic)", "density_kg_per_m3": 2700 } }
+  },
+  "grooves": {
+    "test-bc:c8q": { "hash": "sha256:261ad0c95655e8ad7b3d3f82454f6779dba3c6d49679727ad5d7c2358cd98aca", "groove": { "opening_mm": 8.18, "lip_mm": 3.79, "depth_mm": 9.99, "undercut_mm": 22.01, "taper_from_mm": 7.03, "bottom_mm": 12.24, "class": "standard" } }
+  },
+  "systems": {
+    "test-bc:s40q": { "hash": "sha256:9df1b80282c741f2c9c7799939e91edcf2ef414ac416335b5d473317255388a1", "system": { "type": "tslot", "series_mm": 40, "groove": "c8q" } }
+  }
+}

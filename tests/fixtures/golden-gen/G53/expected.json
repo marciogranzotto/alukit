@@ -1,0 +1,417 @@
+{
+  "case": "G53",
+  "rule": "a butt's connector has a pose only at a square joint, by the butting bar's own axis and not its end cut, and a corner bracket only where a side of the butting bar faces along the through bar: otherwise the record says how far off it is. A bracket's hole is on its bar when its whole disc, in its face, is inside both end planes, which a slanted cut crosses elsewhere on the face than on the design line (a butt's connectors in 3D, bc 2 and bc 3)",
+  "design": "A 40x40 rail turned 53.13° about Z, and a post 20 from its end rolled to match: B100 is placed on +x at (24, 32, 20), its y (-0.8, 0.6, 0). The post not rolled: turned, its nearest side 36.87° off the rail. A 45° brace: angled, 45.00°. On a rail whose end is cut at 45° through (0, 0, 0), so that its top starts at x = 20, B38 on a post at x = 67 has its -x hole at x = 22, 1.77 past the cut: one place, +x at (87, 0, 20). With the post at 70 that hole is inside: both sides fit and +x is assumed. Its rim exactly on the plane, and 0.005 past it, is on the bar; 0.02 past is not",
+  "expect": {
+    "connectors": [
+      {
+        "id": "c1.k1",
+        "connection": "c1",
+        "item": "test-bc:B100",
+        "end": "b2.a",
+        "pose": {
+          "origin": [24, 32, 20],
+          "x": [0.600000005, 0.799999996, 0],
+          "y": [-0.799999996, 0.600000005, 0],
+          "z": [0, 0, 1]
+        },
+        "side": {
+          "face": "+x",
+          "across_mm": 0
+        },
+        "status": "placed",
+        "by": "fit"
+      }
+    ],
+    "hardware": {
+      "test-bc:B100": 1
+    },
+    "errors": []
+  },
+  "cases": [
+    {
+      "name": "the post not rolled",
+      "patch": {
+        "bars": {
+          "b2": {
+            "roll_deg": null
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B100",
+            "end": "b2.a",
+            "status": "unplaced",
+            "reason": "turned",
+            "text": "no side of b2 faces along b1: the nearest is 36.87° off",
+            "refs": ["b1", "b2"]
+          }
+        ],
+        "hardware": {
+          "test-bc:B100": 1
+        },
+        "warnings": [
+          {
+            "code": "connection",
+            "entity": "c1",
+            "refs": ["b2", "b1"]
+          }
+        ],
+        "errors": []
+      }
+    },
+    {
+      "name": "a 45 degree brace",
+      "patch": {
+        "bars": {
+          "b1": {
+            "a": [0, 0, 0],
+            "b": [600, 0, 0]
+          },
+          "b2": {
+            "a": [300, 0, 0],
+            "b": [600, 0, 300],
+            "roll_deg": null,
+            "ends": {
+              "a": {
+                "cut": "angle"
+              }
+            }
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B100",
+            "end": "b2.a",
+            "status": "unplaced",
+            "reason": "angled",
+            "text": "b2 is 45.00° off square to b1's face +y",
+            "refs": ["b1", "b2"]
+          }
+        ],
+        "hardware": {
+          "test-bc:B100": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "a slanted cut, the post at 67",
+      "patch": {
+        "bars": {
+          "b1": {
+            "a": [0, 0, 0],
+            "b": [600, 0, 0],
+            "ends": {
+              "a": {
+                "plane": {
+                  "point": [0, 0, 0],
+                  "normal": [-1, 0, 1]
+                },
+                "cut": "angle"
+              }
+            }
+          },
+          "b2": {
+            "a": [67, 0, 0],
+            "b": [67, 0, 520],
+            "roll_deg": null
+          }
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:B38"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "pose": {
+              "origin": [87, 0, 20],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "status": "placed",
+            "by": "fit"
+          }
+        ],
+        "hardware": {
+          "test-bc:B38": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "a slanted cut, the post at 70",
+      "patch": {
+        "bars": {
+          "b1": {
+            "a": [0, 0, 0],
+            "b": [600, 0, 0],
+            "ends": {
+              "a": {
+                "plane": {
+                  "point": [0, 0, 0],
+                  "normal": [-1, 0, 1]
+                },
+                "cut": "angle"
+              }
+            }
+          },
+          "b2": {
+            "a": [70, 0, 0],
+            "b": [70, 0, 520],
+            "roll_deg": null
+          }
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:B38"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "pose": {
+              "origin": [90, 0, 20],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "status": "assumed",
+            "why": "sides",
+            "choices": [
+              {
+                "face": "+x",
+                "across_mm": 0
+              },
+              {
+                "face": "-x",
+                "across_mm": 0
+              }
+            ]
+          }
+        ],
+        "hardware": {
+          "test-bc:B38": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "a hole's rim on the cut plane",
+      "patch": {
+        "bars": {
+          "b1": {
+            "a": [0, 0, 0],
+            "b": [600, 0, 0],
+            "ends": {
+              "a": {
+                "plane": {
+                  "point": [0, 0, 0],
+                  "normal": [-1, 0, 1]
+                },
+                "cut": "angle"
+              }
+            }
+          },
+          "b2": {
+            "a": [69.5, 0, 0],
+            "b": [69.5, 0, 520],
+            "roll_deg": null
+          }
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:B38"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "pose": {
+              "origin": [89.5, 0, 20],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "status": "assumed",
+            "why": "sides",
+            "choices": [
+              {
+                "face": "+x",
+                "across_mm": 0
+              },
+              {
+                "face": "-x",
+                "across_mm": 0
+              }
+            ]
+          }
+        ],
+        "hardware": {
+          "test-bc:B38": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "a hole's rim 0.005 past the cut plane",
+      "patch": {
+        "bars": {
+          "b1": {
+            "a": [0, 0, 0],
+            "b": [600, 0, 0],
+            "ends": {
+              "a": {
+                "plane": {
+                  "point": [0, 0, 0],
+                  "normal": [-1, 0, 1]
+                },
+                "cut": "angle"
+              }
+            }
+          },
+          "b2": {
+            "a": [69.49292893, 0, 0],
+            "b": [69.49292893, 0, 520],
+            "roll_deg": null
+          }
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:B38"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "pose": {
+              "origin": [89.49, 0, 20],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "status": "assumed",
+            "why": "sides",
+            "choices": [
+              {
+                "face": "+x",
+                "across_mm": 0
+              },
+              {
+                "face": "-x",
+                "across_mm": 0
+              }
+            ]
+          }
+        ],
+        "hardware": {
+          "test-bc:B38": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "a hole's rim 0.02 past the cut plane",
+      "patch": {
+        "bars": {
+          "b1": {
+            "a": [0, 0, 0],
+            "b": [600, 0, 0],
+            "ends": {
+              "a": {
+                "plane": {
+                  "point": [0, 0, 0],
+                  "normal": [-1, 0, 1]
+                },
+                "cut": "angle"
+              }
+            }
+          },
+          "b2": {
+            "a": [69.47171573, 0, 0],
+            "b": [69.47171573, 0, 520],
+            "roll_deg": null
+          }
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:B38"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "pose": {
+              "origin": [89.47, 0, 20],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "status": "placed",
+            "by": "fit"
+          }
+        ],
+        "hardware": {
+          "test-bc:B38": 1
+        },
+        "errors": []
+      }
+    }
+  ]
+}

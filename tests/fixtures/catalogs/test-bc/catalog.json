@@ -1,0 +1,451 @@
+{
+  "schema": "alukit.catalog/1",
+  "id": "test-bc",
+  "name": "Butt connector placement test catalog (synthetic)",
+  "vendor": "test-bc-vendor",
+  "currency": "BRL",
+  "prov": {
+    "src": "est",
+    "note": "synthetic test data for placing a butt's connectors in 3D; the sections, groove, material, system and quick connector are copies of test-qc's, and no bracket, plate or pin here is a vendor's item"
+  },
+  "materials": {
+    "al": {
+      "name": "Aluminium (synthetic)",
+      "density_kg_per_m3": 2700
+    }
+  },
+  "grooves": {
+    "c8q": {
+      "opening_mm": 8.18,
+      "lip_mm": 3.79,
+      "depth_mm": 9.99,
+      "undercut_mm": 22.01,
+      "taper_from_mm": 7.03,
+      "bottom_mm": 12.24,
+      "class": "standard"
+    }
+  },
+  "systems": {
+    "s40q": { "type": "tslot", "series_mm": 40, "groove": "c8q" }
+  },
+  "items": {
+    "Q40": {
+      "kind": "bar",
+      "name": "Profile 40x40, a centre core (synthetic)",
+      "shape": "tslot",
+      "section": "Q40",
+      "system": "s40q",
+      "material": "al",
+      "mass_kg_per_m": 1.5
+    },
+    "Q80": {
+      "kind": "bar",
+      "name": "Profile 80x80, four cores (synthetic)",
+      "shape": "tslot",
+      "section": "Q80",
+      "system": "s40q",
+      "material": "al",
+      "mass_kg_per_m": 4.5
+    },
+    "QBLOCK-80": {
+      "kind": "bar",
+      "name": "Plain bar 80 x 80, no system and no groove (synthetic)",
+      "shape": "flat",
+      "section": "QBLOCK-80",
+      "material": "al"
+    },
+    "B100": {
+      "kind": "connector",
+      "subtype": "bracket",
+      "name": "Corner bracket, legs 100, 38 wide, two Ø9 holes in one row on each leg (synthetic)",
+      "fits": ["s40q"],
+      "mass_kg": 0.2,
+      "bbox_mm": [[0, -19, 0], [100, 19, 100]],
+      "mounts": [
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] },
+          "holes": [{ "at_mm": [35, 0, 0], "d_mm": 9 }, { "at_mm": [90, 0, 0], "d_mm": 9 }]
+        },
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [-1, 0, 0] },
+          "holes": [{ "at_mm": [0, 0, 35], "d_mm": 9 }, { "at_mm": [0, 0, 90], "d_mm": 9 }]
+        }
+      ]
+    },
+    "B38": {
+      "kind": "connector",
+      "subtype": "bracket",
+      "name": "Corner bracket, legs 38, 28 wide, one Ø9 hole on each leg (synthetic)",
+      "fits": ["s40q"],
+      "mass_kg": 0.05,
+      "bbox_mm": [[0, -14, 0], [38, 14, 38]],
+      "mounts": [
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] },
+          "holes": [{ "at_mm": [25, 0, 0], "d_mm": 9 }]
+        },
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [-1, 0, 0] },
+          "holes": [{ "at_mm": [0, 0, 25], "d_mm": 9 }]
+        }
+      ]
+    },
+    "B38-BARE": {
+      "kind": "connector",
+      "subtype": "bracket",
+      "name": "B38 with no geometry: only what it fits (synthetic)",
+      "fits": ["s40q"],
+      "mass_kg": 0.05
+    },
+    "B38-SET": {
+      "kind": "connector",
+      "subtype": "bracket",
+      "name": "B38 with a screw and a T-nut in each hole (synthetic)",
+      "fits": ["s40q"],
+      "mass_kg": 0.05,
+      "bbox_mm": [[0, -14, 0], [38, 14, 38]],
+      "mounts": [
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] },
+          "holes": [{ "at_mm": [25, 0, 0], "d_mm": 9 }],
+          "fasteners": {
+            "s40q": [{ "item": "SCR-M8x16", "qty": 1 }, { "item": "TNUT-M8", "qty": 1 }]
+          }
+        },
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [-1, 0, 0] },
+          "holes": [{ "at_mm": [0, 0, 25], "d_mm": 9 }],
+          "fasteners": {
+            "s40q": [{ "item": "SCR-M8x16", "qty": 1 }, { "item": "TNUT-M8", "qty": 1 }]
+          }
+        }
+      ]
+    },
+    "B38-SHAPE": {
+      "kind": "connector",
+      "subtype": "bracket",
+      "name": "B38 with a fully sourced shape (synthetic)",
+      "fits": ["s40q"],
+      "mass_kg": 0.05,
+      "bbox_mm": [[0, -14, 0], [38, 14, 38]],
+      "shape": {
+        "kind": "angle",
+        "base_mm": { "v": 6, "src": "src" },
+        "stand_mm": { "v": 6, "src": "src" },
+        "tip_r_mm": { "v": 4, "src": "src" }
+      },
+      "mounts": [
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] },
+          "holes": [{ "at_mm": [25, 0, 0], "d_mm": 9 }]
+        },
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [-1, 0, 0] },
+          "holes": [{ "at_mm": [0, 0, 25], "d_mm": 9 }]
+        }
+      ]
+    },
+    "B38-EST": {
+      "kind": "connector",
+      "subtype": "bracket",
+      "name": "B38 with a shape whose standing leg is estimated (synthetic)",
+      "fits": ["s40q"],
+      "mass_kg": 0.05,
+      "bbox_mm": [[0, -14, 0], [38, 14, 38]],
+      "shape": {
+        "kind": "angle",
+        "base_mm": { "v": 6, "src": "src" },
+        "stand_mm": {
+          "v": 5.8,
+          "src": "est",
+          "low": 5.5,
+          "high": 6.1,
+          "note": "synthetic: stands for a thickness measured on a drawing"
+        },
+        "tip_r_mm": { "v": 4, "src": "src" }
+      },
+      "mounts": [
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] },
+          "holes": [{ "at_mm": [25, 0, 0], "d_mm": 9 }]
+        },
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [-1, 0, 0] },
+          "holes": [{ "at_mm": [0, 0, 25], "d_mm": 9 }]
+        }
+      ]
+    },
+    "B38-BAD": {
+      "kind": "connector",
+      "subtype": "bracket",
+      "name": "B38 with a shape that cannot be drawn: its base leg is thicker than its box is tall (synthetic)",
+      "fits": ["s40q"],
+      "mass_kg": 0.05,
+      "bbox_mm": [[0, -14, 0], [38, 14, 38]],
+      "shape": {
+        "kind": "angle",
+        "base_mm": { "v": 50, "src": "src" },
+        "stand_mm": { "v": 6, "src": "src" }
+      },
+      "mounts": [
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] },
+          "holes": [{ "at_mm": [25, 0, 0], "d_mm": 9 }]
+        },
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [-1, 0, 0] },
+          "holes": [{ "at_mm": [0, 0, 25], "d_mm": 9 }]
+        }
+      ]
+    },
+    "B50": {
+      "kind": "connector",
+      "subtype": "bracket",
+      "name": "B38's legs, 50 wide: two of them do not fit side by side on grooves 40 apart (synthetic)",
+      "fits": ["s40q"],
+      "mass_kg": 0.06,
+      "bbox_mm": [[0, -25, 0], [38, 25, 38]],
+      "mounts": [
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] },
+          "holes": [{ "at_mm": [25, 0, 0], "d_mm": 9 }]
+        },
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [-1, 0, 0] },
+          "holes": [{ "at_mm": [0, 0, 25], "d_mm": 9 }]
+        }
+      ]
+    },
+    "B78": {
+      "kind": "connector",
+      "subtype": "bracket",
+      "name": "Corner bracket, legs 100, 78 wide, two rows of holes 40 apart (synthetic)",
+      "fits": ["s40q"],
+      "mass_kg": 0.4,
+      "bbox_mm": [[0, -39, 0], [100, 39, 100]],
+      "mounts": [
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] },
+          "holes": [
+            { "at_mm": [35, -20, 0], "d_mm": 9 },
+            { "at_mm": [90, -20, 0], "d_mm": 9 },
+            { "at_mm": [35, 20, 0], "d_mm": 9 },
+            { "at_mm": [90, 20, 0], "d_mm": 9 }
+          ]
+        },
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [-1, 0, 0] },
+          "holes": [
+            { "at_mm": [0, -20, 35], "d_mm": 9 },
+            { "at_mm": [0, -20, 90], "d_mm": 9 },
+            { "at_mm": [0, 20, 35], "d_mm": 9 },
+            { "at_mm": [0, 20, 90], "d_mm": 9 }
+          ]
+        }
+      ]
+    },
+    "B38-OFFSET": {
+      "kind": "connector",
+      "subtype": "bracket",
+      "name": "B38 with its standing hole 10 off the row of its base hole: no groove pair fits it (synthetic)",
+      "fits": ["s40q"],
+      "mass_kg": 0.05,
+      "bbox_mm": [[0, -14, 0], [38, 24, 38]],
+      "mounts": [
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] },
+          "holes": [{ "at_mm": [25, 0, 0], "d_mm": 9 }]
+        },
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [-1, 0, 0] },
+          "holes": [{ "at_mm": [0, 10, 25], "d_mm": 9 }]
+        }
+      ]
+    },
+    "B38-HAND": {
+      "kind": "connector",
+      "subtype": "bracket",
+      "name": "A handed bracket: its standing hole is 40 along +y from its base hole, so its mirror image is another part (synthetic)",
+      "fits": ["s40q"],
+      "mass_kg": 0.1,
+      "bbox_mm": [[0, -14, 0], [38, 54, 38]],
+      "mounts": [
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] },
+          "holes": [{ "at_mm": [25, 0, 0], "d_mm": 9 }]
+        },
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [-1, 0, 0] },
+          "holes": [{ "at_mm": [0, 40, 25], "d_mm": 9 }]
+        }
+      ]
+    },
+    "B38-PLANES": {
+      "kind": "connector",
+      "subtype": "bracket",
+      "name": "B38 with its origin off its heel: its mount planes at x = 3 and z = 5, its standing mount written first (synthetic)",
+      "fits": ["s40q"],
+      "mass_kg": 0.05,
+      "bbox_mm": [[3, -14, 5], [41, 14, 43]],
+      "frame": { "x": [0, 1, 0], "y": [0, 0, 1], "note": "rating directions only, not a pose" },
+      "mounts": [
+        {
+          "plane": { "point_mm": [3, 0, 0], "normal": [-1, 0, 0] },
+          "holes": [{ "at_mm": [3, 0, 30], "d_mm": 9 }]
+        },
+        {
+          "plane": { "point_mm": [0, 0, 5], "normal": [0, 0, -1] },
+          "holes": [{ "at_mm": [28, 0, 5], "d_mm": 9 }]
+        }
+      ]
+    },
+    "PLATE": {
+      "kind": "connector",
+      "subtype": "plate",
+      "name": "A flat plate, a box and one mount (synthetic)",
+      "fits": ["s40q"],
+      "mass_kg": 0.1,
+      "bbox_mm": [[-20, -20, 0], [60, 20, 4]],
+      "mounts": [
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] },
+          "holes": [{ "at_mm": [0, 0, 0], "d_mm": 9 }, { "at_mm": [40, 0, 0], "d_mm": 9 }]
+        }
+      ]
+    },
+    "SPACER": {
+      "kind": "connector",
+      "subtype": "plate",
+      "name": "A plate between the two bars, 4 thick (synthetic)",
+      "fits": ["s40q"],
+      "mass_kg": 0.1,
+      "spacer_mm": 4
+    },
+    "END": {
+      "kind": "connector",
+      "subtype": "end-connector",
+      "name": "An end connector with no head: a tap in the butting end (synthetic)",
+      "fits": ["s40q"],
+      "mass_kg": 0.03,
+      "requires": [{ "op": "end-tap", "on": "butting", "thread": "M16" }]
+    },
+    "CUBE": {
+      "kind": "connector",
+      "subtype": "cube",
+      "name": "A 40 cube that bars end on (synthetic)",
+      "fits": ["s40q"],
+      "mass_kg": 0.15,
+      "body": { "size_mm": [40, 40, 40] }
+    },
+    "QC40": {
+      "kind": "connector",
+      "subtype": "end-connector",
+      "name": "A quick connector: a pin in the butting bar's core, its domed head under the through bar's lips, a cross bush in a hole over the core (synthetic)",
+      "fits": ["s40q"],
+      "mass_kg": 0.06,
+      "dims": { "dk_mm": 18, "d_mm": 7.8, "k_mm": 4.48, "rf_mm": 17.5 },
+      "requires": [
+        { "op": "access-hole", "on": "butting", "d_mm": 18, "depth_mm": 28, "from_end_mm": 25 }
+      ]
+    },
+    "QC40-PLAIN": {
+      "kind": "connector",
+      "subtype": "end-connector",
+      "name": "The same pin with no cross hole: nothing says how it is turned (synthetic)",
+      "fits": ["s40q"],
+      "mass_kg": 0.05,
+      "dims": { "dk_mm": 18, "d_mm": 7.8, "k_mm": 4.48, "rf_mm": 17.5 }
+    },
+    "QC40-FAR": {
+      "kind": "connector",
+      "subtype": "end-connector",
+      "name": "A pin through the through bar, its head on the far face (synthetic)",
+      "fits": ["s40q"],
+      "mass_kg": 0.08,
+      "dims": { "dk_mm": 18, "d_mm": 7.8, "k_mm": 4.48 },
+      "requires": [
+        { "op": "access-hole", "on": "butting", "d_mm": 18, "depth_mm": 28, "from_end_mm": 25 },
+        { "op": "through-hole", "on": "through", "d_mm": 9 }
+      ]
+    },
+    "QC40-FAR-NOK": {
+      "kind": "connector",
+      "subtype": "end-connector",
+      "name": "The same pin with no head height: a seat on the far face, nothing to draw (synthetic)",
+      "fits": ["s40q"],
+      "mass_kg": 0.08,
+      "dims": { "dk_mm": 18, "d_mm": 7.8 },
+      "requires": [{ "op": "through-hole", "on": "through", "d_mm": 9 }]
+    },
+    "R-QC2": {
+      "kind": "connector",
+      "subtype": "end-connector",
+      "name": "A recipe: two quick connectors, in two diagonal cores (synthetic)",
+      "fits": ["s40q"],
+      "recipe": true,
+      "mounts": [
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] },
+          "holes": [
+            { "at_mm": [-20, -20, 0], "d_mm": 13.7 },
+            { "at_mm": [20, 20, 0], "d_mm": 13.7 }
+          ],
+          "fasteners": { "s40q": [{ "item": "QC40", "qty": 1 }] }
+        }
+      ]
+    },
+    "R-QC2-TILTED": {
+      "kind": "connector",
+      "subtype": "end-connector",
+      "name": "A recipe: two quick connectors on a mount whose plane is not the joint's (synthetic)",
+      "fits": ["s40q"],
+      "recipe": true,
+      "mounts": [
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [-1, 0, 0] },
+          "holes": [
+            { "at_mm": [0, -20, 20], "d_mm": 13.7 },
+            { "at_mm": [0, 20, 20], "d_mm": 13.7 }
+          ],
+          "fasteners": { "s40q": [{ "item": "QC40", "qty": 1 }] }
+        }
+      ]
+    },
+    "R-MIXED": {
+      "kind": "connector",
+      "subtype": "end-connector",
+      "name": "A recipe whose sets hold two pins in one place, two plates derive does not place, and a corner bracket (synthetic)",
+      "fits": ["s40q"],
+      "recipe": true,
+      "mounts": [
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] },
+          "holes": [{ "at_mm": [0, 0, 0], "d_mm": 13.7 }],
+          "fasteners": { "s40q": [{ "item": "QC40", "qty": 2 }, { "item": "SCR-M8x16", "qty": 3 }] }
+        },
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] },
+          "holes": [{ "at_mm": [-10, 0, 0], "d_mm": 9 }, { "at_mm": [10, 0, 0], "d_mm": 9 }],
+          "fasteners": { "s40q": [{ "item": "PLATE", "qty": 2 }, { "item": "B38", "qty": 1 }] }
+        }
+      ]
+    },
+    "SCR-M8x16": {
+      "kind": "fastener",
+      "subtype": "screw",
+      "name": "Socket head cap screw M8x16 (synthetic)",
+      "thread": "M8",
+      "length_mm": 16,
+      "dims": { "dk_mm": 13, "k_mm": 8 }
+    },
+    "TNUT-M8": {
+      "kind": "fastener",
+      "subtype": "t-nut",
+      "name": "T-nut M8 (synthetic)",
+      "thread": "M8",
+      "groove": "c8q",
+      "insertion": "drop-in",
+      "dims": { "k_mm": 4 }
+    }
+  }
+}
