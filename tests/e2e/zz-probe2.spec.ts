@@ -57,6 +57,7 @@ test("probe 2: the command bar's widths and fonts at 1440 px, in Draw", async ({
       };
     }),
   }));
+  console.log("PROBE2 dpr", await page.evaluate(() => window.devicePixelRatio));
   console.log("PROBE2 bar", JSON.stringify(bar));
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("DOM.enable");

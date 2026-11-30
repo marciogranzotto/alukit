@@ -1,6 +1,7 @@
 name: Diagnosis
 
 # Branch diag/ci-e2e only, never merged: evidence for docs/notes/ci-e2e.md on the fix branch.
+# Run 2: rows 3.1 and 3.7 on one host, and row 2.3.
 on:
   push:
     branches: [diag/ci-e2e]
@@ -9,79 +10,37 @@ permissions:
   contents: read
 
 jobs:
-  probes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v5
-      - uses: actions/setup-node@v6
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: lscpu | grep -E 'Model name|^CPU\(s\)'
-      - name: Items 1, 2 and 4
-        run: >
-          pnpm exec playwright test zz-probe.spec.ts zz-probe2.spec.ts zz-probe3.spec.ts
-          --grep "probe (1|1.4|2|4)\b" --repeat-each=5 --reporter=line --trace=on
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: probes
-          path: test-results
-
-  section:
+  ab:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        variant: [green-5b94f67, red-5cbe395, main-105bcb9, main-unstacked]
-        job: [1, 2, 3]
+        job: [1, 2, 3, 4, 5, 6]
         include:
-          - { variant: green-5b94f67, ref: 5b94f67 }
-          - { variant: red-5cbe395, ref: 5cbe395 }
-          - { variant: main-105bcb9, ref: "" }
-          - { variant: main-unstacked, ref: "" }
+          - { job: 1, order: "plain unstack partial" }
+          - { job: 2, order: "partial unstack plain" }
+          - { job: 3, order: "unstack plain partial" }
+          - { job: 4, order: "plain partial unstack" }
+          - { job: 5, order: "partial plain unstack" }
+          - { job: 6, order: "unstack partial plain" }
     steps:
       - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-      - if: matrix.ref != ''
-        run: git checkout ${{ matrix.ref }}
-      - if: matrix.variant == 'main-unstacked'
-        run: node diag/unstack.mjs
       - uses: pnpm/action-setup@v5
       - uses: actions/setup-node@v6
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
-      - run: lscpu | grep -E 'Model name|^CPU\(s\)|Flags'
-      - name: The section plane test, 10 times
-        if: always()
-        run: pnpm exec playwright test view.spec.ts --grep "the section plane cuts" --repeat-each=10 --reporter=list
-      - name: Where the pixels differ, 5 times
-        if: always() && matrix.ref == ''
-        run: pnpm exec playwright test zz-probe3.spec.ts --grep "probe 3" --repeat-each=5 --reporter=line
-      - name: The menu's access keys, 10 times
-        if: always() && matrix.variant == 'main-105bcb9'
-        run: pnpm exec playwright test review-fixes.spec.ts --grep "m11, n1" --repeat-each=10 --reporter=list
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: section-${{ matrix.variant }}-${{ matrix.job }}
-          path: test-results
-          if-no-files-found: ignore
+      - run: lscpu | grep -E 'Model name|^CPU\(s\)'
+      - name: Which flags this browser's binary names
+        run: sh diag/flags.sh
+      - run: sh diag/ab.sh "${{ matrix.order }}"
 
-  timing:
+  fonts:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v5
@@ -93,12 +52,12 @@ jobs:
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - run: lscpu | grep -E 'Model name|^CPU\(s\)'
-      - name: Every test's time
-        run: pnpm exec playwright test --grep-invert "probe" --reporter=json
-        env:
-          PLAYWRIGHT_JSON_OUTPUT_NAME: timing.json
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: timing
-          path: timing.json
+      - name: Which flags this browser's binary names
+        run: sh diag/flags.sh
+      - name: The command bar's widths, with each flag
+        run: |
+          for a in "" "--force-device-scale-factor=2" "--font-render-hinting=none"; do
+            echo "== FONTS [$a]"
+            DIAG_ARGS="$a" pnpm exec playwright test -c diag/pw.config.ts zz-probe2.spec.ts \
+              --grep "probe 2" --repeat-each=2 --reporter=line || true
+          done
