@@ -913,8 +913,9 @@ Each adds to an interface above; the owner stays the stream that made it. S2 own
   fields of `ItemPictures`. A bar has no figure: it is drawn from its section (cp 11, 15).
 - **What to show** (`catalog/picture.ts`, pure): `Pictured`, what an item can be shown by;
   `listPicture` and `cardPicture`, which picture (`Picture`: a photo, a section, a drawing or
-  none); `caption`, `altText` and `listWord`, its words. New text about a picture belongs here
-  (cp 16, 19).
+  none); `caption`, `altText` and `listWord`, its words. New text about a picture belongs here. It
+  never says how many you get or what comes with it, and a photo's caption says that it may show
+  more or less (cp 16, 19, 20).
 - **Photos** (`catalog/photos.ts`): `photos`, the app's one `PhotoLoader`: `load(id, v)` gives a
   `blob:` URL and `drop()`, and `ready(v)` one already here. `api.ts` adds `getImage(path)`. An
   `<img>` never takes a server address, since it cannot send the token (cp 13, 14).
