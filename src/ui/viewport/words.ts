@@ -4,7 +4,7 @@ import type { ConnectorJson, ConnectorSideJson } from "../../mesh/model.ts";
 import type { ProblemBadge } from "../../viewer/scene.ts";
 import { type Corner, cornerKey } from "../corners.ts";
 import { deg, mm } from "../format.ts";
-import { faceWords, listWords } from "../inspector/words.ts";
+import { faceDirection, listWords } from "../inspector/words.ts";
 import type { Model } from "../model.ts";
 import { resolveTargets } from "../targets.ts";
 
@@ -79,8 +79,9 @@ export const samePlace = (a: ConnectorSideJson, b: ConnectorSideJson) =>
  * direction it faces when that is along an axis: `+x, 20 mm across (world +X)`.
  */
 export function sideWords(m: Model, end: string, face: string, across?: number): string {
-  const world = / \(world .*\)$/.exec(faceWords(m, barOfEnd(end), face))?.[0] ?? "";
-  return `${face}${across === undefined ? "" : `, ${num(across)} mm across`}${world}`;
+  const far = across === undefined ? "" : `, ${num(across)} mm across`;
+  const w = faceDirection(m, barOfEnd(end), face);
+  return `${face}${far}${w ? ` (world ${w})` : ""}`;
 }
 
 /**

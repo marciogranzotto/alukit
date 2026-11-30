@@ -20,6 +20,7 @@ import {
   placesAt,
   placeWords,
   reachWords,
+  sideWords,
 } from "./words.ts";
 
 /** What the viewport says and badges, on the cart, with S0's hand-made problems of the cart. */
@@ -154,6 +155,16 @@ describe("a connector's words (bc)", () => {
     // A face that looks along no world axis is only named, as every face is.
     expect(placeWords(m, "b3.a", at("+x"), [])).toBe("+x");
     expect(placeWords(m, "b99.a", at("+x"), [])).toBe("+x");
+  });
+
+  it("says a side by its face, how far across, and its world direction where it has one", () => {
+    const m = withRecords([]);
+    expect(sideWords(m, "b2.a", "+x")).toBe("+x (world +Y)");
+    expect(sideWords(m, "b2.b", "-y", 20)).toBe("-y, 20 mm across (world +X)");
+    expect(sideWords(m, "b2.a", "-x", 0)).toBe("-x, 0 mm across (world -Y)");
+    expect(sideWords(m, "b3.a", "+x")).toBe("+x");
+    expect(sideWords(m, "b3.a", "+x", -20)).toBe("+x, -20 mm across");
+    expect(sideWords(m, "b99.a", "-y")).toBe("-y");
   });
 
   it("gathers an end's places from its own brackets' records, each once, in one order", () => {
