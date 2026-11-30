@@ -497,6 +497,17 @@ lint and single unit test files, under `nice`, and other sessions may use the ma
 is dropped for it: each keeps its load average, and the order of the versions in a block changes so
 that no version is always first.
 
+**More planned load from about 18:33** (written at 18:33, during the blocks on SwiftShader and
+before any result was read). Three tasks then work beside phase A, not one: the first goes on, and
+two more start, one on shapes and catalog data and one on the app. Under `nice -n 15`, and one at a
+time, each may run single unit test files with one worker, the type check, the lint and small
+one-off scripts, so up to three of these can run at once. Two of the tasks, the first and the one
+on shapes, may also each run one comparison of outputs, in one process. None runs a full suite,
+end-to-end tests, a build, a browser, the final checks, a timing test or a benchmark. Phase A goes
+on as it was committed, with no block dropped, repeated or added. If this load lasts until the end
+of phase A, it runs beside the last blocks on SwiftShader and all those on the GPU, so the two
+renderers were not measured under the same load.
+
 This task's own work ran beside phase A too. Written at 18:22, during its blocks on SwiftShader and
 before any result was read:
 
