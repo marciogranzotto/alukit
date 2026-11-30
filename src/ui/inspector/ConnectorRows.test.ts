@@ -662,6 +662,8 @@ describe("the rows", () => {
   let host: ProjectHost | undefined;
   /** What the page sent: each request's commands. */
   let sent: unknown[][];
+  /** All else that each request says. */
+  let sentAs: unknown[];
   /** What to answer the next requests with, instead of the host's answer. */
   let answer: unknown;
   /** What happens after the host has its answer, and before the page does. */
@@ -670,6 +672,7 @@ describe("the rows", () => {
   beforeEach(() => {
     page = new FakePage();
     sent = [];
+    sentAs = [];
     answer = undefined;
     answering = undefined;
     vi.stubGlobal("document", page);
@@ -677,8 +680,10 @@ describe("the rows", () => {
     vi.stubGlobal("fetch", async (_path: string, o: { body: string }) => {
       // The whole request goes to the host, as the server gives it: the revision it was made on
       // and whether a later one refuses it too.
-      const request = JSON.parse(o.body) as { commands: unknown[] };
-      sent.push(request.commands);
+      const { commands, ...how } = JSON.parse(o.body) as { commands: unknown[] };
+      const request = { commands, ...how };
+      sent.push(commands);
+      sentAs.push(how);
       if (answer) return { status: 422, json: async () => answer };
       const r = await host?.commands(request as never);
       await answering?.();
@@ -702,14 +707,14 @@ describe("the rows", () => {
     await host?.close();
     host = undefined;
   }
-  async function view(): Promise<Model> {
+  async function view(variant?: string): Promise<Model> {
     const { viewModel } = await import("../../server/view.ts");
     if (!host) throw new Error("no project is open");
-    return JSON.parse(JSON.stringify(viewModel(host.snapshot()))) as Model;
+    return JSON.parse(JSON.stringify(viewModel(host.snapshot(variant)))) as Model;
   }
   /** Draws a connection's rows from the host's model as it is now, as a new revision would. */
-  async function draw(id: string): Promise<Model> {
-    const m = await view();
+  async function draw(id: string, variant?: string): Promise<Model> {
+    const m = await view(variant);
     const w = (m.doc.connections as Record<string, O>)[id] ?? {};
     await act(() => {
       model.value = m;
@@ -927,21 +932,59 @@ describe("the rows", () => {
     expect(page.body.text).not.toContain("the project changed meanwhile");
   });
 
-  it("send nothing while the store has a later revision than they show", async () => {
+  // What another writer does, and where the side to clear is then.
+  it.each<[string, unknown[], number]>([
+    ["of these sides", clearing("c1", { "b2.a": [{ face: "+x", across_mm: 20 }] }), 0],
+    ["of something else", [{ cmd: "setProject", args: { name: "Another name" } }], 1],
+  ])("send the revision they show, so a later one %s refuses a clear", async (_, theirs, now) => {
     await open(await project("G56", WIDE));
-    await draw("c1");
-    const theirs = { "b2.a": [{ face: "+x", across_mm: 20 }] };
-    await host?.commands({ commands: clearing("c1", theirs) as never, source: "cli" });
-    // The store has it before the rows do, so it would be the revision the request is made on.
+    const shown = await draw("c1");
+    const r = await host?.commands({ commands: theirs as never, source: "cli" });
+    expect(r?.ok, JSON.stringify(r)).toBe(true);
+    // The store has it before the rows do, but the rows' sides are still the older ones.
     const later = await view();
     model.value = later;
     await act(async () => {
       get("clear-b2.a-1").click();
       await vi.waitFor(() => expect(busy.value).toBe(false));
     });
-    expect(sent).toEqual([]);
-    expect(get("row-side-b2.a-1-errors").text).toContain("b2.a's sides changed meanwhile");
+    expect(sentAs).toEqual([{ source: "ui", baseRev: shown.rev, strict: true }]);
+    expect(get("row-side-b2.a-1-errors").text).toContain("the project changed meanwhile");
+    const kept = await view();
+    expect([kept.rev, kept.doc]).toEqual([later.rev, later.doc]);
+
+    // What is drawn now can be cleared, from its own revision.
+    await draw("c1");
+    const after = await click(`clear-b2.a-${now}`, "c1");
+    expect(sentAs[1]).toEqual({ source: "ui", baseRev: later.rev, strict: true });
+    expect(after.rev).toBe(later.rev + 1);
+    await host?.undo("test");
     expect((await view()).doc).toEqual(later.doc);
+  });
+
+  it("send the revision of the document they show in a variant", async () => {
+    const named = { variants: { list: { tall: {}, wide: {} }, default: "tall" } };
+    await open(await project("G56", WIDE, named));
+    const shown = await draw("c1", "wide");
+    expect([shown.variant, shown.rev]).toEqual(["wide", 0]);
+    await host?.commands({
+      commands: [{ cmd: "setProject", args: { name: "Another name" } }],
+      source: "cli",
+    } as never);
+    await click("clear-b2.a-1", "c1");
+    expect(sentAs[0]).toEqual({ source: "ui", baseRev: 0, strict: true });
+    expect((await view()).rev).toBe(1);
+    // Each variant's model has the revision of the document it has, the same for all.
+    const models = [await view(), await view("tall"), await view("wide")];
+    expect(models.map((m) => [m.variant, m.rev, m.doc.name])).toEqual([
+      ["tall", 1, "Another name"],
+      ["tall", 1, "Another name"],
+      ["wide", 1, "Another name"],
+    ]);
+    await draw("c1", "wide");
+    await click("clear-b2.a-1", "c1");
+    expect(sentAs[1]).toEqual({ source: "ui", baseRev: 1, strict: true });
+    expect((await view("wide")).rev).toBe(2);
   });
 
   it("keep the focus when another's edit takes away the button that has it, and only then", async () => {

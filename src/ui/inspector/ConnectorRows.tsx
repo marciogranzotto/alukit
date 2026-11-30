@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ConnectorJson } from "../../mesh/model.ts";
 import { type Status, StatusMark } from "../common/StatusGlyph.tsx";
 import type { Diagnostic, Model } from "../model.ts";
-import { type CommandOutcome, model, sendCommands } from "../store.ts";
+import { type CommandOutcome, sendCommands } from "../store.ts";
 import {
   connectorEstimates,
   connectorShapeWords,
@@ -22,7 +22,7 @@ import {
 import { clearSideEdit, savedSides } from "./connection.ts";
 import { pointsAt, Row } from "./Fields.tsx";
 import { type Edit, EditErrors, editOff } from "./rows.tsx";
-import { isObject, listWords, valueWords, written as writtenOf } from "./words.ts";
+import { isObject, listWords, valueWords } from "./words.ts";
 
 /**
  * A butt's connectors in the inspector (bc; docs/notes/butt-connectors-3d-plan.md §5). Everything
@@ -301,17 +301,18 @@ function SideProblems({
 
 /**
  * Edits of a butt's sides, each one step, and the last one's outcome. An end's list is written
- * whole, so one made from an older list would put back what another step has changed since: the
- * server refuses it instead (`strict`, §7.1).
+ * whole, so one built from an older list would put back what another step has changed since: the
+ * server refuses it instead (`strict`, §7.1), given the revision it was built from, which the
+ * rows can still show when the store has a later one.
  */
-function useSideEdit() {
+function useSideEdit(baseRev: number) {
   const [outcome, setOutcome] = useState<CommandOutcome>();
   const send = async (e: Edit, what: string) => {
     setOutcome(undefined);
     setOutcome(
       "why" in e
         ? { ok: false, why: e.why, errors: [] }
-        : await sendCommands(e.commands, what, { inline: true, strict: true }),
+        : await sendCommands(e.commands, what, { inline: true, strict: true, baseRev }),
     );
   };
   return { outcome, send };
@@ -337,7 +338,7 @@ export function ConnectorRows({
   w: Readonly<Record<string, unknown>>;
 }) {
   const { ends, estimates, problems } = connectorModel(m, id, w);
-  const { outcome, send } = useSideEdit();
+  const { outcome, send } = useSideEdit(m.rev);
   // The key of the side last cleared: a refusal is below it, or after the rows once it isn't there.
   const [last, setLast] = useState<string>();
   // Whether a side has been shown: with nothing left to say, a line still says that, for the
@@ -381,20 +382,10 @@ export function ConnectorRows({
     else focusEnd(held.end);
   });
 
-  /** Whether the sides are still the ones these rows show: the store can have a later revision. */
-  const asShown = () => {
-    const live = model.value && writtenOf(model.value, id);
-    return JSON.stringify((isObject(live) ? live[FIELD] : undefined) ?? null) === now;
-  };
   const clear = (end: string, side: SavedSide, from: HTMLElement) => {
     asked.current = { end, from, was: now };
     setLast(side.key);
-    void send(
-      asShown()
-        ? clearSideEdit(id, written, end, side.index)
-        : { why: `${end}'s sides changed meanwhile, so nothing was changed` },
-      `clear ${end}'s side ${side.words}`,
-    );
+    void send(clearSideEdit(id, written, end, side.index), `clear ${end}'s side ${side.words}`);
   };
 
   if (ends.length === 0 && problems.length === 0) {

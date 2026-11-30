@@ -261,14 +261,18 @@ export type CommandOutcome =
  * Sends a batch of commands as one step (§7.1: a gesture is committed as one command batch, with
  * source `ui`), and resolves with what it came to. `strict` refuses the batch when another step
  * came first: for a batch that names an id it expects to create (a pivot its carried ends point
- * to). A refusal is shown where the action happened (U30): a caller that shows it itself, under
- * its form, passes `inline`; any other refusal is told in a toast, naming the command and why.
+ * to). `baseRev` is the revision the commands were built from, the drawn one by default: a batch
+ * built from a model the caller holds (a component's, which a newer one can have replaced here)
+ * passes that model's, so that `strict` counts every step since. A refusal is shown where the
+ * action happened (U30): a caller that shows it itself, under its form, passes `inline`; any
+ * other refusal is told in a toast, naming the command and why.
  */
 export async function sendCommands(
   commands: readonly { cmd: string; args?: unknown }[],
   what: string,
-  opts: { strict?: boolean; inline?: boolean } = {},
+  opts: { strict?: boolean; inline?: boolean; baseRev?: number } = {},
 ): Promise<CommandOutcome> {
+  const baseRev = opts.baseRev ?? model.value?.rev;
   busy.value = true;
   try {
     const r = await post<{
@@ -283,7 +287,7 @@ export async function sendCommands(
     }>("/api/commands", {
       commands,
       source: "ui",
-      ...(model.value ? { baseRev: model.value.rev } : {}),
+      ...(baseRev !== undefined ? { baseRev } : {}),
       ...(opts.strict ? { strict: true } : {}),
     });
     if (r.status === 200 && r.body.ok !== false) {
