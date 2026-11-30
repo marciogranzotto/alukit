@@ -82,6 +82,14 @@ describe("a bar's world box, worked by hand", () => {
     // Up a 3-4-5 slope, t = (0.8, 0, 0.6), so y = (-0.6, 0, 0.8) and x = +Y. Its corners are 5 and
     // 105 along y from each end: (-3, 4) and (-63, 84) from A, (397, 304) and (337, 384) at B.
     ["sloping", channel([0, 0, 0], [400, 0, 300]), [-63, 10, 4], [397, 60, 384]],
+    // An equal angle, 76.2 each way about its origin, with its heel at (-38.1, -38.1). Anchored by
+    // that datum, it lies from 10 to 86.2 along its x and from 5 to 81.2 along its y.
+    [
+      "anchored by its section's own datum, an angle's heel",
+      { item: "test-open:L-76.2x6.35", a: A, b: B, anchor: "heel", off_mm: [10, 5] },
+      [100, 210, 305],
+      [500, 286.2, 381.2],
+    ],
   ])("%s", (_name, bar, lo, hi) => {
     const box = barWorldBox(one(bar));
     for (const [got, want] of [
@@ -95,7 +103,10 @@ describe("a bar's world box, worked by hand", () => {
   });
 });
 
-/** Sections that are symmetric, and some that aren't: a channel, an angle, and what is off-centre. */
+/**
+ * Sections that are symmetric, and two that aren't: a channel and an angle. Each one's box is
+ * centred on its own origin: it is the bars that are set off their design lines.
+ */
 const SECTIONS = [
   "test-open:C-100x50x6x8",
   "test-open:L-76.2x6.35",
@@ -104,7 +115,10 @@ const SECTIONS = [
   "test-geo:TUBE-18x2",
   "test-bc:Q80",
 ];
-/** Anchors and offsets: each kind of anchor, with and without an offset, small and large. */
+/**
+ * Anchors and offsets: the centre, the middle of a side and a corner, some with an offset, small
+ * or large. A section's own datum is the kind not here: it is worked by hand above.
+ */
 const PLACED: (readonly [string, readonly [number, number]])[] = [
   ["c", [0, 0]],
   ["c", [13, -7]],
