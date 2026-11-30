@@ -11,6 +11,7 @@ import type { Ctx } from "./context.ts";
 import { boxOf, boxPrism, goesInto, type Prism } from "./convex.ts";
 import type { Covers, MemberBox } from "./cover.ts";
 import type { DerivedBar } from "./derive.ts";
+import { samePlace } from "./hardware.ts";
 import { centreLine, faceLocal, facePlane, onBar } from "./place.ts";
 import type { ButtSeats } from "./seats.ts";
 import type {
@@ -30,10 +31,11 @@ import type {
  * reads nothing from `src/mesh` or `src/ui`.
  *
  * - **A corner** has two mounts, facing −z and −x, every hole on its own mount's plane, and a box.
- *   Each leg is fixed in its own bar's grooves, so it must fit both bars' systems. Its base bears on the face the butt's end bears on, and its standing leg on a side of the
- *   butting bar that faces along the through bar. Grooves set where it stands across that side;
- *   each hole must be on its bar, and no member may go into its pads (`corner`). Where a side or
- *   several could take it, `connector-rounds.ts` chooses.
+ *   Each leg is fixed in its own bar's grooves, so it must fit both bars' systems. Its base bears
+ *   on the face the butt's end bears on, and its standing leg on a side of the butting bar that
+ *   faces along the through bar. Grooves set where it stands across that side; each hole must be
+ *   on its bar, and no member may go into its pads (`corner`). `connector-rounds.ts` chooses
+ *   between the places it could take.
  * - **A pin** has a head of its own, and stands where derive seated it (`pin`).
  * - Anything else has a reason and no pose.
  *
@@ -308,10 +310,11 @@ class Placement {
     }
     if (kind.kind === "corner" && u.lifted) {
       const stack = spec.stack ?? [];
-      const what = stack.length > 0 ? `${listed(stack)} lies` : "a spacer lies";
+      const what = stack.length > 0 ? listed(stack) : "a spacer";
+      const lie = stack.length > 1 ? "lie" : "lies";
       return {
         reason: "lifted",
-        text: `${what} between ${spec.through} and ${u.end}, and nothing says which of them the bracket bears on`,
+        text: `${what} ${lie} between ${spec.through} and ${u.end}, and nothing says which of them the bracket bears on`,
         refs: sorted([bar, spec.through, ...stack]),
       };
     }
@@ -382,14 +385,34 @@ class Placement {
   // -------------------------------------------------------------------------------------------
   // Pins (§2.5)
 
-  /** The pins counted at each place: two different ones in one core stand in each other too. */
-  private pinsByPlace(): ReadonlyMap<string, readonly ConnectorUnit[]> {
-    const out = new Map<string, ConnectorUnit[]>();
+  /**
+   * The pins at each pin's place, itself included: two in one core stand in each other, the same
+   * item or not. Two positions are one place as derive has it (`samePlace`), and so are all those
+   * that others between them link. So no two places are within tol.len, in any order.
+   */
+  private pinsByPlace(): ReadonlyMap<ConnectorUnit, readonly ConnectorUnit[]> {
+    const ends = new Map<string, Set<ConnectorUnit>>();
     for (const u of this.in.units) {
       if (this.item(u.item).kind.kind !== "pin") continue;
-      const here = out.get(pinKey(u));
-      if (here) here.push(u);
-      else out.set(pinKey(u), [u]);
+      const key = `${u.connection} ${u.end}`;
+      const here = ends.get(key);
+      if (here) here.add(u);
+      else ends.set(key, new Set([u]));
+    }
+    const out = new Map<ConnectorUnit, readonly ConnectorUnit[]>();
+    for (const left of ends.values()) {
+      for (const first of left) {
+        left.delete(first);
+        const here = [first];
+        for (const u of here) {
+          for (const v of left) {
+            if (!samePlace(u.at ?? [0, 0], v.at)) continue;
+            left.delete(v);
+            here.push(v);
+          }
+        }
+        for (const u of here) out.set(u, here);
+      }
     }
     return out;
   }
@@ -397,15 +420,15 @@ class Placement {
   private pin(
     u: ConnectorUnit,
     { K, F }: Joint,
-    pins: ReadonlyMap<string, readonly ConnectorUnit[]>,
+    pins: ReadonlyMap<ConnectorUnit, readonly ConnectorUnit[]>,
   ): Draft[] {
     const where = `${u.end}${atText(u)}`;
     const refs = [K.placed.id];
-    const here = pins.get(pinKey(u)) as readonly ConnectorUnit[];
+    const here = pins.get(u) as readonly ConnectorUnit[];
     if (here.reduce((n, x) => n + x.qty, 0) > 1) {
       const count = new Map<string, number>();
       for (const x of here) count.set(x.item, (count.get(x.item) ?? 0) + x.qty);
-      const what = listed([...count].map(([item, n]) => `${n} x ${item}`));
+      const what = listed(sorted(count.keys()).map((item) => `${count.get(item)} x ${item}`));
       const text = `${what} stand in one place at ${where}, where one fits`;
       return this.repeat(u, { reason: "counted", text, refs });
     }
@@ -954,11 +977,6 @@ class Placement {
       ...refs.filter((r) => r !== bar),
     ]);
   }
-}
-
-/** One place of one end, to 0.01 mm: where two pins can't both stand. */
-function pinKey(u: ConnectorUnit): string {
-  return `${u.connection} ${u.end}${atText(u)}`;
 }
 
 /** What an item is placed as (§2.3, §2.5), or what its data lacks. */
