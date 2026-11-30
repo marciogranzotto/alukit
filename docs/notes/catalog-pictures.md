@@ -293,3 +293,126 @@ reproduce that, so the difference came more likely from the changing load than f
 Rows that share a photo fetch it once, so the first screen of Accessories asks for four.
 `pictures.spec.ts` checks that at most four are asked for at once, that nothing moves when they
 arrive, and that scrolling to the end fetches more, each once.
+
+## Scrolling: is it slower?
+
+### What raised the question
+
+**Measured** before this test, and kept apart from it: three runs against `105bcb9`, in headless
+Chromium with software rendering (SwiftShader), scrolling the 80 "generic" items. In each round,
+every version ran once, in turn. A round counts when it had a frame over 25 ms:
+
+| Run (load average, start and end) | Before | Now, without photos | Now, with photos |
+|---|---|---|---|
+| 8 rounds (24, 21) | 0 | 2 | 1 |
+| 24 rounds (26, 20) | 3 | 7 | 4 |
+| 16 rounds, "before" twice (61, 24) | 0 and 3 | 6 | 5 |
+| **all** | **6 of 64** | **15 of 48** | **10 of 48** |
+
+By Fisher's exact test, p was 0.006 without photos and 0.11 with them, and 0.23 for "before"
+against itself. That test takes the rounds as independent, which bursts of other work can break,
+so it does not settle the question. In the third run Chrome logged no scripts and at most 1 ms of
+rendering and layout in the slow frames it logged (it logs none under about 50 ms). In the first
+two runs, the median frame was 16.7 ms for every version, with no layout shift and no long task.
+
+Searching was measured in the second of those runs (median ms from typing to the frame after the
+rows): "perfil" 163 before, 163 without photos and 164 with them; "m8" 164, 164 and 164;
+"cantoneira" 280, 280 and 165. The times fall into two groups, near 164 and near 280. Each version's
+medians were within 1 ms of before, or faster.
+
+### The hypotheses, and what each predicts
+
+This section was written, and committed, before the first run of the test.
+
+| | Hypothesis | If it is true | If it is false |
+|---|---|---|---|
+| H0 | there is no real difference; bursts of other work fell on some versions and not others | main against itself and the branch against main differ by about the same, both within the margins below, on both renderers | a version is slower than main, beyond what main differs from itself |
+| H1 | the rounded clip of each picture (`overflow: hidden` with rounded corners) | with and without photos, turning it off removes the slowdown, and the trace's raster or GPU time falls; more so in SwiftShader | turning it off changes neither |
+| H2 | the dashed, rounded border of "no picture" | only the version without photos is slower, a solid border removes it, and raster or GPU time falls | a solid border changes neither |
+| H3 | the kind's symbol, an SVG of stroked lines | only the version without photos is slower, hiding the symbol removes it, and paint or raster time falls | hiding it changes neither |
+| H4 | the taller rows (56 px pictures, not 44) | 44 px pictures remove it | they change nothing |
+| H5 | decoding the photos as they come into view | only the version with photos is slower; hiding the images, or decoding them all before the scroll, removes it; the trace's decode time is a large part of a frame | without photos it is slower too, or neither change helps |
+| H6 | several of H1 to H4 together | no single one removes it, but turning them all off does | turning them all off changes nothing |
+
+Both versions were slower in the runs above, so no hypothesis that applies to only one of them
+(H2, H3, H5) can explain all of those runs on its own.
+
+### The method
+
+- **Versions.** main at `c662f04`, and this branch with main merged in, so both have the price
+  change. Each has its own build and its own server. main runs twice in every block, as two
+  versions, as the control. The branch runs without its photos (its photos folder missing) and
+  with them.
+- **A run** is a new browser context, at 1280 × 800 in the dark theme. It opens the catalog on the
+  80 generic items and scrolls the list by 40 px a frame for 120 frames. A frame's time is the gap
+  between two `requestAnimationFrame` calls. After the scroll, the page must be in its version's
+  state: main's letters, 80 symbols with their styles, or 80 photos, at least 25 of them loaded (one,
+  where the images are hidden).
+- **Renderers**, one at a time and never mixed: SwiftShader, in the headless shell the end-to-end
+  tests use, and the Mac's own GPU, in the whole Chromium's headless mode with ANGLE on Metal. Each
+  result keeps what the browser says it draws with, and the GPU's must name the Mac's chip.
+- **A block** runs every version once, in an order that turns by one each block and reverses every
+  full turn, so each version takes every place in the order equally often. **The block is the
+  unit.** The load average is kept at the start and the end of each. All runs are under `nice`. No
+  load is added on purpose.
+- **Measures**, for each run: the share of frames over 25 ms (in percentage points), and the
+  slowest frame (as its logarithm, so a difference is a ratio).
+- **Phase A, whether it is slower:** 192 blocks on each renderer.
+- **Phase B, what causes it:** main twice, the branch without photos and with each of H1 to H4
+  turned off alone and all off, and the branch with photos, with the clip off, with the images
+  hidden, and with them all fetched and decoded before the scroll. 48 blocks on each renderer, or
+  192 on a renderer where phase A finds a real slowdown, since B must then find an effect as small
+  as A's.
+- **Phase C, the work:** 20 blocks on each renderer, under Chrome's trace, of main twice, the
+  branch without photos (and with each of H1 to H4 off) and with them (and with the clip off and
+  the images hidden). It adds up, over the scroll and in ms a frame, raster tasks, GPU tasks, the
+  page's style, layout, paint and commit, and image decoding and upload. Tracing costs time of its
+  own, so C's frame times are not compared, and C explains a result without setting one.
+- **Every block counts.** One in which a run fails, or its page is not in its version's state, is
+  kept and reported, and one more is run in its place; after 8 such blocks on a renderer, the phase
+  stops and is reported as it is. Nothing is looked at until a phase has finished on both renderers,
+  and no blocks are added after that.
+
+### The rule
+
+- **Phase A's test.** In each block, the branch's measure less the mean of main's two. If nothing
+  differs, any of the block's three runs could be the branch's, so the branch's place is drawn at
+  random 99,990 times (two-sided). Eight tests (two renderers, two versions, two measures) are
+  Holm-adjusted together.
+- **The bounds.** A bootstrap over blocks gives each difference's one-sided 95% upper bound. One
+  block as bad as the worst of the runs above is added to each sample first (10 slow frames of 120;
+  a slowest frame of 1,083 ms against 16.7), because slow frames are rare: without it, a sample
+  that happened to have none would seem to rule them out.
+- **Real:** either measure's adjusted p is below 0.05 and the branch is the slower.
+- **Not there:** not real, and both upper bounds are under their margins: 0.5 percentage points of
+  frames (1 frame in 200), and 1.25 times the slowest frame.
+- **Not settled:** anything else. Also anywhere the control says main differs from itself: main's
+  two runs, swapped within blocks, with p below 0.0125 on either measure.
+- **Phases B and C** swap each version's two runs within blocks, and adjust all of a phase's tests
+  together (Holm). In B, a suspect is a **cause** if turning it off is faster, on either measure, at
+  an adjusted p below 0.05. Their controls work as in A, divided by their number.
+- For every difference, the result gives its size, its interval and the smallest difference found
+  80% of the time, so that "not found" says how much could have been missed.
+- **Then:** if every case is not there, the work goes on. If any is real, its cause is fixed and
+  phase A is run again, whole. If any is not settled, the results are reported, and neither the
+  photos nor the final checks are done until it is decided what to do.
+
+**The plan, checked before the first run on made-up data (not a result).** With main's slow frames
+as common as in the runs above (9% of runs, 2.3 frames each):
+
+- 192 blocks found a real slowdown of 0.26 points, the size the first three runs suggested without
+  photos, and all the larger ones, in all 200 made-up experiments of each. 96 blocks found it in
+  90%.
+- With nothing different, one comparison was "not there" in all of 200, against 84% with 96 blocks.
+- Over 1,000 made-up experiments with nothing different (96 blocks and 1,999 draws each), 3.0% said
+  "real" somewhere, and 4.8% of single tests had p below 0.05.
+- The complete analysis at 192 blocks, with a tenth of the draws, gave "not there" everywhere in 39
+  of 40 with nothing different, and "real" in 1. It also found a large slowdown put into one version
+  on one renderer and nowhere else, said "not settled" with 8 blocks, and said so wherever main's
+  second run was always the slower.
+- Phase B's analysis named the clip, and "all off", when only they removed a made-up slowdown, and
+  named no cause in 30 made-up experiments with nothing different. Phase C's found raster time put
+  into one version and removed with the clip off, and decode time only with images.
+
+Real frame times may be spread differently, so each result gives the smallest difference its own
+data could show.
