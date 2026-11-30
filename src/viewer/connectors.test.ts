@@ -1,5 +1,6 @@
 import {
   BackSide,
+  Box3,
   type BufferAttribute,
   type BufferGeometry,
   Color,
@@ -22,8 +23,13 @@ import {
 } from "three";
 import { WebGLPrograms } from "three/src/renderers/webgl/WebGLPrograms.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ConnectorDrawing, ConnectorShape } from "#core/connector-shape.ts";
-import { frameMatrix } from "../mesh/data.ts";
+import { ConnectorItem } from "#catalog/schema/items.ts";
+import {
+  type ConnectorDrawing,
+  type ConnectorShape,
+  connectorDrawing,
+} from "#core/connector-shape.ts";
+import { applyMatrix, frameMatrix } from "../mesh/data.ts";
 import type { ConnectorJson, V3 } from "../mesh/model.ts";
 import { viewTheme } from "../ui/theme/tokens.ts";
 import { ConnectorLayer, type ConnectorPaint } from "./connectors.ts";
@@ -31,72 +37,108 @@ import { connectorInk, GHOST_EDGES, mix } from "./look.ts";
 import type { Hex } from "./theme.ts";
 
 /**
- * How the view draws, picks and lets go of a butt's connectors (bc), without WebGL. **The meshes
- * are stand-ins**: a plain block for any shape, so these tests prove the layer and say nothing
- * about a connector's real shape, which `src/mesh/connectors.test.ts` does.
+ * How the view draws, picks and lets go of a butt's connectors (bc), without WebGL. The items are
+ * synthetic. Their drawings, triangles and edges are the app's own. The records are samples,
+ * since placing a connector is derive's work.
  */
 
 const made = vi.hoisted(() => ({ meshes: [] as string[], edges: [] as string[] }));
 
-vi.mock("../mesh/connectors.ts", () => {
+// The real functions, each call counted: the layer must mesh a shape once a build, and nothing
+// at all while there is no connector.
+vi.mock("../mesh/connectors.ts", async (original) => {
+  const own = await original<typeof import("../mesh/connectors.ts")>();
   const name = (s: ConnectorShape, neck?: number) => `${s.kind}/${neck ?? "-"}`;
-  return {
-    /** STAND-IN: a block 20 × 20 × 20 from its origin. */
-    connectorMesh: (s: ConnectorShape, neck?: number) => {
-      made.meshes.push(name(s, neck));
-      const p: number[] = [];
-      const n: number[] = [];
-      const quad = (a: V3, b: V3, c: V3, d: V3, normal: V3) => {
-        for (const v of [a, b, c, a, c, d]) {
-          p.push(...v);
-          n.push(...normal);
-        }
-      };
-      const L = 20;
-      quad([0, 0, 0], [0, L, 0], [L, L, 0], [L, 0, 0], [0, 0, -1]);
-      quad([0, 0, L], [L, 0, L], [L, L, L], [0, L, L], [0, 0, 1]);
-      quad([0, 0, 0], [L, 0, 0], [L, 0, L], [0, 0, L], [0, -1, 0]);
-      quad([0, L, 0], [0, L, L], [L, L, L], [L, L, 0], [0, 1, 0]);
-      quad([0, 0, 0], [0, 0, L], [0, L, L], [0, L, 0], [-1, 0, 0]);
-      quad([L, 0, 0], [L, L, 0], [L, L, L], [L, 0, L], [1, 0, 0]);
-      return { positions: Float32Array.from(p), normals: Float32Array.from(n) };
-    },
-    /** STAND-IN: two edges that meet and one apart; a pin with a neck has an open triangle. */
-    connectorEdges: (s: ConnectorShape, neck?: number) => {
-      made.edges.push(name(s, neck));
-      return {
-        edges: Float32Array.from([0, 0, 0, 20, 0, 0, 20, 0, 0, 20, 20, 0, 0, 0, 20, 20, 0, 20]),
-        ...(s.kind === "pin" && neck !== undefined
-          ? { open: Float32Array.from([3, 0, 4, 0, 3, 4, 0, 3, 4, 0, 0, 4, 0, 0, 4, 3, 0, 4]) }
-          : {}),
-      };
-    },
+  const connectorMesh: typeof own.connectorMesh = (s, neck) => {
+    made.meshes.push(name(s, neck));
+    return own.connectorMesh(s, neck);
   };
+  const connectorEdges: typeof own.connectorEdges = (s, neck) => {
+    made.edges.push(name(s, neck));
+    return own.connectorEdges(s, neck);
+  };
+  return { connectorMesh, connectorEdges };
 });
+/** The real functions, uncounted: what the layer must draw. */
+const real = await vi.importActual<typeof import("../mesh/connectors.ts")>("../mesh/connectors.ts");
 
 beforeEach(() => {
   made.meshes.length = 0;
   made.edges.length = 0;
 });
 
-const ANGLE: ConnectorShape = { kind: "angle", ring: [], holes: [], y0: -10, y1: 10 };
-const PIN: ConnectorShape = { kind: "pin", head_d: 14, head_h: 4, neck_d: 8 };
-const BOX: ConnectorShape = {
-  kind: "box",
-  box: [
-    [0, 0, 0],
-    [20, 20, 20],
+function drawingOf(fields: Record<string, unknown>): ConnectorDrawing {
+  const item = ConnectorItem.parse({
+    kind: "connector",
+    subtype: "bracket",
+    name: "a synthetic connector",
+    fits: ["s"],
+    prov: { src: "src", ref: "synthetic" },
+    ...fields,
+  });
+  const d = connectorDrawing(item);
+  if (!d) throw new Error("the item has no drawing");
+  return d;
+}
+
+const src = (v: number) => ({ v, src: "src" });
+/** Legs `leg` long and `wide` across, its mounts' holes halfway along them. */
+const corner = (leg: number, wide: number) => ({
+  bbox_mm: [
+    [0, -wide / 2, 0],
+    [leg, wide / 2, leg],
   ],
-};
+  mounts: [
+    {
+      plane: { point_mm: [0, 0, 0], normal: [0, 0, -1] },
+      holes: [{ at_mm: [leg / 2, 0, 0], d_mm: 5 }],
+    },
+    {
+      plane: { point_mm: [0, 0, 0], normal: [-1, 0, 0] },
+      holes: [{ at_mm: [0, 0, leg / 2], d_mm: 5 }],
+    },
+  ],
+});
+const strut = { base_at_mm: src(70), stand_at_mm: src(66), t_mm: src(8) };
+const strutted = { kind: "angle", base_mm: src(8), stand_mm: src(7.8), tip_r_mm: src(3), strut };
+const pinDims = { dw_mm: 18, k_mm: 4.48, d_mm: 7.8 };
+
 const DRAWINGS: Record<string, ConnectorDrawing> = {
-  "t:known": { fidelity: "parametric", shape: ANGLE, estimated: [] },
-  "t:guess": {
-    fidelity: "estimated",
-    shape: ANGLE,
-    estimated: [{ field: "shape/stand_mm", value: 4, low: 3, high: 5 }],
-  },
-  "t:pin": { fidelity: "partial", shape: PIN, estimated: [] },
-  "t:box": { fidelity: "box", shape: BOX, estimated: [] },
+  // Rounded at its tips, with no opening.
+  "t:known": drawingOf({
+    ...corner(38, 28),
+    shape: { kind: "angle", base_mm: src(6), stand_mm: src(5), tip_r_mm: src(4) },
+  }),
+  // Its strut closes off an opening.
+  "t:strut": drawingOf({ ...corner(100, 38), shape: strutted }),
+  "t:guess": drawingOf({
+    ...corner(100, 38),
+    shape: {
+      ...strutted,
+      stand_mm: { v: 7.8, src: "est", low: 7.5, high: 8.1, note: "synthetic" },
+    },
+  }),
+  "t:pin": drawingOf({ dims: pinDims }),
+  "t:dome": drawingOf({ dims: { ...pinDims, rf_mm: 17.5 } }),
+  "t:box": drawingOf({ bbox_mm: corner(38, 28).bbox_mm }),
+};
+// What the tests below say of each: a value B's checks refuse would draw its item as a box.
+for (const [item, kind, fidelity] of [
+  ["t:known", "angle", "parametric"],
+  ["t:strut", "angle", "parametric"],
+  ["t:guess", "angle", "estimated"],
+  ["t:pin", "pin", "partial"],
+  ["t:dome", "pin", "partial"],
+  ["t:box", "box", "box"],
+] as const) {
+  const d = DRAWINGS[item];
+  if (d?.shape.kind !== kind || d.fidelity !== fidelity) throw new Error(`${item} isn't ${kind}`);
+}
+const shapeOf = (item: string) => (DRAWINGS[item] as ConnectorDrawing).shape;
+/** How many edges an item has, and how many its open ring has. */
+const edgeCount = (item: string, neck?: number) => {
+  const { edges, open } = real.connectorEdges(shapeOf(item), neck);
+  return { edges: edges.length / 6, open: (open?.length ?? 0) / 6 };
 };
 
 const X: V3 = [1, 0, 0];
@@ -186,7 +228,14 @@ describe("what is drawn", () => {
     ]);
     expect(l.list().map((d) => d.id)).toEqual(["c1.k1", "c4.k1"]);
     expect(bodies(l).reduce((n, m) => n + m.count, 0)).toBe(2);
-    expect(l.counts()).toMatchObject({ placed: 1, assumed: 1, context: 0, triangles: 24 });
+    const triangles = (item: string) =>
+      (real.connectorMesh(shapeOf(item)).indices as Uint32Array).length / 3;
+    expect(l.counts()).toEqual({
+      placed: 1,
+      assumed: 1,
+      context: 0,
+      triangles: triangles("t:known") + triangles("t:box"),
+    });
   });
 
   it("makes nothing, and asks for no mesh, while there are no connectors", () => {
@@ -204,11 +253,54 @@ describe("what is drawn", () => {
     const m = new Matrix4();
     mesh.getMatrixAt(i, m);
     expect(m.elements).toEqual([...frameMatrix(pose.x, pose.y, pose.z, pose.origin)]);
-    // Its edges by the same pose: the stand-in's first, (0, 0, 0) to (20, 0, 0), turned.
-    expect(values(lines(l, "connector edges"), "position").slice(0, 6)).toEqual([
-      40, 5, 20, 40, 25, 20,
-    ]);
+    // Its edges by the same pose, in the order they come.
+    const own = real.connectorEdges(shapeOf("t:known")).edges;
+    const turned: number[] = [];
+    for (let k = 0; k < own.length; k += 3) {
+      const p: V3 = [own[k] as number, own[k + 1] as number, own[k + 2] as number];
+      turned.push(...applyMatrix([...m.elements], p));
+    }
+    const want = [...Float32Array.from(turned)];
+    expect(values(lines(l, "connector edges"), "position")).toEqual(want);
     expect(l.list()[0]?.origin).toEqual([40, 5, 20]);
+  });
+
+  it.each([
+    ["t:known", undefined],
+    ["t:strut", undefined],
+    ["t:guess", undefined],
+    ["t:box", undefined],
+    ["t:pin", undefined],
+    ["t:pin", 3.79],
+    ["t:dome", 3.79],
+  ] as const)("gives the GPU %s's triangles and edges as made (neck %s)", (item, neck_mm) => {
+    // Nothing is reordered, welded, filled or made again: an opening stays open.
+    const pose = { origin: [0, 0, 0] as V3, x: X, y: Y, z: Z };
+    for (const make of [placed, assumed]) {
+      const l = layerOf([make("c1.k1", item, [0, 0, 0], { pose, neck_mm })]);
+      const { mesh } = bodyOf(l, "c1.k1");
+      const want = real.connectorMesh(shapeOf(item), neck_mm);
+      expect(values(mesh, "position")).toEqual([...want.positions]);
+      expect(values(mesh, "normal")).toEqual([...want.normals]);
+      expect([...(mesh.geometry.index as BufferAttribute).array]).toEqual([
+        ...(want.indices as Uint32Array),
+      ]);
+      const { edges, open = [] } = real.connectorEdges(shapeOf(item), neck_mm);
+      const solid = values(lines(l, "connector edges"), "position");
+      const dashed = values(lines(l, "connector edges (dashed)"), "position");
+      if (make === placed) expect([solid, dashed]).toEqual([[...edges], [...open]]);
+      else expect([solid, dashed]).toEqual([[], [...edges, ...open]]);
+    }
+  });
+
+  it("gives necks of different lengths their own meshes", () => {
+    const l = layerOf([
+      placed("c1.k1", "t:pin", [0, 0, 0], { neck_mm: 3.79 }),
+      placed("c2.k1", "t:pin", [50, 0, 0], { neck_mm: 5 }),
+    ]);
+    const far = (id: string) =>
+      Math.max(...values(bodyOf(l, id).mesh, "position").filter((_, i) => i % 3 === 2));
+    expect([far("c1.k1"), far("c2.k1")]).toEqual([Math.fround(3.79), 5]);
   });
 
   it("draws one instanced mesh per item, neck, fill and context, and meshes each shape once", () => {
@@ -233,6 +325,8 @@ describe("what is drawn", () => {
     // fidelity, status, fill, line, hatched, open
     ["t:known", "placed", "opaque", "solid", false, false],
     ["t:known", "assumed", "translucent", "dashed", false, false],
+    ["t:strut", "placed", "opaque", "solid", false, false],
+    ["t:dome", "placed", "opaque", "solid", false, true],
     ["t:guess", "placed", "opaque", "solid", true, false],
     ["t:guess", "assumed", "translucent", "dashed", true, false],
     ["t:pin", "placed", "opaque", "solid", false, true],
@@ -240,7 +334,7 @@ describe("what is drawn", () => {
     ["t:box", "assumed", "translucent", "dashed", false, false],
   ] as const)("%s, %s: %s, %s, hatch %s, open %s", (item, status, fill, line, hatched, open) => {
     const make = status === "placed" ? placed : assumed;
-    const neck = item === "t:pin" ? { neck_mm: 3.79 } : {};
+    const neck = open ? { neck_mm: 3.79 } : {};
     const l = layerOf([make("c1.k1", item, [0, 0, 0], neck)]);
     l.paint(REST);
     expect(l.list()).toMatchObject([{ id: "c1.k1", status, fill, line, hatched, open }]);
@@ -254,8 +348,11 @@ describe("what is drawn", () => {
     expect(m.opacity).toBe(fill === "opaque" ? 1 : DARK.translucent);
     expect(values(mesh, "hatchInk")[i * 4 + 3]).toBe(hatched ? 1 : 0);
     const count = (name: string) => values(lines(l, name), "position").length / 6;
-    expect(count("connector edges")).toBe(line === "solid" ? 3 : 0);
-    expect(count("connector edges (dashed)")).toBe((line === "dashed" ? 3 : 0) + (open ? 3 : 0));
+    const own = edgeCount(item, neck.neck_mm);
+    expect(own.open).toBe(open ? 32 : 0);
+    expect(count("connector edges")).toBe(line === "solid" ? own.edges : 0);
+    const dashes = (line === "dashed" ? own.edges : 0) + own.open;
+    expect(count("connector edges (dashed)")).toBe(dashes);
   });
 
   it("never draws what isn't fully known and certain as what is", () => {
@@ -289,21 +386,52 @@ describe("what is drawn", () => {
     }
   });
 
-  it("runs a dash on along edges that meet, from 0 at each that doesn't and at each record", () => {
-    const one = [0, 20, 20, 40, 0, 20];
-    const l = layerOf([
-      assumed("c1.k1", "t:known", [0, 0, 0]),
-      assumed("c2.k1", "t:known", [5000, 0, 0]),
-      placed("c3.k1", "t:pin", [0, 0, 0], { neck_mm: 3.79 }),
-    ]);
-    const d = values(lines(l, "connector edges (dashed)"), "lineDistance");
-    expect(d.slice(0, 12)).toEqual([...one, ...one]);
-    // The open ring, once round: its three edges meet end to end.
-    const ring = d.slice(12);
-    expect(ring[0]).toBe(0);
-    expect(ring[2]).toBe(ring[1]);
-    expect(ring[4]).toBe(ring[3]);
-    expect(ring[5]).toBeCloseTo(Math.hypot(3, 3) + 3 + 3, 4);
+  /** Each dashed edge drawn: its ends, its length, and how far along its dash each end is. */
+  const dashesOf = (l: ConnectorLayer) => {
+    const o = lines(l, "connector edges (dashed)");
+    const [p, d] = [values(o, "position"), values(o, "lineDistance")];
+    return Array.from({ length: p.length / 6 }, (_, i) => {
+      const [a, b] = [p.slice(i * 6, i * 6 + 3), p.slice(i * 6 + 3, i * 6 + 6)];
+      const length = Math.hypot(...a.map((v, k) => v - (b[k] as number)));
+      return { a, b, length, from: d[i * 2] as number, to: d[i * 2 + 1] as number };
+    });
+  };
+
+  it.each(["t:known", "t:strut"])("runs a dash on round %s's rounded tips", (item) => {
+    // A tip is made of chords shorter than a dash: each begun again from 0 would look solid.
+    const all = dashesOf(layerOf([assumed("c1.k1", item, [0, 0, 0])]));
+    for (const e of all) expect(e.to - e.from).toBeCloseTo(e.length, 3);
+    const y0 = Math.min(...all.map((e) => e.a[1] as number));
+    for (const side of [y0, -y0]) {
+      const rim = all.filter((e) => e.a[1] === side && e.b[1] === side);
+      const chords = rim.filter((e) => e.length < 2);
+      expect(chords.length).toBeGreaterThanOrEqual(16);
+      for (const e of chords) {
+        const before = rim.find((o) => `${o.b}` === `${e.a}`);
+        expect(e.from).toBe(before?.to);
+        expect(e.from).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("starts each record's dashes again, so a float holds them however many there are", () => {
+    const one = dashesOf(layerOf([assumed("c1.k1", "t:known", [0, 0, 0])]));
+    const many = Array.from({ length: 50 }, (_, i) =>
+      assumed(`c${i}.k1`, "t:known", [i * 100, 0, 0]),
+    );
+    const all = dashesOf(layerOf(many));
+    expect(all).toHaveLength(50 * one.length);
+    const last = all.slice(-one.length);
+    expect(last.map((e) => [e.from, e.to])).toEqual(one.map((e) => [e.from, e.to]));
+  });
+
+  it("runs a pin's open ring once round, dashed, at the end of its known neck", () => {
+    const ring = dashesOf(layerOf([placed("c1.k1", "t:pin", [0, 0, 0], { neck_mm: 3.79 })]));
+    expect(ring).toHaveLength(32);
+    expect(ring.every((e) => e.a[2] === Math.fround(3.79))).toBe(true);
+    expect(ring[0]?.from).toBe(0);
+    for (const [i, e] of ring.entries()) if (i > 0) expect(e.from).toBe(ring[i - 1]?.to);
+    expect(ring[31]?.to).toBeCloseTo(32 * 7.8 * Math.sin(Math.PI / 32), 3);
   });
 
   it("keeps its dashes about the same size on the screen, and never longer than 8 mm", () => {
@@ -349,6 +477,19 @@ describe("picking", () => {
     expect(hit(l, 110, 5)).toEqual({ id: "c1", connector: "c1.k2" });
     expect(hit(l, 210, 5)).toEqual({ id: "c2", connector: "c2.k1" });
     expect(hit(l, 60, 5)).toBeUndefined();
+  });
+
+  it("goes through an angle's opening, as it looks", () => {
+    const l = layerOf([placed("c1.k1", "t:strut", [0, 0, 0])]);
+    l.group.updateMatrixWorld(true);
+    const along = (x: number, z: number) =>
+      new Raycaster(new Vector3(x, -500, z), new Vector3(0, 1, 0))
+        .intersectObjects(l.pickable(), false)
+        .map((h) => l.at(h.object, h.instanceId)?.connector);
+    expect(along(20, 20)).toEqual([]);
+    expect(along(20, 4)).toContain("c1.k1");
+    // The middle of its strut, between the opening and its outer face.
+    expect(along(36, 34)).toContain("c1.k1");
   });
 
   it("gives nothing for a hidden connection, and its own again once shown", () => {
@@ -402,7 +543,12 @@ describe("hiding", () => {
     l.paint(REST);
     expect(matrix(pin)).toEqual(zero);
     expect(matrix(other)).not.toEqual(zero);
-    expect(alphas(lines(l, "connector edges"))).toEqual([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]);
+    const solid = (item: string, neck?: number, alpha = 1) =>
+      new Array(edgeCount(item, neck).edges * 2).fill(alpha);
+    expect(alphas(lines(l, "connector edges"))).toEqual([
+      ...solid("t:pin", 3.79, 0),
+      ...solid("t:known"),
+    ]);
     expect(new Set(alphas(lines(l, "connector edges (dashed)")))).toEqual(new Set([0]));
     expect(l.list().map((d) => d.shown)).toEqual([false, false, true]);
     l.setHidden(new Set());
@@ -429,7 +575,67 @@ describe("hiding", () => {
     expect([l.group.visible, ...shown()]).toEqual([false, false, false]);
     l.setShown(true);
     expect([l.group.visible, ...shown()]).toEqual([true, false, true]);
-    expect(alphas(lines(l, "connector edges")).slice(0, 6)).toEqual([0, 0, 0, 0, 0, 0]);
+    const first = alphas(lines(l, "connector edges")).slice(0, edgeCount("t:known").edges * 2);
+    expect(new Set(first)).toEqual(new Set([0]));
+  });
+});
+
+describe("the box the camera fits", () => {
+  const list = [
+    placed("c1.k1", "t:known", [0, 0, 0]),
+    assumed("c1.k2", "t:box", [200, 0, 0]),
+    placed("c2.k1", "t:pin", [500, 0, 0], { neck_mm: 12 }),
+    placed("c3.k1", "t:nothing", [9000, 0, 0]),
+    unplaced("c4.k1", "t:known"),
+  ];
+  const span = (b: Box3) => (b.isEmpty() ? undefined : [b.min.toArray(), b.max.toArray()]);
+
+  it("holds the connectors of the connections asked for, or every one's, as they are drawn", () => {
+    const l = layerOf(list);
+    expect(span(l.box(new Set(["c1"])))).toEqual([
+      [0, -14, 0],
+      [238, 14, 38],
+    ]);
+    expect(span(l.box(new Set(["c2"])))).toEqual([
+      [491, -9, -4.48],
+      [509, 9, 12],
+    ]);
+    expect(span(l.box())).toEqual([
+      [0, -14, -4.48],
+      [509, 14, 38],
+    ]);
+    // The bodies drawn reach no farther.
+    const drawn = new Box3();
+    for (const m of bodies(l)) drawn.expandByObject(m);
+    expect(l.box().clone().expandByScalar(1e-4).containsBox(drawn)).toBe(true);
+  });
+
+  it("holds nothing with no pose, no drawing, or nothing asked for", () => {
+    const l = layerOf(list);
+    expect(span(l.box())).toBeDefined();
+    for (const id of ["c3", "c4", "b1"]) expect(span(l.box(new Set([id])))).toBe(undefined);
+    expect(span(l.box(new Set()))).toBe(undefined);
+    expect(span(layerOf([]).box())).toBe(undefined);
+  });
+
+  it("leaves out a hidden connection, and everything while connectors are off", () => {
+    const l = layerOf(list);
+    l.setHidden(new Set(["c1", "b1", "b2"]));
+    expect(span(l.box(new Set(["c1"])))).toBe(undefined);
+    expect(span(l.box(new Set(["c2"])))).toBeDefined();
+    expect(span(l.box())).toEqual(span(l.box(new Set(["c2"]))));
+    l.setShown(false);
+    expect([span(l.box()), span(l.box(new Set(["c2"])))]).toEqual([undefined, undefined]);
+    l.setShown(true);
+    expect(span(l.box())).toEqual(span(l.box(new Set(["c2"]))));
+  });
+
+  it("is the same with the section plane on", () => {
+    const l = layerOf(list);
+    const before = span(l.box());
+    l.setClipping([new Plane(new Vector3(0, 0, 1), -20)]);
+    expect(before).toBeDefined();
+    expect(span(l.box())).toEqual(before);
   });
 });
 
@@ -494,8 +700,10 @@ describe("painting", () => {
     ]);
     l.paint({ ...REST, ghosted: (c) => c === "c2" });
     const a = alphas(lines(l, "connector edges"));
-    expect(a[0]).toBe(1);
-    expect(a[6]).toBeCloseTo(GHOST_EDGES.outline, 6);
+    const n = edgeCount("t:guess").edges * 2;
+    expect(a).toHaveLength(2 * n);
+    expect(new Set(a.slice(0, n))).toEqual(new Set([1]));
+    expect(new Set(a.slice(n))).toEqual(new Set([Math.fround(GHOST_EDGES.outline)]));
     const { mesh, i } = bodyOf(l, "c2.k1");
     expect(values(mesh, "hatchInk")[i * 4 + 3]).toBeCloseTo(GHOST_EDGES.outline, 6);
   });
@@ -512,9 +720,11 @@ describe("the x-ray and the section plane", () => {
     const l = layerOf(list);
     const sel = new Set(["c1"]);
     l.setXray(sel);
-    expect(l.solidXray(sel)).toHaveLength(3 * 6);
+    expect(l.solidXray(sel)).toHaveLength(edgeCount("t:pin", 3.79).edges * 6);
     expect(l.xray.visible).toBe(true);
-    expect(values(l.xray, "position")).toHaveLength((3 + 3) * 6);
+    expect(values(l.xray, "position")).toEqual(
+      values(lines(l, "connector edges (dashed)"), "position"),
+    );
     expect(values(l.xray, "lineDistance")).toEqual(
       values(lines(l, "connector edges (dashed)"), "lineDistance"),
     );

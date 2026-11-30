@@ -1,4 +1,5 @@
 import {
+  Box3,
   type BufferAttribute,
   BufferGeometry,
   Color,
@@ -14,11 +15,12 @@ import {
   type Object3D,
   type Plane,
   Uint32BufferAttribute,
+  Vector3,
 } from "three";
 import type { ConnectorDrawing } from "#core/connector-shape.ts";
 import { connectorEdges, connectorMesh } from "../mesh/connectors.ts";
 import { applyMatrix, frameMatrix, type Mat4 } from "../mesh/data.ts";
-import type { ConnectorJson, MeshInput, V3 } from "../mesh/model.ts";
+import type { MeshInput, V3 } from "../mesh/model.ts";
 import {
   bodyMaterial,
   CONNECTOR_EDGE_ALPHA,
@@ -26,6 +28,7 @@ import {
   GHOST_EDGES,
   TRANSLUCENT,
 } from "./look.ts";
+import { connectorCorners, drawnConnectors, type PosedConnector } from "./pick.ts";
 import type { Hex, ViewTheme } from "./theme.ts";
 
 /**
@@ -82,8 +85,6 @@ interface Disposable {
   dispose(): void;
 }
 
-type Posed = Extract<ConnectorJson, { pose: unknown }>;
-
 /** A record's run in an edge buffer: first vertex and count. */
 interface Range {
   start: number;
@@ -95,6 +96,8 @@ interface Drawn extends Omit<DrawnConnector, "shown"> {
   tone: Hex;
   /** Its item, for colouring by item; context has none. */
   paintItem: string;
+  /** The corners of its box, in the world. */
+  corners: readonly V3[];
   body: Body;
   instance: number;
   solid: Range;
@@ -175,23 +178,22 @@ const floats = (a: Float32Array | readonly number[], size: number) =>
   new Float32BufferAttribute(a as Float32Array, size);
 
 /**
- * How far along its dash each end of each edge is: on from the edge before where the two meet,
- * so a curve made of short edges still shows its dashes, and from 0 where they don't. Never on
- * from one record to the next, so it never grows past what a float holds well.
+ * How far along its dash each end of each edge is, in the order the edges come: on from the last
+ * one that ended where this one starts, and from 0 where none did. A rounded tip is made of
+ * chords shorter than a dash, and its two sides' come in turn, so beginning each again, or only
+ * looking at the edge before, would draw an assumed place's curves solid. Never on from one
+ * record to the next, so it never grows past what a float holds well.
  */
 function alongEdges(pairs: Float32Array): Float32Array {
   const out = new Float32Array(pairs.length / 3);
-  for (let i = 0; i < pairs.length; i += 6) {
-    const meets = i > 0 && [0, 1, 2].every((k) => pairs[i + k] === pairs[i - 3 + k]);
-    const from = meets ? (out[i / 3 - 1] as number) : 0;
-    out[i / 3] = from;
-    out[i / 3 + 1] =
-      from +
-      Math.hypot(
-        (pairs[i + 3] as number) - (pairs[i] as number),
-        (pairs[i + 4] as number) - (pairs[i + 1] as number),
-        (pairs[i + 5] as number) - (pairs[i + 2] as number),
-      );
+  const reached = new Map<string, number>();
+  for (let v = 0; v < out.length; v += 2) {
+    const a = pairs.subarray(v * 3, v * 3 + 3);
+    const b = pairs.subarray(v * 3 + 3, v * 3 + 6);
+    out[v] = reached.get(a.join()) ?? 0;
+    const length = Math.hypot(...b.map((x, k) => x - (a[k] as number)));
+    out[v + 1] = (out[v] as number) + length;
+    reached.set(b.join(), out[v + 1] as number);
   }
   return out;
 }
@@ -267,13 +269,10 @@ export class ConnectorLayer {
   set(m: ConnectorInput): void {
     this.clear();
     const made = new Map<string, Made>();
-    const groups = new Map<string, { record: Posed; drawing: ConnectorDrawing; made: Made }[]>();
-    for (const record of m.connectors) {
-      if (record.status === "unplaced") continue;
-      const drawing = Object.hasOwn(m.display.connectors, record.item)
-        ? m.display.connectors[record.item]
-        : undefined;
-      if (!drawing) continue;
+    const all = drawnConnectors(m.connectors, m.display.connectors);
+    type Member = (typeof all)[number] & { made: Made };
+    const groups = new Map<string, Member[]>();
+    for (const { record, drawing } of all) {
       const shape = JSON.stringify([record.item, record.neck_mm ?? null]);
       let mesh = made.get(shape);
       if (!mesh) {
@@ -281,13 +280,15 @@ export class ConnectorLayer {
         made.set(shape, mesh);
       }
       const key = `${shape} ${fillOf(record, drawing)} ${record.context ? "context" : ""}`;
-      groups.set(key, [...(groups.get(key) ?? []), { record, drawing, made: mesh }]);
+      const group = groups.get(key) ?? [];
+      group.push({ record, drawing, made: mesh });
+      groups.set(key, group);
     }
 
     const edges = { solid: new EdgeRun(), dashed: new EdgeRun() };
-    const drawn = new Map<Posed, Drawn>();
+    const drawn = new Map<PosedConnector, Drawn>();
     for (const members of groups.values()) {
-      const first = members[0] as (typeof members)[number];
+      const first = members[0] as Member;
       const fill = fillOf(first.record, first.drawing);
       const geometry = new BufferGeometry();
       geometry.setAttribute("position", floats(first.made.mesh.positions, 3));
@@ -325,6 +326,7 @@ export class ConnectorLayer {
           open,
           tone,
           paintItem: record.context ? "" : record.item,
+          corners: connectorCorners(record, drawing),
           body,
           instance: i,
           solid: line === "solid" ? own : { start: 0, count: 0 },
@@ -344,10 +346,7 @@ export class ConnectorLayer {
       this.triangles += ((g.indices?.length ?? g.positions.length / 3) / 3) * members.length;
     }
     // In the records' own order, whatever the grouping.
-    for (const record of m.connectors) {
-      const entry = record.status === "unplaced" ? undefined : drawn.get(record);
-      if (entry) this.records.push(entry);
-    }
+    for (const { record } of all) this.records.push(drawn.get(record) as Drawn);
     if (this.records.length > 0) {
       this.solid = this.edges("connector edges", this.solidEdge, edges.solid, false);
       this.dashed = this.edges("connector edges (dashed)", this.dashedEdge, edges.dashed, true);
@@ -473,6 +472,17 @@ export class ConnectorLayer {
     const scale = Math.max(least, 2 ** Math.floor(Math.log2(Math.max(pxPerMm, least))));
     this.dashedEdge.scale = scale;
     this.dashedXray.scale = scale;
+  }
+
+  /** The box of what is shown of these connections' connectors, or of every one's. */
+  box(connections?: ReadonlySet<string>): Box3 {
+    const box = new Box3();
+    if (!this.group.visible) return box;
+    for (const r of this.records) {
+      if (this.hidden.has(r.connection) || connections?.has(r.connection) === false) continue;
+      for (const c of r.corners) box.expandByPoint(new Vector3(...c));
+    }
+    return box;
   }
 
   /** Each connector drawn, in its records' order. */
@@ -617,9 +627,10 @@ class EdgeRun {
   }
 }
 
-const poseMatrix = ({ pose }: Posed): Mat4 => frameMatrix(pose.x, pose.y, pose.z, pose.origin);
+const poseMatrix = ({ pose }: PosedConnector): Mat4 =>
+  frameMatrix(pose.x, pose.y, pose.z, pose.origin);
 
-function fillOf(record: Posed, drawing: ConnectorDrawing): "opaque" | "translucent" {
+function fillOf(record: PosedConnector, drawing: ConnectorDrawing): "opaque" | "translucent" {
   return drawing.fidelity === "box" || record.status === "assumed" || record.context
     ? "translucent"
     : "opaque";
