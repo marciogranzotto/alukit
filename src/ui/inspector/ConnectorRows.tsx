@@ -1,5 +1,7 @@
+import { Fragment } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { ConnectorJson } from "../../mesh/model.ts";
-import type { Status } from "../common/StatusGlyph.tsx";
+import { type Status, StatusMark } from "../common/StatusGlyph.tsx";
 import type { Diagnostic, Model } from "../model.ts";
 import {
   connectorEstimates,
@@ -9,10 +11,14 @@ import {
   placesAt,
   placeWords,
   reachWords,
+  sideWords,
   statusWhy,
   statusWord,
 } from "../viewport/words.ts";
-import { pointsAt } from "./Fields.tsx";
+import { clearSideEdit, savedSides } from "./connection.ts";
+import { pointsAt, Row } from "./Fields.tsx";
+import { EditErrors, editOff, useEdit } from "./rows.tsx";
+import { isObject, listWords, valueWords } from "./words.ts";
 
 /**
  * A butt's connectors in the inspector (bc; docs/notes/butt-connectors-3d-plan.md §5). Everything
@@ -49,6 +55,12 @@ const MARK: Readonly<Record<ConnectorJson["status"], Status>> = {
 const recordsOf = (m: Model, connection: string): readonly ConnectorJson[] =>
   (m.derived.connectors ?? []).filter((r) => r.connection === connection);
 
+/**
+ * Why a bracket's line gives no place to choose when AluKit placed it for certain: derive settles
+ * it only where no other is left (`fit`).
+ */
+const ONLY = "no other place is left for it, so there is nothing to choose";
+
 /** The connectors at one of a connection's ends, in their records' order. */
 export function connectorLines(
   m: Model,
@@ -61,7 +73,7 @@ export function connectorLines(
   return recordsOf(m, connection)
     .filter((r) => r.end === end)
     .map((r) => {
-      const why = statusWhy(r, ask);
+      const why = r.status === "placed" && r.by === "fit" ? ONLY : statusWhy(r, ask);
       const reaches = reachWords(r);
       const side = r.status === "unplaced" ? undefined : r.side;
       const own = r.status === "unplaced" ? [] : (r.choices ?? []);
@@ -102,6 +114,302 @@ export function estimatesOf(m: Model, connection: string): ItemEstimates[] {
     by.set(r.item, of);
   }
   return [...by.values()];
+}
+
+/** One of the sides a butt names for an end, as saved, whether derive uses it or not. */
+export interface SavedSide {
+  index: number;
+  /** Where derive reports a problem with it. */
+  field: string;
+  words: string;
+  problems: Diagnostic[];
+}
+
+/** An end that has connectors, or sides saved for it. */
+export interface EndRows {
+  end: string;
+  field: string;
+  lines: ConnectorLine[];
+  saved: SavedSide[];
+  /** Problems with the end as a whole. */
+  problems: Diagnostic[];
+  /** Whether one of its saved sides may be one that meets another, which draws neither. */
+  mayMeet: boolean;
+}
+
+/** A saved side in words, or as it is written when it is none. */
+function savedWords(m: Model, end: string, side: unknown): string {
+  if (typeof side === "string") return sideWords(m, end, side);
+  if (isObject(side) && typeof side.face === "string" && typeof side.across_mm === "number") {
+    return sideWords(m, end, side.face, side.across_mm);
+  }
+  return valueWords(side);
+}
+
+/**
+ * All that a butt's rows say: each end in the order written, then any other that a side is saved
+ * for, with each problem where it belongs, and those with the field as a whole.
+ */
+export function connectorModel(
+  m: Model,
+  id: string,
+  w: Readonly<Record<string, unknown>>,
+): { ends: EndRows[]; estimates: ItemEstimates[]; problems: Diagnostic[] } {
+  const written = w[FIELD];
+  const own = Array.isArray(w.ends) ? w.ends.filter((e) => typeof e === "string") : [];
+  const named = isObject(written) ? Object.keys(written) : [];
+  const records = recordsOf(m, id);
+  const ends = [...new Set([...own, ...named])].flatMap((end) => {
+    const field = `${FIELD}/${end}`;
+    const lines = connectorLines(m, id, end);
+    const saved = savedSides(written, end).map((side, index) => {
+      return { index, field: `${field}/${index}`, words: savedWords(m, end, side) };
+    });
+    return lines.length + saved.length > 0 ? [{ end, field, lines, saved }] : [];
+  });
+  const at = problemsAt(
+    sideProblems(m, id),
+    ends.flatMap((e) => [e.field, ...e.saved.map((s) => s.field)]),
+  );
+  const problems = (field: string) => at.get(field) ?? [];
+  return {
+    ends: ends.map((e) => {
+      const saved = e.saved.map((s) => ({ ...s, problems: problems(s.field) }));
+      // Derive says which sides meet in words alone, so this says only that they may.
+      const clash = records.some(
+        (r) => r.end === e.end && r.status === "unplaced" && r.reason === "clash",
+      );
+      const mayMeet = clash && saved.some((s) => s.problems.length > 0);
+      return { ...e, saved, problems: problems(e.field), mayMeet };
+    }),
+    estimates: estimatesOf(m, id),
+    problems: problems(FIELD),
+  };
+}
+
+/** An end's connectors, each with its status's mark and word, and all that is known of it. */
+function Lines({ lines }: { lines: readonly ConnectorLine[] }) {
+  if (lines.length === 0) return null;
+  return (
+    <ul class="connector-lines">
+      {lines.map((l) => (
+        <li key={l.id} data-testid={`connector-${l.id}`}>
+          <p>
+            <code>{l.id}</code> {l.item} <StatusMark status={l.status} word={l.word} />
+          </p>
+          {l.side !== undefined && <p>Side: {l.side}</p>}
+          {l.why !== undefined && <p>{l.why}</p>}
+          {l.choices.length > 0 && <p>Places: {l.choices.join("; ")}</p>}
+          <p class="sub">
+            {[
+              l.shape,
+              ...(l.reaches === undefined ? [] : [l.reaches]),
+              ...(l.context ? ["context, not part of the build"] : []),
+            ].join(" · ")}
+          </p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The items' estimated sizes. Each note is in its value's own description, so they are read together. */
+function Estimates({ list }: { list: readonly ItemEstimates[] }) {
+  return (
+    <>
+      {list.map((e) => (
+        <Row key={e.item} label="Estimated" testid={`estimates-${e.item}`}>
+          <p>
+            {e.item}'s sizes, for {listWords(e.records)}:
+          </p>
+          <dl class="connector-estimates">
+            {e.list.map((v) => (
+              <Fragment key={v.name}>
+                <dt>{v.name}</dt>
+                <dd>
+                  {v.value}
+                  {v.note !== undefined && <p class="connector-note">{v.note}</p>}
+                </dd>
+              </Fragment>
+            ))}
+          </dl>
+        </Row>
+      ))}
+    </>
+  );
+}
+
+/** Derive's problems with a field, below what they are about. `id` is for what they describe. */
+function SideProblems({
+  id,
+  field,
+  list,
+}: {
+  id: string;
+  field: string;
+  list: readonly Diagnostic[];
+}) {
+  if (list.length === 0) return null;
+  return (
+    <tr class="row-errors">
+      <td colSpan={2}>
+        <ul class="diagnostics" id={id} data-testid={`problems-${field}`}>
+          {list.map((d) => (
+            <li key={`${d.code}${d.message}`} class={d.severity}>
+              <span class="sev">{d.severity}</span> {d.message}
+            </li>
+          ))}
+        </ul>
+      </td>
+    </tr>
+  );
+}
+
+/** What a clear was asked of, until the revision it makes is drawn or it is refused. */
+interface Asked {
+  end: string;
+  /** The button pressed, which a refusal gives the focus back to. */
+  from: HTMLElement;
+  /** The sides as they were, to tell when a revision has changed them. */
+  was: string;
+}
+
+/** A butt's connectors, as rows of its fields. */
+export function ConnectorRows({
+  m,
+  id,
+  w,
+}: {
+  m: Model;
+  id: string;
+  w: Readonly<Record<string, unknown>>;
+}) {
+  const { ends, estimates, problems } = connectorModel(m, id, w);
+  const { outcome, edit } = useEdit();
+  // The side last cleared, whose refusal is below it, and whether one was: with nothing left to
+  // say, a line still says that, for the focus to be on.
+  const [last, setLast] = useState<string>();
+  const lists = useRef(new Map<string, HTMLElement>());
+  const none = useRef<HTMLDivElement>(null);
+  const asked = useRef<Asked | undefined>(undefined);
+  const written = w[FIELD];
+  const now = JSON.stringify(written ?? null);
+  const off = editOff();
+
+  // A cleared side's button goes with it. The focus then goes to its end's connectors, which say
+  // what became of them, or to the first there are; never to another button that clears.
+  useEffect(() => {
+    const a = asked.current;
+    if (!a || off) return;
+    const refused = outcome?.ok === false;
+    if (!refused && now === a.was) return;
+    asked.current = undefined;
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== a.from) return;
+    const to = refused ? a.from : (lists.current.get(a.end) ?? [...lists.current.values()][0]);
+    (to ?? none.current)?.focus();
+  }, [now, off, outcome]);
+
+  const clear = (end: string, side: SavedSide, from: HTMLElement) => {
+    asked.current = { end, from, was: now };
+    setLast(side.field);
+    void edit(clearSideEdit(id, written, end, side.index), `clear ${end}'s side ${side.words}`);
+  };
+
+  if (ends.length === 0 && problems.length === 0) {
+    if (last === undefined) return null;
+    return (
+      <Row label="Sides" fields={[FIELD]}>
+        <div ref={none} tabIndex={-1} role="status">
+          No sides are saved now.
+        </div>
+      </Row>
+    );
+  }
+  const about = (field: string) => `connector-problems-${id}-${field}`;
+  return (
+    <>
+      {ends.map((e) => (
+        <Fragment key={e.end}>
+          <Row label={`At ${e.end}`} fields={[e.field]} testid={`row-connectors-${e.end}`}>
+            {/* biome-ignore lint/a11y/useSemanticElements: a fieldset groups fields, and these are not all fields */}
+            <div
+              ref={(el: HTMLDivElement | null) => {
+                if (el) lists.current.set(e.end, el);
+                else lists.current.delete(e.end);
+              }}
+              class="connector-end"
+              role="group"
+              tabIndex={-1}
+              aria-label={`Connectors at ${e.end}`}
+              data-testid={`connectors-${e.end}`}
+            >
+              <Lines lines={e.lines} />
+              {e.mayMeet && (
+                <p data-testid={`meets-${e.end}`}>
+                  If two chosen sides meet, clear either one, then choose another if AluKit lists
+                  any.
+                </p>
+              )}
+            </div>
+          </Row>
+          <SideProblems id={about(e.field)} field={e.field} list={e.problems} />
+          {e.saved.map((s) => {
+            const name =
+              e.saved.length > 1 ? `side ${s.index + 1} of ${e.saved.length}` : "the side";
+            const refusal = s.field === last ? outcome : undefined;
+            return (
+              <Fragment key={s.field}>
+                <Row
+                  label={e.saved.length > 1 ? `Side ${s.index + 1}` : "Side"}
+                  fields={[s.field]}
+                  testid={`side-${e.end}-${s.index}`}
+                >
+                  {s.words}{" "}
+                  <button
+                    type="button"
+                    class="btn"
+                    data-testid={`clear-${e.end}-${s.index}`}
+                    aria-label={`Clear ${name} at ${e.end}: ${s.words}`}
+                    aria-describedby={s.problems.length > 0 ? about(s.field) : undefined}
+                    disabled={off}
+                    onClick={(ev) => clear(e.end, s, ev.currentTarget as HTMLElement)}
+                  >
+                    Clear
+                  </button>
+                </Row>
+                <EditErrors outcome={refusal} name={`side-${e.end}-${s.index}`} />
+                <SideProblems id={about(s.field)} field={s.field} list={s.problems} />
+              </Fragment>
+            );
+          })}
+        </Fragment>
+      ))}
+      <SideProblems id={about(FIELD)} field={FIELD} list={problems} />
+      <Estimates list={estimates} />
+    </>
+  );
+}
+
+/** A pattern copy's connectors, read-only: its template's fields are where to change them. */
+export function CopyConnectors({ m, id }: { m: Model; id: string }) {
+  const ends = [...new Set(recordsOf(m, id).map((r) => r.end))];
+  if (ends.length === 0) return null;
+  return (
+    <section>
+      <h3>Connectors</h3>
+      <table class="kv fields" data-testid="copy-connectors">
+        <tbody>
+          {ends.map((end) => (
+            <Row key={end} label={`At ${end}`} testid={`row-connectors-${end}`}>
+              <Lines lines={connectorLines(m, id, end)} />
+            </Row>
+          ))}
+          <Estimates list={estimatesOf(m, id)} />
+        </tbody>
+      </table>
+    </section>
+  );
 }
 
 /** What derive says of the sides a connection names for its brackets. */

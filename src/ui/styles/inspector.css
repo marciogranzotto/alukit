@@ -130,6 +130,39 @@ table.kv .btn {
   margin-left: var(--sp-2);
 }
 
+/* A butt's connectors (bc): a line each, then what is estimated in their items' shapes. Their
+   reasons and notes can be long: all of them wrap, whole, with a note's own line breaks */
+.connector-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.props .connector-lines p,
+.props .connector-end p,
+.props .connector-estimates p {
+  margin: 0;
+}
+
+.connector-estimates {
+  margin: 0;
+}
+
+.connector-estimates dt {
+  color: var(--text-2);
+}
+
+.connector-estimates dd {
+  margin: 0 0 var(--sp-2);
+}
+
+.connector-note {
+  white-space: pre-wrap;
+}
+
 /* An end's row (E4.1): its words, then its cut, extension and plane, each a line that wraps */
 .end-edit {
   display: flex;

@@ -74,10 +74,13 @@ const FACE_ORDER = ["+x", "-x", "+y", "-y"] as const;
 export const samePlace = (a: ConnectorSideJson, b: ConnectorSideJson) =>
   a.face === b.face && num(a.across_mm) === num(b.across_mm);
 
-/** A place's face, and how far across it, when the face has another place among these. */
-function shortPlace(p: ConnectorSideJson, among: readonly ConnectorSideJson[]): string {
-  const several = among.some((x) => x.face === p.face && !samePlace(x, p));
-  return several ? `${p.face}, ${num(p.across_mm)} mm across` : p.face;
+/**
+ * A side of a butting bar in words, with how far across it when that is given, and the world
+ * direction it faces when that is along an axis: `+x, 20 mm across (world +X)`.
+ */
+export function sideWords(m: Model, end: string, face: string, across?: number): string {
+  const world = / \(world .*\)$/.exec(faceWords(m, barOfEnd(end), face))?.[0] ?? "";
+  return `${face}${across === undefined ? "" : `, ${num(across)} mm across`}${world}`;
 }
 
 /**
@@ -91,8 +94,8 @@ export function placeWords(
   place: ConnectorSideJson,
   among: readonly ConnectorSideJson[],
 ): string {
-  const world = / \(world .*\)$/.exec(faceWords(m, barOfEnd(end), place.face))?.[0] ?? "";
-  return `${shortPlace(place, among)}${world}`;
+  const several = among.some((x) => x.face === place.face && !samePlace(x, place));
+  return sideWords(m, end, place.face, several ? place.across_mm : undefined);
 }
 
 /** The bar of an end: what stands before its last dot, a pattern copy's number included. */
