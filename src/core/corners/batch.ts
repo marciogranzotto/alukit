@@ -70,9 +70,30 @@ export function jointsAt(doc: RawDoc, ends: readonly string[]): string[] {
 }
 
 /**
+ * What a `setConnection` that takes ends out of a butt must also set, so that the sides chosen for
+ * them (`connector_sides`, bc 7) go too: null for each one's entry, or for the whole field when no
+ * entry would be left. Nothing when none of them has an entry. `gone` may name ends the butt does
+ * not list, such as a corner's others: those don't leave it, so an entry for one stays. Detaching
+ * moves drop the same entries (`withoutSides`, commands/move.ts).
+ */
+export function clearSides(
+  conn: unknown,
+  gone: readonly string[],
+): { connector_sides?: Record<string, null> | null } {
+  if (!isObject(conn) || conn.type !== "butt" || !isObject(conn.connector_sides)) return {};
+  const leaving = new Set(endsOf(conn).filter((e) => gone.includes(e)));
+  const named = Object.keys(conn.connector_sides);
+  const out = named.filter((e) => leaving.has(e));
+  if (out.length === 0) return {};
+  if (out.length === named.length) return { connector_sides: null };
+  return { connector_sides: Object.fromEntries(out.map((e) => [e, null])) };
+}
+
+/**
  * The commands that take the corners' joints out: a butt whose ends are all at these corners is
- * removed; one that also has ends elsewhere loses only these corners' ends (`setConnection`). A
- * miter or splice of a corner's ends goes whole: its two ends meet there (E1.4).
+ * removed; one that also has ends elsewhere loses only these corners' ends, with the sides chosen
+ * for them (`setConnection`). A miter or splice of a corner's ends goes whole: its two ends meet
+ * there (E1.4).
  */
 export function takeOut(doc: RawDoc, corners: readonly CornerSpec[]): Command[] {
   const drop = new Map<string, Set<string>>();
@@ -92,7 +113,10 @@ export function takeOut(doc: RawDoc, corners: readonly CornerSpec[]): Command[] 
     out.push(
       kept.length === 0
         ? { cmd: "removeEntity", args: { id } }
-        : { cmd: "setConnection", args: { id, set: { ends: kept } } },
+        : {
+            cmd: "setConnection",
+            args: { id, set: { ends: kept, ...clearSides(c, [...gone]) } },
+          },
     );
   }
   return out;
