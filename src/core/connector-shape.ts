@@ -1,5 +1,7 @@
+import { isValuedObject, num, type Valued } from "#catalog/schema/common.ts";
 import type { ConnectorItem } from "#catalog/schema/items.ts";
-import type { P2 } from "./derive/polygon.ts";
+import { area2, distanceToEdges, inPolygon, type P2 } from "./derive/polygon.ts";
+import { TOL } from "./tolerances.ts";
 import type { V3 } from "./vec.ts";
 
 /**
@@ -10,6 +12,10 @@ import type { V3 } from "./vec.ts";
  *
  * The core and the catalog import this file, so it imports nothing from `src/mesh/` or `src/ui/`
  * and no three.js (§10). It reads an item, never a joint, a derived model or a bar.
+ *
+ * **One set of rules.** `connectorShapeProblems` says what is wrong with an item's `shape`, the
+ * catalog check reports it, and `connectorDrawing` draws the shape only when there is nothing. So
+ * a shape the check refuses is never drawn, and none is made up: no length is filled in.
  */
 
 /**
@@ -69,9 +75,497 @@ export interface ConnectorDrawing {
 /**
  * A connector item's drawable shape, or undefined when it has none (its fidelity is then `none`).
  * Pure, so it can be cached per item.
- *
- * **Not built yet**: the contract alone, so no connector has a drawing.
  */
-export function connectorDrawing(_item: ConnectorItem): ConnectorDrawing | undefined {
+export function connectorDrawing(item: ConnectorItem): ConnectorDrawing | undefined {
+  const drawing = pinDrawing(item) ?? angleDrawing(item);
+  if (drawing) return drawing;
+  const box = boxOf(item);
+  return box && { fidelity: "box", shape: { kind: "box", box }, estimated: [] };
+}
+
+/** Plane normals, plane offsets and limits that must agree exactly, but for rounding. */
+const EXACT = 1e-9;
+
+/** The item's box, when there is room in it for a body. */
+function boxOf(item: ConnectorItem): readonly [V3, V3] | undefined {
+  const box = item.bbox_mm;
+  return box?.[0].every((lo, k) => (box[1][k] as number) - lo >= TOL.len) ? box : undefined;
+}
+
+/** The estimates among the values a shape uses, in order. */
+function estimates(used: readonly (readonly [string, Valued])[]): ConnectorEstimate[] {
+  return used.flatMap(([field, v]) =>
+    isValuedObject(v) && v.src === "est"
+      ? [
+          {
+            field,
+            value: v.v,
+            ...(v.low !== undefined ? { low: v.low } : {}),
+            ...(v.high !== undefined ? { high: v.high } : {}),
+            ...(v.note !== undefined ? { note: v.note } : {}),
+          },
+        ]
+      : [],
+  );
+}
+
+// Pins.
+
+type PinShape = Extract<ConnectorShape, { kind: "pin" }>;
+
+/** How tall a head's dome is: radius `rf` on a head of radius `R`. Undefined when it makes none. */
+function domeHeight(R: number, rf: number, k: number): number | undefined {
+  if (!(rf >= R)) return undefined;
+  const h = rf - Math.sqrt(rf * rf - R * R);
+  return h <= k ? h : undefined;
+}
+
+/**
+ * A pin's drawing (§2.5): a head whose diameter is `dw_mm`, or else `dk_mm`, and whose height is
+ * `k_mm`, wider than its neck, `d_mm`. A radius that can't make its dome leaves the head flat.
+ */
+function pinDrawing(item: ConnectorItem): ConnectorDrawing | undefined {
+  const { dw_mm: dw, dk_mm: dk, k_mm: k, d_mm: d, rf_mm: rf } = item.dims ?? {};
+  const head = dw ?? dk;
+  if (head === undefined || k === undefined || d === undefined) return undefined;
+  const [head_d, head_h, neck_d] = [num(head), num(k), num(d)];
+  if (!(head_h >= TOL.len && neck_d >= TOL.len && head_d > neck_d)) return undefined;
+  const domed = rf !== undefined && domeHeight(head_d / 2, num(rf), head_h) !== undefined;
+  return {
+    fidelity: "partial",
+    shape: { kind: "pin", head_d, head_h, ...(domed ? { dome_r: num(rf) } : {}), neck_d },
+    estimated: estimates([
+      [dw === undefined ? "dims/dk_mm" : "dims/dw_mm", head],
+      ["dims/k_mm", k],
+      ["dims/d_mm", d],
+      ...(domed ? [["dims/rf_mm", rf] as const] : []),
+    ]),
+  };
+}
+
+/**
+ * Half of a pin's head, as `[radius, z]` points from its bearing face's edge, at z = 0, to the
+ * middle of its top: what every renderer turns about the axis. A dome is an arc of 8 chords.
+ */
+export function pinHead({ head_d, head_h, dome_r }: PinShape): P2[] {
+  const R = head_d / 2;
+  const top: P2 = [0, -head_h];
+  const dome = dome_r === undefined ? undefined : domeHeight(R, dome_r, head_h);
+  if (dome_r === undefined || dome === undefined) return [[R, 0], [R, -head_h], top];
+  // Where the dome starts: below that, the head's side is straight, if there is any of it.
+  const rim: P2 = [R, dome - head_h];
+  return distinct([[R, 0], ...arc([0, dome_r - head_h], rim, top)]);
+}
+
+// Angles.
+
+/** Something wrong with an item's `shape`: the field to fix, as `ConnectorEstimate` names one. */
+export interface ConnectorShapeProblem {
+  field: string;
+  message: string;
+}
+
+/** The lengths of an angle's shape, by field, in the schema's order. */
+type ShapeField =
+  | "shape/base_mm"
+  | "shape/stand_mm"
+  | "shape/tip_r_mm"
+  | "shape/strut/base_at_mm"
+  | "shape/strut/stand_at_mm"
+  | "shape/strut/t_mm";
+type Lengths = Partial<Record<ShapeField, number>>;
+
+function shapeValues(shape: NonNullable<ConnectorItem["shape"]>): [ShapeField, Valued][] {
+  const { tip_r_mm: tip, strut } = shape;
+  return [
+    ["shape/base_mm", shape.base_mm],
+    ["shape/stand_mm", shape.stand_mm],
+    ...(tip !== undefined ? [["shape/tip_r_mm", tip] as [ShapeField, Valued]] : []),
+    ...(strut
+      ? ([
+          ["shape/strut/base_at_mm", strut.base_at_mm],
+          ["shape/strut/stand_at_mm", strut.stand_at_mm],
+          ["shape/strut/t_mm", strut.t_mm],
+        ] as [ShapeField, Valued][])
+      : []),
+  ];
+}
+
+/**
+ * The planes of a **corner** (§2.3): its base's z and its standing leg's x. A corner has exactly
+ * two mounts, one facing −z and the other −x, each with a hole on its own plane. Undefined for
+ * any other connector.
+ */
+export function cornerPlanes(item: ConnectorItem): { x0: number; z0: number } | undefined {
+  const [a, b, ...more] = item.mounts ?? [];
+  if (!a || !b || more.length > 0) return undefined;
+  const faces = (m: typeof a, n: V3) =>
+    n.every((x, k) => Math.abs((m.plane.normal[k] as number) - x) <= EXACT);
+  const [base, stand] = faces(a, [0, 0, -1]) ? [a, b] : [b, a];
+  if (!faces(base, [0, 0, -1]) || !faces(stand, [-1, 0, 0])) return undefined;
+  const z0 = base.plane.point_mm[2];
+  const x0 = stand.plane.point_mm[0];
+  const hole = (m: typeof a, k: 0 | 2, at: number) =>
+    m.holes?.some((h) => Math.abs(h.at_mm[k] - at) <= EXACT) === true;
+  return hole(base, 2, z0) && hole(stand, 0, x0) ? { x0, z0 } : undefined;
+}
+
+/**
+ * Everything wrong with an item's `shape`, or nothing when it has none. Its box and mounts must
+ * give a corner's legs, its lengths a profile, its values their own sources, and its estimates
+ * their range and note.
+ *
+ * **Ranges.** Each value in a value's `low` to `high` may be the true one, so every mix of them
+ * must make a profile. If one doesn't, the data contradicts itself: it doesn't yet say what the
+ * part looks like, even where its own values do. The fix is to measure better, or to narrow the
+ * range where another printed length limits it, or to leave the shape out. Trying each value's
+ * own, `low` and `high` is enough: every rule in `lengthProblem` gets no better as a length moves
+ * one way, so the mixes of ends hold its worst case.
+ */
+export function connectorShapeProblems(item: ConnectorItem): ConnectorShapeProblem[] {
+  if (!item.shape) return [];
+  const values = shapeValues(item.shape);
+  const problems = values.flatMap(([field, v]) => sourceProblems(field, v));
+  const corner = cornerOf(item);
+  if ("field" in corner) return [...problems, corner];
+  const lengths: Lengths = Object.fromEntries(values.map(([f, v]) => [f, num(v)]));
+  const wrong = lengthProblem(corner, lengths);
+  if (wrong) return [...problems, wrong];
+  if (problems.length > 0) return problems;
+  const range = rangeProblem(corner, values, lengths);
+  if (range) return [range];
+  // The lengths' rules leave nothing for these to find (a test); they hold the contract itself.
+  const { ring, holes } = angleProfile(corner, lengths);
+  const why = profileProblem(ring, holes);
+  return why ? [{ field: "shape", message: `makes no profile: ${why}` }] : [];
+}
+
+function angleDrawing(item: ConnectorItem): ConnectorDrawing | undefined {
+  if (!item.shape || connectorShapeProblems(item).length > 0) return undefined;
+  const corner = cornerOf(item);
+  if ("field" in corner) return undefined;
+  const values = shapeValues(item.shape);
+  const { ring, holes } = angleProfile(
+    corner,
+    Object.fromEntries(values.map(([f, v]) => [f, num(v)])),
+  );
+  const estimated = estimates(values);
+  return {
+    fidelity: estimated.length > 0 ? "estimated" : "parametric",
+    shape: { kind: "angle", ring, holes, y0: corner.y0, y1: corner.y1 },
+    estimated,
+  };
+}
+
+/** A value with no source of its own, or an estimate that does not say how sure it is. */
+function sourceProblems(field: string, v: Valued): ConnectorShapeProblem[] {
+  if (!isValuedObject(v) || v.src === undefined) {
+    return [{ field, message: "needs its own src: no default says where a drawn length is from" }];
+  }
+  if (v.src !== "est") return [];
+  const missing = [
+    ...(v.low === undefined ? ["low"] : []),
+    ...(v.high === undefined ? ["high"] : []),
+    ...(v.note === undefined || v.note.trim() === "" ? ["note"] : []),
+  ];
+  return missing.length > 0
+    ? [{ field, message: `is an estimate, so it also needs ${missing.join(", ")}` }]
+    : [];
+}
+
+/** A corner's extent: its heel is at (x0, z0), and its legs end at x1 and z1. */
+interface Corner {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+  z0: number;
+  z1: number;
+}
+
+function cornerOf(item: ConnectorItem): Corner | ConnectorShapeProblem {
+  const box = boxOf(item);
+  if (!box) {
+    return { field: "bbox_mm", message: "a shape needs a box with room in it, for its legs" };
+  }
+  const planes = cornerPlanes(item);
+  if (!planes) {
+    return {
+      field: "mounts",
+      message:
+        "a shape needs exactly two mounts, one facing -z and one facing -x, each with a hole on its plane",
+    };
+  }
+  const { x0, z0 } = planes;
+  const [[bx, y0, bz], [x1, y1, z1]] = box;
+  if (Math.abs(bx - x0) > EXACT || Math.abs(bz - z0) > EXACT) {
+    return {
+      field: "bbox_mm",
+      message: `starts at x ${bx} and z ${bz}, but its mounts' planes are at x ${x0} and z ${z0}`,
+    };
+  }
+  return { x0, x1, y0, y1, z0, z1 };
+}
+
+/**
+ * The first length that can't be what it says, or undefined when they make a profile. Each rule
+ * gets no better as any one length grows, or no better as it shrinks: `connectorShapeProblems`
+ * relies on that, so keep it true.
+ */
+function lengthProblem(c: Corner, L: Lengths): ConnectorShapeProblem | undefined {
+  const thick = ["shape/base_mm", "shape/stand_mm", "shape/tip_r_mm", "shape/strut/t_mm"] as const;
+  for (const field of thick) {
+    const v = L[field];
+    if (v !== undefined && !(v >= TOL.len)) {
+      return { field, message: `${v} is less than ${TOL.len}, the least length there is` };
+    }
+  }
+  const { base, stand, tip, strut } = named(L);
+  if (tip > base || tip > stand) {
+    return {
+      field: "shape/tip_r_mm",
+      message: `${tip} is more than a leg is thick (${Math.min(base, stand)})`,
+    };
+  }
+  // Where each leg's flat inner face starts, at the other leg, and ends, at its tip.
+  const xs = c.x0 + stand;
+  const zb = c.z0 + base;
+  const xe = c.x1 - tip;
+  const ze = c.z1 - tip;
+  if (!(ze - zb >= TOL.len)) {
+    return { field: "shape/base_mm", message: `${base} leaves no leg between it and the tip` };
+  }
+  if (!(xe - xs >= TOL.len)) {
+    return { field: "shape/stand_mm", message: `${stand} leaves no leg between it and the tip` };
+  }
+  if (!strut) return undefined;
+  const p = strut.baseAt - xs;
+  const q = strut.standAt - zb;
+  if (!(p >= TOL.len)) {
+    return {
+      field: "shape/strut/base_at_mm",
+      message: `${strut.baseAt} is not past the standing leg, whose inner face is at x ${xs}`,
+    };
+  }
+  if (!(q >= TOL.len)) {
+    return {
+      field: "shape/strut/stand_at_mm",
+      message: `${strut.standAt} is not past the base leg, whose inner face is at z ${zb}`,
+    };
+  }
+  if (strut.baseAt > xe + EXACT) {
+    return {
+      field: "shape/strut/base_at_mm",
+      message: `${strut.baseAt} is past the end of the base leg's flat inner face, x ${xe}`,
+    };
+  }
+  if (strut.standAt > ze + EXACT) {
+    return {
+      field: "shape/strut/stand_at_mm",
+      message: `${strut.standAt} is past the end of the standing leg's flat inner face, z ${ze}`,
+    };
+  }
+  if (!(strutDepth(p, q) - strut.t >= TOL.len)) {
+    return {
+      field: "shape/strut/t_mm",
+      message: `${strut.t} leaves no opening between the strut and the legs`,
+    };
+  }
   return undefined;
+}
+
+function named(L: Lengths) {
+  const baseAt = L["shape/strut/base_at_mm"];
+  const standAt = L["shape/strut/stand_at_mm"];
+  const t = L["shape/strut/t_mm"];
+  return {
+    base: L["shape/base_mm"] as number,
+    stand: L["shape/stand_mm"] as number,
+    tip: L["shape/tip_r_mm"] ?? 0,
+    ...(baseAt !== undefined && standAt !== undefined && t !== undefined
+      ? { strut: { baseAt, standAt, t } }
+      : {}),
+  };
+}
+
+/**
+ * How far a strut's outer face is from the inside corner, square to it, when it meets the legs `p`
+ * and `q` from that corner: a right triangle's height on its long side, which grows with each.
+ */
+const strutDepth = (p: number, q: number) => (p * q) / Math.sqrt(p * p + q * q);
+
+/** A value in some value's range, or a mix of several, that makes no profile. */
+function rangeProblem(
+  c: Corner,
+  values: readonly (readonly [ShapeField, Valued])[],
+  lengths: Lengths,
+): ConnectorShapeProblem | undefined {
+  let mixes: [ShapeField, number][][] = [[]];
+  for (const [field, v] of values) {
+    if (!isValuedObject(v)) continue;
+    const ends = [v.low, v.high].filter((x): x is number => x !== undefined && x !== v.v);
+    mixes = mixes.flatMap((m) => [m, ...ends.map((x) => [...m, [field, x]] as typeof m)]);
+  }
+  // Those with the fewest ends first, so the message names no more values than it must.
+  mixes.sort((a, b) => a.length - b.length);
+  for (const mix of mixes) {
+    const why = lengthProblem(c, { ...lengths, ...Object.fromEntries(mix) });
+    const field = mix[0]?.[0];
+    if (!why || !field) continue;
+    const tried = mix.map(([f, x]) => `${f} ${x}`).join(" and ");
+    return {
+      field,
+      message: `its range allows what makes no profile: with ${tried}, ${why.field}: ${why.message}`,
+    };
+  }
+  return undefined;
+}
+
+/**
+ * An angle's outline and openings, from lengths that make them (`lengthProblem`). Each tip's corner
+ * on the leg's inner side is rounded, and its corner on the mounting face is square.
+ */
+function angleProfile(c: Corner, L: Lengths): { ring: P2[]; holes: P2[][] } {
+  const { base, stand, tip, strut } = named(L);
+  const { x0, x1, z0, z1 } = c;
+  const xs = x0 + stand;
+  const zb = z0 + base;
+  // Each written from its own face, so a tip as round as its leg is thick ends exactly on it.
+  const zt = z0 + (base - tip);
+  const xt = x0 + (stand - tip);
+  const baseTip: P2[] = tip > 0 ? arc([x1 - tip, zt], [x1, zt], [x1 - tip, zb]) : [[x1, zb]];
+  const standTip: P2[] = tip > 0 ? arc([xt, z1 - tip], [xs, z1 - tip], [xt, z1]) : [[xs, z1]];
+  const inside: P2[] = strut
+    ? [
+        [strut.baseAt, zb],
+        [xs, strut.standAt],
+      ]
+    : [[xs, zb]];
+  const ring = distinct([[x0, z0], [x1, z0], ...baseTip, ...inside, ...standTip, [x0, z1]]);
+  if (!strut) return { ring, holes: [] };
+  // The strut's inner face is parallel to its outer one, so the opening is the triangle between
+  // the outer face and the inside corner, made smaller about that corner.
+  const p = strut.baseAt - xs;
+  const q = strut.standAt - zb;
+  const k = 1 - strut.t / strutDepth(p, q);
+  return {
+    ring,
+    holes: [
+      [
+        [xs, zb],
+        [xs, zb + q * k],
+        [xs + p * k, zb],
+      ],
+    ],
+  };
+}
+
+/**
+ * The arc from `p` to `q` about `c`, both included, in 8 chords. Halving it three times takes
+ * square roots alone, which are the same on every machine, unlike sines.
+ */
+function arc(c: P2, p: P2, q: P2, halvings = 3): P2[] {
+  if (halvings === 0) return [p, q];
+  const [mx, mz] = [(p[0] + q[0]) / 2 - c[0], (p[1] + q[1]) / 2 - c[1]];
+  const r = Math.sqrt((p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2);
+  const k = r / Math.sqrt(mx * mx + mz * mz);
+  const m: P2 = [c[0] + mx * k, c[1] + mz * k];
+  return [...arc(c, p, m, halvings - 1), ...arc(c, m, q, halvings - 1).slice(1)];
+}
+
+// Any profile.
+
+/**
+ * Corners this close (mm) are one corner, and edges this close touch. It is under any drawing's
+ * precision, under every limit in `lengthProblem`, and over the step between a mesh's 32-bit
+ * numbers at a connector's size (6e-5 at 1 m), so corners that differ here differ in the mesh.
+ */
+const TOUCH = 1e-3;
+
+const apart = (a: P2, b: P2) => Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2);
+
+/** The points with no corner next to itself, each time keeping the first. */
+function distinct(points: readonly P2[]): P2[] {
+  const out: P2[] = [];
+  for (const p of points) {
+    const last = out[out.length - 1];
+    if (!last || apart(last, p) > TOUCH) out.push(p);
+  }
+  return out;
+}
+
+type Edge = readonly [P2, P2];
+
+const edgesOf = (ring: readonly P2[]): Edge[] =>
+  ring.map((p, i) => [p, ring[(i + 1) % ring.length] as P2]);
+
+const turn = (a: P2, b: P2, c: P2) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+
+/** Whether two edges cross, or come closer than `TOUCH`. */
+function touch([a, b]: Edge, [c, d]: Edge): boolean {
+  if (turn(a, b, c) * turn(a, b, d) < 0 && turn(c, d, a) * turn(c, d, b) < 0) return true;
+  const near = (p: P2, e: readonly P2[]) => distanceToEdges(p, e) <= TOUCH;
+  return near(a, [c, d]) || near(b, [c, d]) || near(c, [a, b]) || near(d, [a, b]);
+}
+
+/** Whether any edge of one ring crosses or touches any edge of the other. */
+const ringsTouch = (r: readonly P2[], s: readonly P2[]) => {
+  const others = edgesOf(s);
+  return edgesOf(r).some((e) => others.some((f) => touch(e, f)));
+};
+
+/** What keeps one ring from being simple. */
+function ringProblem(ring: readonly P2[]): string | undefined {
+  const n = ring.length;
+  if (n < 3) return "has fewer than three corners";
+  if (!ring.every((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]))) {
+    return "has a corner that is not finite";
+  }
+  const edges = edgesOf(ring);
+  if (edges.some(([p, q]) => apart(p, q) <= TOUCH)) return "repeats a corner";
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      const e = edges[i] as Edge;
+      const f = edges[j] as Edge;
+      // Edges that share a corner only touch elsewhere when one turns back along the other.
+      const shares = j === i + 1 ? ([e, f] as const) : i === 0 && j === n - 1 ? [f, e] : undefined;
+      const [first, second] = shares ?? [];
+      const bad =
+        first && second
+          ? distanceToEdges(second[1], first) <= TOUCH || distanceToEdges(first[0], second) <= TOUCH
+          : touch(e, f);
+      if (bad) return "crosses or touches itself";
+    }
+  }
+  return undefined;
+}
+
+/**
+ * What keeps an outline and its openings from being an angle's profile (`ConnectorShape`), or
+ * undefined when they are one. Points are `[x, z]`.
+ */
+export function profileProblem(
+  ring: readonly P2[],
+  holes: readonly (readonly P2[])[],
+): string | undefined {
+  const outline = ringProblem(ring);
+  if (outline) return `the outline ${outline}`;
+  if (!(area2(ring) > 0)) return "the outline does not run counter-clockwise";
+  for (const [i, hole] of holes.entries()) {
+    const name = `opening ${i + 1}`;
+    const why = ringProblem(hole);
+    if (why) return `${name} ${why}`;
+    if (!(area2(hole) < 0)) return `${name} does not run clockwise`;
+    if (ringsTouch(hole, ring)) return `${name} crosses or touches the outline`;
+    // Their edges are apart, so one corner's side is every corner's.
+    if (!inPolygon(hole[0] as P2, ring)) return `${name} is outside the outline`;
+    for (const [j, other] of holes.slice(0, i).entries()) {
+      if (ringsTouch(hole, other)) return `openings ${j + 1} and ${i + 1} cross or touch`;
+      if (inPolygon(hole[0] as P2, other) || inPolygon(other[0] as P2, hole)) {
+        return `of openings ${j + 1} and ${i + 1}, one is inside another`;
+      }
+    }
+  }
+  const left = [ring, ...holes].reduce((sum, r) => sum + area2(r), 0);
+  return left > 0 ? undefined : "the openings leave no area";
 }
