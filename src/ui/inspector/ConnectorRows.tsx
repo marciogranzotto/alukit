@@ -1,8 +1,9 @@
 import { Fragment } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ConnectorJson } from "../../mesh/model.ts";
 import { type Status, StatusMark } from "../common/StatusGlyph.tsx";
 import type { Diagnostic, Model } from "../model.ts";
+import { type CommandOutcome, model, sendCommands } from "../store.ts";
 import {
   connectorEstimates,
   connectorShapeWords,
@@ -20,8 +21,8 @@ import {
 } from "../viewport/words.ts";
 import { clearSideEdit, savedSides } from "./connection.ts";
 import { pointsAt, Row } from "./Fields.tsx";
-import { EditErrors, editOff, useEdit } from "./rows.tsx";
-import { isObject, listWords, valueWords } from "./words.ts";
+import { type Edit, EditErrors, editOff } from "./rows.tsx";
+import { isObject, listWords, valueWords, written as writtenOf } from "./words.ts";
 
 /**
  * A butt's connectors in the inspector (bc; docs/notes/butt-connectors-3d-plan.md §5). Everything
@@ -279,6 +280,24 @@ function SideProblems({
   );
 }
 
+/**
+ * Edits of a butt's sides, each one step, and the last one's outcome. An end's list is written
+ * whole, so one made from an older list would put back what another step has changed since: the
+ * server refuses it instead (`strict`, §7.1).
+ */
+function useSideEdit() {
+  const [outcome, setOutcome] = useState<CommandOutcome>();
+  const send = async (e: Edit, what: string) => {
+    setOutcome(undefined);
+    setOutcome(
+      "why" in e
+        ? { ok: false, why: e.why, errors: [] }
+        : await sendCommands(e.commands, what, { inline: true, strict: true }),
+    );
+  };
+  return { outcome, send };
+}
+
 /** What a clear was asked of, until the revision it makes is drawn or it is refused. */
 interface Asked {
   end: string;
@@ -299,9 +318,9 @@ export function ConnectorRows({
   w: Readonly<Record<string, unknown>>;
 }) {
   const { ends, estimates, problems } = connectorModel(m, id, w);
-  const { outcome, edit } = useEdit();
-  // The side last cleared, whose refusal is below it, and whether one was: with nothing left to
-  // say, a line still says that, for the focus to be on.
+  const { outcome, send } = useSideEdit();
+  // The side last cleared, whose refusal is below it (or after the rows, once it isn't in them),
+  // and whether one was: with nothing left to say, a line still says that, for the focus to be on.
   const [last, setLast] = useState<string>();
   const lists = useRef(new Map<string, HTMLElement>());
   const none = useRef<HTMLDivElement>(null);
@@ -310,8 +329,12 @@ export function ConnectorRows({
   const now = JSON.stringify(written ?? null);
   const off = editOff();
 
-  // A cleared side's button goes with it. The focus then goes to its end's connectors, which say
-  // what became of them, or to the first there are; never to another button that clears.
+  /** Puts the focus on an end's connectors, which say what became of them, or on what is left. */
+  const focusEnd = (end: string) =>
+    (lists.current.get(end) ?? [...lists.current.values()][0] ?? none.current)?.focus();
+
+  // A cleared side's button goes with it. The focus then goes to its end's connectors, never to
+  // another button that clears. A refusal gives it back.
   useEffect(() => {
     const a = asked.current;
     if (!a || off) return;
@@ -320,24 +343,47 @@ export function ConnectorRows({
     asked.current = undefined;
     const active = document.activeElement;
     if (active && active !== document.body && active !== a.from) return;
-    const to = refused ? a.from : (lists.current.get(a.end) ?? [...lists.current.values()][0]);
-    (to ?? none.current)?.focus();
+    if (refused && a.from.isConnected) a.from.focus();
+    else focusEnd(a.end);
   }, [now, off, outcome]);
 
+  // Any revision, another tab's too, can take away the control that has the focus. This reads
+  // which one that is before the rows are drawn again, so a focus moved elsewhere is never taken.
+  const controls = useRef(new Map<string, { el: HTMLElement; end: string }>());
+  const held = [...controls.current.values()].find((c) => c.el === document.activeElement);
+  useLayoutEffect(() => {
+    if (!held || held.el.isConnected) return;
+    const active = document.activeElement;
+    if (!active || active === document.body) focusEnd(held.end);
+  });
+
+  /** Whether the sides are still the ones these rows show: the store can have a later revision. */
+  const asShown = () => {
+    const live = model.value && writtenOf(model.value, id);
+    return JSON.stringify((isObject(live) ? live[FIELD] : undefined) ?? null) === now;
+  };
   const clear = (end: string, side: SavedSide, from: HTMLElement) => {
     asked.current = { end, from, was: now };
     setLast(side.field);
-    void edit(clearSideEdit(id, written, end, side.index), `clear ${end}'s side ${side.words}`);
+    void send(
+      asShown()
+        ? clearSideEdit(id, written, end, side.index)
+        : { why: `${end}'s sides changed meanwhile, so nothing was changed` },
+      `clear ${end}'s side ${side.words}`,
+    );
   };
 
   if (ends.length === 0 && problems.length === 0) {
     if (last === undefined) return null;
     return (
-      <Row label="Sides" fields={[FIELD]}>
-        <div ref={none} tabIndex={-1} role="status">
-          No sides are saved now.
-        </div>
-      </Row>
+      <>
+        <Row label="Sides" fields={[FIELD]}>
+          <div ref={none} tabIndex={-1} role="status">
+            No sides are saved now.
+          </div>
+        </Row>
+        <EditErrors outcome={outcome} name="sides" />
+      </>
     );
   }
   const about = (field: string) => `connector-problems-${id}-${field}`;
@@ -381,6 +427,10 @@ export function ConnectorRows({
                 >
                   {s.words}{" "}
                   <button
+                    ref={(el: HTMLElement | null) => {
+                      if (el) controls.current.set(s.field, { el, end: e.end });
+                      else controls.current.delete(s.field);
+                    }}
                     type="button"
                     class="btn"
                     data-testid={`clear-${e.end}-${s.index}`}
@@ -400,6 +450,9 @@ export function ConnectorRows({
         </Fragment>
       ))}
       <SideProblems id={about(FIELD)} field={FIELD} list={problems} />
+      {!ends.some((e) => e.saved.some((s) => s.field === last)) && (
+        <EditErrors outcome={outcome} name="sides" />
+      )}
       <Estimates list={estimates} />
     </>
   );

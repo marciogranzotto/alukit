@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { editJson, mergePatch, readJson, scratchFixtures } from "#core/testing.ts";
 import type { ProjectHost } from "../../server/host.ts";
 import type { Diagnostic, Model } from "../model.ts";
-import { busy, summary } from "../store.ts";
+import { busy, model, summary } from "../store.ts";
 import { viewOf } from "../testing.ts";
 import { sharesEnd } from "../viewport/words.ts";
 import {
@@ -658,16 +658,20 @@ describe("the rows", () => {
     vi.stubGlobal("document", page);
     vi.stubGlobal("sessionStorage", { getItem: () => null });
     vi.stubGlobal("fetch", async (_path: string, o: { body: string }) => {
-      const { commands } = JSON.parse(o.body) as { commands: unknown[] };
-      sent.push(commands);
+      // The whole request goes to the host, as the server gives it: the revision it was made on
+      // and whether a later one refuses it too.
+      const request = JSON.parse(o.body) as { commands: unknown[] };
+      sent.push(request.commands);
       if (answer) return { status: 422, json: async () => answer };
-      const r = await host?.commands({ commands: commands as never, source: "ui" });
-      return { status: r?.ok ? 200 : 422, json: async () => r };
+      const r = await host?.commands(request as never);
+      const refused = r && !r.ok && r.kind === "refused" ? 422 : 409;
+      return { status: r?.ok ? 200 : refused, json: async () => r };
     });
   });
   afterEach(async () => {
     await act(() => render(null, page.body as never));
     await close();
+    model.value = undefined;
     summary.value = undefined;
     vi.unstubAllGlobals();
   });
@@ -689,7 +693,10 @@ describe("the rows", () => {
   async function draw(id: string): Promise<Model> {
     const m = await view();
     const w = (m.doc.connections as Record<string, O>)[id] ?? {};
-    await act(() => render(h(ConnectorRows, { m, id, w }), page.body as never));
+    await act(() => {
+      model.value = m;
+      render(h(ConnectorRows, { m, id, w }), page.body as never);
+    });
     return m;
   }
   const find = (id: string) => page.body.all((el) => el.attrs.get("data-testid") === id)[0];
@@ -879,6 +886,62 @@ describe("the rows", () => {
     expect(get("row-side-b2.a-1-errors").text).toContain("refused, for a reason");
     expect(find("row-side-b2.a-0-errors")).toBeUndefined();
     expect(page.activeElement).toBe(get("clear-b2.a-1"));
+  });
+
+  it("clear nothing on a page older than another's edit, and say so where it is", async () => {
+    await open(await project("G56", WIDE));
+    await draw("c1");
+    // Another writer leaves one side, before this page has drawn it.
+    const theirs = { "b2.a": [{ face: "+x", across_mm: 20 }] };
+    const r = await host?.commands({ commands: clearing("c1", theirs) as never, source: "cli" });
+    expect(r?.ok).toBe(true);
+    const saved = (await view()).doc;
+    const after = await click("clear-b2.a-1", "c1");
+    expect(sent).toHaveLength(1);
+    expect(after.doc).toEqual(saved);
+    // Its row is gone now, so the refusal isn't lost, nor the focus.
+    expect(find("side-b2.a-1")).toBeUndefined();
+    expect(page.body.text).toContain("the project changed meanwhile");
+    expect(page.activeElement).toBe(get("connectors-b2.a"));
+    // What is drawn now can be cleared.
+    await click("clear-b2.a-0", "c1");
+    expect(sent[1]).toEqual(clearing("c1", null));
+    expect(page.body.text).not.toContain("the project changed meanwhile");
+  });
+
+  it("send nothing while the store has a later revision than they show", async () => {
+    await open(await project("G56", WIDE));
+    await draw("c1");
+    const theirs = { "b2.a": [{ face: "+x", across_mm: 20 }] };
+    await host?.commands({ commands: clearing("c1", theirs) as never, source: "cli" });
+    // The store has it before the rows do, so it would be the revision the request is made on.
+    const later = await view();
+    model.value = later;
+    await act(async () => {
+      get("clear-b2.a-1").click();
+      await vi.waitFor(() => expect(busy.value).toBe(false));
+    });
+    expect(sent).toEqual([]);
+    expect(get("row-side-b2.a-1-errors").text).toContain("b2.a's sides changed meanwhile");
+    expect((await view()).doc).toEqual(later.doc);
+  });
+
+  it("keep the focus when another's edit takes away the button that has it, and only then", async () => {
+    await open(await project("G56", WIDE));
+    await draw("c1");
+    const theirs = { "b2.a": [{ face: "+x", across_mm: 20 }] };
+    get("clear-b2.a-1").focus();
+    await host?.commands({ commands: clearing("c1", theirs) as never, source: "cli" });
+    await draw("c1");
+    expect(page.activeElement).toBe(get("connectors-b2.a"));
+    expect(sent).toEqual([]);
+    // With the focus elsewhere on the page, or nowhere, it stays there.
+    page.focused = undefined;
+    await host?.undo("cli");
+    await draw("c1");
+    await host?.redo("cli");
+    await draw("c1");
+    expect(page.activeElement).toBe(page.body);
   });
 
   it("leave the focus where the person has moved it meanwhile", async () => {
