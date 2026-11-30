@@ -192,7 +192,12 @@
   box-shadow: var(--shadow-float);
   color: var(--text-2);
   font-size: var(--fs-small);
-  white-space: pre;
+  /* A connector's line is long (bc): it wraps, and never wider than a narrow or enlarged view */
+  width: max-content;
+  max-width: min(56ch, calc(100vw - 8px));
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
   pointer-events: none;
 }
 

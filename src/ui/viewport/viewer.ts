@@ -1,7 +1,7 @@
 import { computed, signal } from "@preact/signals";
 import type { Projection, SectionPlane, Viewer } from "../../viewer/scene.ts";
 import type { Corner } from "../corners.ts";
-import type { Shown } from "../focus.ts";
+import type { Hover, Shown } from "../focus.ts";
 
 /**
  * The viewport's state, which other regions read: the viewer once the viewport has made it (the
@@ -23,6 +23,12 @@ export type JointMarkers = "problems" | "off" | "all";
 export const jointMarkers = signal<JointMarkers>("problems");
 /** Whether the view draws joint markers at all. */
 export const showJoints = computed(() => jointMarkers.value !== "off");
+/**
+ * Whether the view draws the butts' connectors (bc), for this tab: their drawing, their picking
+ * in Select, and their part of a selection's box. It changes nothing else, and hides nothing:
+ * what is hidden of them (`hidden`) stays so when they are shown again.
+ */
+export const showConnectors = signal(true);
 /** Whether the view draws the problems on their entities (S3.7). */
 export const showProblems = signal(true);
 /** What colours the bodies: their finish (the default), or their item, with a legend (S3.10). */
@@ -30,6 +36,14 @@ export const colourBy = signal<"finish" | "item">("finish");
 
 /** The drawn revision's corners (src/ui/corners.ts), as the joint markers show them. */
 export const drawnCorners = signal<readonly Corner[]>([]);
+
+/**
+ * What the view's pointer is on, as the hover holds it. Always a new value, with a connector's
+ * record (bc) only when this hover is on one, so none is left from the last.
+ */
+export function viewHover(id: string, connector?: string): Hover {
+  return { ids: [id], from: "view", ...(connector === undefined ? {} : { connector }) };
+}
 
 /**
  * Whether a Show dims the rest of the model: when its caller asks (`isolate`, as the legend

@@ -1,6 +1,7 @@
 import { signal } from "@preact/signals";
 import { compareIds } from "#core/ids.ts";
 import type { Ref } from "#core/problems/types.ts";
+import { drawnConnectors } from "../viewer/pick.ts";
 import type { CrossedEnds, SelectMode } from "../viewer/scene.ts";
 import { extendHook } from "./hook.ts";
 import type { Model } from "./model.ts";
@@ -26,6 +27,11 @@ export const selection = signal<ReadonlySet<string>>(new Set());
 export interface Hover {
   ids: readonly string[];
   from: "view" | "row" | "chip" | "tree";
+  /**
+   * The record of the connector the view's pointer is on (bc), for the hover label's words
+   * alone. It is no ref: nothing selects, hides, shows or stores it.
+   */
+  connector?: string;
 }
 export const hover = signal<Hover | undefined>(undefined);
 
@@ -130,12 +136,17 @@ export const isolated = signal<ReadonlySet<string> | undefined>(undefined);
 
 /**
  * The bodies the view draws for a model: every derived bar and placed part (pattern copies
- * included) and every connection that draws fasteners.
+ * included) and every connection that draws fasteners or connectors, once. Connectors count
+ * whether they are shown or not (bc): showing them again must not bring back one that was
+ * hidden, or isolated away.
  */
 export function drawnBodies(m: Model): string[] {
   const out = new Set<string>(Object.keys(m.derived.bars));
   for (const [id, p] of Object.entries(m.derived.parts)) if (!p.unplaced) out.add(id);
   for (const f of m.display.fasteners) out.add(f.connection);
+  for (const { record } of drawnConnectors(m.derived.connectors, m.display.connectors)) {
+    out.add(record.connection);
+  }
   return [...out];
 }
 

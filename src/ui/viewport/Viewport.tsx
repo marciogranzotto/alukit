@@ -2,6 +2,7 @@ import { effect, signal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import type { V3 } from "../../mesh/model.ts";
+import type { DrawnConnector } from "../../viewer/connectors.ts";
 import type { GizmoSpec } from "../../viewer/gizmo.ts";
 import {
   type CameraState,
@@ -24,15 +25,18 @@ import { theme } from "../theme/theme.ts";
 import { viewTheme } from "../theme/tokens.ts";
 import { EndNoteView } from "../tools/LengthEdit.tsx";
 import { Callout, Gizmo, HoverLabel, Legend, SelectionLabel, usePointer } from "./Overlays.tsx";
+import { connectorShown } from "./size.ts";
 import { ViewControls } from "./ViewControls.tsx";
 import {
   colourBy,
   drawnCorners,
   ghostsRest,
   jointMarkers,
+  showConnectors,
   showJoints,
   showProblems,
   viewer,
+  viewHover,
 } from "./viewer.ts";
 import { badgesOf } from "./words.ts";
 
@@ -97,6 +101,8 @@ declare module "../hook.ts" {
     frames(): RenderStats | undefined;
     /** The gizmo the view shows (src/viewer/gizmo.ts): axes at a point, or handles. */
     gizmo(): GizmoSpec | undefined;
+    /** Each butt connector the scene draws, and how (bc). */
+    connectors(): DrawnConnector[];
   }
 }
 
@@ -111,6 +117,7 @@ extendHook({
   camera: () => viewer.value?.camera(),
   frames: () => viewer.value?.renderStats(),
   gizmo: () => viewer.value?.gizmo(),
+  connectors: () => viewer.value?.connectors() ?? [],
 });
 
 /** Esc first leaves Show (and its dimming), before it clears the selection. */
@@ -163,11 +170,13 @@ export function Viewport({
     offs.push(theme.subscribe((t) => v.setTheme(viewTheme(t))));
     if (!snapshot) {
       v.onSelect((ids, mode, crossed) => select(ids, mode, crossed));
-      v.onHover((id) => {
-        if (id !== undefined) hover.value = { ids: [id], from: "view" };
+      v.onHover((id, connector) => {
+        if (id !== undefined) hover.value = viewHover(id, connector);
         else if (hover.peek()?.from === "view") hover.value = undefined;
       });
       offs.push(
+        // The butts' connectors (bc): drawn, picked in Select and boxed while they are on.
+        showConnectors.subscribe((on) => v.setConnectorsShown(on)),
         selection.subscribe((s) => v.setSelection(s)),
         // What is hidden or isolated (E-UX-9): not drawn, not picked.
         hidden.subscribe((h) => v.setHidden(h)),
@@ -204,7 +213,7 @@ export function Viewport({
           }
           const m = model.peek();
           if (!m) return;
-          const t = resolveTargets(m, s.refs);
+          const t = resolveTargets(m, s.refs, { connectors: connectorShown });
           if (t.box) v.fitBox(t.box);
           const ids = new Set([...t.ids, ...t.bodies]);
           v.pulse(ids);

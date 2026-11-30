@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { scratchFixtures } from "#core/testing.ts";
 import type { V3 } from "../mesh/model.ts";
 import type { Model } from "./model.ts";
-import { resolveTargets } from "./targets.ts";
+import { boxOf, resolveTargets } from "./targets.ts";
 import { SMALL, viewOf } from "./testing.ts";
 
 /** What refs stand for in the scene (targets.ts): on S0's small model, and on the cart. */
@@ -91,6 +91,77 @@ describe("resolveTargets", () => {
     expect(pt.ids).toEqual(["pt1"]);
     expect(pt.bodies.slice(0, 3)).toEqual(["b26", "c26", "c27"]);
     expect(pt.bodies).toContain("b26@6");
+  });
+
+  describe("a connection's connectors (bc)", () => {
+    /** The cart, with a connector of c1's far outside it, one with no drawing and one unplaced. */
+    const far = (): Model => {
+      const base = { connection: "c1", end: "b2.a", fidelity: "box" } as const;
+      const pose: { origin: V3; x: V3; y: V3; z: V3 } = {
+        origin: [-5000, 0, 0],
+        x: [0, 1, 0],
+        y: [-1, 0, 0],
+        z: [0, 0, 1],
+      };
+      const posed = { ...base, status: "placed", by: "fit", pose } as const;
+      const shape = {
+        kind: "box",
+        box: [
+          [0, 0, 0],
+          [30, 20, 10],
+        ],
+      } as const;
+      return {
+        ...cart,
+        derived: {
+          ...cart.derived,
+          connectors: [
+            { ...posed, id: "c1.k1", item: "t:B38" },
+            { ...posed, id: "c1.k2", item: "t:none", pose: { ...pose, origin: [-9000, 0, 0] } },
+            {
+              ...base,
+              id: "c1.k3",
+              item: "t:B38",
+              status: "unplaced",
+              reason: "no-side",
+              text: "no side",
+            },
+          ],
+        },
+        display: {
+          ...cart.display,
+          connectors: {
+            "t:B38": { fidelity: "box", shape: shape as never, estimated: [] },
+          },
+        },
+      };
+    };
+    const shown = (connection: string) => connection === "c1";
+
+    it("are in the connection's box while they are shown, turned by their poses", () => {
+      const m = far();
+      const without = boxOf(m, ["c1"], [[0, 0, 0]]);
+      expect(without).toEqual([
+        [0, 0, 0],
+        [0, 0, 0],
+      ]);
+      expect(boxOf(m, ["c1"], [], shown)).toEqual([
+        [-5020, 0, 0],
+        [-5000, 30, 10],
+      ]);
+      expect(boxOf(m, ["c1"], [], () => false)).toBeUndefined();
+      expect(resolveTargets(m, ["c1"], { connectors: shown }).box?.[0][0]).toBe(-5020);
+      expect(resolveTargets(m, ["c1"]).box?.[0][0]).toBeGreaterThan(-1000);
+    });
+
+    it("are in no other selection's box, nor the whole model's", () => {
+      const m = far();
+      expect(boxOf(m, ["b1"], [], () => true)).toEqual(boxOf(m, ["b1"]));
+      expect(boxOf(m, ["c2", "b1"], [], () => true)).toEqual(boxOf(m, ["c2", "b1"]));
+      expect(boxOf(m, undefined, [], () => true)).toEqual(boxOf(cart, undefined));
+      const whole = resolveTargets(m, [], { connectors: () => true });
+      expect(whole.box).toEqual(resolveTargets(cart, []).box);
+    });
   });
 
   it("no refs: the whole model's box, nothing to select", () => {

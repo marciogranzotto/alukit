@@ -80,7 +80,7 @@ export function HoverLabel() {
   const id = h?.from === "view" ? h.ids[0] : undefined;
   // Not while a gesture runs: the readout by the pointer says what matters then (review n5).
   if (id === undefined || !m || !p || gesture.value) return null;
-  const lines = hoverWords(m, id, drawnCorners.value);
+  const lines = hoverWords(m, id, drawnCorners.value, h?.connector);
   return (
     <div
       class="hover-label"
