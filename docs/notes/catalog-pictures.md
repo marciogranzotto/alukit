@@ -416,3 +416,41 @@ as common as in the runs above (9% of runs, 2.3 frames each):
 
 Real frame times may be spread differently, so each result gives the smallest difference its own
 data could show.
+
+### A change to the plan, before any timing was seen
+
+Written 2026-11-30 at 17:59 (UTC-3). The plan above was committed at 17:57:31 and phase A started
+at 17:57:56. By 17:59 it had run 4 blocks of 192 on SwiftShader and none on the GPU. Phase A's
+blocks, order, measures, test, bounds and margins do not change, and neither does its length. This
+replaces what the plan says about when phases B and C run, and its last point ("Then"):
+
+1. **No real slowdown:** phases B and C are not run, and the work goes on, if phase A finds every
+   case "not there", and in every case the smallest difference in the share of slow frames that it
+   would find 80% of the time is at most 0.26 points, the size the earlier runs suggested without
+   photos. The result gives that smallest difference for each renderer. It does not say that there
+   is no slowdown at all.
+2. **A real slowdown:** phase B runs, with 192 blocks, only on the renderers where phase A finds
+   one. Phase C runs there only if B names no cause. The cause is fixed, and phase A's comparison is
+   run again on those renderers with the same method.
+3. **Not settled:** if any case is "not settled", or any case that is not real could have hidden
+   0.26 points by the measure above, the results are reported and nothing more is run until it is
+   decided what to do. This comes before 1 and 2 where several apply.
+
+**What had been seen by then.** No frame time, share of slow frames or slowest frame of any version
+had been printed or looked at, from phase A or from the trial runs that checked that the scripts
+work (their results files hold frame times, which were not read). The trials had shown:
+
+- the state of each version's page after its scroll, as the method above checks it;
+- how long whole blocks take (about 16 s for phase A's, 45 to 48 s for those of B and C),
+  which chose the number of blocks for B and C;
+- for phase C, which kinds of task Chrome's trace has. For one run without photos on each renderer,
+  their names were listed from the most time to the least, without the times. Names alone, with
+  none of their times, were also listed for a run with photos.
+
+A separate check of which browser setups draw on the GPU measured a median frame of 16.7 ms in
+each, on an empty page, not in the app.
+
+**Other work on the machine.** From about 18:00, another task edits code and runs a type check, a
+lint and single unit test files, under `nice`, and other sessions may use the machine too. No block
+is dropped for it: each keeps its load average, and the order of the versions in a block changes so
+that no version is always first.
