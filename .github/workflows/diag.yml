@@ -1,7 +1,7 @@
 name: Diagnosis
 
 # Branch diag/ci-e2e only, never merged: evidence for docs/notes/ci-e2e.md on the fix branch.
-# Run 2: rows 3.1 and 3.7 on one host, and row 2.3.
+# Run 3: the affected tests on the old and the new app, with the old and the new tests.
 on:
   push:
     branches: [diag/ci-e2e]
@@ -10,22 +10,20 @@ permissions:
   contents: read
 
 jobs:
-  ab:
+  proof:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        job: [1, 2, 3, 4, 5, 6]
         include:
-          - { job: 1, order: "plain unstack partial" }
-          - { job: 2, order: "partial unstack plain" }
-          - { job: 3, order: "unstack plain partial" }
-          - { job: 4, order: "plain partial unstack" }
-          - { job: 5, order: "partial plain unstack" }
-          - { job: 6, order: "unstack partial plain" }
+          - { job: 1, order: "old/old old/new new/old new/new" }
+          - { job: 2, order: "new/new new/old old/new old/old" }
+          - { job: 3, order: "old/new new/new old/old new/old" }
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v5
       - uses: actions/setup-node@v6
         with:
@@ -34,30 +32,4 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - run: lscpu | grep -E 'Model name|^CPU\(s\)'
-      - name: Which flags this browser's binary names
-        run: sh diag/flags.sh
-      - run: sh diag/ab.sh "${{ matrix.order }}"
-
-  fonts:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v5
-      - uses: actions/setup-node@v6
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: lscpu | grep -E 'Model name|^CPU\(s\)'
-      - name: Which flags this browser's binary names
-        run: sh diag/flags.sh
-      - name: The command bar's widths, with each flag
-        run: |
-          for a in "" "--force-device-scale-factor=2" "--font-render-hinting=none"; do
-            echo "== FONTS [$a]"
-            DIAG_ARGS="$a" pnpm exec playwright test -c diag/pw.config.ts zz-probe2.spec.ts \
-              --grep "probe 2" --repeat-each=2 --reporter=line || true
-          done
+      - run: sh diag/run3.sh 2d031ea56ce91a038a08d862965c1ca3d8c9b77e "${{ matrix.order }}"
