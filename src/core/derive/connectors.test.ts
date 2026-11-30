@@ -336,3 +336,127 @@ describe("a live pattern's copies (bc 7)", () => {
     ]);
   });
 });
+
+describe("pins that stand in one place (bc, §2.5)", () => {
+  type At = [item: string, x: number, y: number];
+
+  /** What a recipe of one pin per mount, each at its own hole, gives: each pin's place and result. */
+  function pins(list: readonly At[]): string[] {
+    const from = changed({
+      "other:PINS": (source) => ({
+        ...connectorOf(source, "test-bc:R-QC2"),
+        fits: ["test-bc:s40q"],
+        mounts: list.map(([item, x, y]) => ({
+          plane: { point_mm: [0, 0, 0], normal: [0, 0, -1] },
+          holes: [{ at_mm: [x, y, 0], d_mm: 13.7 }],
+          fasteners: { "test-bc:s40q": [{ item: `test-bc:${item}`, qty: 1 }] },
+        })),
+      }),
+    });
+    const doc = joint("QC40", { connections: { c1: { connector: "other:PINS" } } });
+    return derive(doc, from).connectors.map((c) => {
+      const what = c.status === "unplaced" ? `${c.reason}: ${c.text}` : c.status;
+      return `${c.item} (${c.at?.join(", ")}) ${what}`;
+    });
+  }
+
+  /** Every order of a list. */
+  function orders<T>(xs: readonly T[]): T[][] {
+    if (xs.length < 2) return [[...xs]];
+    return xs.flatMap((x, i) => orders(xs.filter((_, j) => j !== i)).map((rest) => [x, ...rest]));
+  }
+
+  it("takes two on either side of a rounding boundary as one place, in either order", () => {
+    // 0.002 apart: to 0.01, one is at 0.00 and the other at 0.01.
+    for (const list of orders<At>([
+      ["QC40", 0.004, 0],
+      ["QC40", 0.006, 0],
+    ])) {
+      expect([...pins(list)].sort()).toEqual([
+        "test-bc:QC40 (0.004, 0) counted: 2 x test-bc:QC40 stand in one place at b2.a, where one fits",
+        "test-bc:QC40 (0.006, 0) counted: 2 x test-bc:QC40 stand in one place at b2.a (0.01, 0.00), where one fits",
+      ]);
+    }
+  });
+
+  it("counts by the distance that derive counts by: within tol.len is one place, and more is two", () => {
+    const at = (x: number, y = 0) =>
+      pins([
+        ["QC40", 0, 0],
+        ["QC40", x, y],
+      ]).map((r) => r.split(" ")[3]);
+    expect(at(0.01)).toEqual(["counted:", "counted:"]);
+    expect(at(0.0101)).toEqual(["placed", "placed"]);
+    // The distance between them, and not how far apart they are along each axis.
+    expect(at(0.0071, 0.0071)).toEqual(["placed", "placed"]);
+    expect(at(0.007, 0.007)).toEqual(["counted:", "counted:"]);
+    // Both are at (0.01, 0.01) to 0.01, and 0.0139 apart.
+    const cell = pins([
+      ["QC40", 0.0051, 0.0051],
+      ["QC40", 0.0149, 0.0149],
+    ]);
+    expect(cell.map((r) => r.split(" ")[3])).toEqual(["placed", "placed"]);
+  });
+
+  it("takes a chain of them as one place, whatever their order, and leaves one apart alone", () => {
+    const chain: At[] = [
+      ["QC40", 0, 0],
+      ["QC40", 0.008, 0],
+      ["QC40", 0.016, 0],
+      ["QC40", 0.05, 0],
+    ];
+    const want = [
+      "test-bc:QC40 (0, 0) counted: 3 x test-bc:QC40 stand in one place at b2.a, where one fits",
+      "test-bc:QC40 (0.008, 0) counted: 3 x test-bc:QC40 stand in one place at b2.a (0.01, 0.00), where one fits",
+      "test-bc:QC40 (0.016, 0) counted: 3 x test-bc:QC40 stand in one place at b2.a (0.02, 0.00), where one fits",
+      "test-bc:QC40 (0.05, 0) placed",
+    ];
+    for (const list of orders(chain)) expect([...pins(list)].sort()).toEqual(want);
+  });
+
+  it("names two different pins in the same words, whatever their order", () => {
+    for (const list of orders<At>([
+      ["QC40-PLAIN", 0, 0],
+      ["QC40", 0, 0],
+    ])) {
+      const text =
+        "counted: 1 x test-bc:QC40 and 1 x test-bc:QC40-PLAIN stand in one place at b2.a, where one fits";
+      expect([...pins(list)].sort()).toEqual([
+        `test-bc:QC40 (0, 0) ${text}`,
+        `test-bc:QC40-PLAIN (0, 0) ${text}`,
+      ]);
+    }
+  });
+});
+
+describe("a corner bracket with something between its faces (bc, §2.1 check 6)", () => {
+  const across = (z: number): Json => ({
+    item: "test-bc:Q40",
+    a: [300, -100, z],
+    b: [300, 100, z],
+  });
+  const lifted = (text: string, ...refs: string[]) =>
+    expect.objectContaining({ status: "unplaced", reason: "lifted", text, refs });
+
+  it("says what lies there: a spacer, a bar of a stack, or several", () => {
+    const tail = "between b1 and b2.a, and nothing says which of them the bracket bears on";
+    const spacer = derive(joint("B38", { connections: { c1: { spacer_mm: 5 } } }), items);
+    expect(spacer.connectors).toEqual([lifted(`a spacer lies ${tail}`, "b1", "b2")]);
+    // Its own screw holds the stack, so derive has nothing to say of either joint.
+    const one = derive(
+      joint("B38-SCREW", { bars: { b4: across(40) }, connections: { c1: { stack: ["b4"] } } }),
+      items,
+    );
+    expect(errors(one)).toEqual([]);
+    expect(one.connectors).toEqual([lifted(`b4 lies ${tail}`, "b1", "b2", "b4")]);
+    const two = derive(
+      joint("B38-SCREW", {
+        bars: { b4: across(40), b10: across(80) },
+        connections: { c1: { stack: ["b4", "b10"] } },
+      }),
+      items,
+    );
+    expect(errors(two)).toEqual([]);
+    expect(two.connectors).toEqual([lifted(`b4 and b10 lie ${tail}`, "b1", "b2", "b4", "b10")]);
+  });
+});

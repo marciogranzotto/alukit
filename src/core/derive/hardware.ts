@@ -2703,7 +2703,7 @@ function byEnd<T>(map: Map<Placed, Map<string, T>>, c: Placed): Map<string, T> {
 }
 
 /** Two positions in a section are one place, within tol.len; none is the centre. */
-function samePlace(q: readonly [number, number], p: Pos): boolean {
+export function samePlace(q: readonly [number, number], p: Pos): boolean {
   return Math.hypot(q[0] - (p?.[0] ?? 0), q[1] - (p?.[1] ?? 0)) <= TOL.len;
 }
 
