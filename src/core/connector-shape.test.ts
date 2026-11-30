@@ -720,12 +720,48 @@ describe("a pin (bc, §4)", () => {
     });
   });
 
-  it("comes before a shape, and a joint recipe has no drawing at all", () => {
-    expect(connectorDrawing(connector({ ...PLAIN_FIELDS, dims: PIN_DIMS }))?.fidelity).toBe(
-      "partial",
-    );
+  it("comes before a shape that isn't a corner's, and a joint recipe has no drawing at all", () => {
+    const item = connector({ ...PLAIN_FIELDS, mounts: undefined, dims: PIN_DIMS });
+    expect(connectorDrawing(item)?.fidelity).toBe("partial");
     const recipe = { recipe: true, mounts: mounts() };
     expect(connectorDrawing(connector(recipe))).toBeUndefined();
+  });
+
+  describe("that is a corner too contradicts itself, so it is neither (bc)", () => {
+    const { shape, bbox_mm } = PLAIN_FIELDS;
+    const box = { fidelity: "box", shape: { kind: "box", box: bbox_mm }, estimated: [] };
+    // A head is enough to make it one, whole or not.
+    const heads = [
+      ["a whole pin", PIN_DIMS, "dims/dk_mm"],
+      ["a dw_mm", { dw_mm: 16, d_mm: 8, k_mm: 5 }, "dims/dw_mm"],
+      ["both diameters", { ...PIN_DIMS, dw_mm: 16 }, "dims/dw_mm"],
+      ["a dk_mm alone", { dk_mm: 18 }, "dims/dk_mm"],
+    ] as const;
+
+    it.each(heads)("is its box, or nothing, with no shape: %s", (_, dims) => {
+      const item = connector({ mounts: mounts(), dims, bbox_mm });
+      expect(connectorDrawing(item)).toEqual(box);
+      expect(connectorDrawing(connector({ mounts: mounts(), dims }))).toBeUndefined();
+      // Nothing says it should have had one.
+      expect(connectorShapeProblems(item)).toEqual([]);
+    });
+
+    it.each(heads)("is refused with a shape, though that is valid: %s", (_, dims, field) => {
+      const item = connector({ ...PLAIN_FIELDS, dims });
+      expect(connectorShapeProblems(connector(PLAIN_FIELDS))).toEqual([]);
+      const problems = connectorShapeProblems(item);
+      expect(problems.map((p) => p.field)).toEqual([field]);
+      expect(problems[0]?.message).toContain("two mounts");
+      expect(connectorDrawing(item)).toEqual(box);
+      expect(connectorDrawing(connector({ shape, mounts: mounts(), dims }))).toBeUndefined();
+    });
+
+    it("needs both: a head's height is no head, and one mount is no corner", () => {
+      const tall = connector({ ...PLAIN_FIELDS, dims: { k_mm: 4.48, d_mm: 7.8 } });
+      expect(connectorDrawing(tall)?.fidelity).toBe("parametric");
+      const pin = connector({ mounts: mounts().slice(0, 1), dims: PIN_DIMS, bbox_mm });
+      expect(connectorDrawing(pin)?.fidelity).toBe("partial");
+    });
   });
 
   it("gives half its head's outline, from its bearing face's edge to the middle of its top", () => {
@@ -801,6 +837,17 @@ describe("the catalogs' connectors (bc)", () => {
       neck_d: 7.8,
     });
     expect(pin?.estimated.map((e) => e.field)).toEqual(["dims/k_mm", "dims/rf_mm"]);
+  });
+
+  it("have none that is a pin and a corner too", () => {
+    const heads = items.filter(
+      ([, i]) => i.dims?.dw_mm !== undefined || i.dims?.dk_mm !== undefined,
+    );
+    const corners = items.filter(([, i]) => cornerPlanes(i));
+    // Both kinds are there to compare.
+    expect(heads.map(([id]) => id)).toContain("forseti:CN40-01");
+    expect(corners.map(([id]) => id)).toContain("forseti:CT100-388");
+    expect(heads.filter(([id]) => corners.some(([other]) => other === id))).toEqual([]);
   });
 
   it("gives each drawing a whole shape, its own estimates, and the level its shape has", () => {

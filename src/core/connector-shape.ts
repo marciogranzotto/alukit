@@ -74,10 +74,11 @@ export interface ConnectorDrawing {
 
 /**
  * A connector item's drawable shape, or undefined when it has none (its fidelity is then `none`).
- * Pure, so it can be cached per item.
+ * Pure, so it can be cached per item. An item that is a pin and a corner at once contradicts
+ * itself, so it is drawn as neither.
  */
 export function connectorDrawing(item: ConnectorItem): ConnectorDrawing | undefined {
-  const drawing = pinDrawing(item) ?? angleDrawing(item);
+  const drawing = cornerHead(item) ? undefined : (pinDrawing(item) ?? angleDrawing(item));
   if (drawing) return drawing;
   const box = boxOf(item);
   return box && { fidelity: "box", shape: { kind: "box", box }, estimated: [] };
@@ -85,6 +86,15 @@ export function connectorDrawing(item: ConnectorItem): ConnectorDrawing | undefi
 
 /** Plane normals, plane offsets and limits that must agree exactly, but for rounding. */
 const EXACT = 1e-9;
+
+/**
+ * The size that gives a connector a head, and so makes it a pin (§2.5), whole or not, when its
+ * mounts make it a corner too. Undefined for any other connector.
+ */
+function cornerHead(item: ConnectorItem): string | undefined {
+  const field = ["dw_mm", "dk_mm"].find((k) => item.dims?.[k] !== undefined);
+  return field && cornerPlanes(item) ? `dims/${field}` : undefined;
+}
 
 /** The item's box, when there is room in it for a body. */
 function boxOf(item: ConnectorItem): readonly [V3, V3] | undefined {
@@ -213,7 +223,7 @@ export function cornerPlanes(item: ConnectorItem): { x0: number; z0: number } | 
 /**
  * Everything wrong with an item's `shape`, or nothing when it has none. Its box and mounts must
  * give a corner's legs, its lengths a profile, its values their own sources, and its estimates
- * their range and note.
+ * their range and note. It must not also have a pin's head.
  *
  * **Ranges.** Each value in a value's `low` to `high` may be the true one, so every mix of them
  * must make a profile. If one doesn't, the data contradicts itself: it doesn't yet say what the
@@ -226,6 +236,11 @@ export function connectorShapeProblems(item: ConnectorItem): ConnectorShapeProbl
   if (!item.shape) return [];
   const values = shapeValues(item.shape);
   const problems = values.flatMap(([field, v]) => sourceProblems(field, v));
+  const head = cornerHead(item);
+  if (head) {
+    const message = "gives it a pin's head, but its two mounts make it a corner: it can't be both";
+    problems.unshift({ field: head, message });
+  }
   const corner = cornerOf(item);
   if ("field" in corner) return [...problems, corner];
   const lengths: Lengths = Object.fromEntries(values.map(([f, v]) => [f, num(v)]));

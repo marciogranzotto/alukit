@@ -480,8 +480,11 @@ export type ConnectorInstance =
     })
   | (PosedConnector & {
       status: "assumed";
-      /** `sides`: others fit equally well. `clearance`: its only place may hit a member. */
-      why: "sides" | "clearance";
+      /**
+       * `sides`: others fit equally well. `clearance`: its only place may hit a member.
+       * `conflict`: the only place left, but the connectors near it don't all fit.
+       */
+      why: "sides" | "clearance" | "conflict";
       choices: readonly ConnectorSidePlace[];
     })
   | (ConnectorRecord & {

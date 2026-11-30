@@ -109,7 +109,7 @@ export type ConnectorJson =
     })
   | (PosedConnectorJson & {
       status: "assumed";
-      why: "sides" | "clearance";
+      why: "sides" | "clearance" | "conflict";
       choices: readonly ConnectorSideJson[];
     })
   | (ConnectorRecordJson & {
