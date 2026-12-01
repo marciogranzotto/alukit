@@ -759,6 +759,27 @@ describe("a connector's words, from what derive places (bc)", () => {
     );
   });
 
+  // So a hover can't keep a record's id from one revision to the next: the view picks again
+  // (tests/e2e/connectors.spec.ts, with a pointer that rests on the +x one).
+  it("are another bracket's, by the same id, once a side is saved", async () => {
+    const two = (set: object) =>
+      golden("G52", {
+        bars: { b2: { a: [300, 0, 0], b: [300, 0, 520] } },
+        connections: { c1: { qty: 2, ...set } },
+      });
+    const said = (m: Model) => (m.derived.connectors ?? []).map((r) => [r.id, line(m, r.id)]);
+    const on = (side: string, status: string) =>
+      `B100 · b2, side ${side} (world ${side.toUpperCase()}) · ${status} · ${BOX}`;
+    expect(said(await two({}))).toEqual([
+      ["c1.k1", on("+x", "placed")],
+      ["c1.k2", on("-x", "placed")],
+    ]);
+    expect(said(await two({ connector_sides: { "b2.a": ["-x"] } }))).toEqual([
+      ["c1.k1", on("-x", "placed, side chosen")],
+      ["c1.k2", on("+x", "placed")],
+    ]);
+  });
+
   it("give every reason in derive's own words, however long, and as written", async () => {
     const models = [
       await golden("G56", "a guess takes the room"),

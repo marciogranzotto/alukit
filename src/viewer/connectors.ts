@@ -354,6 +354,8 @@ export class ConnectorLayer {
     }
     this.hatchPx.value = this.pixelRatio();
     this.applyHidden();
+    // Now, not as the next frame is drawn: a ray may ask for them before that (a revision's hover).
+    this.group.updateMatrixWorld();
   }
 
   /** A frame has drawn what is set now: what it replaced can go. */

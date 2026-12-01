@@ -57,6 +57,7 @@ interface Counts {
 
 const THEMES = ["dark", "light"] as const;
 const T = "the post mid-span";
+const TWO = "the post mid-span, two brackets";
 const CHOSEN = "the post mid-span, -x chosen";
 const ACROSS = "two 80 faces, 20 across chosen";
 const TWO_ENDS = "the inner sides chosen on one butt's two ends";
@@ -148,6 +149,8 @@ const selected = (page: Page) => page.evaluate(() => window.__alukit?.selection(
 const hidden = (page: Page) => page.evaluate(() => window.__alukit?.hidden() ?? []);
 const hovered = (page: Page) => page.evaluate(() => window.__alukit?.hovered() ?? []);
 const modelFrame = (page: Page) => page.evaluate(() => window.__alukit?.frames()?.modelFrame ?? 0);
+/** How many times Select has looked for what is under the pointer. */
+const looks = (page: Page) => page.evaluate(() => window.__alukit?.frames()?.hovers ?? 0);
 
 /** Where the view draws each connector, by its id. */
 const scenePlaces = async (page: Page) =>
@@ -257,13 +260,12 @@ async function showConnectors(page: Page, on: boolean): Promise<void> {
 
 /** Brings the pointer to a world point from off the view, in Select, once it has been looked at. */
 async function hover(page: Page, p: V3): Promise<P2> {
-  const looks = () => page.evaluate(() => window.__alukit?.frames()?.hovers ?? 0);
   await page.mouse.move(0, 0);
   await painted(page);
-  const before = await looks();
+  const before = await looks(page);
   const at = await screen(page, p);
   await page.mouse.move(at[0], at[1]);
-  await expect.poll(looks).toBeGreaterThan(before);
+  await expect.poll(() => looks(page)).toBeGreaterThan(before);
   await painted(page);
   return at;
 }
@@ -570,6 +572,232 @@ test("a joint's marker is picked before the bracket under the pointer, and the b
   await page.mouse.click(at[0], at[1]);
   await expect.poll(() => selected(page)).toEqual(["c1"]);
 });
+
+/** The +x bracket of two, and what its hover says of it, whichever record it has. */
+const PLUS: V3 = [370, -19, 70];
+const PLUS_WORDS = `B100 · b2, side +x (world +X) · placed · ${BOX}`;
+/** Saves the other bracket's side. Chosen ones are numbered first, so the two records swap. */
+const SWAP = setJoint("c1", { connector_sides: { "b2.a": ["-x"] } });
+
+test("a revision says again what a resting pointer is on, by its new record, or that nothing is there", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const errors = pageErrors(page);
+  const s = await project("G52", TWO);
+  await openTab(page, s);
+  await look(page, "Front");
+  const label = page.getByTestId("hover-label");
+  expect(await placesOf(s.dir)).toEqual([
+    ["c1.k1", [320, 0, 20]],
+    ["c1.k2", [280, 0, 20]],
+  ]);
+  await hover(page, PLUS);
+  await expect(label).toContainText(PLUS_WORDS);
+  const before = await looks(page);
+
+  // The record that was this bracket's is the other's now.
+  await step(s.dir, [SWAP]);
+  await waitDrawn(page, 1);
+  expect(await placesOf(s.dir)).toEqual([
+    ["c1.k1", [280, 0, 20]],
+    ["c1.k2", [320, 0, 20]],
+  ]);
+  await expect(label).toContainText(PLUS_WORDS);
+  expect(await hovered(page)).toEqual(["c1"]);
+  expect(await looks(page)).toBe(before + 1);
+
+  // No brackets: their connection is still there, but nothing is under the pointer.
+  await step(s.dir, [setJoint("c1", { connector: null, connector_sides: null, qty: null })]);
+  await waitDrawn(page, 2);
+  await expect(label).toHaveCount(0);
+  await expect.poll(() => looks(page)).toBe(before + 2);
+  expect(await hovered(page)).toEqual([]);
+  // Once for each, however many frames there are.
+  await painted(page);
+  expect(await looks(page)).toBe(before + 2);
+  expect(errors).toEqual([]);
+});
+
+const setBox = (x: number) => ({
+  cmd: "setPart",
+  args: { id: "p1", set: { at: { pos: [x, 0, 300] } } },
+});
+for (const { what, id, on, away, back } of [
+  { what: "a bar", id: "b2", on: [300, -20, 420] as V3, away: setPost(100), back: setPost(300) },
+  { what: "a part", id: "p1", on: [460, -10, 320] as V3, away: setBox(100), back: setBox(450) },
+]) {
+  test(`${what} moved away from a resting pointer stops hovering, and moved back, hovers`, async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    const s = await project("G52", T, {
+      parts: { p1: { item: "test-bc:BOX40", at: { pos: [450, 0, 300] } } },
+    });
+    await openTab(page, s);
+    await look(page, "Front");
+    const label = page.getByTestId("hover-label");
+    await hover(page, on);
+    await expect(label).toContainText(id);
+    expect(await hovered(page)).toEqual([id]);
+    await step(s.dir, [away]);
+    await waitDrawn(page, 1);
+    await expect(label).toHaveCount(0);
+    expect(await hovered(page)).toEqual([]);
+    await step(s.dir, [back]);
+    await waitDrawn(page, 2);
+    await expect(label).toContainText(id);
+    expect(await hovered(page)).toEqual([id]);
+  });
+}
+
+for (const { what, leave } of [
+  { what: "the pointer has left the view", leave: (page: Page) => page.mouse.move(0, 0) },
+  {
+    what: "a tool is armed",
+    leave: async (page: Page) => {
+      await page.keyboard.press("d");
+      await expect(page.getByTestId("tool-move")).toHaveAttribute("aria-pressed", "true");
+    },
+  },
+  {
+    // The canvas holds the pointer until it comes up, so the box ends there.
+    what: "a box has been dragged off the view",
+    leave: async (page: Page) => {
+      await page.keyboard.down("Shift");
+      await page.mouse.down();
+      await page.mouse.move(0, 0, { steps: 5 });
+      await page.mouse.up();
+      await page.keyboard.up("Shift");
+    },
+  },
+]) {
+  test(`a revision hovers nothing once ${what}`, async ({ page }) => {
+    const s = await project("G52", TWO);
+    await openTab(page, s);
+    await look(page, "Front");
+    await hover(page, PLUS);
+    await expect(page.getByTestId("hover-label")).toContainText(PLUS_WORDS);
+    await leave(page);
+    await painted(page);
+    const before = await looks(page);
+    await step(s.dir, [SWAP]);
+    await waitDrawn(page, 1);
+    await painted(page);
+    expect(await looks(page)).toBe(before);
+    expect(await hovered(page)).toEqual([]);
+    await expect(page.getByTestId("hover-label")).toHaveCount(0);
+  });
+}
+
+test("a revision hovers nothing after a part's arrow is dragged, until the pointer moves", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const s = await serve("ux/move");
+  running.push(s);
+  await openTab(page, s);
+  await selectByIds(page, ["p1"]);
+  const gizmo = () => page.evaluate(() => window.__alukit?.gizmo() as { at: V3 } | undefined);
+  await expect.poll(gizmo).toMatchObject({ parts: ["move-x"] });
+  const { at } = (await gizmo()) as { at: V3 };
+  // The arrow's shaft, 40 px out along it, then 150 mm along X.
+  const [o, ten] = [await screen(page, at), await screen(page, [at[0] + 10, at[1], at[2]])];
+  const out = 400 / Math.hypot(ten[0] - o[0], ten[1] - o[1]);
+  await hover(page, [at[0] + out, at[1], at[2]]);
+  const end = await screen(page, [at[0] + out + 150, at[1], at[2]]);
+  const before = await looks(page);
+  await page.mouse.down();
+  await page.mouse.move(end[0], end[1], { steps: 12 });
+  await expect(page.getByTestId("command-result")).toContainText("by [150, 0, 0]");
+  await page.mouse.up();
+  await waitDrawn(page, 1);
+  await painted(page);
+  // Where the drag began isn't where the pointer is.
+  expect(await looks(page)).toBe(before);
+  expect(await hovered(page)).toEqual([]);
+  await page.mouse.move(end[0] + 1, end[1]);
+  await expect.poll(() => looks(page)).toBe(before + 1);
+});
+
+/**
+ * Keeps the camera moving, with a little turn of the wheel each frame, in and then out, until it
+ * is let go. It turns out as often as in, so the view ends about as it began.
+ */
+async function sway(page: Page, at: P2): Promise<() => Promise<void>> {
+  await page.evaluate(([clientX, clientY]) => {
+    const canvas = document.querySelector('[data-testid="viewport"] canvas') as HTMLElement;
+    const w = window as unknown as { __sway: boolean };
+    w.__sway = true;
+    let deltaY = -3;
+    const notch = () => {
+      const how = { deltaY, clientX, clientY, bubbles: true, cancelable: true };
+      canvas.dispatchEvent(new WheelEvent("wheel", how));
+      deltaY = -deltaY;
+      if (w.__sway || deltaY > 0) requestAnimationFrame(notch);
+    };
+    notch();
+  }, at);
+  return () =>
+    page.evaluate(() => {
+      (window as unknown as { __sway: boolean }).__sway = false;
+    });
+}
+
+/** What a revision's look waits for, and how each starts and ends with the pointer at rest. */
+const WAITS: { what: string; start: (page: Page, at: P2) => Promise<() => Promise<unknown>> }[] = [
+  ...(["left", "middle"] as const).map((button) => ({
+    what: `the ${button} button to come up`,
+    start: async (page: Page) => {
+      await page.mouse.down({ button });
+      return () => page.mouse.up({ button });
+    },
+  })),
+  {
+    what: "a Duplicate to end",
+    start: async (page) => {
+      const gesture = () => page.evaluate(() => window.__alukit?.gesture()?.kind);
+      await page.keyboard.press("ControlOrMeta+d");
+      await expect.poll(gesture).toBeDefined();
+      return async () => {
+        await page.keyboard.press("Escape");
+        await expect.poll(gesture).toBeUndefined();
+      };
+    },
+  },
+  { what: "the camera to be still", start: sway },
+];
+for (const { what, start } of WAITS) {
+  test(`a revision waits for ${what}, then looks once where the pointer rests`, async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    const s = await project("G52", TWO);
+    await openTab(page, s);
+    await look(page, "Front");
+    // The post, selected for Duplicate.
+    const at = await hover(page, [300, -20, 420]);
+    await page.mouse.click(at[0], at[1]);
+    await expect.poll(() => selected(page)).toEqual(["b2"]);
+    await expect.poll(() => hovered(page)).toEqual(["b2"]);
+    await painted(page);
+    const before = await looks(page);
+
+    const end = await start(page, at);
+    await step(s.dir, [SWAP]);
+    await waitDrawn(page, 1);
+    await painted(page);
+    expect(await looks(page)).toBe(before);
+    expect(await hovered(page)).toEqual([]);
+    await expect(page.getByTestId("hover-label")).toHaveCount(0);
+
+    await end();
+    await expect(page.getByTestId("hover-label")).toContainText("b2");
+    expect(await hovered(page)).toEqual(["b2"]);
+    await painted(page);
+    expect(await looks(page)).toBe(before + 1);
+  });
+}
 
 test("an assumed side chosen with the keyboard is one step, and Undo takes it all back", async ({
   page,

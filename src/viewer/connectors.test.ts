@@ -9,6 +9,7 @@ import {
   DoubleSide,
   Fog,
   FrontSide,
+  Group,
   InstancedMesh,
   LineSegments,
   type Material,
@@ -508,6 +509,27 @@ describe("picking", () => {
     expect(hit(l, 110, 5)).toEqual({ id: "c1", connector: "c1.k2" });
     expect(hit(l, 210, 5)).toEqual({ id: "c2", connector: "c2.k1" });
     expect(hit(l, 60, 5)).toBeUndefined();
+  });
+
+  it("finds each where its record puts it as soon as it is set, before a frame is drawn", () => {
+    // Turned as the scene turns its world, Z up to three's Y up. The renderer works the matrices
+    // out as it draws a frame, and a revision's hover is picked before that.
+    const l = new ConnectorLayer(DARK, () => 1);
+    const world = new Group();
+    world.rotation.x = -Math.PI / 2;
+    world.add(l.group);
+    world.updateMatrixWorld(true);
+    const under = (x: number, y: number) => {
+      const ray = new Raycaster(new Vector3(x, 500, -y), new Vector3(0, -1, 0));
+      const [first] = ray.intersectObjects(l.pickable(), false);
+      return first && l.at(first.object, first.instanceId)?.connector;
+    };
+    const set = (...connectors: ConnectorJson[]) =>
+      l.set({ connectors, display: { connectors: DRAWINGS } });
+    set(placed("c1.k1", "t:known", [0, 0, 0]));
+    expect([under(10, 5), under(110, 5)]).toEqual(["c1.k1", undefined]);
+    set(placed("c1.k1", "t:known", [100, 0, 0]), placed("c1.k2", "t:known", [0, 0, 0]));
+    expect([under(10, 5), under(110, 5)]).toEqual(["c1.k2", "c1.k1"]);
   });
 
   it("goes through an angle's opening, as it looks", () => {

@@ -371,6 +371,58 @@ review, with the CLI on copies of G47, and not run again here).
 - **What this doesn't show.** The tests use the row's real **Pick in the view** button, but what the
   pick hits is given. None of this has been run in a browser.
 
+### The hover after a revision
+
+The view looked for what is under the pointer only when it moved or a left press ended. So
+after a revision, a resting pointer kept its old hover, and the label looked up the old record's id
+in the new model. Derive numbers chosen brackets before fitted ones, so that id can be another
+bracket's. With two brackets on G52's mid-span post, saving `-x` swaps their ids (**measured** with
+derive, in `words.test.ts`). On `main` (`1fd6794`), `setModel` doesn't pick again either, so for bars
+and parts this is **older than connectors** (**read from code**).
+
+Unless it says otherwise, what follows is **read from code**:
+
+- **The fix.** After a revision, the view picks once more where the pointer rests. Bars, parts and
+  connectors are handled alike. A frame makes one hover pick at most, and a revision one at most. If
+  the pointer moves first, its own pick takes that one's place.
+- **What is kept** is a place on the page, never what was there: where Select's pointer last moved
+  over the view with no button down, or where a left press came up that was neither the grab's nor
+  the gizmo's.
+- **What clears it:**
+  - the pointer leaving the view, or moving with a button down or while the grab is `busy`
+  - a press that the grab or the gizmo takes
+  - arming a tool
+  - arming a pick of an end's plane (`clearHover`)
+- **Why it can't go stale.** In Select, each move over the view replaces or clears it, except in a
+  grab's or a gizmo's drag, whose press clears it. While a tool is armed, it stays clear. A box's
+  drag keeps the pointer, so it can end off the view. So before a revision picks, it asks the page
+  whether the view is still what is at that place (`elementFromPoint`), and clears the place if it
+  isn't. That also covers a panel or dialog that has opened there.
+- **What it waits for.** No button may be down, the grab can't be `busy`, and the camera must not
+  have changed in that frame. That is stricter than `camera().moving`, which can turn false while
+  the view still turns by up to 0.01 of a radian. Until then, or with nowhere to pick, nothing in the
+  view hovers, so no label keeps an old record's id.
+- **New connectors couldn't be hit before a frame was drawn.** Each revision makes new meshes, and
+  three.js works out where they are as it draws. The pick comes before that. Now `ConnectorLayer.set`
+  works them out itself. Its new test failed first, as a connector that had just been set couldn't be
+  hit (1 of 65, **measured** on `574053a`, with only the test added). A click or a right-click made
+  before that frame finds them now too.
+- **Shader programs.** Picking and tinting make no material, so neither should link a program. No
+  browser has checked that.
+- **Limits.** After a tool, an end's pick, or a drag of the grab or the gizmo, nothing hovers until
+  the pointer moves, as before. The camera moving, or something being hidden or shown, still doesn't
+  pick again by itself. If a focused chip has the hover and a revision's pick finds something else,
+  the view's hover replaces the chip's.
+- **What this doesn't show.** No unit test can reach the real `setModel`, which needs WebGL. The
+  tests in `tests/e2e/connectors.spec.ts` **haven't been run**. They cover:
+  - a connector, a bar and a part
+  - a pointer that has left, an armed tool, a box dragged off the view and a part's arrow
+  - waiting for the left button, the middle button, a Duplicate and the camera
+
+  They don't cover an end handle's drag, an armed end pick, a panel or dialog over the pointer, a
+  focused chip, or clicks made before the first frame. What a pick for each revision costs hasn't
+  been timed.
+
 ## Saved sides: known limits
 
 - **A dropped entry takes its schema error with it, and nothing tests that.** An edit that would move
@@ -608,8 +660,9 @@ machine:
     they use (`connector-models.test.ts`)
 - **The performance numbers in §8:** the design gives no new ones, because nothing has been timed.
 - **The overlap check:** whether it needs to be made faster.
-- **The app:** live updates, hovering and selecting, and the pointer labels on the 1,008-bar model,
-  with the section plane off and on. Also the lattice's frame target and real triangle count.
+- **The app:** live updates, hovering (also the pick for each revision) and selecting, and the
+  pointer labels on the 1,008-bar model, with the section plane off and on. Also the lattice's frame
+  target and real triangle count.
 - **Other times:** `checkField()` and `told()`, and CN40-01's 590 paths.
 - **Reversing bars with bores,** including Forseti's, compared with `c662f04`.
 - **The final comparison with `c662f04`** (plan §7.3), on the final code:
@@ -622,6 +675,10 @@ machine:
 - **The gate and CI:** the whole gate, in the order that plan §8, step 3, sets, including the full
   unit suite (with `pictures-importer.test.ts`) and the end-to-end tests. Then CI, with the same
   bytes on macOS and Linux.
+- **`press.test.ts`:** one of its tests timed out once on the change for the hover after a revision.
+  A comparison in the review ruled out that change's new line in `ConnectorLayer.set`, but didn't
+  find the cause. The same test also timed out without the change (all **measured**). The whole file
+  must pass on the final commit.
 - **The GLB** in a standard viewer.
 
 ## Browser, accessibility and designer review
@@ -642,6 +699,9 @@ has been checked in a browser.** Still to check:
   - picking with every tool, with connectors shown, hidden and absent, joint markers first, and
     context connectors
   - right-clicks, the cursor, Esc, and the tint and end handles while a pick is armed
+  - the hover after a revision, with the pointer at rest: the spec's cases, and also after an end
+    handle's drag, with an end pick armed, with a panel or dialog open over the pointer, and with a
+    chip focused. Also clicks and right-clicks made before the revision's first frame
   - where the focus goes after each edit, refusal and clear
 - **Layout:** narrow windows and enlarged text, with long reasons, notes, choices and hovers.
 - **Labels by the pointer:** at every edge of the view, while zoomed, with enlarged text, and after

@@ -181,7 +181,8 @@ S3 ([s3-decisions.md](s3-decisions.md)) changed these contracts. Each adds, exce
   `markers.ts`). `ViewerStats` adds `outlineSegments`, `detailSegments`, `joints` (joined, open,
   failed) and `badges`. `fitBox(box)` takes a world box and keeps the view's direction.
   `onHover` reports a body's id or `corner:<key>`, once per change, in Select with no tool armed;
-  *since bc*, on a connector, its connection and, for the words alone, its record.
+  *since bc*, on a connector, its connection and, for the words alone, its record, and once more
+  after a revision (below, "The hover after a revision").
   `setGhost` fades the joint markers and badges with the bodies.
 - **`resolveTargets(model, refs, ctx?)`** (`targets.ts`): S3.6's refs (ends, connections, runs,
   patterns, corners, items, open items, suppliers given `ctx.order`); no refs is the whole model.
@@ -976,6 +977,7 @@ only by adding, and only its owner changes it.*
 | The viewer's connectors: `ConnectorLayer`, `ConnectorInput`, `ConnectorPaint`, `DrawnConnector` | `src/viewer/connectors.ts` | C | Draws, hides, tints and picks them, with five materials that last as long as it does. Context shares the translucent surface with boxes and assumed places |
 | Picking them: `Pickable`, `Reached`, `reach`, `PosedConnector`, `drawnConnectors(records, drawings)`, `connectorCorners` | `src/viewer/pick.ts` | C | `reach` finds what a ray is on, for Select (connectors too) or for a tool (through them). `drawnConnectors` gives the posed records that have a drawing, which the view, the boxes and `drawnBodies` share |
 | On `Viewer` (`src/viewer/scene.ts`): `setConnectorsShown(on)`, `connectors()`, `clearHover()`, `gizmoPartAt(x, y)` | `src/viewer/scene.ts` | C | `setConnectorsShown` changes what is drawn, what Select picks and what a selection's box holds; what is hidden stays hidden. `connectors()`, and the test hook's, are for tests and scripts |
+| **The hover after a revision**: `setModel`, `onHover`, `Grab.busy` | `src/viewer/scene.ts` | C (additions) | `setModel` makes one hover pick due where Select's pointer rests. It waits until no button is down, the grab isn't `busy` (asked for this too) and the camera is still. Until then, or with nowhere to pick, `onHover` says that nothing hovers. The view keeps only a place on the page, never what was there |
 | The app's state: `showConnectors`; `ViewPointer`, `viewPointer`, `viewHover(id, connector?)` | `src/ui/viewport/viewer.ts` | C | `showConnectors` is the **Connectors** button in the Show group: on when the page loads, and as it was set until the page reloads |
 | The label by the pointer: `PointerLabel`, `PointerCheck`, `trackPointer`, `checkPointer`, `usePointerLabel`, `watchBox`, `pointerLabelAt`, `labelWidth`, `POINTER_GAP_PX` | `src/ui/viewport/pointer-label.ts` | C | What a click would do, said by the pointer, and kept inside the view |
 | The words: `hoverWords`, `statusWord`, `statusWhy`, `connectorStatus`, `connectorShapeWords`, `connectorEstimates`, `estimateWords`, `reachWords`, `sideWords`, `placeWords`, `ownSideWords`, `placesAt`, `samePlace`, `sharesEnd`, `togetherWords` | `src/ui/viewport/words.ts` | C | Shared by the hover and the inspector |

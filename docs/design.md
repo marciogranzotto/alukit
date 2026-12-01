@@ -1117,6 +1117,9 @@ designer review.
   or one of its own to either, in its row or with a pick. Each was refused, and that is older than
   connectors: `setBar` merges the new plane into the saved one, so it had the keys of both kinds.
   The edit now takes out each key that only the saved plane has.
+- §8: **a revision picks the hover again** where the pointer rests. Until the pointer moved, the
+  hover stayed as it was. That is older than connectors for bars and parts, but a connector's
+  record id can be another connector's after a revision, so its label could describe the wrong one.
 - §9: **the GLB** has each placed connector that can be drawn, and no assumed one. Call 167.
 - On a butt, its through body, its connector plates, and the screws, nuts, washers, T-nuts and
   sleeves of its connectors' fastener sets still aren't drawn (§4.5). A face connection's fasteners
@@ -4217,7 +4220,10 @@ selection; fitting keeps the view's direction, since `fitToBox` turns it to the 
   into a gradient background, in both themes; bodies drawn behind their edges by a polygon
   offset. A selection cannot hide: its bodies take the selection's tint keeping their shading,
   and its outline is drawn again with no depth test. Hover picks once a frame, joint markers
-  first (s3 12, 13).
+  first (s3 12, 13). *2.3* (bc): after a revision, Select picks once more where the pointer rests
+  on the view, when no button is down, no gesture is on and the camera is still. Until then, and
+  when the pointer has left or a tool is armed, nothing in the view hovers. A revision after any
+  drag but the camera's or a box's hovers nothing either, until the pointer moves.
 - *2.3*: joint markers (a disc joined, a ring open, a cross failed) and problem badges (an octagon
   for what blocks or errs, a triangle for a warning) are screen-sized points lifted toward the
   eye, so a corner inside its bars still shows; snap glyphs have a shape per meaning, in the

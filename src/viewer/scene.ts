@@ -191,7 +191,8 @@ export interface Grab {
   release(e: ToolPointer): void;
   /**
    * While true (a gesture on, or a plane being picked for an end), nothing hovers in Select: what
-   * a press would take is the grab's to say. Asked as the pointer moves with no button down.
+   * a press would take is the grab's to say. Asked as the pointer moves with no button down, and
+   * before a revision picks the hover again.
    */
   busy(): boolean;
 }
@@ -343,7 +344,9 @@ export interface Viewer {
   /**
    * Called with what is under the pointer in Select (an entity, or `corner:<key>` on a joint
    * marker), or undefined off everything; on a connector, its connection and, for the words
-   * alone, its record (bc). At most once a frame, and only when either changes.
+   * alone, its record (bc). At most once a frame, and only when either changes. A revision picks
+   * once more where the pointer rests, when no button is down, the grab isn't busy and the camera
+   * is still; until then, nothing hovers.
    */
   onHover(cb: (id?: string, connector?: string) => void): void;
   /** Forgets what Select's pointer is on, and says so: the next move of it hovers afresh. */
@@ -1709,8 +1712,20 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
   /** A press the grab took: until the button comes up, the pointer is the grab's alone. */
   let grabbing = false;
   let down: { x: number; y: number; box: boolean } | undefined;
-  /** The pointer to hover-pick at the next frame, in Select with no button held. */
+  /**
+   * Where a hover is picked: where Select's pointer last moved over the canvas with no button
+   * down, or where a left press came up that was neither the grab's nor the gizmo's. It is kept
+   * after the pick, so that a revision can pick there again while the pointer rests.
+   */
   let hoverAt: { x: number; y: number } | undefined;
+  /** What a pick there is due for, if one is: the pointer, at the next frame, or a revision. */
+  let hoverDue: "pointer" | "revision" | undefined;
+  const hoverFrom = (e: PointerEvent) => {
+    hoverAt = { x: e.clientX, y: e.clientY };
+    hoverDue = "pointer";
+  };
+  /** Whether any button was down at the canvas's last pointer event. */
+  let pressed = false;
   let hoverNow: { id: string; connector?: string } | undefined;
   /** Tells of a hover when it changes: between two connectors of one connection too. */
   const reportHover = (at: { id: string; connector?: string } | undefined) => {
@@ -1761,6 +1776,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
   }
   const el = renderer.domElement;
   const onDown = (e: PointerEvent) => {
+    pressed = true;
     if (e.button === 2) {
       rightDown = { x: e.clientX, y: e.clientY };
       return;
@@ -1772,6 +1788,8 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     if (part && shown && "parts" in shown) {
       gizmoDragging = { part, at: shown.at, from: ray(e.clientX, e.clientY) };
       down = undefined;
+      // The drag's moves are the gizmo's alone, so this is no longer where the pointer is.
+      hoverAt = undefined;
       controls.enabled = false;
       el.setPointerCapture(e.pointerId);
       emitGizmo("start", e);
@@ -1798,6 +1816,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     }
   };
   const onMove = (e: PointerEvent) => {
+    pressed = e.buttons !== 0;
     if (gizmoDragging) {
       emitGizmo("move", e);
       invalidate();
@@ -1823,7 +1842,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       tool.move?.(e);
       return;
     }
-    if (!tool && e.buttons === 0) hoverAt = { x: e.clientX, y: e.clientY };
+    if (!tool && e.buttons === 0) hoverFrom(e);
     // Dragging the camera or a box: nothing is under the pointer for long, so nothing hovers.
     if (!tool && e.buttons !== 0) {
       hoverAt = undefined;
@@ -1840,6 +1859,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     rectEl.style.height = `${Math.abs(e.clientY - down.y)}px`;
   };
   const onUp = (e: PointerEvent) => {
+    pressed = e.buttons !== 0;
     if (e.button === 2) {
       const r = rightDown;
       rightDown = undefined;
@@ -1870,7 +1890,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     const d = down;
     down = undefined;
     // Pick again where the drag ended, without waiting for the pointer to move.
-    if (!tool) hoverAt = { x: e.clientX, y: e.clientY };
+    if (!tool) hoverFrom(e);
     const additive = e.ctrlKey || e.metaKey;
     if (d.box) {
       rectEl.hidden = true;
@@ -2055,15 +2075,27 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
   const tick = (now: number) => {
     const moved = controls.update((now - last) / 1000);
     last = now;
-    // One hover pick a frame, at the pointer's last place.
-    if (hoverAt && !tool && !down && model) {
-      const at = hoverAt;
-      hoverAt = undefined;
-      const t0 = performance.now();
-      const on = pick(at.x, at.y);
-      stats.hoverMs += performance.now() - t0;
-      stats.hovers++;
-      reportHover(on);
+    // At most one hover pick a frame. The pointer's is made at once. A revision makes one, once no
+    // button is down, the grab isn't busy and the camera is still, so what it finds stays there.
+    // Until then, or with nowhere to pick, nothing hovers: what did may be gone, and its
+    // connector's record id may be another's now.
+    if (hoverDue === "revision" && (!hoverAt || down || pressed || moved || grab?.busy())) {
+      reportHover(undefined);
+    } else if (hoverDue && hoverAt && !tool && !down && model) {
+      // A box's drag can end off the canvas, whose pointer it holds. Only a revision asks, as only
+      // it picks where the pointer was some time ago.
+      const off = hoverDue === "revision" && document.elementFromPoint(hoverAt.x, hoverAt.y) !== el;
+      hoverDue = undefined;
+      if (off) {
+        hoverAt = undefined;
+        reportHover(undefined);
+      } else {
+        const t0 = performance.now();
+        const on = pick(hoverAt.x, hoverAt.y);
+        stats.hoverMs += performance.now() - t0;
+        stats.hovers++;
+        reportHover(on);
+      }
     }
     if (pulsing) {
       paint(now);
@@ -2100,6 +2132,8 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       }
       // The outline spans the model's box, which a revision may change.
       placeSection();
+      // What is under a resting pointer may have changed too (`tick`).
+      hoverDue = "revision";
     },
     setSelection(ids) {
       selection = ids;
