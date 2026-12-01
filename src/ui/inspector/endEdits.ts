@@ -276,13 +276,16 @@ export function detachBatch(
  * The step that gives an end a plane of its own (§4.5: one provider per end): it frees the end from
  * the connections that claim it, so the plane is its only provider, and declares its cut `angle`
  * when the plane meets it at an angle and it declares none (E-UX-11: an angled end the app makes
- * declares its cut in the same step).
+ * declares its cut in the same step). `setBar` merges the new plane into the saved one, and a
+ * plane has the keys of one kind only, so each key that only the saved one has is removed. That is
+ * safe because a plane's edit is strict, so the saved plane is the one the model has.
  */
 export function planeBatch(m: Model, bar: string, e: End, plane: O, angledPlane: boolean): EndEdit {
   const free = detachBatch(m, bar, e)?.commands ?? [];
-  const cut = endFields(m, bar, e).cut;
+  const { cut, plane: saved = {} } = endFields(m, bar, e);
+  const gone = Object.keys(saved).filter((k) => !(k in plane));
   const { commands, how } = endPatch(m, bar, e, {
-    plane,
+    plane: { ...plane, ...Object.fromEntries(gone.map((k) => [k, null])) },
     ...(angledPlane && cut === undefined ? { cut: "angle" } : {}),
   });
   return { commands: [...free, ...commands], how };

@@ -348,6 +348,29 @@ builds the edit (**read from code**).
 - **What this doesn't show.** That page isn't a browser's. It tries both ways in which a browser
   might treat the focus of a disabled field, but it can't show which one a browser uses.
 
+### Changing an end's plane to another kind
+
+A plane stops an end at a face, makes it flush with another end, or is one of its own (a point and a
+normal), and each kind has its own keys. `setBar` merges a new plane into the saved one. So a change
+to another kind left the keys of both, and the schema refused it. **This is older than connectors**:
+the same four changes were refused on `main` (`1fd6794`) and on `1153ea2` (**measured** in the
+review, with the CLI on copies of G47, and not run again here).
+
+- **In the app.** The row and the pick share `planeBatch`. Both refused all four changes, with
+  `ends/a/plane: Invalid input`: a face to an end, an end to a face, and one of its own to either.
+  Nothing was saved, and a joined end stayed joined (**measured** on `97e9aef`, with only
+  `Ends.test.ts` changed).
+- **The fix.** The edit sets to `null` each key that only the saved plane has, and no other. That is
+  safe because every edit of a plane is strict. Both routes now make all four changes and free a
+  joined end in the same step. If the batch is refused, the end stays joined. An older page's change
+  is still refused, with nothing changed. A change to the same kind, or where no plane was saved,
+  sends the patch it did before (**measured** on the fix before its commit).
+- **In two steps.** Choosing "by what joins it" first, and then the new plane, works in the row for
+  all four changes, as it already did (**measured** on `97e9aef` with the new tests, and on the fix
+  before its commit).
+- **What this doesn't show.** The tests use the row's real **Pick in the view** button, but what the
+  pick hits is given. None of this has been run in a browser.
+
 ## Saved sides: known limits
 
 - **A dropped entry takes its schema error with it, and nothing tests that.** An edit that would move
@@ -516,6 +539,10 @@ None of these is fixed here.
   - Many that aren't strict can overwrite newer values: holes, `hole_faces`, offsets, points, rolls by
     quarter turns, settings, params, pattern fields, face joints, the box frame's default connector,
     and **Make it the default**.
+- **`setBar`'s message about a plane.** A patch that leaves a plane with the keys of two kinds is
+  refused with only `ends/a/plane: Invalid input`, which doesn't say what is wrong (**measured**,
+  above). `setBar` is a merge patch, so anything that uses it directly has to set the old kind's keys
+  to `null` itself.
 - **A catalog update can change machining without saying so.**
   - **Measured** once during the build, with draft catalog data that isn't in this version, and not
     run again: after a test project's lock was refreshed with a draft box for one placed part, a
@@ -630,6 +657,7 @@ has been checked in a browser.** Still to check:
   - **Free**, the corner tool's **Apply**, and plane choices and picks, also when one detaches an end
   - a refused change of an end's cut, extension or plane: what each control shows, and where the
     extension's focus goes, also when someone leaves the field or types in it before the answer
+  - an end's plane changed from each kind to another, in its row and with a pick
   - all of `ends.spec.ts`, which uses the cut, extension and plane controls
   - deleting a post, and a joint whose `hole_faces` or `ends` names a missing bar
   - exploding a pattern, and edits through a pattern and a variant

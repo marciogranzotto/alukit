@@ -622,7 +622,9 @@ marked with another owner, whose files E4 changed by the smallest addition.*
   `endPatch(m, bar, end, set)`, `faceStops`, `endStopsNear`, `detachBatch`, `planeBatch`,
   `pickedPlane(m, pick, hit)`, `EndPick` (`{ bar, end, kind: "face" | "end" }`). *Since bc*,
   `endPatch`, `detachBatch` and `planeBatch` each give an `EndEdit`: its `commands`, and `how` they
-  are sent, as `sendCommands`' options. Every sender passes `how` on and never decides it. The rows
+  are sent, as `sendCommands`' options. Every sender passes `how` on and never decides it.
+  `planeBatch` also sets to `null` each key that the saved plane has and the new one doesn't, as
+  `setBar` merges them. The rows
   (`Ends.tsx`: `EndRows`) carry `row-end-{e}`, `end-cut-{e}`, `end-extend-{e}`, `end-plane-{e}`,
   `end-face-{e}`, `end-flush-{e}`, `end-pick-{e}`, `end-detach-{e}`, `end-pick-note`.
 - **The end pick** (`src/ui/tools/wire/ends.ts`): `endPick`, a signal (`EndPick` and an optional

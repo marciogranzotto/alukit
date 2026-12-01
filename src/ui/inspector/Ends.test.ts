@@ -222,8 +222,13 @@ describe("an end edited on a page older than another writer's step", () => {
   const rows = (m: Model, id: string) =>
     act(() => render(h(EndRows, { m, id }), page.body as never));
 
-  /** A press in the view while a pick is armed, on what `hit` gives. */
-  async function pick({ bar }: Case, kind: "face" | "end", on: Partial<Hit>): Promise<void> {
+  /** A press in the view while a pick is armed (by `arm`, where given), on what `hit` gives. */
+  async function pick(
+    { bar }: Pick<Case, "bar">,
+    kind: "face" | "end",
+    on: Partial<Hit>,
+    arm?: () => Promise<void>,
+  ): Promise<void> {
     hit = on as Hit;
     select([bar], "replace");
     const own: Partial<Viewer> = {
@@ -245,7 +250,9 @@ describe("an end edited on a page older than another writer's step", () => {
     }) as Viewer;
     tools?.dispose();
     tools = createTools(viewer);
-    endPick.value = { bar, end: "a", kind };
+    if (arm) await arm();
+    else endPick.value = { bar, end: "a", kind };
+    expect(endPick.value).toEqual({ bar, end: "a", kind });
     const e = { clientX: 0, clientY: 0 } as ToolPointer;
     await settle(() => expect(grab?.press(e)).toBe(true));
   }
@@ -574,6 +581,184 @@ describe("an end edited on a page older than another writer's step", () => {
       expect(said("a")).toContain('"abd" is no param of this project');
       expect(said("a")).not.toContain(STALE);
       expect(sent).toHaveLength(1);
+    });
+  });
+
+  describe("its plane, changed for another", () => {
+    const FACE: O = { face: { bar: "b1", face: "+y" } };
+    const FAR: O = { face: { bar: "b1", face: "-y" } };
+    const END: O = { of: "b3.a" };
+    const OTHER: O = { of: "b4.a" };
+    const OWN: O = { point: [450, 0, 40], normal: [0, 0, 1] };
+    /** A change of the saved plane, if there is one, and the plane that its edit sends. */
+    interface Change {
+      name: string;
+      from?: O;
+      to: O;
+      set: O;
+    }
+    /** To another kind: only what the saved plane has and the new one doesn't is taken out. */
+    const KINDS: (Change & { from: O })[] = [
+      { name: "a face to an end", from: FACE, to: END, set: { ...END, face: null } },
+      { name: "an end to a face", from: END, to: FACE, set: { ...FACE, of: null } },
+      {
+        name: "one of its own to an end",
+        from: OWN,
+        to: END,
+        set: { ...END, point: null, normal: null },
+      },
+      {
+        name: "one of its own to a face",
+        from: OWN,
+        to: FACE,
+        set: { ...FACE, point: null, normal: null },
+      },
+    ];
+    /** To the same kind, or from none: nothing is taken out. */
+    const SAME: Change[] = [
+      { name: "a face to another face", from: FACE, to: FAR, set: FAR },
+      { name: "an end to another end", from: END, to: OTHER, set: OTHER },
+      { name: "none to a face", to: FACE, set: FACE },
+      { name: "none to an end", to: END, set: END },
+    ];
+    type Route = "its row" | "a pick";
+    const routed = <C extends Change>(cases: readonly C[]) =>
+      cases.flatMap((c) => (["its row", "a pick"] as Route[]).map((route) => ({ ...c, route })));
+
+    /** The other fields that b2's ends have, which no change of plane touches. */
+    const REST = { a: { extend_mm: -5 }, b: { cut: "square" } };
+    const withPlane = (plane?: O) => ({ ...REST, a: { ...REST.a, ...(plane ? { plane } : {}) } });
+    const bars = (plane?: O): O => ({
+      ...loose(withPlane(plane)),
+      b4: { item: "test-bc:Q40", a: [800, 0, 60], b: [800, 0, 520] },
+    });
+    /** Two posts on the rail, which c1 joins to it, and the plane that b2's end also has. */
+    const JOINT: O = { type: "butt", through: "b1", ends: ["b2.a", "b3.a"] };
+    const joined = (plane: O, b: O = REST.b): O => ({
+      b1: { item: "test-bc:Q40", a: [0, 0, 0], b: [900, 0, 0] },
+      b2: { ...post(450), ends: { a: withPlane(plane).a, b } },
+      b3: post(700),
+    });
+
+    /** Gives b2's end a a plane, in its row, or with the pick that its row arms. */
+    async function change(m: Model, to: O, route: Route): Promise<void> {
+      const at = to.face as { bar: string; face: string } | undefined;
+      const kind = at ? "face" : "end";
+      await rows(m, "b2");
+      const list = get("end-plane-a");
+      if (list.value !== kind) await act(() => list.choose(kind));
+      if (route === "its row") {
+        await (at
+          ? choice("end-face-a", `${at.bar} ${at.face}`)
+          : choice("end-flush-a", to.of as string))();
+        return;
+      }
+      const [id, face] = at ? [at.bar, at.face] : (to.of as string).split(".");
+      const on = { id, face } as Partial<Hit>;
+      await pick({ bar: "b2" }, kind, on, () => act(() => get("end-pick-a").click()));
+    }
+    /** Why a change was refused: below the end, or for a pick, in its usual message. */
+    const refusal = (route: Route) =>
+      route === "its row" ? said("a") : (notice.value?.text ?? "");
+
+    it.each(routed([...KINDS, ...SAME]))("is saved: $name, in $route", async (c) => {
+      const { route, from, to, set } = c;
+      await open({ bars: bars(from) });
+      const was = await view();
+      expect(errors(was)).toEqual([]);
+      model.value = was;
+      await change(was, to, route);
+      const done = await view();
+      const got = { why: refusal(route), ends: endsOf(done), steps: done.rev - was.rev };
+      expect(got).toEqual({ why: "", ends: withPlane(to), steps: 1 });
+      expect(errors(done)).toEqual([]);
+      expect(sent).toEqual([
+        {
+          commands: [{ cmd: "setBar", args: { id: "b2", set: { ends: { a: { plane: set } } } } }],
+          source: "ui",
+          baseRev: was.rev,
+          strict: true,
+        },
+      ]);
+      await host.undo("test");
+      expect((await view()).doc).toEqual(was.doc);
+    });
+
+    it.each(routed(KINDS))("frees its end in the same step: $name, in $route", async (c) => {
+      const { route, from, to, set } = c;
+      await open({ bars: joined(from), joint: JOINT });
+      const was = await view();
+      model.value = was;
+      await change(was, to, route);
+      const done = await view();
+      expect({
+        why: refusal(route),
+        joined: c1(done)?.ends,
+        ends: endsOf(done),
+        steps: done.rev - was.rev,
+      }).toEqual({ why: "", joined: ["b3.a"], ends: withPlane(to), steps: 1 });
+      expect(c1(done)).toEqual({ ...JOINT, ends: ["b3.a"] });
+      expect(errors(done)).toEqual([]);
+      expect(sent.map((s) => s.commands)).toEqual([
+        [
+          { cmd: "setConnection", args: { id: "c1", set: { ends: ["b3.a"] } } },
+          { cmd: "setBar", args: { id: "b2", set: { ends: { a: { plane: set } } } } },
+        ],
+      ]);
+      await host.undo("test");
+      expect((await view()).doc).toEqual(was.doc);
+    });
+
+    it.each(routed(KINDS))("leaves its end joined if refused: $name, in $route", async (c) => {
+      const { route, from, to } = c;
+      // Nothing can change b2 while its other end's plane names a bar that isn't there, so the
+      // second command is refused after the first has freed the end.
+      await open({ bars: joined(from, { plane: { of: "b9.a" } }), joint: JOINT });
+      const was = await view();
+      model.value = was;
+      await change(was, to, route);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.commands).toHaveLength(2);
+      expect(refusal(route)).toContain("there is no bar b9");
+      const now = await view();
+      expect([c1(now), endsOf(now)]).toEqual([c1(was), endsOf(was)]);
+      expect([now.rev, now.doc]).toEqual([was.rev, was.doc]);
+    });
+
+    // A pick is made from the store's own model, so the store can't be ahead of it.
+    const older = routed(KINDS).flatMap((c) =>
+      (c.route === "its row" ? [false, true] : [false]).map((ahead) => ({ ...c, ahead })),
+    );
+    it.each(older)(
+      "is refused on an older page: $name, in $route (store ahead: $ahead)",
+      async ({ from, to, route, ahead }) => {
+        await open({ bars: joined(from), joint: JOINT });
+        const old = await view();
+        const theirs = await theyChange({ b: { extend_mm: 5 } });
+        model.value = ahead ? theirs : old;
+        await change(old, to, route);
+        expect(refusal(route)).toContain(STALE);
+        const now = await view();
+        expect([now.rev, now.doc]).toEqual([theirs.rev, theirs.doc]);
+        const { commands: _, ...how } = sent[0] as O;
+        expect([sent.length, how]).toEqual([1, { source: "ui", baseRev: old.rev, strict: true }]);
+      },
+    );
+
+    it.each(KINDS)("can be taken off first, then set: $name", async ({ from, to }) => {
+      await open({ bars: bars(from) });
+      const was = await view();
+      model.value = was;
+      await rows(was, "b2");
+      await choice("end-plane-a", "joint")();
+      const none = await view();
+      expect(endsOf(none)).toEqual(REST);
+      model.value = none;
+      await change(none, to, "its row");
+      const done = await view();
+      expect(endsOf(done)).toEqual(withPlane(to));
+      expect(done.rev).toBe(was.rev + 2);
+      expect(errors(done)).toEqual([]);
     });
   });
 

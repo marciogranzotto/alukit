@@ -1113,6 +1113,10 @@ designer review.
   extension where that removes the whole end, or all of the bar's `ends`. Clearing a cut, an
   extension or a plane could remove another field that someone else had just added, and that is
   older than connectors. A refused clear of an extension goes back to the saved value.
+- §8: **an end's plane can change to another kind in one step**: a face to an end, an end to a face,
+  or one of its own to either, in its row or with a pick. Each was refused, and that is older than
+  connectors: `setBar` merges the new plane into the saved one, so it had the keys of both kinds.
+  The edit now takes out each key that only the saved plane has.
 - §9: **the GLB** has each placed connector that can be drawn, and no assumed one. Call 167.
 - On a butt, its through body, its connector plates, and the screws, nuts, washers, T-nuts and
   sleeves of its connectors' fastener sets still aren't drawn (§4.5). A face connection's fasteners
@@ -4066,14 +4070,14 @@ overwritten.
   **picked in the view**, where the next press in Select names the face or end; a plane frees the
   end from its joint in the same step and declares `cut: "angle"` when it is angled. **Free from
   c9** drops the end from the joint that claims it, one step (the joint goes when it was its last
-  end). *2.3* (bc): these are **strict**, from the revision shown, so a step since then refuses
-  them: every edit of the plane, Free, and clearing the cut or the extension where that removes
-  the whole end, or all of the bar's `ends`. A cut or an extension that only changes its own field
-  isn't. A refusal's reason is below its end (a pick's is in a toast). A refused clear of the
-  extension goes back to the value saved by then, unless something has been typed since, and any
-  other refused extension stays as typed. *2.3*: before this, a failed claim read as an open end,
-  with a Join that `autoConnect`
-  refused (the audit's D2) (e4 1–6). Calls 95, 96. *2.3* (the review fixes, app): an end reads
+  end). *2.3*: before this, a failed claim read as an open end, with a Join that `autoConnect`
+  refused (the audit's D2) (e4 1–6). Calls 95, 96. *2.3* (bc): these are **strict**, from the
+  revision shown, so a step since then refuses them: every edit of the plane, Free, and clearing
+  the cut or the extension where that removes the whole end, or all of the bar's `ends`. A cut or
+  an extension that only changes its own field isn't. A refusal's reason is below its end (a
+  pick's is in a toast). A refused clear of the extension goes back to the value saved by then,
+  unless something has been typed since, and any other refused extension stays as typed. A new
+  plane replaces a saved one of any kind, in one step. *2.3* (the review fixes, app): an end reads
   "open" only where the check's `unconnected` finds an unjoined corner; one a face joint holds by
   its bar reads "held by c36 (face joint)", one a through bar carries "b1.b and b7.a butt on it
   here (c1)", one that meets nothing "nothing joins it". **Join** is offered where the problem
@@ -4172,7 +4176,7 @@ added two commands, `moveEnd` and `transform`. An agent makes the same edit with
 | Reverse | `reverseBar` |
 | A hole row, Add a hole | `setBar { ops }`, the whole list; a new hole `"from": "a.cut"` (*2.3*, review M3) |
 | An end's cut, extension | `setBar { ends }`; *2.3* (bc): strict, from the revision shown, when it removes the whole end or all of `ends` |
-| An end's plane, Free | `setBar { ends }` with `setConnection` or `removeEntity` of the joint it leaves; *2.3* (bc): strict, from the revision shown |
+| An end's plane, Free | `setBar { ends }` with `setConnection` or `removeEntity` of the joint it leaves; *2.3* (bc): strict, from the revision shown. A new plane sets to `null` each key that only the saved one has |
 | Length, offset, anchor, roll, options, Replace, Context | `setBar` (several selected: one per bar); a quarter roll writes `roll_deg` with the turned `anchor` and `off_mm` |
 | Pattern's Draw the bar to repeat | the draw step's batch, then `addPattern` of the bar it makes, strict |
 | Label, tags (several) | `label`, `tag` |
