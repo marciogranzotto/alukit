@@ -1,4 +1,4 @@
-import type { Expr, Face } from "../project/schema.ts";
+import { EndRef, type Expr, Face } from "../project/schema.ts";
 import { isBarEnd, scopeName } from "../project/scope.ts";
 import { isObject, type Kind } from "./doc.ts";
 import type { CommandError } from "./types.ts";
@@ -139,28 +139,63 @@ function holeFaces(c: O, rw: Rewriter): O {
   };
 }
 
+/** The bar of a whole end: b7, of "b7.a". */
+const barOf = (end: string) => end.slice(0, end.lastIndexOf("."));
+
 /**
- * The sides a butt's brackets stand on (bc 7). Their keys follow the ends, as `hole_faces` keys do,
- * but a side is the physical one, so it turns with its bar's section. Each entry keeps its form.
+ * An entry of `connector_sides` as a side, or undefined when it isn't one: no valid face, or an
+ * across_mm that isn't a finite number. A command can be given a document that fails its schema
+ * (`alukit do` with no server), and rewriting such a value could make it a valid one that means
+ * something else: turned round, "20" would become -20. Left alone, the schema's check of what the
+ * command writes still finds it. `connectorSides` leaves a key alone for the same reason when it
+ * isn't a whole end: reversed, "b2.c" would become b2's end a.
  */
-function connectorSides(id: string, c: O, rw: Rewriter): O {
+function sideOf(e: unknown): Side | undefined {
+  if (typeof e === "string") return Face.safeParse(e).success ? { face: e as Face } : undefined;
+  if (!isObject(e) || !Face.safeParse(e.face).success) return undefined;
+  return e.across_mm === undefined || Number.isFinite(e.across_mm)
+    ? (e as unknown as Side)
+    : undefined;
+}
+
+/**
+ * The sides a butt's brackets stand on (bc 7), for its ends as they become (`joined`). A key that
+ * is either end of a bar with an end in the butt follows that bar, as the ends do, and so do its
+ * sides: a side is the physical one, so it turns with its bar's section. Each entry keeps its form.
+ *
+ * Any other key is wrong, and derive says so. It must not change what an edit does, so it is kept
+ * as it is and its bar is never looked up: in a mirror, a bar with no image is a reason to refuse,
+ * or to leave the joint out. A wrong key must not become right either. When it is one of the ends
+ * in `joined`, its entry is dropped: it would choose a side that nobody chose for that end, or
+ * take the place of the one that somebody did. A copy leaves it out and the original keeps it, but
+ * an edit in place, such as a split, takes it out of the joint itself. The field goes with its
+ * last entry. Of two wrong entries that come to have one key, the first is kept.
+ */
+function connectorSides(id: string, c: O, joined: unknown, rw: Rewriter): O {
   if (!isObject(c.connector_sides)) return {};
-  const entry = (e: unknown, end: string, i: number): unknown => {
-    if (!rw.side) return e;
-    const bar = end.slice(0, end.lastIndexOf("."));
-    const where = `${id}/connector_sides/${end}/${i}`;
-    if (typeof e === "string") return rw.side(bar, { face: e as Face }, where).face;
-    if (!isObject(e) || typeof e.face !== "string") return e;
-    return rw.side(bar, e as unknown as Side, where);
-  };
-  return {
-    connector_sides: Object.fromEntries(
-      Object.entries(c.connector_sides).map(([end, list]) => [
-        rw.end ? rw.end(end) : end,
-        Array.isArray(list) ? list.map((e, i) => entry(e, end, i)) : list,
-      ]),
-    ),
-  };
+  const whole = (list: unknown) =>
+    new Set(
+      Array.isArray(list) ? list.filter((x): x is string => EndRef.safeParse(x).success) : [],
+    );
+  const was = whole(c.ends);
+  const now = whole(joined);
+  const follow = new Set([...was].map(barOf).flatMap((b) => [`${b}.a`, `${b}.b`]));
+  const given = Object.entries(c.connector_sides);
+  const out = new Map<string, unknown>();
+  for (const [end, list] of given) {
+    const follows = follow.has(end);
+    const key = follows && rw.end ? rw.end(end) : end;
+    if (out.has(key) || (!was.has(end) && now.has(key))) continue;
+    const entry = (e: unknown, i: number): unknown => {
+      const side = follows && rw.side ? sideOf(e) : undefined;
+      if (!side || !rw.side) return e;
+      const turned = rw.side(barOf(end), side, `${id}/connector_sides/${end}/${i}`);
+      return typeof e === "string" ? turned.face : turned;
+    };
+    out.set(key, Array.isArray(list) ? list.map(entry) : list);
+  }
+  const gone = out.size === 0 && given.length > 0;
+  return { connector_sides: gone ? undefined : Object.fromEntries(out) };
 }
 
 function bar(id: string, b: O, rw: Rewriter): O {
@@ -209,15 +244,18 @@ function connection(id: string, c: O, rw: Rewriter): O {
       }
       const held = typeof c.held_by === "string" && rw.id ? { held_by: rw.id(c.held_by) } : {};
       const stack = Array.isArray(c.stack) ? { stack: ids(c.stack, rw) } : {};
-      return {
+      const joined = ends(c.ends, rw);
+      const out: O = {
         ...c,
         through,
-        ends: ends(c.ends, rw),
+        ends: joined,
         ...held,
         ...stack,
         ...holeFaces(c, rw),
-        ...connectorSides(id, c, rw),
+        ...connectorSides(id, c, joined, rw),
       };
+      const { connector_sides, ...rest } = out;
+      return connector_sides === undefined ? rest : out;
     }
     case "miter":
     case "splice":

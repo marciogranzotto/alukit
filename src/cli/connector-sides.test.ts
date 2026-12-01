@@ -8,9 +8,10 @@ import { capture } from "./testing.ts";
 
 /**
  * A butt's chosen sides (`connector_sides`, bc 7) through the CLI, with no server and through a
- * running one. What each edit does to a side is tested in src/core/derive/connector-sides.test.ts;
- * here, that the CLI reaches it: the same files either way, a dry run that writes nothing, and a
- * refusal that names its entry.
+ * running one. What each edit does to a side is tested in src/core/derive/connector-sides.test.ts,
+ * and what it does to a wrong one in src/core/commands/wrong-sides.test.ts. Here, that the CLI
+ * reaches it: the same files either way, a dry run that writes nothing, and a refusal that names
+ * its entry.
  */
 
 let running: RunningServer[] = [];
@@ -256,5 +257,175 @@ describe("removing a post with the CLI (bc 7)", () => {
     expect(await how(dir, ["--variant", "full"])).toEqual(ends.map(stand));
     expect(await how(dir, ["--variant", "short"])).toEqual(ends.slice(1).map(stand));
     await ok("check", dir, "--variant", "short");
+  });
+});
+
+/** Writes c1's field over a project's file, as a person would by hand, and gives the new text. */
+async function byHand(dir: string, connector_sides: Json, bars: Json = {}): Promise<string> {
+  const now = JSON.parse(await read(dir));
+  now.connections.c1.connector_sides = connector_sides;
+  for (const [id, patch] of Object.entries(bars)) Object.assign(now.bars[id], patch);
+  const text = `${JSON.stringify(now, null, 2)}\n`;
+  await writeFile(join(dir, "alukit.json"), text);
+  return text;
+}
+
+const cmd = (name: string, args: Json) => JSON.stringify({ cmd: name, args });
+const mirrored = (...ids: string[]) => cmd("mirror", { ids, plane: { axis: "x", at_mm: 900 } });
+
+/** A command that is refused, and the errors it gives. */
+async function refusal(dir: string, command: string): Promise<Json[]> {
+  const r = await capture(["do", dir, command, "--json"]);
+  expect(r.code, r.out).toBe(1);
+  const said = JSON.parse(r.out) as { ok: boolean; failed: { errors: Json[] } };
+  expect(said.ok).toBe(false);
+  return said.failed.errors;
+}
+
+describe("a side chosen for a bar that doesn't exist, with the CLI (bc 7)", () => {
+  const missing = (entity: string) => ({
+    code: "ref",
+    entity,
+    field: "connector_sides/b9.a",
+    refs: ["b9"],
+    message: "connector_sides/b9.a: there is no bar b9",
+  });
+  const SIDES = { "b2.a": ["-x"], "b9.a": ["+x"] };
+  // b2 and b3 are at 400 and 800, on a rail from 0 to 1800.
+  const WRITES: [string, string[], string, string][] = [
+    ["reversing a post", ["b2.a"], cmd("reverseBar", { id: "b2" }), "c1"],
+    [
+      "an array",
+      ["b2.a"],
+      cmd("array", { ids: ["b2"], along: "b1", pitch_mm: 100, count: 2 }),
+      "c2",
+    ],
+    ["a mirror of the post, whose joint comes along", ["b2.a"], mirrored("b2"), "c2"],
+    ["a mirror that names the joint", ["b2.a"], mirrored("b2", "c1"), "c2"],
+    [
+      "setting another field of the joint",
+      ["b2.a"],
+      cmd("setConnection", { id: "c1", set: { qty: 2 } }),
+      "c1",
+    ],
+    [
+      "removing one of its posts",
+      ["b2.a", "b3.a"],
+      cmd("removeEntity", { id: "b3", cascade: true }),
+      "c1",
+    ],
+  ];
+
+  it.each(WRITES)(
+    "refuses an edit that writes the joint, and changes nothing: %s",
+    async (_name, ends, command, entity) => {
+      // It is the entry that is refused: the edit goes through without it.
+      const plain = await project(doc(ends, { connector_sides: { "b2.a": ["-x"] } }));
+      await ok("do", plain, command);
+
+      const dir = await project(doc(ends));
+      const text = await byHand(dir, SIDES);
+      const lock = await readFile(join(dir, "alukit.lock.json"), "utf8");
+      expect(await refusal(dir, command)).toEqual([missing(entity)]);
+      expect(await read(dir)).toBe(text);
+      expect(await readFile(join(dir, "alukit.lock.json"), "utf8")).toBe(lock);
+
+      const r = await serve(dir);
+      const { rev } = r.host;
+      expect(await refusal(dir, command)).toEqual([missing(entity)]);
+      expect(r.host.rev).toBe(rev);
+      expect(r.host.status).toEqual({ readOnly: false });
+      expect(await read(dir)).toBe(text);
+      expect(await readFile(join(dir, "alukit.lock.json"), "utf8")).toBe(lock);
+    },
+  );
+
+  it.each([false, true])("goes through once it is cleared (with a server: %s)", async (server) => {
+    const reverse = cmd("reverseBar", { id: "b2" });
+    for (const clear of [{ "b9.a": null }, null]) {
+      const dir = await project(doc(["b2.a"]));
+      await byHand(dir, SIDES);
+      if (server) await serve(dir);
+      expect(await refusal(dir, reverse)).toEqual([missing("c1")]);
+      await ok("do", dir, set(clear));
+      await ok("do", dir, reverse);
+      expect((await c1(dir)).connector_sides).toEqual(
+        clear === null ? undefined : { "b2.b": ["+x"] },
+      );
+    }
+  });
+});
+
+describe("a key that fails its schema, edited with no server (bc 7)", () => {
+  // Reversing b2 would make b2.c its end a, which is the joint's when that is at its end b.
+  const top = { a: [400, 0, 600], b: [400, 0, 0] };
+  it.each([
+    ["b2.a", {}],
+    ["b2.b", top],
+  ])("is refused as it was written, and nothing changes: for %s", async (end, b2) => {
+    const dir = await project(doc([end], {}, b2));
+    for (const key of ["b2.c", "b2x"]) {
+      const text = await byHand(dir, { [key]: ["+x"] });
+      expect((await capture(["check", dir])).code).toBe(1);
+      for (const [command, entity] of [
+        [cmd("reverseBar", { id: "b2" }), "c1"],
+        [mirrored("b2"), "c2"],
+        [mirrored("b2", "c1"), "c2"],
+      ] as const) {
+        const field = `connector_sides/${key}`;
+        expect(await refusal(dir, command), `${key} ${command}`).toEqual([
+          { code: "schema", entity, field, message: `${field}: Invalid key in record` },
+        ]);
+        expect(await read(dir)).toBe(text);
+      }
+    }
+  });
+});
+
+describe("a side that fails its schema, edited with no server (bc 7)", () => {
+  // Reversing or mirroring this post turns its section over, so a side's across turns round on its
+  // y faces and not on its x faces. A value that isn't a number must never be made into one.
+  const FACES: [string, number][] = [
+    ["+x", 0],
+    ["-x", 0],
+    ["+y", 90],
+    ["-y", 90],
+  ];
+  const EDITS: [string, string, string][] = [
+    ["reversing it", cmd("reverseBar", { id: "b2" }), "c1 connector_sides/b2.b/0"],
+    ["mirroring it, with its joint", mirrored("b2"), "c2 connector_sides/b4.a/0"],
+    ["mirroring it and the joint", mirrored("b2", "c1"), "c2 connector_sides/b4.a/0"],
+  ];
+
+  it.each(
+    FACES.flatMap(([face, roll]) =>
+      EDITS.map(([name, command, where]) => [face, roll, name, command, where] as const),
+    ),
+  )("is refused as it was written, and nothing changes: %s rolled %i, %s", async (...row) => {
+    const [face, roll, , command, where] = row;
+    const bars = { b1: { item: "test-bc:Q120" }, b2: { item: "test-bc:Q120", roll_deg: roll } };
+    const dir = await project(doc(["b2.a"], {}, bars.b2));
+    await byHand(dir, { "b2.a": [{ face, across_mm: 40 }] }, bars);
+    await ok("lock", "update", dir);
+    // As a control, the number itself is turned round on the y faces, and the edit goes through.
+    const good = await read(dir);
+    await ok("do", dir, command);
+    const moved = JSON.parse(await read(dir)).connections[where.slice(0, 2)].connector_sides;
+    const [[side]] = Object.values(moved) as [[{ face: string; across_mm: number }]];
+    expect(side.across_mm).toBe(roll === 0 ? 40 : -40);
+    await writeFile(join(dir, "alukit.json"), good);
+
+    for (const bad of [
+      { face, across_mm: "40" },
+      { face, across_mm: true },
+      { face: "up", across_mm: 40 },
+      "up",
+    ]) {
+      const text = await byHand(dir, { "b2.a": [bad] });
+      expect((await capture(["check", dir])).code).toBe(1);
+      const errors = await refusal(dir, command);
+      expect(errors.map((e) => `${e.code} ${e.entity} ${e.field}`)).toEqual([`schema ${where}`]);
+      expect(await read(dir), JSON.stringify(bad)).toBe(text);
+    }
   });
 });
