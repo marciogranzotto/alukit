@@ -4257,7 +4257,8 @@ selection; fitting keeps the view's direction, since `fitToBox` turns it to the 
     do, the connectors that show; and if none of those do, the model's box. A selection's box
     includes its joints' shown connectors. If that box is empty, Fit does what it does with nothing
     selected. The standard views frame the same as Fit with nothing selected, and the document's
-    named views keep their saved camera. The ground and the section plane's range leave connectors
+    named views keep their saved camera. `Show` frames what it's asked to show, and a joint's box
+    includes its connectors that are shown. The ground and the section plane's range leave connectors
     out.
   - **Previews.** A live preview shows no new connector, and those already drawn stay where the last
     drawn revision put them. The browser never works out a place itself.

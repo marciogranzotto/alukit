@@ -388,7 +388,7 @@ export const ConnectorSides = z.record(EndRef, z.array(ConnectorSide).min(1));
 `"connector_sides": { "b12.a": ["-x"] }`, or `[{ "face": "+x", "across_mm": 20 }]`.
 
 - **The canonical form** is the bare face when that face has one place, and the object when it
-  has more; the app and the skill write it that way. `fmt` changes neither form: a formatter
+  has more. The app saves a side it sets that way. `fmt` changes neither form: a formatter
   can't tell how many places a face has without deriving. Otherwise it's an ordinary field: its keys
   are sorted as the canonical form sorts any map's, and each list stays in the order written. A
   missing field means AluKit chooses. Existing documents are unchanged and stay valid.
@@ -1040,12 +1040,11 @@ agree. No connector adds a snap target.
 pick on the hidden side. **Colour by item** gives each connector its item's colour and lists it in
 the legend, also when they are translucent; context keeps its own tone.
 
-**Live previews** (Draw, Move, Connect, Duplicate, Mirror and the end handles) show no new
-connector. They already draw ghost bars and their dry-run words. Connectors stay at the last
-revision until the step is committed, as do the committed bodies beside a ghost. During that preview
-a connector of a moving bar is still shown at the committed joint. It must not move with the
-ghost, or look like a preview of its new place. After the step, all its outputs and the scene come
-from the same revision. A dry run derives them; nothing in the browser runs its own placement rule.
+**Live previews** show no new connector, and those already drawn stay where the last drawn revision
+put them. Ghost bars hold no connectors, and a dry run gives the tools no derived model. So while a
+bar's move is previewed, its joint's connector stays at the joint as last drawn. It must not move
+with the ghost, or look like a preview of its new place. After the step, all its outputs and the
+scene come from the same revision. The browser never works out a place itself.
 
 ## 6. Performance
 

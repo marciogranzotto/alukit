@@ -1,0 +1,640 @@
+# Butt connectors in 3D: what was built, and how it was checked
+
+*2026-12-01. Derive now works out where a butt's corner brackets and pins stand, and they're drawn
+there, **for display only**. This note says what was built from [the
+plan](butt-connectors-3d-plan.md), what changed from it, how it was checked and what hasn't been.
+The plan's decisions keep their numbers (**bc 1** to **bc 13**), and "plan §2.4" is a section of the
+plan. Any other section, such as §4.5, is the design's. Its new text is marked *2.3* and listed in
+its changelog under "Butt connectors in 3D", and its calls are 159–169, all open.*
+
+*Labels: **measured** (run, with the commit or the code it ran on), **read from code** (not run),
+**worked out** (by hand, not run) and **inferred**. "A separate script" isn't in the repository.
+Every commit named here is on `main` or on this work's branch.*
+
+## Where this stands
+
+**This work isn't finished.** The full gate, CI, the timings, the final comparison with `c662f04`,
+the browser and accessibility checks and the designer review are still to do. The last two
+sections list what they must check. Nothing here says that any of them has passed.
+
+- **Why the documents came first.** They were written before those checks so that each statement
+  could be checked against the code and reviewed with it. The old limit ("counted, not placed") is
+  rewritten on this work's branch, but **that doesn't lift it on `main`**: nothing from the branch
+  goes there until the gate and CI have passed. Step 5 of plan §8 still applies.
+- **Older versions.** An AluKit without this work can't open a document that has `connector_sides`
+  for editing, because its strict schema refuses the field (plan §7.3; not run). The release note
+  must say so.
+
+## What was built
+
+**Why.** A butt's brackets, plates and quick connectors were counted, but had no position and
+weren't drawn. The owner asked for them to be drawn (the plan's opening).
+
+| Part | Where | What it does |
+|---|---|---|
+| Placement | `src/core/derive/`: `connectors.ts`, `connector-rounds.ts`, `connector-index.ts`, `convex.ts` | Gives each connector with a body that a butt counts one record: `placed` or `assumed`, with a pose, or `unplaced`, with one of 12 reasons. `connector-rounds.ts` is the rule that chooses between places, and nothing else (bc 1–6, 8, 9) |
+| A saved side | `connector_sides`, in `src/core/project/schema.ts`; the edits in `src/core/commands/` | Says which side each bracket at an end stands on (bc 7). `setConnection` writes it, so there's no new command |
+| Shapes | `src/core/connector-shape.ts`; an item's optional `shape` | `connectorDrawing` is the only source of a connector's shape, for derive, the view, the GLB and the catalog's pictures. `catalog check` reports a `shape` that can't be made (`connector-shape`, bc 13) |
+| Triangles, edges and boxes | `src/mesh/connectors.ts`, `connector-bounds.ts` | The view uses all three, and the GLB uses the triangles |
+| The app | `src/viewer/connectors.ts` and `pick.ts`; `src/ui/viewport/words.ts` and `pointer-label.ts`; `src/ui/inspector/ConnectorRows.tsx` and `connection.ts` | Draws, picks, names and hides them, and lets people choose and clear a side. The **Connectors** button in the Show group shows or hides them |
+| Outputs | `derive --json`, the GLB, the pictures and `revision verify` | `connectors` is always written, even when it's empty (bc 10). The GLB has only placed connectors that can be drawn |
+| Golden cases | G52–G57, with the catalog `test-bc` | Below |
+
+No count, cut, order, cost, mass, machining or head seat uses where they stand (bc 9).
+
+### What was ruled out
+
+Plan §2.9 gives each decision, what it ruled out and why. In short:
+
+- **Where a connector can stand** (bc 1–4, bc 8). Not by its `subtype`, by fitting its box, by
+  centring it or by reflecting it. Its pads say what is in its way, not its whole box, its holes'
+  mouths or an exact solid. A pin's seat isn't worked out again. Plates have no rule, since no item
+  says which holes go on which bar.
+- **Which place a bracket takes** (bc 5, bc 6). Not by the document's order, another group's guess or
+  a maximum matching. A guess is drawn before anyone chooses a side, but not like a placed bracket.
+- **How a side is saved** (bc 7). Not as the through bar's end, a world direction, a record's id, a
+  free pose or a `hole_faces` entry.
+- **The rest** (bc 9–13). No placing in the browser, no leaving out an empty `connectors`, no
+  drawing of the screws, nuts, washers, T-nuts and sleeves, no single merged mesh, and no level that
+  mixes how certain a place is with how much of a shape is known.
+
+### Choices without a number
+
+Plan §8 leaves these to this note. They are **read from code**, and nothing here has been checked in
+a browser:
+
+- **Bodies are instanced, and edges are merged** into a solid buffer and a dashed one. Plan §6
+  compares them with one merged mesh and `BatchedMesh`.
+- **Five materials and their primers.** `ConnectorLayer` keeps `opaque`, `translucent`, `solidEdge`,
+  `dashedEdge` and `dashedXray` for as long as it lasts. Four hidden objects, and the x-ray's own,
+  are in the scene from the start, so that the startup compile links their programs.
+- **One program for plain and hatched bodies.** Every body has the hatch's code. Context shares
+  `translucent` with boxes and assumed places.
+- **Edges that stand out.** An edge takes the first theme colour that stands out from its body by
+  3:1, with `edge.otherInk` last, or if none does, the one that stands out most. Edges are opaque,
+  except on a ghosted connector, where they fade.
+- **Strict edits.** The edits of saved sides, an end's plane and a freed end, and the end pick,
+  write whole fields, so a step made in between would be undone. They are refused if the project has
+  changed since the revision they were built from.
+- **Labels by the pointer** say what a click would do with some tools. They stay inside the view,
+  and are worked out at most once a frame.
+
+## What changed from the plan
+
+The plan's text now says what the code does. Besides its opening, which now says this, these
+changed:
+
+- **Summary and plan §2.1.**
+  - `placed` and `assumed` now depend on what the rule can settle, not on how many sides fit.
+  - `no-rule` also covers an item that's both a corner and a pin, and a corner bracket held in a
+    fastener set. `body` and `end-face` are about what the butt is **through**, even with a stack
+    between. `fit` also compares the butt's own corner bracket with both bars' systems, whatever
+    else holds them.
+  - Chosen places that meet each other are **conflicting**. They're the exception to "as if the
+    entry weren't there", and no guess takes a place that meets a valid saved side.
+- **Corner brackets (plan §2.3).** Every hole must be on its own mount's plane, and the box must have
+  room in it. Groove lines are read beside the joint. `across_mm` is measured from the centre line of
+  the side's box face. A bracket can also be `no-side` when its end has places.
+- **The rule (plan §2.4) is rewritten.**
+  - It now has linked sets, and a full pass that only looks for sets that can't all fit. The results
+    are worked out separately. Only facts and fit places remove others, and a contradictory set keeps
+    only its first round.
+  - A forced group's check includes its own conflicting choices (below).
+  - A pick takes a **usable** place. It is `conflict`, not `sides`, when the set is contradictory,
+    the group has no more **open** places than it needs, and none of those meet.
+  - The section now says what a saved side does, what a group's **room** is, when the brackets left
+    over are `clash` or `no-side`, what `no-side` doesn't promise, and what the rule aims for. Only
+    brackets list each other in `reaches`.
+- **Pins (plan §2.5).** An item that's also a corner isn't a pin. A pin without a valid pin shape is
+  `none`, **even with a box** (below). `counted` is for pins of one item or several in one place,
+  and positions at most `tol.len` apart, or linked by others between them, are one place.
+- **Saved sides (plan §2.6).** Each error is on an entry, its end or the whole field, and the
+  template reports it unless an error on the butt already explains it. An end with no face to bear
+  on can have an error too, and the plan lists what already explains one. The section also covers
+  the copy limit, what each edit keeps, turns or drops, and entries for missing bars. Only the app
+  is said to write the canonical form.
+- **Records (plan §2.7).** A pin's pose isn't its item frame. A choice can be `several`, and
+  `assumed` can be because of `conflict`. `sides` is a pick, where the rule proves no more.
+  `reaches` names members and brackets. The plan now gives the records' order, what `choices`
+  promises, the words of a clash (a side with no place gives the step it failed), and `SystemMisfit`
+  with a unit's `fits` and `systems`. `--select connectors` also keeps `schema`, `variant` and
+  `lock`, when the model has them.
+- **Decisions (plan §2.9).** bc 2's frame-to-frame mate is for brackets only. bc 5 says what is
+  counted exactly and that not every arrangement is searched.
+- **What it changes (plan §3).** One existing message's words change (below). Fit leaves connectors
+  out unless something is hidden and no bar or part is shown, and a selection's box includes its
+  shown connectors. No CT38 was added.
+- **Shapes (plan §4).** The core makes the shapes (`src/core/connector-shape.ts`), and
+  `src/mesh/connectors.ts` makes their triangles and edges. An angle has `holes`, its openings. An
+  angle and a box are in their item's frame, and a pin is in its pose's. The catalog's pictures never
+  use `connectorMesh`. The `estimated`, `box` and `none` rows changed. The GLB's connectors are in
+  order of connection and then number, and each one's pose is its matrix.
+- **The app (plan §5).**
+  - **Look:** context, a pin's open ring, what's translucent, dashed or hatched, the fourth token
+    `edge.otherInk`, how an edge's colour is chosen (`connectorInk`), and that edges are opaque,
+    except on a ghosted connector.
+  - **Picking:** `Hit.connector` only says what was hit. Select picks connectors and the other tools
+    pass through them (call 169). A right-click's hit can include one with any tool, but the app's
+    menu opens only in Select.
+  - **Words:** hovers say `-x`, list at most three places and say when a pin uses estimates.
+  - **Inspector:** which ends have a control, and what its first option does. A later side waits for
+    the ones before it. Edits are strict, a pattern copy's rows are read-only, saved entries that
+    aren't used can still be seen and cleared, and one button clears every side saved for a missing
+    bar.
+  - **Showing and hiding:** the **Connectors** button stays as it's set until the page reloads, not
+    "for this tab". Hiding a connection hides its connectors and, as before, its bars.
+  - **Previews:** the list of tools is gone. Connectors stay where the last drawn revision put them.
+- **Performance (plan §6).** The layer has five materials, and context shares one of them.
+- **Calls and wording (plan §7, §8 and §10).** The calls are 159–169, not 150–159, and the build
+  added 169. The other text follows from the changes above.
+- **Vendor data (plan §1.2, §4, §8, §10 and §11).** No CT38 is in this version, and five of p. 33's
+  six CT38s are only candidates. That makes the groups 5, 5, 7, 2 and 81 of the 100 connectors, and
+  the total 19, not 20. §1.2 has new text on CT38-10. Its CT100 row gives the page for the base leg
+  and no longer gives a strut size, and §4's CT100 text changed too.
+
+## The rule's limits
+
+The rule doesn't try every arrangement, so a set that can't all fit may not be found to be
+contradictory. **Its aim** is that, in a set that can all fit, every `fit` place is in every full
+arrangement. Generated layouts test that, in sets with no conflicting choice. They don't prove it.
+
+In the layouts below, `c1 x3: a! b! f` is a group that needs three brackets and has the places a, b
+and f. `!` marks a saved side.
+
+- **A forced group's check includes its own conflicting choices.** A group is forced when it has
+  free places, no more than the brackets it still needs, and no two places among those and its own
+  conflicting choices meet. Each of those choices still uses up a bracket and keeps its place from
+  any guess. Without this check, saving two sides that meet could make a third place certain.
+  - **Layout A:** `c1 x3: a! b! f`, where a and b meet. f is a `conflict` pick. With neither saved,
+    a and f are `sides` picks, one bracket is missing, and f isn't certain. In a draft without the
+    check, f was `fit`, but still not with neither saved (**measured** separately, on the rule
+    alone).
+  - **Layout B:** `c1 x3: a! b! f`, `c2: c!` and `c3: d!`, where a meets c and b meets d. f is
+    `fit`, with those sides saved or not.
+- **What that compares.** The result is compared with the same layout with **none of the layout's
+  conflicting choices saved**. Leaving only one group's unsaved isn't enough. In
+  `c1 x3: a! b! f` and `c2: c!`, where a meets both b and c, leaving only c1's unsaved makes c a
+  fact (**worked out**). The comparison covers one group's forced test in the first round. It
+  doesn't prove promise 3.
+- **Two tests** cover this, in "the rule's own cases (bc 5)" in
+  `src/core/derive/connector-rounds.test.ts`: "makes no place certain because its group's own saved
+  sides meet" (layout A) and "keeps a place certain whose group's saved sides meet only other
+  groups' choices" (layout B).
+  - They use layouts made up for the rule alone. **Nobody has checked whether a real joint can have
+    layout A.** The rule didn't change when they were added.
+  - For the layouts with nothing saved, their own checks cover only whether f is `fit`. The checks
+    that every layout gets still run.
+  - **Measured** on `cdac702`'s code: with the check removed, layout A's test failed and layout B's
+    passed. Six of 33 tests failed, five of them older, so the generated layouts already caught
+    this. Layout A's test failed on promise 3, before its own checks, so this doesn't test those.
+- **The promises' own limits** (**read from code**, `connector-rounds-check.ts`):
+  - Promise 3, that conflicting choices never add a `fit` place, compares with **all** of them
+    removed. It covers only `fit` places, and no promise says the same of held ones.
+  - Promise 7, that each `fit` place is in every full arrangement, and promise 8, that a set which
+    fits isn't called contradictory, skip any linked set that has a conflicting choice.
+  - Promise 9 covers `no-side` while its end's saved sides stay as they are. It says nothing of
+    what another choice at that end would leave.
+- **Clashed places.** In the rule, a new place also clashes with another group's clashed place.
+  **With `"clashed"` removed from that check, all 33 of the rule's current tests pass** (**measured**
+  at `4637940`, with plan edits in the worktree). That covers `connector-rounds.test.ts` only.
+  Separately, at `5795f34`, removing it changed no output for 20,000 saved layouts, and the 31 rule
+  tests that existed then passed (**measured**, with a separate script).
+- **Order.** Removing only the sort in `parse.ts` isn't caught either. `hardware.ts` sorts again,
+  and no record changes (**measured** on `5795f34`'s code, in `connector-sweep.test.ts`).
+
+## How it was checked
+
+All of these are **measured**. The full unit suite hasn't been run on the combined code.
+
+| What ran | On | Result |
+|---|---|---|
+| 74 unit test files | a clean `6c09fd1`, which combines the core, shapes and app work | 3,743 passed, 3 skipped, none failed |
+| 7 of the files, after tests for more real records | a clean `ee73eab` | 278 passed |
+| 17 files, after the pin fix | the code of `d662f23` and `f88a7d9` together, uncommitted, with plan edits in the worktree. `d662f23` wasn't tested on its own | 1,197 passed, none failed |
+| `connector-rounds.test.ts`, after its two new tests, then the conventions test | the code of `cdac702`, uncommitted, with plan edits in the worktree | 33 and 22 passed |
+
+The message's tests are with it, below. Each of the next comment-only commits (`24e0a2f`, `4637940`
+and `7a7d02c`) had the conventions test, the type check and the lint of the files it changed. The
+document commits before this note's (`7f28d11`, `d1c97c2` and `90904e1`) had the conventions test.
+
+### G52–G57, and what isn't independent
+
+- **G52–G56.** Their `by_hand.py` scripts use no AluKit code, but the same author wrote them and the
+  code, from the same plan. G53's rounding was corrected after it didn't match.
+- **G57.** All 37 cases and 57 records, worked out by hand, matched AluKit on the first comparison
+  (**measured**). Some of it isn't independent:
+  - The exact wording, error codes and `refs` were written after reading the code, and some layouts
+    came from earlier tests.
+  - `refs` are checked only where the golden gives them. `hardware` covers only the items it names,
+    and `bom_lines` covers the whole bill.
+- **An end with no face** (47 cases). Whether a saved side needs its own error there (18 do and 29
+  don't) was worked out by hand, and that part is independent. Derive's expected errors came from
+  `56b6a51`'s output, so they show that nothing changed, not that they're right.
+- **The sweep** (`connector-sweep.test.ts`) compares AluKit with itself: counts with billing, and
+  results after rotations and changes of ids or key order. It covers 290 rows and 97 exchanges of
+  ids, and can't show that a pose or a count is right.
+- **The rule's checker** shares no code with the rule, and tries every arrangement of small layouts.
+  Both came from the same text, and its layouts are generated, so it isn't a proof.
+- **An early before-and-after comparison** (**measured** at `d992977`) covered 193 cases and 1,989
+  files, 59 of them GLBs, from 64 projects and 253 output sets.
+  - The 38 cases with records matched the first time. Of their 52 records, 33 were `placed` by
+    `seat`, 13 `no-rule` and 6 `no-seat`. There were no other differences. All 15 kinds of damage
+    put in on purpose were reported.
+  - The expected `text` came from the code's own templates, and the new cases used the goldens as
+    their predictions. **It covers no later commit, and isn't the final comparison.**
+
+### Corrections to three descriptions
+
+The `rule` and `design` texts of G52–G57 were compared sentence by sentence with their records,
+patches and hand scripts, and with the rule (**read**, not run). Some of G55's seats were also
+**measured** at `7f28d11`, with a separate script: the 45° brace has a head seated, though its record
+is `angled`, and both far-face pins are seated on the rail's `-y` face. Every `rule` was right, but
+three `design` texts had five wrong phrases between them. A separate commit, later than this note's,
+corrects them:
+
+1. **G55:** the heads' bearing faces are 3.79 in from the rail's faces, at the lips' underside. They
+   aren't "3.79 under the lips", because 3.79 is the lips' own depth.
+2. **G55:** the far-face pin with neither a head height nor a cross hole has the same origin and neck
+   as the other one, but its fidelity is `none`. With no cross hole, its x is the post's own +x, so x
+   turns from +Y to +X, and y from −X to +Y. So its pose does change.
+3. **G56:** a conflicting choice keeps its place, so the joint's second bracket can't stand beside it
+   and is `no-side`. It isn't assumed as a `conflict`.
+4. **G57:** every reason is tested by itself except `angled`, which is tested only together with
+   another.
+5. **G57:** the same as 1, for the recipe's two pins: their bearing faces are 3.79 in from the rail's
+   top.
+
+These correct descriptions, not results: **no expected result changes**. `golden-gen.test.ts` uses
+`design` as a test's title, so the correction changes three test titles and no group's title.
+
+### Which records derive makes
+
+**Measured** on a clean `282773a`, **before the pin fix below**, with a separate script. The models
+were:
+
+- every case of G52–G57 (12, 8, 12, 12, 16 and 37 cases, with 13, 8, 13, 17, 38 and 57 records)
+- the cart and the brace
+- projects made for what those lack: real Forseti items, live copies with several records, context
+  joints, and pins at a mount's hole.
+
+A **kind** has three parts:
+
+- what the record is: a corner bracket or a pin, with its status and its `by` or `why`. If it has no
+  pose, the kind says only that it's unplaced, with its reason
+- its fidelity
+- whether the connector is the butt's own or stands at a mount's hole ("in a set" below).
+
+The results:
+
+- **125 models gave 264 records, 124 of them with a pose. 31 of the 103 expected kinds appeared.**
+  None was unexpected, and no record broke a rule that the script checks. Which joints are context
+  was worked out by hand from the documents. Derive agreed on all 15, and on the 149 others.
+- **The 72 that didn't appear:**
+  - **10 can't happen** (**read from code**): a `parametric` or `estimated` record in a set that's
+    `angled`, `body`, `end-face`, `fit` or `unresolved`. An item with a valid `shape` is never a pin,
+    and `no-rule` comes first.
+  - **37 were reached with `test-bc`'s committed items:** 35 by a separate script (540 models) and 2
+    by the tests of `ee73eab`.
+  - **25 were reached only with made-up items:** 23 by that script and 2 by another. The first
+    script tried only six committed items, so **nobody has shown that committed items can't make
+    these 25**.
+- **The pin fix removes 11 kinds, all among the 25** (**worked out** from the groups and the code):
+  - box pins at their seat, the butt's own and in a set (2)
+  - box pins that are `counted` or `no-seat`, the butt's own and in a set (4)
+  - boxes in a set that are `angled`, `body`, `end-face`, `fit` or `unresolved` (5). The butt's own
+    can still be a bracket, so those kinds stay.
+- **The expected kinds weren't written blind.** The code and earlier results had been read first, and
+  what that list says about its own sources is wrong.
+
+### Tests with real records
+
+Here, a real record is one that derive made.
+
+- `src/ui/viewport/connector-records.test.ts` draws, picks, names, hides and measures real records.
+  Its groups are "a live pattern's copies", "a context joint's", "a pin at its mount's hole",
+  "Forseti's own connectors" and "another real joint's". `src/export/glb-records.test.ts` checks real
+  records in the display model and the GLB.
+- **Their limits:**
+  - The app tests have no WebGL, no scene and no bars in the ray's way. Their expected words came
+    from reading the app's code, so they aren't independent.
+  - `none` pins in a set use made-up records. The unplaced tests check the rule that all unplaced
+    records share, not every mix of reason and fidelity.
+- **One break proves nothing about picking.** In `ee73eab`'s tests, making the layer's `at` skip
+  assumed brackets failed 8 tests. But the tests' own helper also uses `at`, to find each body. In
+  all 8, it threw an error before that bracket was picked. Making `reach` skip connectors failed all
+  14 rows, on the picking check itself. Only the four rows with two joints can catch the break in
+  isolating (**measured**).
+
+## Saved sides: known limits
+
+- **A dropped entry takes its schema error with it, and nothing tests that.** An edit that would move
+  an invalid entry onto one of the butt's ends drops it (**read from code**).
+- **An extra error.** `told()` decides whether an error on the butt already explains an end with no
+  face. It can let one extra error through (**read from code**, not tested).
+- **With `qty` above 1, two saved sides can meet**, and each then gets an error. Each listed choice
+  can be saved as its end's only side, but two may not work together.
+- **A choice that meets another group's guess** would probably move or remove that guess
+  (**inferred**).
+- **Speed.** `checkField()` searches the units for each butt with saved sides. `told()` searches every
+  diagnostic for each end with saved sides and no face to bear on. Neither has been timed (**read
+  from code**).
+
+**An error that only a copy has isn't reported** (a known limit; **read from code**, not run). The
+template reports a saved side's errors, unless an error on the butt already explains them, and its
+copies never do. A copy's surroundings can differ, so a saved side that works on the template may
+fail only on a copy. Nothing then reports an error for that copy's saved side.
+
+- **If the entry is wrong there,** it isn't used, and the rule chooses as if it weren't there. The
+  bracket may stand on another side, and may be `placed` by `fit`, or it may be left out. If it's
+  `placed` and has a drawing, it's in the GLB.
+- **If it conflicts there,** that bracket isn't drawn and its record is `clash`. The copy doesn't
+  report it. Another saved side it meets can still report its own error, unless that one is on a copy
+  too.
+- Connectors are for display only, so none of this changes a count, cut, order or any machining.
+
+## A pin is never drawn as its box
+
+- **The bug.** Derive placed a pin at its head's seat, but when the pin had no valid pin shape,
+  `connectorDrawing` fell back to its `bbox_mm`. The display model and the GLB then had the box at
+  the seat (**measured**, with new tests that failed first), and the 3D view would have drawn it
+  (**read from code**). In the parts read for this, nothing says where the middle of the head's
+  bearing face is in that box.
+- **The fix** (`d662f23`). An item with a head (`dims.dk_mm` or `dims.dw_mm`) that isn't also a corner
+  is now drawn only as a pin, or not at all. Its record keeps its pose, with `none` as its fidelity.
+  An item that's both can still have its box, but it's `no-rule` and never has a pose. Items that
+  aren't pins keep their boxes.
+- **Frames.** A bracket's pose is its item frame (§3.2). A pin's starts at the middle of its head's
+  bearing face, with z toward the butting bar, and isn't built from that frame. `f88a7d9` corrects
+  the comments about this.
+- **No committed item's drawing changed** (**measured**, with a separate script that compared the
+  code before and after). There were no differences in the 184 connectors of 18 catalogs (3 built-in
+  and 15 from fixtures, with 1,250 items in all). Every catalog loaded, and both controls were
+  caught. **This compares each item's `connectorDrawing` result, not records, pixels or real
+  projects.**
+- **New tests** replace the survey's gap for box pins. They're under "a pin that has a box, but no
+  shape of its own (bc, §2.5)": one for derive, in `src/core/derive/connectors.test.ts`, and one each
+  for the display model and the GLB, in `src/export/glb-records.test.ts`. They use
+  `test-bc:QC40-FAR-NOK`, with a box made up for the tests.
+  - **The derive and GLB tests use only that box and a seat on the far face.** No test places a pin
+    that has a box but no drawing at any other seat.
+  - In `src/core/connector-shape.test.ts`, six rows now expect no drawing instead of the box.
+- **Breaks** (**measured**), one at a time in `connectorDrawing`. Giving pins their boxes again failed
+  9 tests: 6 shape, 1 derive and 2 GLB record tests. The other two ran only the 85 shape tests.
+  Counting an item that's both as a pin failed 9, and taking the box from items that aren't pins
+  failed 31.
+
+## One message, changed on purpose
+
+Derive refuses a stack on a butt whose named connector has a spacer of its own (gap X2). The error's
+reason was that v1 places no connector, which stops being true. It now ends "nothing says whether its
+spacer or the stack lies nearer the face" (`bff7c55`).
+
+**This is the one existing derive message that was changed on purpose.** It's an exception to the
+plan's rule that existing diagnostics don't change (plan §3.1). Compared with `c662f04`, only a case
+that reaches this refusal can differ because of it.
+
+The test is "refuses a stack with a connector's own spacer, once, and says why (X2)", in
+`src/core/derive/connector-errors.test.ts`. It has two posts drawn from z = 0 to 520 and a stack bar
+40 deep, and gives `test-bc:B38-SCREW` a made-up 5 mm spacer. It failed first on the words alone (1
+of 92). The four cases were worked out by hand first:
+
+| Case | Post starts at z | Cut | Other results (**measured**) | Measured by |
+|---|---|---|---|---|
+| The stack alone, with no spacer | 60 | 460 | no errors; both ends in `butts`; records `lifted` | the test and a separate script |
+| The spacer alone | 25 | 495 | no errors; records `lifted` | the test checks z and the cut only, and the script checks all of it |
+| Both, refused | 0 | 520 | one error; no `butts` entry for `c1`; records `unresolved` | the test |
+| Both, with the refusal removed | 65 | 455 | no error; `c1` in `butts`; records `lifted` | the script; the test finds only the missing error |
+
+- **The script** ran on uncommitted code based on `ee73eab`. With the refusal removed, the test stops
+  at the missing error, so **that's the only check this break tests**.
+- **Once.** `Diagnostics` drops exact repeats, so the test wouldn't notice if only the `stackSpacer`
+  check were removed (**read from code**, not tested). It shows that there's one error, not which
+  code keeps it to one.
+- **Words.** As far as we know, only this test checks the new ones. The searches for others looked
+  for only a few phrases.
+- **Other items with a spacer.** `test-bc`'s `SPACER` and `test-geo`'s `PLT-8` have no mounts, so
+  their records are `no-rule` (**read**, not measured).
+- **Passed** on that commit's code, before it was committed (**measured**): connector-errors 92,
+  x-gaps 22, golden-gen 243, connectors 61 and conventions 22.
+
+## The overlap check: counts only
+
+`goesInto` (`src/core/derive/convex.ts`) checks whether a member's body really goes into a bracket's
+pad or box. These are **counts, not times** (**measured** on `eedc7f9`'s code):
+
+- **The frame model's layout** has no calls. That's **this layout only**.
+- **The beams model** has 24 overlaps that get past the box check. Each tests 1,452 axes and
+  2,114,112 points, so **50,738,688 points** in all. Only the beams' parts are real. That anyone
+  would build that layout is **inferred**, and no such project has been found.
+
+## Pictures
+
+[The catalog pictures note](catalog-pictures.md) (cp 15–19) describes how connectors are drawn there.
+Two things are still open:
+
+- **590 paths.** CN40-01's drawing, shown only when it has no photo, has 590 paths. On `main`
+  (`1fd6794`), the largest drawing in the list has 361 (**measured**). It hasn't been timed.
+- **1,801 unlined edges.** On `main`, 92 of the 112 `turned` figures have 1,801 edges with no line
+  (**measured**). Nobody has checked whether any of them shows as a gap. This work didn't change
+  those figures.
+
+## What still isn't drawn
+
+- **On a butt:** its through body, its connector plates, and the screws, nuts, washers, T-nuts and
+  sleeves of its connectors' fastener sets. **Connectors on miters, splices, pivots and face
+  connections** have no records. A face connection's fasteners and the project's own plates are
+  drawn, as before.
+- **Through bodies:** a search of `src/mesh`, `src/export` and `src/viewer/scene.ts`, without their
+  tests, found no names such as "through body" (**read from code**). §4.5 says that this was checked
+  on G28 earlier. That check wasn't run again.
+
+## CT100 and CT38
+
+All four CT100s are drawn as their boxes. No Forseti connector has a `shape`. CT38 isn't in this
+version.
+
+## Separate findings
+
+None of these is fixed here.
+
+- **Outlines past their declared box.** `catalog check` says nothing when a traced or exact outline
+  differs from its declared box by up to 0.1 mm, and gives only a warning above that. Derive still
+  puts faces and joints on the declared box (**read from code**). At 85° off square, PF30-02 goes
+  0.0126 mm past the box that placement used before `6ed0d92` (**measured**). No joint has been shown
+  to miss anything because of that.
+- **`hole_faces` and missing bars.** If `hole_faces` names a bar that doesn't exist, Mirror can leave
+  the joint out or refuse (**measured**, with the commit not recorded). Other edits that write the
+  joint are refused, and no other cases have been tested.
+  - If a joint's `hole_faces` or `ends` also names one, neither that field nor `connector_sides` can
+    be cleared by itself. Clearing both in one `set` works, and so does deleting the joint
+    (**measured** with the real host, without the app). Deleting it in the app hasn't been tested.
+  - After each of the three edits that detach an end, its `hole_faces` entry stays. That was
+    **measured** for the commands only, with the commit not recorded.
+- **`alukit do` without a server** can save an unrelated edit to an invalid document and exit 0
+  (**measured** for one Move only, with the commit not recorded). Nobody has checked whether an edit
+  can make other invalid fields valid but wrong.
+- **Reversing a bar whose section has bores** may be slow (**measured** on test sections, with the
+  commit and load not recorded, and never profiled). **No Forseti section has been measured**, and
+  nobody knows the cause.
+- **Mirror's rolls.** With the other end down, Mirror accepts only the source bar's roll, and refuses
+  +90°, +180° and +270°. With the same end down, it accepts all four (**measured**, with the commit
+  not recorded).
+- **Handed brackets.** A mirrored `across_mm` can name a place that the mirrored joint doesn't have,
+  and derive then gives an error (**inferred**). In G54, the handed bracket stands at (80, −20, 40)
+  and, at the joint mirrored across x = 300, at (520, 20, 40), not at (520, −20, 40).
+- **A stray hole.** Placement needs every hole on its own mount's plane, but a shape needs only one.
+  So an item with a stray hole can have a drawing and still be `no-rule` (**read from code**).
+  `catalog check` hasn't been run on one.
+- **Stale edits** (**read from code**; the list isn't complete).
+  - Some strict edits use the store's newest revision instead of the one shown: the delete dialog,
+    the corner inspector, the start card, draw and repeat, and the pivot form. Whether draw and
+    repeat's own commands can be out of date wasn't checked. The pivot form builds and sends its edit
+    at once.
+  - Many that aren't strict can overwrite newer values: holes, `hole_faces`, offsets, points, rolls by
+    quarter turns, settings, params, pattern fields, face joints, the box frame's default connector,
+    and **Make it the default**.
+- **A catalog update can change machining without saying so.**
+  - **Measured** once during the build, with draft catalog data that isn't in this version, and not
+    run again: after a test project's lock was refreshed with a draft box for one placed part, a
+    quick connector's access hole moved from the post's `+y` face to `-y`. The cut list and the
+    machining sheet showed the new face, and nothing warned that the hole had moved. The refresh used
+    `pinLock`, which `lock update` also uses, but the command itself wasn't run.
+  - **Read from code:** with no face named, derive picks the hole's face partly by what covers its
+    mouth, and a placed part covers it only if it has a box. `alukit lock update` lists the changed
+    fields and any cut lengths that move, but not changed machining.
+  - **Read from code, not run:** a requirement's `at_holes` positions and a named face can come from
+    the catalog too, so changing either could change machining.
+- **`lock update` and totals** (**read from code**, not run; this is also on `main`). §4.13 says that
+  the command shows how the totals move. It shows changed fields and cut lengths, but no totals.
+  This hasn't been settled, and neither the code nor §4.13 was changed here. Deciding which is right
+  is separate work.
+
+### A default connector's spacer
+
+This is **read from code, not measured**. When a butt names no connector, `ends.ts` uses no spacer,
+but `hardware.ts` uses the project's default connector and its spacer. That has three effects. The
+first is new here, and the other two are also on `main`:
+
+1. The joint counts as `lifted` because of a spacer that the cut ignores. So a bracket that isn't
+   drawn can say that a spacer lies between the bars.
+2. `jointPoint()` moves by that spacer, through `lift()`.
+3. The check that refuses a stack with a connector's own spacer misses it, and `lift()` adds it.
+
+In the committed catalogs, only test ones have an item with `spacer_mm`, but a project can use its
+own catalog. **The likely rule (inferred)** is that a default connector's spacer counts like a named
+one's: §4.5 says that `defaults.butt` supplies the connector, and both `hardware.ts` and
+`overhangLimit` (`seats.ts`) use it. A fix can change cut lengths, so it's separate work, and it must
+settle the rule.
+
+### The plan's five findings
+
+Plan §3.3 describes these in full:
+
+1. **A quick connector's head is seated on an angled joint** (**measured**; G55's 45° brace above
+   shows it too). The cause is **read from code**. A screw's head under the lips probably has the same
+   problem (**inferred**, not run).
+2. **`reverseBar` can move machining** (**measured** on G46's case with two pins; the cause is **read
+   from code**). Its effect on other projects hasn't been measured. This is a separate finding from
+   the slow reversal above.
+3. **A connector that can't fit is counted, with no diagnostic** about that (**measured** on the
+   plan's worked project). The inspector now gives the reason. Making it a check is the owner's
+   decision (plan §10).
+4. **CT100-286's hole** is 6 on p. 34 and 7 in the shop, and it stays 6 for now (**read** in the
+   catalog data's own note, `catalogs/forseti/families/connectors.json`).
+5. **A connector item's `mesh` isn't read** (**read from code**).
+
+## Timings and the final comparison
+
+**Not done yet.** Plan §6 and §7.4 give the limits, except the frame's and the beams' Move limit,
+which is in `connector-move-cost.test.ts`. This still has to be checked, with the timings on an idle
+machine:
+
+- **Placement, derive, JSON and Move:**
+  - every budget in plan §6
+  - the plain and bracket lattices, the dense, chain and clashing cases, the frame and the beams
+  - Move on the bracket lattice, at the server, with derive, JSON and network time measured
+    separately, and Move on the frame and the beams
+  - the two cost tests, `connectors-cost.test.ts` and `connector-move-cost.test.ts`, and the models
+    they use (`connector-models.test.ts`)
+- **The performance numbers in §8:** the design gives no new ones, because nothing has been timed.
+- **The overlap check:** whether it needs to be made faster.
+- **The app:** live updates, hovering and selecting, and the pointer labels on the 1,008-bar model,
+  with the section plane off and on. Also the lattice's frame target and real triangle count.
+- **Other times:** `checkField()` and `told()`, and CN40-01's 590 paths.
+- **Reversing bars with bores,** including Forseti's, compared with `c662f04`.
+- **The final comparison with `c662f04`** (plan §7.3), on the final code:
+  - every fixture project, variant and golden case, with every output and every existing `derive` key
+  - the plan's seven records, and every GLB matching exactly what plan §3.2 predicts, G47's, G49's
+    and G50's included. In the base fixtures, only those three GLBs may change
+  - the message above, as the only change to an existing diagnostic
+- **Built files:** their sizes, that no chunk passes Vite's 500 kB advice, and that the app's main
+  code gains neither three.js nor derive.
+- **The gate and CI:** the whole gate, in the order that plan §8, step 3, sets, including the full
+  unit suite (with `pictures-importer.test.ts`) and the end-to-end tests. Then CI, with the same
+  bytes on macOS and Linux.
+- **The GLB** in a standard viewer.
+
+## Browser, accessibility and designer review
+
+**Not done yet.** **The browser spec, `tests/e2e/connectors.spec.ts`, has never been run, and nothing
+has been checked in a browser.** Still to check:
+
+- **The spec:** run all of it, with no limit loosened, and check its time on CI. It leaves out
+  exploding, editing a saved side through a pattern, variants that leave out a post, other cascades,
+  copies, context joints, the solid edge's primer, and how long derive and JSON each take.
+- **The look,** in both themes:
+  - every status and fidelity, the real contrast of edges and text, fog, thin lines and the
+    outlines' thickness
+  - a pin's ring beside its closed end, the hatching, **Colour by item**, and the new icon and
+    button
+  - a connector behind the x-ray, cut by the section plane or inside its post
+- **Pixels, clicks and focus:**
+  - picking with every tool, with connectors shown, hidden and absent, joint markers first, and
+    context connectors
+  - right-clicks, the cursor, Esc, and the tint and end handles while a pick is armed
+  - where the focus goes after each edit, refusal and clear
+- **Layout:** narrow windows and enlarged text, with long reasons, notes, choices and hovers.
+- **Labels by the pointer:** at every edge of the view, while zoomed, with enlarged text, and after
+  the panels are resized. They don't show on touch, and don't come back after the pointer leaves the
+  view (both reported in the build, not rechecked).
+- **Keyboard, screen readers and colour vision:**
+  - visible focus, labels and pressed states, and reading each note with its value or control
+  - a list that's open when a revision arrives, and the arrow keys on a closed list, which may send
+    an edit straight away
+  - colour-vision simulation
+- **Edits:**
+  - each edit from an older page: it must be refused, and work when tried again
+  - **Free**, the corner tool's **Apply**, and plane choices and picks, also when one detaches an end
+  - deleting a post, and a joint whose `hole_faces` or `ends` names a missing bar
+  - exploding a pattern, and edits through a pattern and a variant
+  - edits that race another writer's
+- **Shader links:**
+  - None on any revision, with the section plane off and on, in both themes. That includes showing
+    connectors, and the first connector when the section plane is already on.
+  - Without any one primer, the test must fail. The solid edge's is the exception: the bars' outlines
+    use the same program, so only the unit test can catch that it's missing (reported in the build,
+    not rechecked).
+- **The server and two tabs:** a CLI edit must appear in both tabs, within the limit in plan §7.4.
+- **The lattice test,** its triangle count, and a GLB exported from the app. Plan §6 gives the limit
+  for triangles.
+- **Smoothness** of hovering, selecting and labels on the 1,008-bar model.
+- **Questions for the designer review:**
+  - Does "+x or -x fits" claim too much? A listed place isn't always clear. In the survey at
+    `282773a`, 2 of the 29 `sides` box brackets have `reaches` (2 of 23 in an earlier one at
+    `b306a5b`, whose output wasn't saved; both **measured**). What they reach, and their hovers,
+    haven't been checked.
+  - When a joint names a missing bar, its hover can still ask for a choice that would be refused,
+    and the inspector can still offer it. A second bracket's choice waits for the first, but its
+    hover doesn't say so. Hovers don't change when the project is read-only or busy. Are these clear
+    enough?
+  - Is "its real shape may clear it" right for a connector whose shape is sourced?
+  - What should happen when someone presses a handle while a pick is armed, or uses one again after
+    Esc?
+  - Deleting a post also removes its saved sides. Should it?
+  - A connector's lines can be very wide, with no 56ch limit. Is that readable?
+  - Are "a guess", "not a guess" and "AluKit will choose, and clear side 2" clear? Will people notice
+    the note that a choice also clears later sides before they choose it?
+  - Are the **Missing bars** row's label, note and position clear?
+  - Do CN40-01's 590 paths, the outlines' thickness or the 1,801 unlined edges look wrong?
+
+The rest of the designer review is in plan §8, step 4.

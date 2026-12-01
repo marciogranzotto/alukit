@@ -888,7 +888,8 @@ its own sugar.
 2. **Butt connectors drawn in 3D.** A butt's connector is counted, not placed (design §4.5's v1
    limit). Drawing it needs a placement rule in the core (large), so a corner would show its
    bracket as MISUMI's and FRAMEpro's do. Is that wanted now, or does it stay v1.1? *Default:
-   v1.1; joint markers stay the 3D sign of a joint.*
+   v1.1; joint markers stay the 3D sign of a joint.* *The owner has since asked for it:
+   [butt-connectors-3d](../notes/butt-connectors-3d.md).*
 
 ## 12. Acceptance scenarios for the designer review
 

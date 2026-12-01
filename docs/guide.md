@@ -83,7 +83,8 @@ face to face with bolts, screws or T-nuts and generates the holes and hardware.
 ```
 
 A connection that stops a bar cuts it: `b7` is 440 long because it butts between the posts'
-faces. You do not type that length.
+faces. You do not type that length. A butt can also save which sides its corner brackets stand on,
+in `connector_sides` ([Where connectors stand](#where-connectors-stand)).
 
 **Parts** are catalog items that are not bars: carriages, T-nuts, brackets. They sit on a station
 of a bar (`on`), at a world pose (`at`), or are unplaced lines that are counted and priced but
@@ -270,6 +271,14 @@ be used now is disabled and says why.
 | Pattern | `X` | take the selection as the template, click the bar to repeat along, give pitch and count: the copies are drawn and **Create** says what it will make before you press it |
 | Measure | `M` | two snapped points: the distance and its components |
 
+With some tools, the words by the pointer say what a click there would do. With nothing selected,
+Move says "nothing here to move · drag a bar or a part to move it" over empty space, and Rotate says
+"selects p6, to turn it · click" over a part. With a selection, Move may say "moves b13, not the
+selection", since it would move what is under the pointer. While you turn, "nothing here: the centre
+stays · click a snap or a body to move it" means that a click there leaves the centre where it is.
+After `W` in Draw bar, they say which face a click would make the work plane, or that a click there
+resets it to the ground.
+
 Changing what you drew (moving, turning, copying, mirroring, lengths and ends, holes, joints,
 patterns) is the next section, [Editing in the 3D view](#editing-in-the-3d-view).
 
@@ -331,9 +340,42 @@ Views: the toolbar has Iso, Top, Front and Side (the gizmo in the corner turns t
 everything). **Section** cuts the view with a plane square to X, Y or Z: move it with its slider,
 **Flip** shows the other side. It changes only what you see; clicks and snaps ignore what it
 hides. **Joints** marks every corner by its state (a disc joined, a ring open, a cross failed),
-**Problems** badges the bodies a problem names, and **Colour by item** colours each item as the
-BOM's swatch does, with a legend. In Select, hovering a body tints it and names it. Anything the
-tools do not cover is one `alukit do` away.
+**Connectors** draws the butts' brackets and pins (below), **Problems** badges the bodies a problem
+names, and **Colour by item** colours each item as the BOM's swatch does, with a legend. In Select,
+hovering a body tints it and names it. Anything the tools do not cover is one `alukit do` away.
+
+**Brackets and pins.** AluKit works out where a butt's corner brackets and its quick connectors'
+pins stand, and draws them there if their catalog data gives enough of their shape. This is only a
+picture: no count, cut, price, hole or check uses it. In Select, click a bracket or pin to select
+its joint, or hover over it to see its item, how sure its place is and how exact its shape is. A
+bracket's hover also gives its side.
+
+- **Placed** (solid edges): AluKit could settle its place, you chose its side, or it's a pin at its
+  head's seat.
+- **Side assumed** (dashed edges and a see-through body): a guess, and the hover says why. It may be
+  one of several places it could take. It may also be the only place left, but what's near it may be
+  in the way, or the brackets near it may not all fit. No guess is used to settle another bracket,
+  and none is in the GLB. Choose its side to settle it ([below](#joints-patterns-and-parts)).
+- **Not placed**: it isn't drawn. The inspector gives the reason, such as a joint that is off
+  square, no place that fits, or an item that AluKit has no rule for.
+
+A placed one can still have nothing to draw: a pin isn't drawn without its head and neck sizes, even
+if its data has a box. The body is see-through when its data gives only its box. Hatching means that
+some of its sizes are estimated, or that none of a pin's neck is known. A dashed ring shows where
+the known part of a pin's neck stops.
+
+In the Forseti catalog, AluKit can draw CT100-286, CT100-388, CT100-788 and CT100-888 as boxes, and
+CN40-01 as its head and the part of its neck that is known. The other Forseti connectors aren't
+drawn in the 3D view. PLU40-01 has only one mount, so AluKit can't place it. The CT38 brackets, such
+as CT38-06, which the start card offers, are counted but not drawn.
+
+AluKit also doesn't draw a butt's through body or connector plates, or the screws, nuts, washers,
+T-nuts and sleeves in its connectors' fastener sets. Connectors on mitres, splices, pivots and face
+joints aren't drawn either. A face joint's fasteners and the project's own plates still are.
+
+**Connectors** is on when the page loads. If you turn it off, it stays off until the page reloads.
+It changes only what you see and can click. A tool's preview shows no new bracket or pin, and those
+already drawn stay where they are until the view shows a newer step.
 
 Every gesture is one step in the history. The sheets hold the outputs described next; Order &
 costs has a date for the staleness of prices. Problems lists what stands between the project and
@@ -400,7 +442,8 @@ one corner alone: select the `top` heading, press `H`; click a corner's marker, 
 then `Alt+H`. While anything is hidden the status bar says "n hidden · Show all", and the menu of
 a hidden entity's outline row has **Show**, which draws it again. Hiding changes
 only what you see, like the section plane: it is not a step, and clicks and snaps pass over what
-is hidden.
+is hidden. Hiding a joint hides its bars, its fasteners and its brackets and pins. Hiding only a bar
+leaves the brackets and pins of its joints, so you can hide a post to see the pin inside it.
 
 ### Moving and turning
 
@@ -486,7 +529,9 @@ is hidden.
   joint the bar takes part in, each with **Edit**; the menu's **Edit c36…** does the same. It sets
   the end's **cut** (angle or square), an **extension**, and where it stops: by its joint, **at a
   face** (the faces its line meets, nearest first), **flush with an end**, or **Pick in the view**
-  and click the face. **Free from c9** takes the end out of its joint.
+  and click the face. If what you click can't be used, the pick says why and keeps waiting. Clicking
+  empty space cancels it, and so do `Esc`, another selection and another tool. **Free from c9**
+  takes the end out of its joint.
 - **A diagonal brace.** Draw it with its ends on the posts' lines and it butts on both, its ends
   declared cut at an angle: `B`, type `[0, 600, 100]`, `Enter`, click **Anchor** in the command
   bar and the section's dot on its face `+x` (so the brace lies in the posts' plane, not half
@@ -533,6 +578,30 @@ is hidden.
   pivot its base, axis and hinge; a mitre or a splice its connector, quantity and gap; each butting
   end can name the face its cross holes go in from. The menu's **Edit c9…** and **Change
   connector…** take you to the field; a joint marker's menu offers them too.
+- **A bracket's side**: select the butt. For each end, the inspector lists its connectors. It says
+  whether each is placed, the side if it has one, and the reason if it's a guess or isn't placed. If
+  AluKit lists any places, **Side** (or **Side 1**, **Side 2**… for several) chooses one, such as
+  `-x (world -X)`. A face with several places also gives the distance from the middle of the face,
+  as in `+x, 20 mm across (world +X)`.
+  - **What AluKit does:** on a side you haven't saved, the first option says what AluKit does now,
+    such as "AluKit's choice: +x (world +X), a guess". On a saved side, it's "AluKit will choose",
+    which clears that side and any side after it. **Clear** clears only that side.
+  - **Several brackets:** choose them in order. Two chosen sides can still meet. Neither bracket is
+    then drawn, and each side gets an error. Clear either one, then choose another if AluKit lists
+    any.
+  - **Room:** a listed place isn't always clear of what's around it. The hover and the inspector say
+    what the bracket's box reaches, so check its real shape there.
+  - **If it's refused:** each choice or Clear is one step, and it's refused if the project has
+    changed since the revision your page shows. Try it again on the new one.
+  - **Missing bars:** a change to a joint is refused if it would leave a side saved for a bar that
+    doesn't exist. The button in the **Missing bars** row clears all those sides in one step. If the
+    joint's ends or `hole_faces` name a missing bar too, that is refused as well. Correct them
+    together in one `setConnection` command, or delete the joint.
+  - **A pattern's copies** use the template's sides, and their rows are read-only. The template
+    reports a saved side's errors, unless an error on the butt already explains them, but a copy
+    never does. **So check each copy's brackets in the view.** What's around a copy can differ, so a
+    side that works on the template may fail there with no error. Its bracket may then stand on
+    another side, or not be drawn.
 - **A face joint** (a plate held by bolts, screws or T-nuts) shows the Connect tool's form, filled
   in. To go from 2 bolts to 3: change its stations from `100, 300` to `100, 200, 300` and press
   **Apply**. **Change layers…** picks the layers again in Connect.
@@ -648,6 +717,26 @@ type, size and the face to drill from:
 A bar's machining is on the cut list, from a named end; the sheet's last table lists the cut-list
 lines that carry some.
 
+<a id="where-connectors-stand"></a>
+**Where connectors stand.** `alukit derive <dir> --json` lists, under `connectors`, the connectors
+with a body at each butting end of a butt. `alukit derive <dir> --json --select connectors` prints
+that list. As with any `--select`, it also keeps `schema`, `variant` and `lock`, when the model has
+them. A joint recipe itself has none, but connectors in its sets do. Each is `placed` (`by` says
+how), `assumed` (with `why` and its `choices`) or `unplaced` (with a `reason` and `text`). A
+record's id can change when you choose a side, so don't save it. To choose a corner bracket's side,
+save it for its end:
+
+```sh
+alukit do <dir> '{"cmd":"setConnection","args":{"id":"c1","set":{"connector_sides":{"b2.a":["-x"]}}}}'
+```
+
+If a choice has `several`, also give its `across_mm`, as in `{ "face": "-x", "across_mm": 20 }`;
+never save `several` itself. Setting an end to `null` clears its sides. Each choice can be saved as
+its end's only side. With `qty` above 1, two saved sides can meet, and each then gets an error. A
+side that can't be used gives a `connection` error on its entry, its end or the whole field, unless
+an error on the butt already explains it. A pattern's copies never report one, so check each copy's
+brackets. A pin takes no side.
+
 `--format md|csv|json` works on the output commands (`md|json` for `machining`).
 
 Every output says which lock it came from: `lock` in JSON, a line "Derived from the lock
@@ -704,8 +793,10 @@ alukit diff . --variant standard --variant tall  # one side, two variants
 
 `alukit export glb <dir> -o model.glb` writes the model as binary glTF: Y up, metres, a node per
 bar, part and fastener named `<id> <label|item>`, with the item, SKU, options and cut length in
-`extras`. A project plate's or angle's holes are children of its node. The same project gives the
-same bytes, and the app's Export GLB downloads them. `alukit snapshot <dir> --view iso --size 1600x1000 -o shot.png` renders a view to
+`extras`. A project plate's or angle's holes are children of its node. Each placed bracket or pin
+that can be drawn also has a node, named `<id> <item>`. Its `extras` say how exact its shape is and
+how it was placed. Assumed ones are left out. The same project gives the same bytes, and the app's
+Export GLB downloads them. `alukit snapshot <dir> --view iso --size 1600x1000 -o shot.png` renders a view to
 PNG in headless Chromium; the document can name its own views.
 
 Next: the [design](design.md) for the rules behind each of these, and the
