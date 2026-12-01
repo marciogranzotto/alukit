@@ -1,9 +1,10 @@
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
+import { BUILTIN_DIR } from "#catalog/open.ts";
 import type { ConnectorItem } from "#catalog/schema/items.ts";
-import type { ItemSource } from "../items.ts";
-import { openProject } from "../project/open.ts";
-import { FIXTURES, mergePatch, withOutline } from "../testing.ts";
+import { catalogItems, type ItemSource } from "../items.ts";
+import { openLiveCatalogs, openProject } from "../project/open.ts";
+import { FIXTURES, mergePatch, readJson, withOutline } from "../testing.ts";
 import { BoxIndex } from "./connector-index.ts";
 import { barPrisms, barWorldBox, boxPrism, goesInto, type Prism } from "./convex.ts";
 import { type Derived, type DerivedBar, derive } from "./derive.ts";
@@ -291,6 +292,95 @@ describe("a corner bracket's legs each fit their own bar's system (bc 1, §2.1 c
     // And it comes before a spacer, and before a joint off square.
     const spaced = all(rail("O40"), below(true), { connections: { c2: { spacer_mm: 5 } } });
     expect(outcomes(derive(joint("R-HOLD", spaced), items))).toEqual(["c2.k1 unplaced fit"]);
+  });
+});
+
+describe("what counts as a corner bracket (bc 1, §2.3)", () => {
+  // Only a corner is `turned`: each one is, on a post rolled 45°, whatever its size or holes.
+  const rolled = { bars: { b2: { roll_deg: 45 } } };
+  const brackets = Object.entries(
+    (
+      readJson(join(FIXTURES, "catalogs", "test-bc", "catalog.json")) as {
+        items: Record<string, { subtype?: string }>;
+      }
+    ).items,
+  ).flatMap(([id, item]) => (item.subtype === "bracket" ? [id] : []));
+  /** No geometry; a pin's head too; a hole off its mount's plane. */
+  const not = ["B38-BARE", "B38-HEAD", "B38-STRAY"];
+
+  it.each(brackets)("one of the test catalog's, but for three that lack something: %s", (id) => {
+    const why = not.includes(id) ? "no-rule" : "turned";
+    expect(outcomes(derive(joint(id, rolled), items))).toEqual([`c1.k1 unplaced ${why}`]);
+  });
+
+  it("has every one of the three, and more that count", () => {
+    expect(brackets.filter((id) => not.includes(id))).toEqual(not);
+    expect(brackets.length).toBeGreaterThan(not.length + 10);
+  });
+
+  // The brackets that connector-shape.test.ts draws as angles, with the fixture's system.
+  const mounts = (x0 = 0, z0 = 0) => [
+    {
+      plane: { point_mm: [x0, 0, z0], normal: [0, 0, -1] },
+      holes: [{ at_mm: [x0 + 25, 0, z0], d_mm: 9 }],
+    },
+    {
+      plane: { point_mm: [x0, 0, z0], normal: [-1, 0, 0] },
+      holes: [{ at_mm: [x0, 0, z0 + 25], d_mm: 9 }],
+    },
+  ];
+  const box = (x0: number, z0: number, leg: number, half: number) => [
+    [x0, -half, z0],
+    [x0 + leg, half, z0 + leg],
+  ];
+  it.each<[string, Json]>([
+    [
+      "with a strut, and a pin's height and neck but no head",
+      { bbox_mm: box(0, 0, 100, 19), mounts: mounts(), dims: { k_mm: 4.48, d_mm: 7.8 } },
+    ],
+    ["with no strut", { bbox_mm: box(0, 0, 38, 14), mounts: mounts() }],
+    ["with its heel elsewhere", { bbox_mm: box(10, -3, 38, 14), mounts: mounts(10, -3) }],
+  ])("one that is drawn as an angle: %s", (_name, fields) => {
+    const ref = "test-bc:B38";
+    const from = changed({
+      [ref]: (all) => ({ ...connectorOf(all, ref), ...fields }) as ConnectorItem,
+    });
+    expect(outcomes(derive(joint("B38", rolled), from))).toEqual(["c1.k1 unplaced turned"]);
+  });
+
+  describe("each of Forseti's CT100s", () => {
+    const CT100 = ["CT100-286", "CT100-388", "CT100-788", "CT100-888"];
+    /** A bar of each system they fit. */
+    const BAR: Record<string, string> = {
+      "forseti:s30-c8": "forseti:PF30-01",
+      "forseti:s40-c8": "forseti:PF40-01",
+      "forseti:s45-c10": "forseti:PF45-01",
+    };
+    let forseti: ItemSource;
+    beforeAll(async () => {
+      const raw = { schema: "alukit.project/1", catalogs: ["forseti"] };
+      forseti = catalogItems((await openLiveCatalogs(BUILTIN_DIR, raw)).set);
+    });
+
+    it("is one of four", () => {
+      const { items: made } = readJson(
+        join(BUILTIN_DIR, "forseti", "families", "connectors.json"),
+      ) as { items: object };
+      expect(Object.keys(made).filter((id) => id.startsWith("CT100-"))).toEqual(CT100);
+    });
+
+    it.each(CT100)("%s", (id) => {
+      const { fits } = connectorOf(forseti, `forseti:${id}`);
+      const system = fits[0] as string;
+      const bar = BAR[system.includes(":") ? system : `forseti:${system}`] as string;
+      expect(bar, system).toBeDefined();
+      const doc = joint("B38", {
+        catalogs: ["forseti"],
+        bars: { b1: { item: bar }, b2: { item: bar, roll_deg: 45 } },
+        connections: { c1: { connector: `forseti:${id}` } },
+      });
+      expect(outcomes(derive(doc, forseti))).toEqual(["c1.k1 unplaced turned"]);
+    });
   });
 });
 
