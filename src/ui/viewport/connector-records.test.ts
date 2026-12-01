@@ -398,3 +398,78 @@ describe("a context joint's", () => {
     expect(shownBy(l)).toEqual(["c1.k1"]);
   });
 });
+
+/**
+ * G55's recipe: a pin in each of two cores of an 80 x 80 post, at (-20, -20) and (20, 20) in its
+ * section, on an 80 x 80 rail whose top is at z = 40. A pin's head, 18 across and 4.48 high, bears
+ * on the underside of the rail's 3.79 lips, at z = 36.21. Its neck, 7.8 across, is known from
+ * there up to the rail's top.
+ */
+describe("a pin at its mount's hole", () => {
+  const PINS = "a recipe's two pins, in two cores";
+  /** The pin whose axis is at x and y. The ray passes its neck, and meets the head 6 out. */
+  const pin = (id: string, bar: string, x: number, y: number): Want => ({
+    id,
+    status: "placed",
+    fill: "opaque",
+    line: "solid",
+    open: true,
+    box: [
+      [x - 9, y - 9, 31.73],
+      [x + 9, y + 9, 40],
+    ],
+    at: [x + 6, y + 0.5, 36.21],
+    says: `QC40 · ${bar} · placed at its seat · head and 3.79 mm of its neck; the rest isn't sourced`,
+  });
+
+  it("is drawn, picked and named as itself, and not as the joint's other pin", async () => {
+    const m = await golden("G55", PINS);
+    expect(m.derived.connectors?.map((r) => r.at_mm)).toEqual([
+      [-20, -20],
+      [20, 20],
+    ]);
+    expectDrawn(m, layerOf(m), [pin("c1.k1", "b2", 280, -20), pin("c1.k2", "b2", 320, 20)]);
+  });
+
+  it("is drawn, picked and named at each of its pattern's copies", async () => {
+    const m = await golden("G55", PINS, {
+      bars: { b1: { b: [1500, 0, 0] } },
+      patterns: { pt1: { template: ["b2", "c1"], along: "b1", pitch_mm: 300, count: 3 } },
+    });
+    expectDrawn(
+      m,
+      layerOf(m),
+      ["", "@1", "@2"].flatMap((copy, i) => [
+        pin(`c1${copy}.k1`, `b2${copy}`, 280 + 300 * i, -20),
+        pin(`c1${copy}.k2`, `b2${copy}`, 320 + 300 * i, 20),
+      ]),
+    );
+  });
+
+  it("hides, isolates and counts in its size with the joint's other pin", async () => {
+    const m = await golden("G55", PINS);
+    const l = layerOf(m);
+    const alone = () =>
+      boxOf(m, ["c1"], [], connectorShown)?.map((p) => rounded(new Vector3(...p)));
+    const picked = () => [pick(l, [286, -19.5])?.connector, pick(l, [326, 20.5])?.connector];
+    expect([...drawnBodies(m)].sort()).toEqual(["b1", "b2", "c1"]);
+    expect(picked()).toEqual(["c1.k1", "c1.k2"]);
+    expect(alone()).toEqual([
+      [271, -29, 31.73],
+      [329, 29, 40],
+    ]);
+    showConnectors.value = false;
+    expect(alone()).toBeUndefined();
+    showConnectors.value = true;
+    // Its bars alone hide neither.
+    hidden.value = new Set(["b1", "b2"]);
+    expect(shownBy(l)).toEqual(["c1.k1", "c1.k2"]);
+    hidden.value = new Set(["c1"]);
+    expect(shownBy(l)).toEqual([]);
+    expect(picked()).toEqual([undefined, undefined]);
+    expect(alone()).toBeUndefined();
+    isolate(m, ["b2"]);
+    expect([...hidden.value].sort()).toEqual(["b1", "c1"]);
+    expect(shownBy(l)).toEqual([]);
+  });
+});
