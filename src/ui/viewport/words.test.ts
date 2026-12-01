@@ -638,6 +638,112 @@ describe("a connector's words, from what derive places (bc)", () => {
     expect(line(await golden(name, change), id)).toBe(want);
   });
 
+  /**
+   * A pattern copy's connectors are read-only in the inspector, so its hover never says to choose
+   * or confirm a side there. Its template's and any other joint's do. B100 reaches 100 from its
+   * post's side, its far hole at 90, so on a post flush with the rail's end only the inner side
+   * fits. A bar through its empty corner, 50 from its heel both ways, goes into its box alone.
+   */
+  describe("a pattern's copies", () => {
+    const copies = { pt1: { template: ["b2", "c1"], along: "b1", pitch_mm: 300, count: 3 } };
+    const stand = (x: number, y = 0) => ({ a: [x, y, 0], b: [x, y, 520] });
+    const across = (x: number, y = 0) => ({
+      item: "test-bc:Q40",
+      a: [x, y - 100, 70],
+      b: [x, y + 100, 70],
+    });
+    const butt = (through: string, end: string) => ({
+      type: "butt",
+      through,
+      ends: [end],
+      connector: "test-bc:B100",
+    });
+    const either = {
+      bars: {
+        b1: { b: [1500, 0, 0] },
+        b2: stand(300),
+        b3: { item: "test-bc:Q40", ...stand(1300) },
+      },
+      connections: { c2: butt("b1", "b3.a") },
+      patterns: copies,
+    };
+    const CHOOSE = "; choose it in the inspector";
+    const CONFIRM = "; confirm it in the inspector";
+    const EITHER = "side +x (world +X) · side assumed: +x or -x fits";
+    const only = (side: string, ask: string, reaches: string) =>
+      `side ${side} (world ${side.toUpperCase()}) · side assumed: ${side} is the only side left, but it may not clear what's near it${ask} · ${BOX} · its box reaches ${reaches}; its real shape may clear it`;
+
+    it.each<[what: string, patch: object, choices: number[], words: Record<string, string>]>([
+      [
+        "where either side fits, as at the template and at another joint",
+        either,
+        [2, 2, 2, 2],
+        {
+          "c1.k1": `B100 · b2, ${EITHER}${CHOOSE} · ${BOX}`,
+          "c1@1.k1": `B100 · b2@1, ${EITHER} · ${BOX}`,
+          "c1@2.k1": `B100 · b2@2, ${EITHER} · ${BOX}`,
+          "c2.k1": `B100 · b3, ${EITHER}${CHOOSE} · ${BOX}`,
+        },
+      ],
+      [
+        "where one side is left, at the last copy, the template and another joint",
+        {
+          bars: {
+            b1: { b: [640, 0, 0] },
+            b3: across(90),
+            b4: across(550),
+            b5: { item: "test-bc:Q40", a: [0, 1000, 0], b: [640, 1000, 0] },
+            b6: { item: "test-bc:Q40", ...stand(20, 1000) },
+            b7: across(90, 1000),
+          },
+          connections: { c2: butt("b5", "b6.a") },
+          patterns: copies,
+        },
+        [1, 2, 1, 1],
+        {
+          "c1.k1": `B100 · b2, ${only("+x", CONFIRM, "b3")}`,
+          "c1@1.k1": `B100 · b2@1, ${EITHER} · ${BOX}`,
+          "c1@2.k1": `B100 · b2@2, ${only("-x", "", "b4")}`,
+          "c2.k1": `B100 · b6, ${only("+x", CONFIRM, "b7")}`,
+        },
+      ],
+      [
+        "where the template's own side is certain",
+        { bars: { b1: { b: [1000, 0, 0] } }, patterns: copies },
+        [0, 2, 2],
+        {
+          "c1.k1": `B100 · b2, side +x (world +X) · placed · ${BOX}`,
+          "c1@1.k1": `B100 · b2@1, ${EITHER} · ${BOX}`,
+          "c1@2.k1": `B100 · b2@2, ${EITHER} · ${BOX}`,
+        },
+      ],
+      [
+        "whose sizes are estimated, which its inspector does show",
+        mergePatch(either, {
+          connections: { c1: { connector: "test-bc:B38-EST" }, c2: null },
+        }) as object,
+        [2, 2, 2],
+        Object.fromEntries(
+          [
+            ["c1", "b2", CHOOSE],
+            ["c1@1", "b2@1", ""],
+            ["c1@2", "b2@2", ""],
+          ].map(([id, bar, ask]) => [
+            `${id}.k1`,
+            `B38-EST · ${bar}, ${EITHER}${ask} · some of its sizes are estimated; details in the inspector`,
+          ]),
+        ),
+      ],
+    ])("say what to do only where it can be done: %s", async (_, patch, choices, words) => {
+      const m = await golden("G52", patch);
+      const records = m.derived.connectors ?? [];
+      expect(
+        records.map((r) => (r.status === "unplaced" ? undefined : (r.choices?.length ?? 0))),
+      ).toEqual(choices);
+      expect(Object.fromEntries(records.map((r) => [r.id, line(m, r.id)]))).toEqual(words);
+    });
+  });
+
   it("say that a place was chosen, from a side its own record offers", async () => {
     const before = await golden("G56", ROOM);
     const side = placesAt(before, "c1", "b2.a")[1];

@@ -4,7 +4,7 @@ import type { ConnectorChoiceJson, ConnectorJson, ConnectorSideJson } from "../.
 import type { ProblemBadge } from "../../viewer/scene.ts";
 import { type Corner, cornerKey } from "../corners.ts";
 import { deg, mm } from "../format.ts";
-import { faceDirection, listWords } from "../inspector/words.ts";
+import { copyOf, faceDirection, listWords } from "../inspector/words.ts";
 import type { Model } from "../model.ts";
 import { resolveTargets } from "../targets.ts";
 
@@ -321,13 +321,17 @@ export function estimateWords(e: ConnectorEstimate): {
   };
 }
 
-/** Which connector the pointer is on, on one line: its item, side, status and shape. */
+/**
+ * Which connector the pointer is on, on one line: its item, side, status and shape. The inspector
+ * shows a pattern copy's connectors, but has no choice for them, so a copy's line asks for none.
+ */
 function connectorLine(m: Model, r: ConnectorJson): string {
   const side = ownSideWords(m, r);
+  const ask = copyOf(r.connection) ? undefined : "in the inspector";
   return [
     itemCode(m, r.item),
     `${barOfEnd(r.end)}${side === undefined ? "" : `, side ${side}`}`,
-    connectorStatus(r, "in the inspector", sharesEnd(m, r)),
+    connectorStatus(r, ask, sharesEnd(m, r)),
     // A chosen side's words list no other place.
     r.status === "assumed" ? togetherWords(m, r) : undefined,
     connectorShapeWords(m, r, "details in the inspector"),
