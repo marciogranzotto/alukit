@@ -620,3 +620,134 @@ describe("Forseti's own connectors", () => {
     expect(picked()).toEqual([undefined, undefined, "c4.k1", undefined]);
   });
 });
+
+/**
+ * Other kinds that a real joint can have, on 40 x 40 bars. G56's poses are its own by-hand values.
+ * On G52 and G57, a B38 is 38 x 28 x 38 from its heel, which stands 20 from its post's middle, on
+ * the rail's top at z = 20. Each of these joints has one connector drawn, or none.
+ */
+describe("another real joint's", () => {
+  const B38: Box = [
+    [40, -14, 20],
+    [78, 14, 58],
+  ];
+  const ESTIMATED = "some of its sizes are estimated; details in the inspector";
+  const b100 = (x: number, z: number): Box => [
+    [x, -19, z],
+    [x + 100, 19, z + 100],
+  ];
+  const guess = { status: "assumed", fill: "translucent", line: "dashed" } as const;
+  const sure = { status: "placed", fill: "translucent", line: "solid" } as const;
+  const known = { status: "placed", fill: "opaque", line: "solid", hatched: true } as const;
+  const plusX = "side +x (world +X)";
+
+  it.each<[what: string, golden: string, changes: (string | object)[], want: Want[]]>([
+    [
+      "bracket assumed for clearance, with what its box reaches, beside a placed one",
+      "G56",
+      ["a held bracket takes nothing"],
+      [
+        {
+          id: "c1.k1",
+          ...guess,
+          box: b100(40, 20),
+          at: [90, 1, 120],
+          says: `B100 · b2, ${plusX} · side assumed: +x is the only side left, but it may not clear what's near it; confirm it in the inspector · ${BOX} · its box reaches p1; its real shape may clear it`,
+        },
+        {
+          id: "c3.k1",
+          ...sure,
+          box: b100(240, 20),
+          at: [290, 1, 120],
+          says: `B100 · b4, side -x (world -X) · placed · ${BOX}`,
+        },
+      ],
+    ],
+    // Both stand under b4, so their z is down: their tops are their bases, on its face at z = 180.
+    [
+      "bracket in conflict, upside down, beside a placed one",
+      "G56",
+      ["a place beside a clash, after round 1"],
+      [
+        {
+          id: "c3.k1",
+          ...guess,
+          box: b100(240, 80),
+          at: [290, 1, 180],
+          says: `B100 · b2, ${plusX} · side assumed: +x is the only side left, but the connectors near it don't all fit; confirm it in the inspector · ${BOX}`,
+        },
+        {
+          id: "c4.k1",
+          ...sure,
+          box: b100(40, 80),
+          at: [90, 1, 180],
+          says: `B100 · b5, ${plusX} · placed · ${BOX}`,
+        },
+      ],
+    ],
+    // Its legs are 6 thick: 20 out from the heel, a ray meets its base leg's top.
+    [
+      "shape with an estimate",
+      "G57",
+      ["estimated: a shape with an estimate"],
+      [
+        {
+          id: "c1.k1",
+          ...known,
+          box: B38,
+          at: [60, 1, 26],
+          says: `B38-EST · b2, ${plusX} · placed · ${ESTIMATED}`,
+        },
+      ],
+    ],
+    // The post's middle is at x = 300, so on its -x side the heel is at 280.
+    [
+      "shape with an estimate, on the side chosen",
+      "G52",
+      ["the post mid-span, -x chosen", { connections: { c1: { connector: "test-bc:B38-EST" } } }],
+      [
+        {
+          id: "c1.k1",
+          ...known,
+          box: [
+            [242, -14, 20],
+            [280, 14, 58],
+          ],
+          at: [260, 1, 26],
+          says: `B38-EST · b2, side -x (world -X) · placed, side chosen · ${ESTIMATED}`,
+        },
+      ],
+    ],
+    // Nothing of its shape is drawn, so a ray meets its box's top.
+    [
+      "box, where its item's shape can't be made",
+      "G57",
+      ["box: a shape that can't be made"],
+      [
+        {
+          id: "c1.k1",
+          ...sure,
+          box: B38,
+          at: [60, 1, 58],
+          says: `B38-BAD · b2, ${plusX} · placed · ${BOX}`,
+        },
+      ],
+    ],
+  ])("%s is drawn, picked, named, hidden and measured", async (_, name, changes, want) => {
+    const m = await golden(name, ...changes);
+    const l = layerOf(m);
+    expectDrawn(m, l, want);
+    const ids = want.map(({ id }) => id);
+    for (const { id, box, at } of want) {
+      const c = connectionOf(id);
+      const alone = () => boxOf(m, [c], [], connectorShown);
+      expect(drawnBodies(m)).toContain(c);
+      expect(alone()).toEqual(box);
+      hidden.value = new Set([c]);
+      expect(shownBy(l)).toEqual(ids.filter((x) => x !== id));
+      expect(pick(l, at)).toBeUndefined();
+      expect(alone()).toBeUndefined();
+      hidden.value = new Set();
+    }
+  });
+});
