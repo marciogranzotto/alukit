@@ -761,9 +761,11 @@ PICTURE_DRAWINGS: tuple[int, ...] = (
 )
 
 #: Pictures uploaded more than once, so that the ids alone do not say they are shared. Each is the
-#: same file, or the same picture at another scale or sharpened, as the others in its group, and
-#: none of them may be said to show its item alone. Found by comparing every photo with every
-#: other, as files, cropped to its subject, and by its outline and edges, then by eye (2026-11-30).
+#: same file, or the same picture at another scale, sharpened, recoloured or edited, as the others
+#: in its group, and none of them may be said to show its item alone: a recolour does not show that
+#: the picture is of that very item. Found by comparing every photo with every other, as files,
+#: cropped to its subject, by its outline and edges, and by its edges' directions once fitted, then
+#: by eye (2026-11-30). A pair that stays unclear is here too.
 PICTURE_COPIES: tuple[tuple[tuple[int, ...], str], ...] = (
     ((4283, 4489), "the small and the large kit have the same picture"),
     ((9644, 9678), "two bracket kits have the same picture"),
@@ -775,6 +777,14 @@ PICTURE_COPIES: tuple[tuple[tuple[int, ...], str], ...] = (
     ((10081, 10096, 10122), "three sizes of coupling have the same picture"),
     ((5161, 10932), "two sizes of hinge have the same picture"),
     ((5166, 10935, 10938, 10941), "four sizes of hinge have the same picture"),
+    # The kit's has the screw's picture, smaller, with the kit's small parts set beside it.
+    ((15799, 15803), "the ball screw and its kit have the same picture"),
+    # One picture of the actuator, of the frame and of the sheet, each recoloured.
+    ((10900, 10906), "the anodised and the black actuator have the same picture, recoloured"),
+    ((9218, 9224), "the matte and the black frame have the same picture, recoloured"),
+    ((8705, 8723), "other finishes of the sheet have the same picture, recoloured"),
+    # Outline, view and light agree; only the insides of the holes differ, as if redrawn.
+    ((12125, 17556), "three sizes of plate have the same picture, one with its holes redrawn"),
 )
 
 #: Every item's that would show an image, by the image's id:
