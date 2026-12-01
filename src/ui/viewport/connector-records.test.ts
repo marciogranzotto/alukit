@@ -1,0 +1,294 @@
+import { cp, rm } from "node:fs/promises";
+import { join } from "node:path";
+import {
+  Box3,
+  type BufferAttribute,
+  Color,
+  InstancedMesh,
+  Matrix4,
+  Raycaster,
+  Vector3,
+} from "three";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { editJson, mergePatch, readJson, scratchFixtures } from "#core/testing.ts";
+import type { V3 } from "../../mesh/model.ts";
+import { ConnectorLayer } from "../../viewer/connectors.ts";
+import { type Pickable, reach } from "../../viewer/pick.ts";
+import { drawnBodies, hidden, hiddenCount, hide, isolate, showAll } from "../focus.ts";
+import type { Model } from "../model.ts";
+import { boxOf } from "../targets.ts";
+import { viewOf } from "../testing.ts";
+import { viewTheme } from "../theme/tokens.ts";
+import { connectorShown, sizeOf, sizeText } from "./size.ts";
+import { showConnectors } from "./viewer.ts";
+import { hoverWords } from "./words.ts";
+
+/**
+ * Derive's own connector records through the app (bc): how the view draws each, what a ray at it
+ * picks, what the hover then says, and what hiding its connection leaves. Every expected place is
+ * worked out from the layout and the items' own sizes, as each group says.
+ *
+ * There is no WebGL and no scene: a ray meets the connectors alone, without the bars around them,
+ * which `pick.test.ts` covers. Hiding is the app's own, given to the layer as the scene gives it.
+ */
+
+const DARK = viewTheme("dark");
+type Box = [V3, V3];
+
+/** How one record must look, where its body is, and what is said of it under the pointer. */
+interface Want {
+  id: string;
+  status: "placed" | "assumed";
+  fill: "opaque" | "translucent";
+  line: "solid" | "dashed";
+  hatched?: boolean;
+  open?: boolean;
+  context?: boolean;
+  box: Box;
+  /** Where a ray straight down first meets it. */
+  at: V3;
+  says: string;
+}
+
+let root: string;
+let made = 0;
+beforeAll(async () => {
+  root = await scratchFixtures();
+});
+afterAll(async () => {
+  await rm(root, { recursive: true, force: true });
+});
+afterEach(() => {
+  showAll();
+  showConnectors.value = true;
+});
+
+/** A golden's project as the app is given it, changed by its own cases (by name) and patches. */
+async function golden(name: string, ...changes: (string | object)[]): Promise<Model> {
+  const from = join(root, "golden-gen", name);
+  const dir = `${from}-records-${++made}`;
+  await cp(from, dir, { recursive: true });
+  const { cases } = readJson(join(from, "expected.json")) as {
+    cases: { name: string; patch: object }[];
+  };
+  for (const change of changes) {
+    const patch = typeof change === "string" ? cases.find((c) => c.name === change)?.patch : change;
+    if (!patch) throw new Error(`${name} has no case "${change}"`);
+    await editJson(join(dir, "alukit.json"), (doc) => Object.assign(doc, mergePatch(doc, patch)));
+  }
+  return viewOf(dir);
+}
+
+function layerOf(m: Model): ConnectorLayer {
+  const l = new ConnectorLayer(DARK, () => 1);
+  l.set({ connectors: m.derived.connectors, display: m.display });
+  l.paint({
+    own: (tone) => tone,
+    shade: (_, own) => own,
+    selected: () => false,
+    ghosted: () => false,
+  });
+  l.group.updateMatrixWorld(true);
+  return l;
+}
+
+/** To 0.01 mm, as derive writes a pose, and with no −0. */
+const rounded = ({ x, y, z }: Vector3): V3 => {
+  const to = (v: number) => Math.round(v * 100) / 100 + 0;
+  return [to(x), to(y), to(z)];
+};
+
+/** A record's body: its triangles' bounds, where its instance puts them, and its colour. */
+function bodyOf(l: ConnectorLayer, id: string): { box: Box; colour: number } {
+  for (const mesh of l.pickable()) {
+    if (!(mesh instanceof InstancedMesh)) continue;
+    for (let i = 0; i < mesh.count; i++) {
+      if (l.at(mesh, i)?.connector !== id) continue;
+      const matrix = new Matrix4();
+      const colour = new Color();
+      mesh.getMatrixAt(i, matrix);
+      mesh.getColorAt(i, colour);
+      // Exact, as every turn here is a right angle.
+      const { min, max } = new Box3()
+        .setFromBufferAttribute(mesh.geometry.getAttribute("position") as BufferAttribute)
+        .applyMatrix4(matrix);
+      return { box: [rounded(min), rounded(max)], colour: colour.getHex() };
+    }
+  }
+  throw new Error(`${id} has no body`);
+}
+
+const NO_BODIES: Pickable = { pickable: () => [], at: () => undefined };
+
+/** What Select picks straight down at x and y, as the scene asks, and where the ray meets it. */
+function pick(l: ConnectorLayer, [x, y]: readonly number[]) {
+  const ray = new Raycaster(new Vector3(x, y, 5000), new Vector3(0, 0, -1));
+  const found = reach(ray, { bodies: NO_BODIES, connectors: l }, "select", {
+    clipped: () => false,
+    hidden: (id) => hidden.value.has(id),
+  });
+  return found && { id: found.id, connector: found.connector, at: rounded(found.hit.point) };
+}
+
+const connectionOf = (id: string) => id.slice(0, id.lastIndexOf("."));
+
+/** The model draws these records and no others, and each is drawn, picked and named as it must. */
+function expectDrawn(m: Model, l: ConnectorLayer, want: readonly Want[]) {
+  expect(l.list()).toMatchObject(
+    want.map(({ id, status, fill, line, hatched = false, open = false }) => {
+      return { id, connection: connectionOf(id), status, fill, line, hatched, open, shown: true };
+    }),
+  );
+  for (const { id, context = false, box, at, says } of want) {
+    const colour = context ? DARK.body.context : DARK.body.connector;
+    expect(bodyOf(l, id), id).toEqual({ box, colour });
+    const picked = pick(l, at);
+    expect(picked, id).toEqual({ id: connectionOf(id), connector: id, at });
+    expect(hoverWords(m, connectionOf(id), [], picked?.connector), id).toEqual([
+      `${connectionOf(id)}  ⊥ butt`,
+      says,
+    ]);
+  }
+}
+
+/** The records that the view shows, once it hides what the app does. */
+function shownBy(l: ConnectorLayer): string[] {
+  l.setHidden(hidden.value);
+  return l
+    .list()
+    .filter((r) => r.shown)
+    .map((r) => r.id);
+}
+
+const BOX = "box only, its shape isn't sourced";
+
+/**
+ * Three posts 40 wide, at x = 300, 600 and 900 on a 1015 rail whose top is at z = 20: a template
+ * and two copies. B100 is 100 x 38 x 100 from its heel, which stands 20 from its post's middle.
+ * Its far hole, 4.5 in radius, is 90 from its heel. So on the last post it ends at 1014.5, on the
+ * rail, and the bracket itself at 1020, past it. Two brackets fit in the 260 between two posts.
+ */
+describe("a live pattern's copies", () => {
+  const PATTERN = {
+    bars: { b1: { b: [1015, 0, 0] }, b2: { a: [300, 0, 0], b: [300, 0, 520] } },
+    patterns: { pt1: { template: ["b2", "c1"], along: "b1", pitch_mm: 300, count: 3 } },
+  };
+  const TWO = { connections: { c1: { qty: 2 } } };
+  const POSTS = [
+    ["", 300],
+    ["@1", 600],
+    ["@2", 900],
+  ] as const;
+
+  /** A bracket on one side of the post at x: from 20 to 120 out from its middle. */
+  function bracket(
+    copy: string,
+    k: number,
+    x: number,
+    side: "+x" | "-x",
+    look: Pick<Want, "status" | "line">,
+    why: string,
+  ): Want {
+    const [from, to] = side === "+x" ? [x + 20, x + 120] : [x - 120, x - 20];
+    return {
+      id: `c1${copy}.k${k}`,
+      fill: "translucent",
+      ...look,
+      box: [
+        [from, -19, 20],
+        [to, 19, 120],
+      ],
+      at: [(from + to) / 2, 1, 120],
+      says: `B100 · b2${copy}, side ${side} (world ${side.toUpperCase()}) · ${why} · ${BOX}`,
+    };
+  }
+  const placed = { status: "placed", line: "solid" } as const;
+
+  it("draws, picks and names each copy's own bracket, its side assumed", async () => {
+    const m = await golden("G52", PATTERN);
+    expectDrawn(
+      m,
+      layerOf(m),
+      POSTS.map(([copy, x]) => {
+        // Only the template's can be chosen in the inspector.
+        const ask = copy === "" ? "; choose it in the inspector" : "";
+        const why = `side assumed: +x or -x fits${ask}`;
+        return bracket(copy, 1, x, "+x", { status: "assumed", line: "dashed" }, why);
+      }),
+    );
+  });
+
+  it("draws, picks and names each of a copy's two brackets", async () => {
+    const m = await golden("G52", PATTERN, TWO);
+    expectDrawn(
+      m,
+      layerOf(m),
+      POSTS.flatMap(([copy, x]) => [
+        bracket(copy, 1, x, "+x", placed, "placed"),
+        bracket(copy, 2, x, "-x", placed, "placed"),
+      ]),
+    );
+  });
+
+  it("draws, picks and names each copy's on the side saved for its template", async () => {
+    const m = await golden("G52", PATTERN, {
+      connections: { c1: { connector_sides: { "b2.a": ["-x"] } } },
+    });
+    expectDrawn(
+      m,
+      layerOf(m),
+      POSTS.map(([copy, x]) => bracket(copy, 1, x, "-x", placed, "placed, side chosen")),
+    );
+  });
+
+  it("hides and isolates one copy's brackets, and leaves its template's and the other's", async () => {
+    const m = await golden("G52", PATTERN, TWO);
+    const l = layerOf(m);
+    const all = POSTS.flatMap(([copy]) => [`c1${copy}.k1`, `c1${copy}.k2`]);
+    const copy1 = ["c1@1.k1", "c1@1.k2"];
+    const rest = all.filter((id) => !copy1.includes(id));
+    /** What is picked over each post's two brackets, from the first post's +x on. */
+    const picked = () =>
+      POSTS.flatMap(([, x]) => [x + 70, x - 70]).map((x) => pick(l, [x, 1])?.connector);
+    expect(shownBy(l)).toEqual(all);
+    expect(picked()).toEqual(all);
+    expect([...drawnBodies(m)].sort()).toEqual(
+      ["b1", "b2", "b2@1", "b2@2", "c1", "c1@1", "c1@2"].sort(),
+    );
+
+    // A connection stands for its bars too.
+    hide(m, ["c1@1"]);
+    expect([...hidden.value].sort()).toEqual(["b1", "b2@1", "c1@1"]);
+    expect(hiddenCount(m, hidden.value)).toBe(3);
+    expect(shownBy(l)).toEqual(rest);
+    expect(picked()).toEqual(all.map((id) => (copy1.includes(id) ? undefined : id)));
+
+    showAll();
+    expect(shownBy(l)).toEqual(all);
+    isolate(m, ["c1@1"]);
+    expect([...hidden.value].sort()).toEqual(["b2", "b2@2", "c1", "c1@2"]);
+    expect(shownBy(l)).toEqual(copy1);
+    expect(picked()).toEqual(all.map((id) => (copy1.includes(id) ? id : undefined)));
+  });
+
+  it("counts a copy's bracket in its own size alone, and only while it is shown", async () => {
+    const m = await golden("G52", PATTERN);
+    const size = (...refs: string[]) => sizeText(sizeOf(m, refs) as Box);
+    const PLAIN = "1015 × 40 × 540 mm";
+    expect(size("c1@2")).toBe("1020 × 40 × 540 mm");
+    expect(size("c1@1")).toBe(PLAIN);
+    expect(size("c1")).toBe(PLAIN);
+    // Its own box is its bracket alone: 920 to 1020.
+    expect(boxOf(m, ["c1@2"], [], connectorShown)).toEqual([
+      [920, -19, 20],
+      [1020, 19, 120],
+    ]);
+    hidden.value = new Set(["c1"]);
+    expect(size("c1@2")).toBe("1020 × 40 × 540 mm");
+    hidden.value = new Set(["c1@2"]);
+    expect(size("c1@2")).toBe(PLAIN);
+    hidden.value = new Set();
+    showConnectors.value = false;
+    expect(size("c1@2")).toBe(PLAIN);
+  });
+});
