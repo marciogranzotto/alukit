@@ -53,11 +53,75 @@ const BAR: Readonly<Record<string, string>> = {
   box: "Drawing of a short piece as its bounding box only: its real section is not known.",
 };
 
-const DRAWN: Readonly<Record<Exclude<Figure["kind"], "bar">, string>> = {
+type ConnectorFigure = Extract<Figure, { kind: "connector" }>;
+
+const DRAWN: Readonly<Record<Exclude<Figure["kind"], "bar" | "connector">, string>> = {
   shape: "Drawing from its own sizes, as the 3D view shows it.",
   turned: "Drawing from its standard's sizes, with no threads, chamfers or socket depth.",
   box: "Drawing of its bounding box only: its real shape is not known.",
 };
+
+/** What a size that a connector is drawn from is called, by its field (`ConnectorEstimate`). */
+const SIZES: Readonly<Record<string, string>> = {
+  "shape/base_mm": "base leg thickness",
+  "shape/stand_mm": "standing leg thickness",
+  "shape/tip_r_mm": "tip radius",
+  "shape/strut/base_at_mm": "strut position on the base leg",
+  "shape/strut/stand_at_mm": "strut position on the standing leg",
+  "shape/strut/t_mm": "strut thickness",
+  "dims/dw_mm": "head diameter",
+  "dims/dk_mm": "head diameter",
+  "dims/k_mm": "head height",
+  "dims/rf_mm": "dome radius",
+};
+
+/** A pin's neck, which its picture does not draw: no joint says how much of it there is. */
+const NECK = "dims/d_mm";
+
+/**
+ * What a connector's drawing says of itself, by how much of its shape is known (bc): the caption,
+ * the text alternative and the list's words, which say the same. None calls it exact. A size
+ * with no name here is called by its field, so that no estimate goes unsaid.
+ */
+function connectorWords({ drawing }: ConnectorFigure, name: string) {
+  const estimated = drawing.estimated
+    .filter((e) => e.field !== NECK)
+    .map((e) => SIZES[e.field] ?? e.field);
+  const last = estimated.pop();
+  const sizes = estimated.length > 0 ? `${estimated.join(", ")} and ${last}` : last;
+  switch (drawing.fidelity) {
+    case "parametric": {
+      const how = "from the sizes its data gives: its real shape may have more detail";
+      return {
+        caption: `Drawing ${how}.`,
+        alt: `Drawing of ${name} ${how}`,
+        list: "drawn from its sizes",
+      };
+    }
+    case "estimated": {
+      const how = `from its sizes, some of them estimated (${sizes}): its real shape may differ`;
+      return {
+        caption: `Drawing ${how}.`,
+        alt: `Drawing of ${name} ${how}`,
+        list: "drawn with some sizes estimated",
+      };
+    }
+    case "partial": {
+      const some = sizes ? `, some of its sizes estimated (${sizes})` : "";
+      const how = `${some}: the rest of it is not drawn`;
+      return {
+        caption: `Drawing of its head only${how}.`,
+        alt: `Drawing of the head only of ${name}${how}`,
+        list: `only its head is drawn${sizes ? ", some sizes estimated" : ""}`,
+      };
+    }
+    case "box":
+      return { caption: DRAWN.box, alt: boxAlt(name), list: BOX_WORD };
+  }
+}
+
+const boxAlt = (name: string) => `Drawing of the bounding box of ${name}`;
+const BOX_WORD = "drawn as its box";
 
 const withOptions = (photo: Photo): string =>
   photo.options
@@ -76,9 +140,14 @@ export function caption(p: Pictured, pic: Picture): string {
     case "section":
       return "Section.";
     case "drawing":
-      return pic.figure.kind === "bar"
-        ? (BAR[p.fidelity ?? ""] ?? "Drawing of a short piece, from its section.")
-        : DRAWN[pic.figure.kind];
+      switch (pic.figure.kind) {
+        case "bar":
+          return BAR[p.fidelity ?? ""] ?? "Drawing of a short piece, from its section.";
+        case "connector":
+          return connectorWords(pic.figure, p.name).caption;
+        default:
+          return DRAWN[pic.figure.kind];
+      }
     case "none":
       return "No picture.";
   }
@@ -94,9 +163,8 @@ export function altText(p: Pictured, pic: Picture): string {
     case "section":
       return `Section of ${p.name}`;
     case "drawing":
-      return pic.figure.kind === "box"
-        ? `Drawing of the bounding box of ${p.name}`
-        : `Drawing of ${p.name}`;
+      if (pic.figure.kind === "connector") return connectorWords(pic.figure, p.name).alt;
+      return pic.figure.kind === "box" ? boxAlt(p.name) : `Drawing of ${p.name}`;
     case "none":
       return `No picture of ${p.name}`;
   }
@@ -110,8 +178,9 @@ export function listWord(p: Pictured, pic: Picture): string | undefined {
     case "section":
       return undefined; // the row says how exact a section is
     case "drawing":
+      if (pic.figure.kind === "connector") return connectorWords(pic.figure, p.name).list;
       return pic.figure.kind === "box" || (pic.figure.kind === "bar" && p.fidelity === "box")
-        ? "drawn as its box"
+        ? BOX_WORD
         : "drawing";
     case "none":
       return "no picture";

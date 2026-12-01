@@ -34,8 +34,9 @@ counts):
 
 - **No picture**, one item: `std:anchor-M10-wedge`, whose data gives its thread alone.
 - **A drawing for want of a photo**, in Forseti: PF30-04 (decision 6).
-- **Without the photos** (**measured**, the same test), 138 Forseti items are drawn (31 bars, 99
-  fasteners and 8 carriages) and 896 show their kind's symbol.
+- **Without the photos** (**measured**, the same test), 144 Forseti items are drawn (31 bars, 99
+  fasteners, 8 carriages and 6 connectors) and 890 show their kind's symbol. Before connectors were
+  drawn (decision 15), these were 138 and 896.
 
 ## Which photo
 
@@ -250,16 +251,19 @@ counts):
 
 ## Drawings
 
-15. **Only sourced lengths are drawn** (`src/mesh/item-figure.ts`). A screw, nut or washer is
-    layers about its axis, from its standard and sizes. A carriage or any other item with a
+15. **Only lengths the data gives are drawn** (`src/mesh/item-figure.ts`). A screw, nut or washer
+    is layers about its axis, from its standard and sizes. A carriage or any other item with a
     bounding box is that box, and says so. A project's plate or bent angle is its shape as the 3D
     view draws it, and a placeholder is its box. A bar is a short piece of its own section. If a
-    size is missing, there is no figure. **Connectors are never drawn from here**, with a box or
-    without: their shapes are designed on their own. A shape is a member of `Figure`
-    (`src/mesh/figure.ts`), which says how to add one.
+    size is missing, there is no figure. **A connector is drawn only from what `connectorDrawing`
+    gives** (`src/core/connector-shape.ts`, "bc"). If it gives nothing there is no figure, even for
+    an item with a box. A pin shows its head and none of its neck. A size may be estimated, and the
+    card says which. A shape is a member of `Figure` (`src/mesh/figure.ts`), which says how to add
+    one.
 16. **Each label says how exact a drawing is:** from the standard's sizes (with no threads,
     chamfers or socket depth), from an exact, traced or parametric section, as the 3D view shows
-    it, or its bounding box only.
+    it, or its bounding box only. A connector's says whether it is drawn from its sizes, with any
+    estimated ones named, or is its head only, or its bounding box only.
 17. **Shaded SVG, computed without WebGL** (`src/mesh/drawing.ts`). A parallel projection paints
     the faces turned to the eye back to front, in six tones the stylesheet colours, with sharp
     edges and the silhouette as lines. One figure always gives one drawing, and it is cached by its
@@ -319,7 +323,9 @@ counts):
     and on the card.
 19. **Words.** In the list a picture is decorative (`aria-hidden`, empty `alt`), since the row
     names the item, and the row adds "product photo", "drawing", "drawn as its box" or "no
-    picture". The card's picture has a text alternative and a visible caption: "Photo of this
+    picture". A connector drawn as more than its box adds "drawn from its sizes", "drawn with some
+    sizes estimated", or "only its head is drawn", with ", some sizes estimated" if any are. The
+    card's picture has a text alternative and a visible caption: "Photo of this
     item. It may show more or less than you get.", or "The shop's photo for this product. It may
     show another size, colour or version, and more or less than you get."
 20. **How many you get, and what comes with it.** A photo says neither, and the source often says
