@@ -81,24 +81,30 @@ export async function serve(
  * A project as `alukit new` makes it, with the options given (the README's first run:
  * `--catalog forseti --currency BRL`), in a scratch folder, served by `alukit serve`.
  * `prepare`, when given, runs on the folder before the server starts (CLI edits, say), so the
- * served project opens at revision 0 with them in it.
+ * served project opens at revision 0 with them in it. `env` is added to the server's.
  */
 export async function serveNew(
   args: string[] = [],
   prepare?: (dir: string) => Promise<void>,
+  env: Record<string, string> = {},
 ): Promise<Served> {
   const base = await mkdtemp(join(tmpdir(), "alukit-e2e-new-"));
   const dir = join(base, "project");
   const made = await cli(["new", dir, ...args]);
   if (made.code !== 0) throw new Error(`alukit new failed: ${made.err}`);
   if (prepare) await prepare(dir);
-  return serveAt(dir, base);
+  return serveAt(dir, base, env);
 }
 
 /** `alukit serve` on a folder; stopping it removes `base`, the scratch folder it is in. */
-async function serveAt(dir: string, base: string): Promise<Served> {
+async function serveAt(
+  dir: string,
+  base: string,
+  env: Record<string, string> = {},
+): Promise<Served> {
   const child: ChildProcess = spawn(process.execPath, [MAIN, "serve", dir, "--no-open"], {
     cwd: ROOT,
+    env: { ...process.env, ...env },
     stdio: ["ignore", "pipe", "pipe"],
   });
   const appUrl = await new Promise<string>((ok, fail) => {
@@ -143,13 +149,17 @@ async function serveAt(dir: string, base: string): Promise<Served> {
 /**
  * `pnpm dev` with a project (design §10): Vite's dev server, as the `dev` script runs it, on a
  * scratch copy of a fixture named relative to the folder pnpm ran in (`INIT_CWD`). The project's
- * server is mounted in it and prints the address with the token.
+ * server is mounted in it and prints the address with the token. `prepare` is as `serve`'s.
  */
-export async function dev(project = "cart"): Promise<Served> {
+export async function dev(
+  project = "cart",
+  prepare?: (dir: string) => Promise<void>,
+): Promise<Served> {
   const base = await mkdtemp(join(tmpdir(), "alukit-e2e-dev-"));
   await cp(join(FIXTURES, "catalogs"), join(base, "catalogs"), { recursive: true });
   const dir = join(base, ...project.split("/"));
   await cp(join(FIXTURES, ...project.split("/")), dir, { recursive: true });
+  if (prepare) await prepare(dir);
 
   const vite = join(ROOT, "node_modules", "vite", "bin", "vite.js");
   const child: ChildProcess = spawn(process.execPath, [vite, "--port", "0"], {

@@ -79,10 +79,14 @@ snapshot and `build`:
    `sips`.
 3. **Look at every new photo** beside its product's name and the items it is used for. Where it is
    said to show one item (`item` in the plan), check what can be checked: its proportions or parts
-   against the item's sizes, and whether another photo is the same picture in another colour, at
-   another scale or sharpened. Put corrections in `tables.py`, never in the generated files:
-   `PICTURE_DRAWINGS` for a drawing in place of a photo, `PICTURE_COPIES` for one picture uploaded
-   more than once, and `PICTURE_BY_ITEM` for one item. Then run `pictures` again.
+   against the item's sizes, and whether another photo is the same picture resized, recropped,
+   mirrored, sharpened, recoloured or edited. Comparing files or small grey grids missed some of
+   those before. Two items that share a picture are both labelled as the product's, unless
+   something shows that it is of that very item; a recolour does not. How many the photo shows,
+   and any part beside the item, need no correction: no label says what you get. Put corrections
+   in `tables.py`, never in the generated files: `PICTURE_DRAWINGS` for a drawing in place of a
+   photo, `PICTURE_COPIES` for one picture uploaded more than once, and `PICTURE_BY_ITEM` for one
+   item. Then run `pictures` again.
 4. **Build.** `build-pictures` makes `catalogs/forseti/pictures` (or a third argument) from the
    snapshot, the catalog and the downloads, with no requests, and the same inputs give the same
    bytes. It leaves out metadata and records what it removed, and the picture's own data is copied

@@ -1068,8 +1068,8 @@ failed first.
   shows it from a `blob:` URL (cp 11–14). Call 155.
 - §8: **an item with no photo is drawn from its own data** as a shaded SVG, with no WebGL: a piece
   of its section, its shape, a standard's sizes or its box, each labelled with how exact it is. No
-  connector is drawn this way. The list keeps a bar's section, and its card shows a picture too
-  (cp 15–19). Calls 156–158.
+  connector is drawn this way. The list keeps a bar's section, and its card shows a picture too.
+  A photo's caption never says how many you get or what comes with it (cp 15–20). Calls 156–158.
 
 ## Draft 2.2 — what changed (2026-11-26)
 
@@ -3409,7 +3409,7 @@ As built (*2.3*):
   category. A bar of the size a query writes ranks first, the kinds follow the active tool, and a
   card arms its item, adds it to the bin, replaces the selection's item, or makes it the default
   bar (s1 3; s2 6).
-- **Every item has a picture** (*2.3*; cp 12–19): its photo, else a drawing from its own data, else
+- **Every item has a picture** (*2.3*; cp 12–20): its photo, else a drawing from its own data, else
   its kind's symbol with "no picture"; a photo that does not load counts as none. The list
   shows it at 56 px, whole, in a box of its full size from the start, and fetches only the photos
   near its window, four at a time. Beside the name the picture is decorative, and the row says
@@ -3417,7 +3417,9 @@ As built (*2.3*):
   no word. A bar keeps its section there, and its card shows its photo, or a piece of it, beside
   the section. The card shows the picture at 160 px, with a caption and a text alternative: "Photo
   of this item.", or "The shop's photo for this product. It may show another size, colour or
-  version." A drawing's caption says how exact it is. It is a shaded SVG computed from only the
+  version". A photo says neither how many you get nor what comes with it, and the source often
+  does not say either, so each photo's caption adds that it may show more or less than you get. A
+  drawing's caption says how exact it is. It is a shaded SVG computed from only the
   lengths the data gives, with no WebGL, context or shader program; no connector is drawn this way.
   A photo is on white in both themes, and a drawing's outline is at least 3:1 on its ground. The
   start card keeps its sections; the bin and the sheets keep their colour swatches, which are not
@@ -4169,10 +4171,10 @@ Vite's HMR socket into every user's runtime, a second surface to secure, so it i
    matches by name. It downloads into the gitignored cache, only to update them, one request at a
    time, over a second apart, following robots.txt, from the shop's own host, and it stops when
    the shop refuses. `build-pictures` then makes `catalogs/forseti/pictures` from those files, with
-   no requests and byte for byte the same each time. 1,033 of the 1,034 items have one: 241 their
-   own, 792 their product's, in 413 files (1.7 MB). Every photo was looked at beside its product's
+   no requests and byte for byte the same each time. 1,033 of the 1,034 items have one: 233 their
+   own, 800 their product's, in 413 files (1.7 MB). Every photo was looked at beside its product's
    name and the items it is used for. The reviewed tables replace 128 dimensioned drawings with
-   the product's main photo, mark 9 groups of pictures uploaded more than once, say that 4 more
+   the product's main photo, mark 14 groups of pictures uploaded more than once, say that 4 more
    items' photos are only their product's, and give PF30-04, whose picture is another profile's,
    none.
 
@@ -4980,7 +4982,7 @@ reasons. Marking the room is the run's own change, in its project.
      product that still lists other sizes (cp 1–3).
 152. *New in 2.3, catalog pictures, open.* A dimensioned drawing is not taken for a photo: the
      product's main photo is shown instead, labelled as the product's. Pictures uploaded more than
-     once are marked as shared by a reviewed table; the build refuses, and the server lowers, any
+     once, also recoloured or edited, are marked as shared by a reviewed table; the build refuses, and the server lowers, any
      claim the file hashes contradict. PF30-04 has no photo, since its only candidate is another
      profile's (cp 4–7).
 153. *New in 2.3, catalog pictures, open.* A catalog's photos are its data, in its own folder with
@@ -5004,7 +5006,8 @@ reasons. Marking the room is the run's own change, in its project.
 158. *New in 2.3, catalog pictures, open.* A bar keeps its section in the list, where sections are
      compared, and its card shows its photo, or a drawn piece, beside the section. Pictures are 56
      px in the list and 160 px on the card, on white for photos, never cropped, with their words
-     beside them. The start card keeps its sections (cp 14, 18, 19).
+     beside them. Every photo's caption says that it may show more or less than you get, rather
+     than a list of the photos that do. The start card keeps its sections (cp 14, 18–20).
 
 ## 15. Review 1 resolution
 

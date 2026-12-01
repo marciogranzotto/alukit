@@ -9,7 +9,9 @@ import type { Photo } from "../../server/photos.ts";
  * A bar is its section in the list, where sections are compared; its card shows a picture too.
  *
  * A label says only what is known. A photo is this item's when no other item has it; else it is
- * its product's, and may show another size, colour or version. A drawing says that it is one and how exact it is.
+ * its product's, and may show another size, colour or version. Neither says how many you get or
+ * what comes with it, so a photo's caption says that it may show more or less (cp 20). A drawing
+ * says that it is one and how exact it is.
  */
 
 /** What an item can be shown by: a list entry's fields, or a card's. */
@@ -69,8 +71,8 @@ export function caption(p: Pictured, pic: Picture): string {
   switch (pic.how) {
     case "photo":
       return pic.photo.shows === "item"
-        ? `Photo of this item${withOptions(pic.photo)}.`
-        : `The shop's photo for this product${withOptions(pic.photo)}. It may show another size, colour or version.`;
+        ? `Photo of this item${withOptions(pic.photo)}. It may show more or less than you get.`
+        : `The shop's photo for this product${withOptions(pic.photo)}. It may show another size, colour or version, and more or less than you get.`;
     case "section":
       return "Section.";
     case "drawing":
