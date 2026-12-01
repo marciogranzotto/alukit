@@ -5,6 +5,7 @@ import { bom } from "./bom/bom.ts";
 import { cutList } from "./cutlist/cutlist.ts";
 import { machiningText } from "./cutlist/format.ts";
 import { type Derived, derive } from "./derive/derive.ts";
+import { connectorJson } from "./derive/output.ts";
 import type { ItemSource } from "./items.ts";
 import { machiningSheet } from "./machining/machining.ts";
 import { type MoneyOut, order } from "./order/order.ts";
@@ -22,7 +23,8 @@ import { FIXTURES, mergePatch, readJson, shown, subdirs } from "./testing.ts";
  * them, `by_hand.py`, that imports nothing from AluKit, and so does G38 (a piece's span, the length
  * of stock it is cut from: `docs/notes/x4-stock-length.md`), and each case after it, to G51
  * (members marked context, drawn and checked against but not built or bought:
- * `docs/notes/x11.md`).
+ * `docs/notes/x11.md`). So do G52 and those after it (a butt's connectors in 3D:
+ * `docs/notes/butt-connectors-3d-plan.md`).
  */
 
 interface Expect {
@@ -154,11 +156,17 @@ interface Expect {
       bearing_pct: number;
     }[]
   >;
+  /**
+   * Every connector record, whole, as `derive --json` writes it (bc): its pose or why it has none,
+   * its level, words, sides and refs. G52 and those after it give it in every case.
+   */
+  connectors?: unknown[];
   /** Every warning derive reports, by code and entity (and refs), where the case gives them. */
   warnings?: { code: string; entity: string; refs?: string[] }[];
   /** Every info derive reports, likewise (a check it cannot make, F9). */
   infos?: { code: string; entity: string; refs?: string[] }[];
-  errors: { code: string; entity: string; refs?: string[] }[];
+  /** Every error. An error in `connector_sides` gives its `field` too (bc 7). */
+  errors: { code: string; entity: string; refs?: string[]; field?: string }[];
 }
 
 type LineMoney = MoneyOut & { range?: "quote" | "band" };
@@ -213,8 +221,33 @@ function check(d: Derived, items: ItemSource, want: Expect, label: string): void
   ).toEqual(want.errors.map((e) => ({ code: e.code, entity: e.entity })));
   for (const e of want.errors) {
     if (!e.refs) continue;
-    const match = errors.find((x) => x.code === e.code && x.entity === e.entity);
-    expect(match?.refs, `${label}: refs of ${e.code} on ${e.entity}`).toEqual(e.refs);
+    // By its field too, where the case gives it: one connection may have several errors.
+    const match = d.diagnostics.find(
+      (x) =>
+        x.severity === "error" &&
+        x.code === e.code &&
+        x.entity === e.entity &&
+        (e.field === undefined || x.field === e.field),
+    );
+    const at = `${e.entity}${e.field ? ` ${e.field}` : ""}`;
+    expect(match?.refs, `${label}: refs of ${e.code} on ${at}`).toEqual(e.refs);
+  }
+  // Which entry each `connector_sides` error is about, and no such error left out.
+  const sides = (f: string | undefined) => f?.startsWith("connector_sides") === true;
+  expect(
+    d.diagnostics
+      .filter((x) => sides(x.field))
+      .map((x) => `${x.severity} ${x.code} ${x.entity} ${x.field}`)
+      .sort(),
+    `${label}: errors in connector_sides`,
+  ).toEqual(
+    want.errors
+      .filter((e) => sides(e.field))
+      .map((e) => `error ${e.code} ${e.entity} ${e.field}`)
+      .sort(),
+  );
+  if (want.connectors) {
+    expect(d.connectors.map(connectorJson), `${label}: its connectors`).toEqual(want.connectors);
   }
   if (want.warnings) {
     const warns = shown(d.diagnostics, "warn");
@@ -490,7 +523,7 @@ function check(d: Derived, items: ItemSource, want: Expect, label: string): void
 const dirs = subdirs(join(FIXTURES, "golden-gen"));
 
 describe("golden generation cases (design §4.6)", () => {
-  it("has one fixture per case G22–G26 and G29–G51", () => {
+  it("has one fixture per case G22–G26 and G29–G57", () => {
     expect(dirs.map((d) => basename(d))).toEqual([
       "G22",
       "G23",
@@ -520,6 +553,12 @@ describe("golden generation cases (design §4.6)", () => {
       "G49",
       "G50",
       "G51",
+      "G52",
+      "G53",
+      "G54",
+      "G55",
+      "G56",
+      "G57",
     ]);
   });
 

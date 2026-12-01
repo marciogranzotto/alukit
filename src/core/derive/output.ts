@@ -3,6 +3,7 @@ import { QUANTUM, quantize } from "../quantum.ts";
 import type { V3 } from "../vec.ts";
 import type { Derived, DerivedBar, ResolvedOp } from "./derive.ts";
 import type {
+  ConnectorChoice,
   ConnectorInstance,
   ConnectorSidePlace,
   DerivedPart,
@@ -227,9 +228,14 @@ function hardwareJson(hw: readonly HardwareUse[]) {
 
 const sideJson = (s: ConnectorSidePlace) => ({ face: s.face, across_mm: len(s.across) });
 
+const choiceJson = (c: ConnectorChoice) => ({
+  ...sideJson(c),
+  ...(c.several ? { several: c.several } : {}),
+});
+
 /** The sides a connector could take. */
-function choicesJson(list: readonly ConnectorSidePlace[]): readonly ReturnType<typeof sideJson>[] {
-  return list.map(sideJson);
+function choicesJson(list: readonly ConnectorChoice[]): readonly ReturnType<typeof choiceJson>[] {
+  return list.map(choiceJson);
 }
 
 /**

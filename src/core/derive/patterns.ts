@@ -1,6 +1,7 @@
 import {
   type Bar,
   type Connection,
+  type ConnectorSides,
   type EndSpec,
   type FreeEnd,
   type HoleFaces,
@@ -330,6 +331,7 @@ class Remap {
           ...(c.held_by !== undefined ? { held_by: this.id(c.held_by) } : {}),
           ...(c.stack !== undefined ? { stack: c.stack.map((b) => this.id(b)) } : {}),
           ...this.holeFaces(c.hole_faces),
+          ...this.sides(c.connector_sides),
         };
       }
       case "miter":
@@ -365,6 +367,14 @@ class Remap {
   private holeFaces(h: HoleFaces | undefined): { hole_faces?: HoleFaces } {
     if (h === undefined) return {};
     return { hole_faces: Object.fromEntries(Object.entries(h).map(([e, v]) => [this.end(e), v])) };
+  }
+
+  /** A butt's chosen sides (bc 7), keyed by its ends: a copy only moves, so its sides stay. */
+  private sides(s: ConnectorSides | undefined): { connector_sides?: ConnectorSides } {
+    if (s === undefined) return {};
+    return {
+      connector_sides: Object.fromEntries(Object.entries(s).map(([e, v]) => [this.end(e), v])),
+    };
   }
 
   part(p: Part): Part {

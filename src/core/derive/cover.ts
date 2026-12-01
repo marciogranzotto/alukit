@@ -1,12 +1,12 @@
 import { compareIds } from "../ids.ts";
 import type { Face } from "../project/schema.ts";
 import { TOL } from "../tolerances.ts";
-import { add, addScaled, dot, scale, sub, type V3 } from "../vec.ts";
+import { addScaled, dot, sub, type V3 } from "../vec.ts";
 import type { Ctx } from "./context.ts";
+import { barPrisms, barWorldBox, boxPrism, type Prism } from "./convex.ts";
 import type { DerivedBar } from "./derive.ts";
-import { outlineFaces } from "./outline.ts";
-import { facePlane, localOf } from "./place.ts";
-import { convexHull, convexPieces, discArea, type P2 } from "./polygon.ts";
+import { facePlane } from "./place.ts";
+import { convexHull, discArea, type P2 } from "./polygon.ts";
 import type { DerivedPart } from "./types.ts";
 
 /**
@@ -20,8 +20,8 @@ import type { DerivedPart } from "./types.ts";
  * hole's axis; also any part of it that goes into the bar), seen along the face's normal. A member
  * on the face (a butt's end, a layer of a face connection, a strip laid on it) covers it, and so
  * does one standing a few millimetres off it, which leaves no room for the tool either. Each body
- * is cut into convex prisms (a bar: its section's outline with its grooves closed, A3, in convex
- * pieces, between its two end faces; a placed part: its box); each prism is clipped to that slab
+ * is cut into convex prisms (`convex.ts`; a bar: its section's outline with its grooves closed, A3,
+ * in convex pieces, between its two end faces; a placed part: its box); each prism is clipped to that slab
  * outside the face, and the clipped prism's vertices, seen along the normal, span a convex patch.
  * The mouth is the hole's disc on the face, shrunk by tol.len, so that a member whose edge only
  * meets its rim does not cover it. The share is the area of the patches in the mouth over the
@@ -54,76 +54,11 @@ export interface Cover {
   later?: true;
 }
 
-/** A convex prism of a member's body: its corners, its edges, and its box in world terms. */
-interface Prism {
-  pts: V3[];
-  edges: [number, number][];
+/** A member's body, for what may stand in a bracket's way (bc 4): its id and its world box. */
+export interface MemberBox {
+  id: string;
   lo: V3;
   hi: V3;
-}
-
-function boxOf(pts: readonly V3[]): { lo: V3; hi: V3 } {
-  const lo: [number, number, number] = [Infinity, Infinity, Infinity];
-  const hi: [number, number, number] = [-Infinity, -Infinity, -Infinity];
-  for (const p of pts) {
-    for (let i = 0; i < 3; i++) {
-      lo[i] = Math.min(lo[i] as number, p[i] as number);
-      hi[i] = Math.max(hi[i] as number, p[i] as number);
-    }
-  }
-  return { lo, hi };
-}
-
-/** A point of a bar's section, local (lx, ly) off its design line, on one of its end planes. */
-function onEnd(b: DerivedBar, lx: number, ly: number, e: { point: V3; normal: V3 }): V3 {
-  const { A, frame } = b.placed;
-  const O = add(A, add(scale(frame.x, lx), scale(frame.y, ly)));
-  return addScaled(O, frame.t, dot(sub(e.point, O), e.normal) / dot(frame.t, e.normal));
-}
-
-/** A bar's body as convex prisms: its closed outline's convex pieces between its end faces. */
-function barPrisms(b: DerivedBar): Prism[] {
-  const [dx, dy] = localOf(b.placed, 0, 0);
-  const ring = outlineFaces(b.placed.item.section).ring;
-  return convexPieces(ring).map((piece) => {
-    const k = piece.length;
-    const pts = [
-      ...piece.map(([x, y]) => onEnd(b, x + dx, y + dy, b.ends.a)),
-      ...piece.map(([x, y]) => onEnd(b, x + dx, y + dy, b.ends.b)),
-    ];
-    const edges: [number, number][] = [];
-    for (let i = 0; i < k; i++) {
-      const j = (i + 1) % k;
-      edges.push([i, j], [k + i, k + j], [i, k + i]);
-    }
-    return { pts, edges, ...boxOf(pts) };
-  });
-}
-
-/** A placed part's box as one prism, or none when its item gives no box. */
-function partPrism(p: DerivedPart, box: readonly [V3, V3] | undefined): Prism | undefined {
-  if (!p.placed || !box) return undefined;
-  const pts: V3[] = [];
-  for (let i = 0; i < 8; i++) {
-    const c = [0, 1, 2].map((a) => (box[(i >> a) & 1] as V3)[a] as number);
-    pts.push(
-      add(
-        p.origin,
-        add(
-          add(scale(p.frame.x, c[0] as number), scale(p.frame.y, c[1] as number)),
-          scale(p.frame.z, c[2] as number),
-        ),
-      ),
-    );
-  }
-  const edges: [number, number][] = [];
-  for (let i = 0; i < 8; i++) {
-    for (let a = 0; a < 3; a++) {
-      const j = i | (1 << a);
-      if (j !== i) edges.push([i, j]);
-    }
-  }
-  return { pts, edges, ...boxOf(pts) };
 }
 
 export class Covers {
@@ -151,11 +86,29 @@ export class Covers {
       const p = this.parts.get(id);
       const found = p ? this.ctx.items.item(p.item) : undefined;
       const box = found?.ok ? (found.item as { bbox_mm?: readonly [V3, V3] }).bbox_mm : undefined;
-      const one = p ? partPrism(p, box) : undefined;
-      ps = one ? [one] : [];
+      ps = p?.placed && box ? [boxPrism({ origin: p.origin, ...p.frame }, box)] : [];
     }
     this.prisms.set(id, ps);
     return ps;
+  }
+
+  /**
+   * Every member with a body, with its world box: the bars, then the placed parts with a box. A
+   * bar's box is its section box's between its ends, so no body is cut into pieces to list them.
+   */
+  members(): MemberBox[] {
+    const out: MemberBox[] = [];
+    for (const [id, b] of this.bars) out.push({ id, ...barWorldBox(b) });
+    for (const id of this.parts.keys()) {
+      const box = this.prismsOf(id)[0];
+      if (box) out.push({ id, lo: box.lo, hi: box.hi });
+    }
+    return out;
+  }
+
+  /** A member's body, as convex pieces: cut when first asked for. */
+  pieces(id: string): readonly Prism[] {
+    return this.prismsOf(id);
   }
 
   /**

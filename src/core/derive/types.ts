@@ -427,6 +427,16 @@ export interface ConnectorSidePlace {
   across: number;
 }
 
+/** A side that `choices` lists. */
+export interface ConnectorChoice extends ConnectorSidePlace {
+  /**
+   * Its face has other places, so a saved side (`connector_sides`) needs its `across_mm`. They
+   * count even when another connector is in their way, so that `choices` leaves them out. The flag
+   * itself is never saved.
+   */
+  several?: true;
+}
+
 /** Why a connector has no pose: the first that applies. */
 export type ConnectorReason =
   | "no-rule"
@@ -475,14 +485,22 @@ export type ConnectorInstance =
       status: "placed";
       /** `fit`: the only place left. `chosen`: connector_sides. `seat`: a pin at derive's seat. */
       by: "fit" | "chosen" | "seat";
-      /** When `chosen`: the sides it could take, its own included. */
-      choices?: readonly ConnectorSidePlace[];
+      /** When `chosen`: as below. */
+      choices?: readonly ConnectorChoice[];
     })
   | (PosedConnector & {
       status: "assumed";
-      /** `sides`: others fit equally well. `clearance`: its only place may hit a member. */
-      why: "sides" | "clearance";
-      choices: readonly ConnectorSidePlace[];
+      /**
+       * `sides`: others fit equally well. `clearance`: its only place may hit a member.
+       * `conflict`: the only place left, but the connectors near it don't all fit.
+       */
+      why: "sides" | "clearance" | "conflict";
+      /**
+       * Its end's sides that meet no other connector's saved side or certain bracket, its own side
+       * among them. Each can be saved (`connector_sides`) as its end's only side. Two of them saved
+       * together can meet, and each is then an error.
+       */
+      choices: readonly ConnectorChoice[];
     })
   | (ConnectorRecord & {
       status: "unplaced";
@@ -492,6 +510,13 @@ export type ConnectorInstance =
       /** The entities it names, in id order. */
       refs?: readonly string[];
     });
+
+/** A joined bar whose system a connector doesn't fit, or that has none, with its item. */
+export interface SystemMisfit {
+  bar: string;
+  item: string;
+  system?: string;
+}
 
 /**
  * The connectors a butt counts in one place at one butting end: what `hardware.ts` hands over
@@ -507,8 +532,17 @@ export interface ConnectorUnit {
   at?: readonly [number, number];
   /** How many stand at this place. */
   qty: number;
-  /** False when derive reports that the connector does not fit the joined bars. */
+  /**
+   * Whether every joined bar is held, as derive judges it (its `fit` error says which isn't). A
+   * through bar can be held by a sleeve, a screw through it or another butt's fastener, none of
+   * which uses its grooves, so this doesn't say that a connector fits them (`systems`).
+   */
   fits: boolean;
+  /**
+   * For the butt's own connector, by system alone and whatever else holds a bar: the systems it
+   * fits, and the through bar and this end's bar where theirs is none of them.
+   */
+  systems?: { fits: readonly string[]; misfits: readonly SystemMisfit[] };
   /** A spacer or a stack lies between the two faces. */
   lifted: boolean;
   /** Where derive seated this pin's head. */

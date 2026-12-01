@@ -10,7 +10,7 @@ import { checkAll, derivedBar, guard } from "./geometry.ts";
 import { failed, requireEntity, withDoc } from "./helpers.ts";
 import { drivenEnd, drivers, type End, endHold, heldWords, movingAxes } from "./hold.ts";
 import { len, offsetBy, plus } from "./numbers.ts";
-import { referrers } from "./refs.ts";
+import { referrers, withoutEntry } from "./refs.ts";
 import { refusal } from "./rewrite.ts";
 import { type CommandContext, type CommandDef, done, type Outcome, type RawDoc } from "./types.ts";
 
@@ -63,6 +63,20 @@ const MoveEnd = z
   });
 
 type Args = z.infer<typeof MoveEnd>;
+
+/**
+ * A butt without the sides chosen for ends that leave it (`connector_sides`, bc 7), as a cascade
+ * drops them: the field goes with its last entry. `gone` is read against the butt's ends before
+ * they leave, so an entry for any other end stays. `clearSides` (corners/batch.ts) says the same
+ * as a patch.
+ */
+export function withoutSides(conn: O, gone: readonly string[]): O {
+  if (conn.type !== "butt" || !isObject(conn.connector_sides)) return conn;
+  const sides = conn.connector_sides;
+  const ends = Array.isArray(conn.ends) ? conn.ends : [];
+  const out = [...new Set(gone)].filter((e) => ends.includes(e) && Object.hasOwn(sides, e));
+  return out.reduce<O>((c, key) => withoutEntry(c, { path: ["connector_sides"], key }) as O, conn);
+}
 
 /** What a move did, for its answer and its words. */
 export interface MoveEndInfo {
@@ -328,7 +342,7 @@ function written(
     const c = getEntity(doc, conn) as O;
     const ends = (c.ends as string[]).filter((x) => x !== `${bar}.${e}`);
     if (ends.length > 0) {
-      doc = withEntity(doc, conn, { ...c, ends });
+      doc = withEntity(doc, conn, { ...withoutSides(c, [`${bar}.${e}`]), ends });
       changed.push(conn);
     } else {
       const refs = referrers(doc, conn).map((r) => r.from);

@@ -22,7 +22,15 @@ import {
 } from "./doc.ts";
 import { checkAll, derivedBar, guard, runBars, sectionOf } from "./geometry.ts";
 import { failed, requireEntity, withDoc } from "./helpers.ts";
-import { type BarMap, mapBarFields, mapOps, mapStation, swapEnd, turnedRoll } from "./maps.ts";
+import {
+  type BarMap,
+  mapBarFields,
+  mapOps,
+  mapSide,
+  mapStation,
+  swapEnd,
+  turnedRoll,
+} from "./maps.ts";
 import { ang, minus, negate, reflect } from "./numbers.ts";
 import { joinedTo } from "./patterns.ts";
 import { Refusal, type Rewriter, refusal, rewriteEntity } from "./rewrite.ts";
@@ -480,6 +488,7 @@ function mirrorSet(ctx: CommandContext, a: z.infer<typeof Mirror>): Outcome {
       return mapStation(st, bm, where);
     },
     face: (bar, face, where) => mapFace(mapOf(bar, where).m, face),
+    side: (bar, side, where) => mapSide(mapOf(bar, where).m, side),
     pose: (p, where) => {
       const { rot_deg: _, ...rest } = p;
       const rot = mirroredRot(p.rot_deg, k, where);
