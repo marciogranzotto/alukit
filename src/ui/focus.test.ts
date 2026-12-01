@@ -1,4 +1,7 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { cp, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { editJson, mergePatch, readJson, scratchFixtures } from "#core/testing.ts";
 import {
   clearShow,
   crossedEnds,
@@ -18,7 +21,7 @@ import {
 import { hookFields } from "./hook.ts";
 import type { Model } from "./model.ts";
 import { model } from "./store.ts";
-import { SMALL } from "./testing.ts";
+import { SMALL, viewOf } from "./testing.ts";
 import { showConnectors, viewHover } from "./viewport/viewer.ts";
 
 /** The selection, the hover and Show (focus.ts), outside a browser. */
@@ -83,16 +86,25 @@ describe("select", () => {
 
 describe("hiding connectors (bc)", () => {
   /**
-   * b1 and b2 joined by c1, which has two connectors to draw; c2 has fasteners and a connector;
-   * c3's is unplaced, c4's item has no drawing, and c5 has fasteners alone.
+   * A sample with every kind at once, which no one golden case has. b1 and b2 are joined by c1,
+   * which has two connectors to draw; c2 has fasteners and a connector; c3's is unplaced; c4's is
+   * a pin whose item has no drawing; and c5 has fasteners alone.
    */
   const M = (() => {
-    const posed = (id: string, item = "t:B38") => ({
+    const record = (id: string, item: string) => ({
       id,
-      connection: id.split(".")[0],
+      connection: id.split(".")[0] as string,
       item,
+      end: "b2.a",
+    });
+    const pose = { origin: [0, 0, 0], x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] } as const;
+    const bracket = (id: string, face: "+x" | "-x" = "+x") => ({
+      ...record(id, "t:box"),
+      fidelity: "box",
+      pose,
+      side: { face, across_mm: 0 },
       status: "placed",
-      pose: {},
+      by: "fit",
     });
     return {
       doc: {
@@ -106,11 +118,25 @@ describe("hiding connectors (bc)", () => {
         bars: { b1: {}, b2: {} },
         parts: {},
         connectors: [
-          posed("c1.k1"),
-          posed("c1.k2"),
-          posed("c2.k1"),
-          { ...posed("c3.k1"), status: "unplaced" },
-          posed("c4.k1", "t:none"),
+          bracket("c1.k1"),
+          bracket("c1.k2", "-x"),
+          bracket("c2.k1"),
+          {
+            ...record("c3.k1", "t:box"),
+            fidelity: "box",
+            status: "unplaced",
+            reason: "unresolved",
+            text: "b2.a has no face to bear on, and Problems says why",
+            refs: ["b2"],
+          },
+          {
+            ...record("c4.k1", "t:none"),
+            fidelity: "none",
+            pose,
+            neck_mm: 40,
+            status: "placed",
+            by: "seat",
+          },
         ],
       },
       display: {
@@ -123,7 +149,19 @@ describe("hiding connectors (bc)", () => {
           axis: [0, 0, 1],
           len: 10,
         })),
-        connectors: { "t:B38": {} },
+        connectors: {
+          "t:box": {
+            fidelity: "box",
+            shape: {
+              kind: "box",
+              box: [
+                [0, -14, 0],
+                [38, 14, 38],
+              ],
+            },
+            estimated: [],
+          },
+        },
       },
     } as unknown as Model;
   })();
@@ -138,6 +176,47 @@ describe("hiding connectors (bc)", () => {
       expect([...drawnBodies(M)].sort()).toEqual(["b1", "b2", "c1", "c2", "c5"]);
       expect(hiddenCount(M, new Set(["c1", "c2", "c3", "c4", "b1"]))).toBe(3);
     }
+  });
+
+  describe("derive's own records", () => {
+    let root: string;
+    beforeAll(async () => {
+      root = await scratchFixtures();
+    });
+    afterAll(async () => {
+      await rm(root, { recursive: true, force: true });
+    });
+
+    it.each([
+      ["two brackets, once", "G52", "the post mid-span, two brackets", 2, ["b1", "b2", "c1"]],
+      [
+        "one that isn't placed, not at all",
+        "G52",
+        "the post 5 off the rail's groove",
+        1,
+        ["b1", "b2"],
+      ],
+      [
+        "a seated pin with no drawing, not at all",
+        "G55",
+        "a head on the far face, its height not given",
+        1,
+        ["b1", "b2"],
+      ],
+    ])("count %s", async (what, golden, change, records, drawn) => {
+      const from = join(root, "golden-gen", golden);
+      const dir = `${from}-${what.replaceAll(/\W/g, "-")}`;
+      await cp(from, dir, { recursive: true });
+      const { cases } = readJson(join(from, "expected.json")) as {
+        cases: { name: string; patch: object }[];
+      };
+      const patch = cases.find((c) => c.name === change)?.patch;
+      if (!patch) throw new Error(`${golden} has no case "${change}"`);
+      await editJson(join(dir, "alukit.json"), (doc) => Object.assign(doc, mergePatch(doc, patch)));
+      const m = await viewOf(dir);
+      expect(m.derived.connectors).toHaveLength(records);
+      expect([...drawnBodies(m)].sort()).toEqual(drawn);
+    });
   });
 
   it("isolates and hides by the connection, never by its bars alone", () => {

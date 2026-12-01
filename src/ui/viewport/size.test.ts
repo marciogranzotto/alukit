@@ -1,7 +1,7 @@
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { scratchFixtures } from "#core/testing.ts";
+import { editJson, scratchFixtures } from "#core/testing.ts";
 import { hidden } from "../focus.ts";
 import type { Model } from "../model.ts";
 import { viewOf } from "../testing.ts";
@@ -41,51 +41,25 @@ describe("sizeOf", () => {
     expect(sizeOf(frame, ["b99"])).toBeUndefined();
   });
 
-  describe("with a connector of c1's outside the frame (bc)", () => {
-    const withOne = (): Model => ({
-      ...frame,
-      derived: {
-        ...frame.derived,
-        connectors: [
-          {
-            id: "c1.k1",
-            connection: "c1",
-            item: "t:B38",
-            end: "b5.a",
-            fidelity: "box",
-            status: "placed",
-            by: "fit",
-            pose: { origin: [-100, 0, 0], x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] },
-          },
-        ],
-      },
-      display: {
-        ...frame.display,
-        connectors: {
-          "t:B38": {
-            fidelity: "box",
-            shape: {
-              kind: "box",
-              box: [
-                [0, 0, 0],
-                [10, 10, 10],
-              ],
-            },
-            estimated: [],
-          },
-        },
-      },
+  describe("with a connector that reaches past its bars (bc)", () => {
+    // G52, its rail cut to 135 mm: c1's bracket still has its place, and reaches x = 140.
+    let m: Model;
+    beforeAll(async () => {
+      const dir = join(root, "golden-gen", "G52");
+      await editJson(join(dir, "alukit.json"), (doc) => {
+        doc.bars.b1.b = [135, 0, 0];
+      });
+      m = await viewOf(dir);
     });
-    const size = (m: Model, refs?: string[]) => sizeText(sizeOf(m, refs) as never);
-    const PLAIN = "960 × 560 × 750 mm";
-    const WITH = "1060 × 560 × 750 mm";
+    const size = (of: Model, refs?: string[]) => sizeText(sizeOf(of, refs) as never);
+    const PLAIN = "135 × 40 × 540 mm";
+    const WITH = "140 × 40 × 540 mm";
     afterEach(() => {
       showConnectors.value = true;
       hidden.value = new Set();
     });
 
     it("counts it in its connection's size only while connectors are on", () => {
-      const m = withOne();
       expect(size(m, ["c1"])).toBe(WITH);
       showConnectors.value = false;
       expect(size(m, ["c1"])).toBe(PLAIN);
@@ -94,17 +68,15 @@ describe("sizeOf", () => {
     });
 
     it("doesn't count it while its connection is hidden, but does while its bars are", () => {
-      const m = withOne();
       hidden.value = new Set(["c1"]);
       expect(size(m, ["c1"])).toBe(PLAIN);
-      hidden.value = new Set(["b1", "b5", "b7"]);
+      hidden.value = new Set(["b1", "b2"]);
       expect(size(m, ["c1"])).toBe(WITH);
     });
 
     it("never counts it in the model's size, or in another selection's", () => {
-      const m = withOne();
-      expect(size(m)).toBe("1000 × 600 × 750 mm");
-      expect(size(m, ["b1"])).toBe("40 × 40 × 750 mm");
+      expect(size(m)).toBe(PLAIN);
+      expect(size(m, ["b1"])).toBe("135 × 40 × 40 mm");
     });
   });
 });

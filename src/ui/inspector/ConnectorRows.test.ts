@@ -278,7 +278,6 @@ describe("a connector's line", () => {
       connections: {
         c1: { connector: "test-bc:R-HOLD" },
         c2: { ends: ["b3.b"], connector: "test-bc:B38", held_by: "c1" },
-        b2: null,
       },
     });
     const [line] = connectorLines(fit, "c2", "b3.b", "below");

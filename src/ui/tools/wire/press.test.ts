@@ -21,7 +21,9 @@ import type { P2, Ray } from "../../../viewer/snap.ts";
 import { GROUND } from "../../../viewer/workplane.ts";
 import { runAction } from "../../actions/registry.ts";
 import { hidden, hover, select, selection } from "../../focus.ts";
+import { hookFields } from "../../hook.ts";
 import type { EndPick } from "../../inspector/endEdits.ts";
+import { routeKey } from "../../keys.ts";
 import type { Model } from "../../model.ts";
 import { modifierWord } from "../../platform.ts";
 import { model } from "../../store.ts";
@@ -93,6 +95,7 @@ const WALL: ConnectorJson = {
   status: "placed",
   by: "fit",
   pose: { origin: [0, -200, 0], x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] },
+  side: { face: "+x", across_mm: 0 },
 };
 
 function stage(m: Model, connectors: Connectors) {
@@ -894,6 +897,42 @@ describe("the label by the pointer", () => {
 
 describe("picking a plane for an end", () => {
   const arm = () => CLICKS["end pick, a face"]?.arm();
+  /** Esc as the app routes it, with the focus on the page; whether anything took it. */
+  const esc = () =>
+    routeKey({ key: "Escape", target: null, preventDefault() {} } as unknown as KeyboardEvent);
+  /** On one of the selected bar's handles. */
+  const onHandle = (end: "a" | "b") => {
+    const h = hookFields()
+      .handles?.()
+      .find((x) => x.end === end);
+    if (!h) throw new Error(`there is no handle at end ${end}`);
+    return at([h.p[0], h.p[2]]);
+  };
+
+  it("takes a press on a handle as a pick of the bar there, which drags nothing", () => {
+    const s = open("on");
+    arm();
+    expect(s.now.grab?.press(onHandle("a"))).toBe(true);
+    expect(gesture.value).toBeUndefined();
+    expect(endPick.value).toBeUndefined();
+    expect(sent).toHaveLength(1);
+  });
+
+  it("gives a free end its handle back once Esc has ended it, with nothing sent", () => {
+    const s = open("on");
+    // b13.b can be dragged. Its handle is on b13 itself, which a pick for it refuses.
+    select(["b13"], "replace");
+    endPick.value = { bar: "b13", end: "b", kind: "face" };
+    expect(s.now.grab?.press(onHandle("b"))).toBe(true);
+    expect(endPick.value?.why).toBe("that is b13 itself: click another bar");
+    expect(gesture.value).toBeUndefined();
+
+    expect(esc()).toBe(true);
+    expect(endPick.value).toBeUndefined();
+    expect(s.now.grab?.press(onHandle("b"))).toBe(true);
+    expect(gesture.value?.kind).toBe("end");
+    expect(sent).toEqual([]);
+  });
 
   it("never hovers a connector, or anything else, while its click takes what is behind", () => {
     const s = open("on");
@@ -945,6 +984,7 @@ describe("picking a plane for an end", () => {
       (s: Stage) => s.now.grab?.press(at(PLACES.post)),
       (s: Stage) => s.now.grab?.press(at(PLACES.empty)),
       () => select(["b1"], "replace"),
+      () => expect(esc()).toBe(true),
     ]) {
       const s = open("on");
       arm();

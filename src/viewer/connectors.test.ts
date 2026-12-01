@@ -1,3 +1,5 @@
+import { cp, rm } from "node:fs/promises";
+import { join } from "node:path";
 import {
   BackSide,
   Box3,
@@ -22,15 +24,17 @@ import {
   Vector3,
 } from "three";
 import { WebGLPrograms } from "three/src/renderers/webgl/WebGLPrograms.js";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConnectorItem } from "#catalog/schema/items.ts";
 import {
   type ConnectorDrawing,
   type ConnectorShape,
   connectorDrawing,
 } from "#core/connector-shape.ts";
+import { editJson, mergePatch, readJson, scratchFixtures } from "#core/testing.ts";
 import { applyMatrix, frameMatrix } from "../mesh/data.ts";
 import type { ConnectorJson, V3 } from "../mesh/model.ts";
+import { viewOf } from "../ui/testing.ts";
 import { viewTheme } from "../ui/theme/tokens.ts";
 import { ConnectorLayer, type ConnectorPaint } from "./connectors.ts";
 import { connectorInk, GHOST_EDGES, mix } from "./look.ts";
@@ -38,8 +42,10 @@ import type { Hex } from "./theme.ts";
 
 /**
  * How the view draws, picks and lets go of a butt's connectors (bc), without WebGL. The items are
- * synthetic. Their drawings, triangles and edges are the app's own. The records are samples,
- * since placing a connector is derive's work.
+ * synthetic. Their drawings, triangles and edges are the app's own. Most records are samples, at
+ * places these tests can aim at: they say how each looks, not where derive would put it. Nor do
+ * the records of one connection make up a real joint, since the layer draws each on its own. The
+ * last tests draw derive's own records.
  */
 
 const made = vi.hoisted(() => ({ meshes: [] as string[], edges: [] as string[] }));
@@ -173,11 +179,27 @@ const assumed = (id: string, item: string, origin: V3, more: object = {}): Conne
   side: SIDE,
   ...more,
 });
+/**
+ * A pin as derive's code places every one: by `seat`, with a neck and no side. So were the 13
+ * posed pins measured, in all the cases of G52 to G56, the cart and the brace.
+ *
+ * The record's type (src/mesh/model.ts) also allows an assumed pin, and one with no neck. Neither
+ * was among those 13, and that code makes neither, but the layer draws what the type allows. The
+ * tests that use one are synthetic, and say nothing of what derive does.
+ */
+const seated = (id: string, item: string, origin: V3, neck_mm?: number): ConnectorJson => ({
+  ...common(id, item),
+  status: "placed",
+  by: "seat",
+  pose: { origin, x: X, y: Y, z: Z },
+  neck_mm,
+});
 const unplaced = (id: string, item: string): ConnectorJson => ({
   ...common(id, item),
   status: "unplaced",
-  reason: "no-rule",
-  text: "nothing says where it stands",
+  reason: "unresolved",
+  text: "b2.a has no face to bear on, and Problems says why",
+  refs: ["b2"],
 });
 
 const DARK = viewTheme("dark");
@@ -222,7 +244,7 @@ describe("what is drawn", () => {
   it("draws a record only when it has both a pose and a drawing", () => {
     const l = layerOf([
       placed("c1.k1", "t:known", [0, 0, 0]),
-      placed("c2.k1", "t:nothing", [100, 0, 0]),
+      seated("c2.k1", "t:nothing", [100, 0, 0], 40),
       unplaced("c3.k1", "t:known"),
       assumed("c4.k1", "t:box", [200, 0, 0]),
     ]);
@@ -274,10 +296,16 @@ describe("what is drawn", () => {
     ["t:pin", 3.79],
     ["t:dome", 3.79],
   ] as const)("gives the GPU %s's triangles and edges as made (neck %s)", (item, neck_mm) => {
-    // Nothing is reordered, welded, filled or made again: an opening stays open.
-    const pose = { origin: [0, 0, 0] as V3, x: X, y: Y, z: Z };
+    // Nothing is reordered, welded, filled or made again: an opening stays open. The assumed pins,
+    // and the one with no neck, are synthetic (see `seated`). They check that an assumed shape is
+    // dashed all over, with its open ring.
+    const pin = shapeOf(item).kind === "pin";
     for (const make of [placed, assumed]) {
-      const l = layerOf([make("c1.k1", item, [0, 0, 0], { pose, neck_mm })]);
+      const l = layerOf([
+        pin && make === placed
+          ? seated("c1.k1", item, [0, 0, 0], neck_mm)
+          : make("c1.k1", item, [0, 0, 0], { neck_mm }),
+      ]);
       const { mesh } = bodyOf(l, "c1.k1");
       const want = real.connectorMesh(shapeOf(item), neck_mm);
       expect(values(mesh, "position")).toEqual([...want.positions]);
@@ -295,8 +323,8 @@ describe("what is drawn", () => {
 
   it("gives necks of different lengths their own meshes", () => {
     const l = layerOf([
-      placed("c1.k1", "t:pin", [0, 0, 0], { neck_mm: 3.79 }),
-      placed("c2.k1", "t:pin", [50, 0, 0], { neck_mm: 5 }),
+      seated("c1.k1", "t:pin", [0, 0, 0], 3.79),
+      seated("c2.k1", "t:pin", [50, 0, 0], 5),
     ]);
     const far = (id: string) =>
       Math.max(...values(bodyOf(l, id).mesh, "position").filter((_, i) => i % 3 === 2));
@@ -309,8 +337,8 @@ describe("what is drawn", () => {
       placed("c2.k1", "t:known", [50, 0, 0]),
       assumed("c3.k1", "t:known", [100, 0, 0]),
       placed("c4.k1", "t:known", [150, 0, 0], { context: true }),
-      placed("c5.k1", "t:pin", [200, 0, 0], { side: undefined, by: "seat", neck_mm: 3.79 }),
-      placed("c6.k1", "t:pin", [250, 0, 0], { side: undefined, by: "seat", neck_mm: 5 }),
+      seated("c5.k1", "t:pin", [200, 0, 0], 3.79),
+      seated("c6.k1", "t:pin", [250, 0, 0], 5),
     ]);
     expect(
       bodies(l)
@@ -335,7 +363,9 @@ describe("what is drawn", () => {
   ] as const)("%s, %s: %s, %s, hatch %s, open %s", (item, status, fill, line, hatched, open) => {
     const make = status === "placed" ? placed : assumed;
     const neck = open ? { neck_mm: 3.79 } : {};
-    const l = layerOf([make("c1.k1", item, [0, 0, 0], neck)]);
+    const l = layerOf([
+      open ? seated("c1.k1", item, [0, 0, 0], neck.neck_mm) : make("c1.k1", item, [0, 0, 0]),
+    ]);
     l.paint(REST);
     expect(l.list()).toMatchObject([{ id: "c1.k1", status, fill, line, hatched, open }]);
 
@@ -356,17 +386,18 @@ describe("what is drawn", () => {
   });
 
   it("never draws what isn't fully known and certain as what is", () => {
-    const look = (item: string, make: typeof placed, more = {}) => {
-      const [d] = layerOf([make("c1.k1", item, [0, 0, 0], more)]).list();
+    const look = (item: string, make: (id: string, item: string, at: V3) => ConnectorJson) => {
+      const [d] = layerOf([make("c1.k1", item, [0, 0, 0])]).list();
       return JSON.stringify([d?.fill, d?.line, d?.hatched, d?.open]);
     };
     const certain = look("t:known", placed);
     for (const other of [
       look("t:guess", placed),
       look("t:box", placed),
-      look("t:pin", placed, { neck_mm: 3.79 }),
-      // A pin with no known neck has no open ring to say so: it is marked all the same.
-      look("t:pin", placed),
+      look("t:pin", (id, item, at) => seated(id, item, at, 3.79)),
+      // A pin with no known neck has no open ring to say so: it is marked all the same. It is
+      // synthetic (see `seated`).
+      look("t:pin", seated),
       look("t:known", assumed),
       look("t:guess", assumed),
       look("t:box", assumed),
@@ -426,7 +457,7 @@ describe("what is drawn", () => {
   });
 
   it("runs a pin's open ring once round, dashed, at the end of its known neck", () => {
-    const ring = dashesOf(layerOf([placed("c1.k1", "t:pin", [0, 0, 0], { neck_mm: 3.79 })]));
+    const ring = dashesOf(layerOf([seated("c1.k1", "t:pin", [0, 0, 0], 3.79)]));
     expect(ring).toHaveLength(32);
     expect(ring.every((e) => e.a[2] === Math.fround(3.79))).toBe(true);
     expect(ring[0]?.from).toBe(0);
@@ -553,7 +584,7 @@ describe("hiding", () => {
 
   it("hides a connection's bodies and both kinds of its edges, and puts them back", () => {
     const l = layerOf([
-      placed("c1.k1", "t:pin", [0, 0, 0], { neck_mm: 3.79 }),
+      seated("c1.k1", "t:pin", [0, 0, 0], 3.79),
       assumed("c1.k2", "t:known", [50, 0, 0]),
       placed("c2.k1", "t:known", [100, 0, 0]),
     ]);
@@ -580,7 +611,7 @@ describe("hiding", () => {
   });
 
   it("follows its own connection alone: hiding its bars leaves it", () => {
-    const l = layerOf([placed("c1.k1", "t:pin", [0, 0, 0], { neck_mm: 3.79 })]);
+    const l = layerOf([seated("c1.k1", "t:pin", [0, 0, 0], 3.79)]);
     l.setHidden(new Set(["b1", "b2"]));
     expect(l.list()[0]?.shown).toBe(true);
   });
@@ -606,8 +637,8 @@ describe("the box the camera fits", () => {
   const list = [
     placed("c1.k1", "t:known", [0, 0, 0]),
     assumed("c1.k2", "t:box", [200, 0, 0]),
-    placed("c2.k1", "t:pin", [500, 0, 0], { neck_mm: 12 }),
-    placed("c3.k1", "t:nothing", [9000, 0, 0]),
+    seated("c2.k1", "t:pin", [500, 0, 0], 12),
+    seated("c3.k1", "t:nothing", [9000, 0, 0], 40),
     unplaced("c4.k1", "t:known"),
   ];
   const span = (b: Box3) => (b.isEmpty() ? undefined : [b.min.toArray(), b.max.toArray()]);
@@ -692,7 +723,7 @@ describe("painting", () => {
   });
 
   it("draws a placed pin's open ring in its own edges' colour, not an assumed one's", () => {
-    const l = layerOf([placed("c1.k1", "t:pin", [0, 0, 0], { neck_mm: 3.79 })]);
+    const l = layerOf([seated("c1.k1", "t:pin", [0, 0, 0], 3.79)]);
     l.paint(REST);
     const c = values(lines(l, "connector edges (dashed)"), "color");
     expect(new Color(c[0] as number, c[1] as number, c[2] as number).getHex()).toBe(
@@ -733,7 +764,7 @@ describe("painting", () => {
 
 describe("the x-ray and the section plane", () => {
   const list = [
-    placed("c1.k1", "t:pin", [0, 0, 0], { neck_mm: 3.79 }),
+    seated("c1.k1", "t:pin", [0, 0, 0], 3.79),
     assumed("c1.k2", "t:known", [50, 0, 0]),
     placed("c2.k1", "t:known", [100, 0, 0]),
   ];
@@ -848,7 +879,7 @@ describe("shader programs", () => {
   const every = [
     placed("c1.k1", "t:known", [0, 0, 0]),
     placed("c2.k1", "t:guess", [50, 0, 0]),
-    placed("c3.k1", "t:pin", [100, 0, 0], { neck_mm: 3.79 }),
+    seated("c3.k1", "t:pin", [100, 0, 0], 3.79),
     placed("c4.k1", "t:box", [150, 0, 0]),
     assumed("c5.k1", "t:known", [200, 0, 0]),
     assumed("c6.k1", "t:box", [250, 0, 0]),
@@ -939,7 +970,7 @@ describe("letting go", () => {
   const list = [
     placed("c1.k1", "t:known", [0, 0, 0]),
     assumed("c2.k1", "t:box", [50, 0, 0]),
-    placed("c3.k1", "t:pin", [100, 0, 0], { neck_mm: 3.79 }),
+    seated("c3.k1", "t:pin", [100, 0, 0], 3.79),
   ];
   const input = { connectors: list, display: { connectors: DRAWINGS } };
   /** Counts what a generation lets go of: its geometries, and its instances' buffers. */
@@ -1020,5 +1051,110 @@ describe("letting go", () => {
     l.dispose();
     expect([first.gone, second.gone]).toEqual([first.of, second.of]);
     expect(gone).toBe(materials.size + geometries.size);
+  });
+});
+
+describe("derive's own records", () => {
+  let root: string;
+  beforeAll(async () => {
+    root = await scratchFixtures();
+  });
+  afterAll(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+
+  type Look = [id: string, at: V3, status: string, fill: string, line: string, open: boolean];
+  const SHAPED = { connections: { c1: { connector: "test-bc:B38-SHAPE" } } };
+  it.each<[what: string, golden: string, change: string | object, Look[], [V3, V3] | undefined]>([
+    [
+      "a box at the only place left",
+      "G52",
+      {},
+      [["c1.k1", [40, 0, 20], "placed", "translucent", "solid", false]],
+      [
+        [40, -19, 20],
+        [140, 19, 120],
+      ],
+    ],
+    [
+      "a box whose side is assumed",
+      "G52",
+      "the post mid-span",
+      [["c1.k1", [320, 0, 20], "assumed", "translucent", "dashed", false]],
+      [
+        [320, -19, 20],
+        [420, 19, 120],
+      ],
+    ],
+    [
+      "the same one, turned round to the side chosen",
+      "G52",
+      "the post mid-span, -x chosen",
+      [["c1.k1", [280, 0, 20], "placed", "translucent", "solid", false]],
+      [
+        [180, -19, 20],
+        [280, 19, 120],
+      ],
+    ],
+    [
+      "a known shape",
+      "G52",
+      SHAPED,
+      [["c1.k1", [40, 0, 20], "placed", "opaque", "solid", false]],
+      [
+        [40, -14, 20],
+        [78, 14, 58],
+      ],
+    ],
+    [
+      "two pins, their necks' ends open",
+      "G55",
+      {},
+      [
+        ["c1.k1", [300, 0, 16.21], "placed", "opaque", "solid", true],
+        ["c2.k1", [300, 0, -16.21], "placed", "opaque", "solid", true],
+      ],
+      [
+        [291, -9, -20],
+        [309, 9, 20],
+      ],
+    ],
+    ["one that isn't placed", "G52", "the post 5 off the rail's groove", [], undefined],
+    [
+      "a seated pin that has no drawing",
+      "G55",
+      "a head on the far face, its height not given",
+      [],
+      undefined,
+    ],
+  ])("draws %s", async (what, golden, change, looks, span) => {
+    const from = join(root, "golden-gen", golden);
+    const dir = `${from}-${what.replaceAll(/\W/g, "-")}`;
+    await cp(from, dir, { recursive: true });
+    const { cases } = readJson(join(from, "expected.json")) as {
+      cases: { name: string; patch: object }[];
+    };
+    const patch = typeof change === "string" ? cases.find((c) => c.name === change)?.patch : change;
+    if (!patch) throw new Error(`${golden} has no case "${change}"`);
+    await editJson(join(dir, "alukit.json"), (doc) => Object.assign(doc, mergePatch(doc, patch)));
+    const m = await viewOf(dir);
+    // Derive has records to draw or to leave out: an empty list would prove nothing.
+    expect(m.derived.connectors).toHaveLength(Math.max(looks.length, 1));
+
+    const l = new ConnectorLayer(DARK, () => 1);
+    l.set({ connectors: m.derived.connectors, display: m.display });
+    l.paint(REST);
+    expect(l.list()).toMatchObject(
+      looks.map(([id, origin, status, fill, line, open]) => {
+        return { id, connection: id.split(".")[0], origin, status, fill, line, open };
+      }),
+    );
+    // Where its bodies are: each mesh's own bounds, turned and moved by its instances, which is
+    // exact at these right angles. It isn't the box the camera fits.
+    const drawn = new Box3();
+    for (const mesh of bodies(l)) drawn.expandByObject(mesh);
+    const corners = drawn.isEmpty() ? undefined : [drawn.min.toArray(), drawn.max.toArray()];
+    const rounded = corners?.map((p) => p.map((v) => Math.round(v * 100) / 100 + 0));
+    expect(rounded).toEqual(span);
   });
 });

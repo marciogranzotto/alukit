@@ -126,6 +126,7 @@ describe("what a ray reaches (bc)", () => {
       status: "placed",
       by: "fit",
       pose: { origin: [x, 0, 50], x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] },
+      side: { face: "+x", across_mm: 0 },
     }),
   );
   const drawing: ConnectorDrawing = {
@@ -230,14 +231,37 @@ describe("which connectors are drawn, and their boxes (bc)", () => {
     y: V3;
     z: V3;
   };
-  const posed = (item: string, more: object = {}): PosedConnector => ({
+  const posed = (item: string): PosedConnector => ({
     ...base,
     id: "c1.k1",
     item,
     status: "placed",
     by: "fit",
     pose,
-    ...more,
+    side: { face: "+y", across_mm: 0 },
+  });
+  /**
+   * A pin as derive's code places every one: by `seat`, with a neck and no side. So were the 13
+   * posed pins measured, in all the cases of G52 to G56, the cart and the brace. One of them has
+   * no drawing, and only a pin can be posed without one.
+   *
+   * The record's type (src/mesh/model.ts) also allows a pin with no neck, which
+   * `connectorBounds` takes as 0. None of those 13 was one, and that code makes none. The check
+   * that uses one is synthetic, and says nothing of what derive does.
+   */
+  const seated = (
+    item: string,
+    fidelity: "partial" | "none",
+    neck_mm?: number,
+  ): PosedConnector => ({
+    ...base,
+    id: "c1.k1",
+    item,
+    fidelity,
+    status: "placed",
+    by: "seat",
+    pose,
+    neck_mm,
   });
   const box: ConnectorDrawing = {
     fidelity: "box",
@@ -267,14 +291,19 @@ describe("which connectors are drawn, and their boxes (bc)", () => {
       reason: "clash",
       text: "it meets another",
     };
-    const all = [posed("t:pin"), posed("t:none"), unplaced, posed("t:box")];
+    const all = [
+      seated("t:pin", "partial", 3.79),
+      seated("t:none", "none", 40),
+      unplaced,
+      posed("t:box"),
+    ];
     const drawn = drawnConnectors(all, { "t:box": box, "t:pin": pin });
     expect(drawn).toEqual([
       { record: all[0], drawing: pin },
       { record: all[3], drawing: box },
     ]);
     // An item named as something every object has is no drawing.
-    expect(drawnConnectors([posed("constructor")], { "t:box": box })).toEqual([]);
+    expect(drawnConnectors([seated("constructor", "none", 40)], { "t:box": box })).toEqual([]);
     expect(drawnConnectors(undefined, undefined)).toEqual([]);
   });
 
@@ -288,10 +317,12 @@ describe("which connectors are drawn, and their boxes (bc)", () => {
   });
 
   it("count a pin's neck as its record gives it", () => {
-    const far = (more: object) => extent(connectorCorners(posed("t:pin", more), pin))[1]?.[2];
-    expect(far({})).toBe(20);
-    expect(far({ neck_mm: 3.79 })).toBeCloseTo(23.79, 9);
-    expect(far({ neck_mm: 12 })).toBe(32);
+    const far = (neck?: number) =>
+      extent(connectorCorners(seated("t:pin", "partial", neck), pin))[1]?.[2];
+    // Synthetic: no neck (see `seated`).
+    expect(far()).toBe(20);
+    expect(far(3.79)).toBeCloseTo(23.79, 9);
+    expect(far(12)).toBe(32);
   });
 });
 
