@@ -192,7 +192,12 @@
   box-shadow: var(--shadow-float);
   color: var(--text-2);
   font-size: var(--fs-small);
-  white-space: pre;
+  /* As wide as its words wherever it stands, up to the view's width, which pointer-label.ts
+     sets as its max-width; then it wraps, inside a word too long for a line */
+  width: max-content;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
   pointer-events: none;
 }
 

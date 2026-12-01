@@ -4,7 +4,6 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
-  DoubleSide,
   EdgesGeometry,
   Float32BufferAttribute,
   FrontSide,
@@ -17,8 +16,7 @@ import {
   type Material,
   Matrix4,
   Mesh,
-  MeshLambertMaterial,
-  type Object3D,
+  type MeshLambertMaterial,
   OrthographicCamera,
   PerspectiveCamera,
   Plane,
@@ -47,9 +45,11 @@ import type { BarJson, MeshInput, V3, ViewSection } from "../mesh/model.ts";
 import { fastenerMatrix, holeMatrix, partShape } from "../mesh/place.ts";
 import { rodMesh } from "../mesh/solids.ts";
 import { finishTone, partTone } from "../mesh/style.ts";
+import { ConnectorLayer, type DrawnConnector } from "./connectors.ts";
 import { Ground } from "./ground.ts";
 import { Labels, type PageBox } from "./labels.ts";
 import {
+  bodyMaterial,
   edgeColour,
   fogColour,
   GHOST_EDGES,
@@ -59,6 +59,7 @@ import {
   MIX,
   mix,
   THREE_UP,
+  TRANSLUCENT,
 } from "./look.ts";
 import { CORNER_PREFIX, MarkerLayer, type MarkerPoint } from "./markers.ts";
 
@@ -75,7 +76,7 @@ import {
   mmPerPx,
 } from "./gizmo.ts";
 import { Overlay, type OverlayState } from "./overlay.ts";
-import { boxTakes, hitOn, type ScreenRect } from "./pick.ts";
+import { boxTakes, hitOn, type Pickable, reach, type ScreenRect } from "./pick.ts";
 import type { P2, Ray } from "./snap.ts";
 import type { Hex, ViewTheme } from "./theme.ts";
 import { type DocView, fromThree, isStandard, viewFrom } from "./views.ts";
@@ -104,6 +105,8 @@ export interface ViewerStats {
   /** Holes marked on the plates and bent angles drawn. */
   holes: number;
   fasteners: number;
+  /** Butt connectors drawn (bc), by how sure their places are, and their triangles. */
+  connectors: { placed: number; assumed: number; context: number; triangles: number };
   /** Edge segments drawn on bars: outline and detail together. */
   edgeSegments: number;
   /** Of them, the outline's (ends and silhouettes) and the detail's (slot lips, chambers). */
@@ -186,7 +189,10 @@ export interface Grab {
   move(e: ToolPointer, held: boolean): void;
   /** The button came up after a taken press. */
   release(e: ToolPointer): void;
-  /** While true (a gesture on), nothing hovers in Select. */
+  /**
+   * While true (a gesture on, or a plane being picked for an end), nothing hovers in Select: what
+   * a press would take is the grab's to say. Asked as the pointer moves with no button down.
+   */
   busy(): boolean;
 }
 
@@ -198,6 +204,12 @@ export interface Grab {
  */
 export interface Hit {
   id: string;
+  /**
+   * The connector's record, when a right-click in Select hits one (its `id` is the connection).
+   * Only for saying what was hit: nothing selects, hides or stores it. A tool's pick never has
+   * one, because it goes through connectors (`reach`).
+   */
+  connector?: string;
   p: V3;
   normal: V3;
   face?: "+x" | "-x" | "+y" | "-y" | "a" | "b";
@@ -282,7 +294,8 @@ export interface Viewer {
   /**
    * The entity under the pointer, where its body was hit, in world coordinates, and on a bar the
    * face and station there (`Hit`). What `skip` holds (hidden entities, by id) is passed over:
-   * the ray goes on to what is behind it.
+   * the ray goes on to what is behind it. This is the tools' pick: it goes through connectors,
+   * shown or not (bc).
    */
   pickAt(clientX: number, clientY: number, skip?: ReadonlySet<string>): Hit | undefined;
   /**
@@ -323,9 +336,21 @@ export interface Viewer {
   setHover(ids: ReadonlySet<string>): void;
   /**
    * Called with what is under the pointer in Select (an entity, or `corner:<key>` on a joint
-   * marker), or undefined off everything. At most once a frame, and only when it changes.
+   * marker), or undefined off everything; on a connector, its connection and, for the words
+   * alone, its record (bc). At most once a frame, and only when either changes.
    */
-  onHover(cb: (id?: string) => void): void;
+  onHover(cb: (id?: string, connector?: string) => void): void;
+  /** Forgets what Select's pointer is on, and says so: the next move of it hovers afresh. */
+  clearHover(): void;
+  /** The axes gizmo's part under the pointer, which a press takes before anything else. */
+  gizmoPartAt(clientX: number, clientY: number): GizmoPart | undefined;
+  /**
+   * Shows or hides the butts' connectors (bc): what is drawn, picked in Select and counted in a
+   * selection's box. What is hidden of them stays hidden.
+   */
+  setConnectorsShown(on: boolean): void;
+  /** Each butt connector the view has, as it draws it, for tests and scripts. */
+  connectors(): DrawnConnector[];
   /** Ghosts every body but `keep`, sinking it toward the fog; undefined ends it. */
   setGhost(keep: ReadonlySet<string> | undefined): void;
   /** Pulses the bodies three times over a second, to draw the eye to them. */
@@ -414,22 +439,6 @@ function emptyGeometry(): BufferGeometry {
   return g;
 }
 
-/**
- * A translucent body's material options (a placeholder, a marker, context): both sides drawn and
- * no depth written, so what stands behind shows through; its opacity is the theme's.
- */
-const TRANSLUCENT = { transparent: true, depthWrite: false, side: DoubleSide } as const;
-
-/** A body's material: Lambert (cheapest on SwiftShader), pushed back so its edges always win. */
-function bodyMaterial(opts: ConstructorParameters<typeof MeshLambertMaterial>[0] = {}) {
-  return new MeshLambertMaterial({
-    polygonOffset: true,
-    polygonOffsetFactor: 1,
-    polygonOffsetUnits: 1,
-    ...opts,
-  });
-}
-
 /** An instanced mesh's matrices as placed, kept to put a hidden instance back, none hidden. */
 function placedOf(mesh: InstancedMesh): { placed: Float32Array; off: boolean[] } {
   return {
@@ -480,6 +489,10 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
   const content = new Group();
   content.name = "model";
   world.add(content);
+  // Beside the model's group, not in it: the model's box, which the ground, the camera and the
+  // section plane's range follow, never counts a connector (bc).
+  const connectors = new ConnectorLayer(theme, dpr);
+  world.add(connectors.group, connectors.primers, connectors.xray);
   const glyphs = new Glyphs(theme.overlay.ring);
   const overlay = new Overlay(theme, glyphs, dpr);
   world.add(overlay.group);
@@ -655,6 +668,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     context: 0,
     holes: 0,
     fasteners: 0,
+    connectors: connectors.counts(),
     edgeSegments: 0,
     outlineSegments: 0,
     detailSegments: 0,
@@ -749,6 +763,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     ]) {
       m.clippingPlanes = planes;
     }
+    connectors.setClipping(planes);
     joints.setClipping(planes);
     badges.setClipping(planes);
   }
@@ -1053,6 +1068,9 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       if (ctx) context += rods.length;
     }
 
+    // The butts' connectors (bc), in their own group; they keep their own buffers and materials.
+    connectors.set(m);
+
     clipMaterials();
     const segs = (b: EdgeBuffer | undefined) =>
       b ? (b.lines.geometry.getAttribute("position") as BufferAttribute).count / 2 : 0;
@@ -1068,6 +1086,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       context,
       holes,
       fasteners: fs.length,
+      connectors: connectors.counts(),
       outlineSegments: segs(outline),
       detailSegments: segs(detail),
       edgeSegments: segs(outline) + segs(detail),
@@ -1212,6 +1231,12 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       upload(outline, changed.outline);
       upload(detail, changed.detail);
     }
+    connectors.paint({
+      own: toneOf,
+      shade: (id, own) => shade(id, own, false, beat),
+      selected: (id) => selection.has(id),
+      ghosted: (id) => ghost !== undefined && !ghost.has(id),
+    });
     invalidate();
   }
 
@@ -1240,6 +1265,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       s.mesh.visible = on;
       if (s.edges) s.edges.visible = on;
     }
+    connectors.setHidden(hiddenIds);
     paint();
     buildXray();
     drawCorners();
@@ -1270,6 +1296,9 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
         );
       }
     }
+    // A selected connection's connectors: solid edges here, dashed ones in their own x-ray.
+    for (const x of connectors.solidXray(selection)) pts.push(x);
+    connectors.setXray(selection);
     xray.geometry.dispose();
     const g = new BufferGeometry();
     g.setAttribute("position", new Float32BufferAttribute(pts, 3));
@@ -1286,7 +1315,8 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
 
   /**
    * The box of what is drawn now, in three's frame, which the camera fits: the model's, less what
-   * is hidden (an isolated corner is framed alone); the model's when nothing is shown.
+   * is hidden (an isolated corner is framed alone). With no bar or part shown, the connectors
+   * that are (an isolated connection); the model's when nothing is shown.
    */
   function shownBox(): Box3 {
     if (hiddenIds.size === 0 || !model) return modelBox();
@@ -1294,10 +1324,15 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       [...Object.keys(model.bars), ...Object.keys(model.parts)].filter((id) => !hiddenIds.has(id)),
     );
     const box = boxOf(ids);
-    return box.isEmpty() ? modelBox() : box;
+    if (!box.isEmpty()) return box;
+    const shown = connectors.box().applyMatrix4(world.matrixWorld);
+    return shown.isEmpty() ? modelBox() : shown;
   }
 
-  /** The box of some entities in three's frame: bars by their corners, parts by their meshes. */
+  /**
+   * The box of some entities in three's frame: bars by their corners, parts by their meshes, and
+   * a connection by its connectors, where they are shown.
+   */
   function boxOf(ids: ReadonlySet<string>): Box3 {
     const box = new Box3();
     if (!model) return box;
@@ -1312,7 +1347,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       }
       for (const s of single) if (s.id === id && model.parts[id]) box.expandByObject(s.mesh);
     }
-    return box;
+    return box.union(connectors.box(ids).applyMatrix4(toThree));
   }
 
   /**
@@ -1465,7 +1500,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
   // Picking: click, hover, and box select with Shift held
 
   let selectCb: (ids: string[], mode: SelectMode, crossed?: CrossedEnds) => void = () => {};
-  let hoverCb: (id?: string) => void = () => {};
+  let hoverCb: (id?: string, connector?: string) => void = () => {};
   const raycaster = new Raycaster();
   const ndc = new Vector2();
   const rectEl = document.createElement("div");
@@ -1515,40 +1550,60 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     return fromThree([n.x, n.y, n.z]);
   }
 
-  function pickAt(clientX: number, clientY: number, skip?: ReadonlySet<string>): Hit | undefined {
+  /** The model's bodies, and the entity each stands for. */
+  const bodies: Pickable = {
+    pickable: () => content.children,
+    at(object, instance) {
+      const g = instanced.find((x) => x.mesh === object);
+      const s = single.find((x) => x.mesh === object);
+      const id = g && instance !== undefined ? g.ids[instance] : s?.id;
+      return id ? { id } : undefined;
+    },
+  };
+
+  /**
+   * What the pointer is on, for Select (connectors too) or for a tool (through them). What the
+   * section plane or the view hides is not there to pick: the ray goes on to what is behind it.
+   */
+  function pickFor(
+    by: "select" | "tool",
+    clientX: number,
+    clientY: number,
+    skip?: ReadonlySet<string>,
+  ): Hit | undefined {
     castFrom(clientX, clientY);
-    const hits = raycaster.intersectObjects(content.children as Object3D[], false);
-    for (const h of hits) {
-      // What the section plane hides is not there to pick: the ray goes on to what is drawn.
-      if (hiddenThree(h.point)) continue;
-      const g = instanced.find((x) => x.mesh === h.object);
-      const s = single.find((x) => x.mesh === h.object);
-      const id = g && h.instanceId !== undefined ? g.ids[h.instanceId] : s?.id;
-      // What is hidden is not there to pick either: the ray goes on to what is behind it.
-      if (!id || skip?.has(id) || hiddenIds.has(id)) continue;
-      const r = raycaster.ray;
-      const ray: Ray = {
-        o: fromThree([r.origin.x, r.origin.y, r.origin.z]),
-        d: fromThree([r.direction.x, r.direction.y, r.direction.z]),
-      };
-      const p = fromThree([h.point.x, h.point.y, h.point.z]);
-      return hitOn(model?.bars ?? {}, id, ray, p, worldNormal(h));
-    }
-    return undefined;
+    const found = reach(raycaster, { bodies, connectors }, by, {
+      clipped: hiddenThree,
+      hidden: (id) => skip?.has(id) === true || hiddenIds.has(id),
+    });
+    if (!found) return undefined;
+    const { id, connector, hit: h } = found;
+    const r = raycaster.ray;
+    const ray: Ray = {
+      o: fromThree([r.origin.x, r.origin.y, r.origin.z]),
+      d: fromThree([r.direction.x, r.direction.y, r.direction.z]),
+    };
+    const p = fromThree([h.point.x, h.point.y, h.point.z]);
+    const hit = hitOn(model?.bars ?? {}, id, ray, p, worldNormal(h));
+    return connector === undefined ? hit : { ...hit, connector };
   }
 
-  /** What a click or a hover in Select takes: a joint marker first, else a body. */
-  function pick(clientX: number, clientY: number): string | undefined {
+  /** The tools' pick: never a connector. */
+  const pickAt = (clientX: number, clientY: number, skip?: ReadonlySet<string>) =>
+    pickFor("tool", clientX, clientY, skip);
+
+  /** What a click or a hover in Select takes: a joint marker first, else a body or a connector. */
+  function pick(clientX: number, clientY: number): { id: string; connector?: string } | undefined {
     const corner = joints.pickAt(clientX, clientY, project, hiddenWorld);
-    if (corner !== undefined) return `${CORNER_PREFIX}${corner}`;
-    return pickAt(clientX, clientY)?.id;
+    if (corner !== undefined) return { id: `${CORNER_PREFIX}${corner}` };
+    return pickFor("select", clientX, clientY);
   }
 
-  /** What a right-click is on: a joint marker, facing the camera, else a body. */
+  /** What a right-click is on: a joint marker, facing the camera, else a body or a connector. */
   function hitUnder(clientX: number, clientY: number): Hit | undefined {
     const corner = joints.pickAt(clientX, clientY, project, hiddenWorld);
     const at = corner !== undefined ? corners.find((c) => c.key === corner)?.at : undefined;
-    if (corner === undefined || !at) return pickAt(clientX, clientY);
+    if (corner === undefined || !at) return pickFor("select", clientX, clientY);
     const d = ray(clientX, clientY).d;
     return { id: `${CORNER_PREFIX}${corner}`, p: at, normal: [-d[0], -d[1], -d[2]] };
   }
@@ -1650,11 +1705,12 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
   let down: { x: number; y: number; box: boolean } | undefined;
   /** The pointer to hover-pick at the next frame, in Select with no button held. */
   let hoverAt: { x: number; y: number } | undefined;
-  let hoverId: string | undefined;
-  const reportHover = (id: string | undefined) => {
-    if (id === hoverId) return;
-    hoverId = id;
-    hoverCb(id);
+  let hoverNow: { id: string; connector?: string } | undefined;
+  /** Tells of a hover when it changes: between two connectors of one connection too. */
+  const reportHover = (at: { id: string; connector?: string } | undefined) => {
+    if (at?.id === hoverNow?.id && at?.connector === hoverNow?.connector) return;
+    hoverNow = at;
+    hoverCb(at?.id, at?.connector);
   };
   /** A right press, until it comes up: a click there opens the context menu, a drag pans. */
   let rightDown: { x: number; y: number } | undefined;
@@ -1834,7 +1890,8 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       tool.click?.(e);
       return;
     }
-    const id = pick(e.clientX, e.clientY);
+    // A connector's record is the hover's alone: what is selected is its connection.
+    const id = pick(e.clientX, e.clientY)?.id;
     selectCb(id ? [id] : [], additive ? "toggle" : "replace");
   };
   const onLeave = () => {
@@ -1949,14 +2006,16 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     // Pixels per millimetre at the target, as a 40 mm face sees them.
     const h = Math.max(container.clientHeight, 1);
     let opacity: number;
+    let ppm = ortho.zoom;
     if (camera === ortho) opacity = theme.edge.opacity;
     else {
       const d = eye.distanceTo(target);
-      const ppm = h / (2 * d * Math.tan(((persp.fov / 2) * Math.PI) / 180));
+      ppm = h / (2 * d * Math.tan(((persp.fov / 2) * Math.PI) / 180));
       const face = RAMP.face_mm * ppm;
       const k = Math.min(1, Math.max(0, (face - RAMP.from_px) / (RAMP.to_px - RAMP.from_px)));
       opacity = k * theme.edge.detail;
     }
+    connectors.setDashScale(ppm);
     detailMaterial.opacity = opacity;
     if (detail) detail.lines.visible = opacity > 0.004;
     // The axes keep their size on the screen wherever the camera goes.
@@ -1980,6 +2039,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       release(retired);
       retired = [];
     }
+    connectors.drawn();
     labels.update();
     for (const cb of renderCbs) cb();
   }
@@ -1994,10 +2054,10 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       const at = hoverAt;
       hoverAt = undefined;
       const t0 = performance.now();
-      const id = pick(at.x, at.y);
+      const on = pick(at.x, at.y);
       stats.hoverMs += performance.now() - t0;
       stats.hovers++;
-      reportHover(id);
+      reportHover(on);
     }
     if (pulsing) {
       paint(now);
@@ -2107,7 +2167,13 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       const was = section !== undefined;
       section = s ? { ...s } : undefined;
       // Turning it on or off changes which materials clip; moving it only moves the plane.
-      if (was !== (section !== undefined)) clipMaterials();
+      if (was !== (section !== undefined)) {
+        clipMaterials();
+        // Link every lasting object's clipped program now, those not shown yet included, as the
+        // startup's compile did the unclipped ones: a revision that brings the first connector
+        // or selection while the plane is on then links nothing (bc).
+        if (section) renderer.compile(scene, camera);
+      }
       placeSection();
       invalidate();
     },
@@ -2118,7 +2184,20 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       const i = AXIS_INDEX[axis];
       return [b.min.getComponent(i), b.max.getComponent(i)];
     },
-    stats: () => ({ ...counts, joints: { ...counts.joints } }),
+    stats: () => ({
+      ...counts,
+      joints: { ...counts.joints },
+      connectors: { ...counts.connectors },
+    }),
+    setConnectorsShown(on) {
+      connectors.setShown(on);
+      buildXray();
+      // What was under the pointer may have gone, or come: the next move says so, and until then
+      // no words are left about a connector that isn't drawn.
+      if (!on && hoverNow?.connector !== undefined) reportHover(undefined);
+      invalidate();
+    },
+    connectors: () => connectors.list(),
     setHover(ids) {
       hovered = ids;
       paint();
@@ -2127,6 +2206,11 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     onHover(cb) {
       hoverCb = cb;
     },
+    clearHover() {
+      hoverAt = undefined;
+      reportHover(undefined);
+    },
+    gizmoPartAt: gizmoPartUnder,
     setGhost(keep) {
       ghost = keep;
       const fade = keep ? GHOST_EDGES.outline / theme.edge.outline : 1;
@@ -2172,6 +2256,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       glyphs.setRing(t.overlay.ring);
       sectionMaterial.color.setHex(t.tool);
       applyThemeMaterials();
+      connectors.setTheme(t);
       if (model) {
         build(model);
         applyHidden();
@@ -2246,6 +2331,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       clear();
       release(owned);
       release(retired);
+      connectors.dispose();
       overlay.dispose();
       gizmo.dispose();
       joints.dispose();
@@ -2257,7 +2343,15 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       xray.geometry.dispose();
       dimensions.geometry.dispose();
       dimensionMaterial.dispose();
-      for (const m of [capMaterial, sideMaterial, outlineMaterial, detailMaterial, xrayMaterial]) {
+      for (const m of [
+        capMaterial,
+        sideMaterial,
+        contextCapMaterial,
+        contextSideMaterial,
+        outlineMaterial,
+        detailMaterial,
+        xrayMaterial,
+      ]) {
         m.dispose();
       }
       sectionLine.geometry.dispose();

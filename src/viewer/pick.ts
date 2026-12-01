@@ -1,4 +1,8 @@
-import type { BarJson, V3 } from "../mesh/model.ts";
+import type { Intersection, Object3D, Raycaster, Vector3 } from "three";
+import type { ConnectorDrawing } from "#core/connector-shape.ts";
+import { connectorBounds } from "../mesh/connector-bounds.ts";
+import { applyMatrix, frameMatrix } from "../mesh/data.ts";
+import type { BarJson, ConnectorJson, V3 } from "../mesh/model.ts";
 import type { Hit } from "./scene.ts";
 import { type Face, type P2, q, type Ray } from "./snap.ts";
 
@@ -95,6 +99,83 @@ export function hitOn(
   const h = bar ? barHit(ray, bar) : undefined;
   if (!h) return { id, p, normal };
   return { id, p, normal: h.normal, face: h.face, station: { bar: id, at_mm: h.at_mm } };
+}
+
+// ---------------------------------------------------------------------------------------------
+// What a ray reaches: the model's bodies, and for Select a butt's connectors too (bc)
+
+/** Bodies a ray may hit, and the entity each stands for. */
+export interface Pickable {
+  pickable(): readonly Object3D[];
+  at(
+    object: Object3D,
+    instance: number | undefined,
+  ): { id: string; connector?: string } | undefined;
+}
+
+/** What a ray reached first: the entity, the connector's record if it is one, and where. */
+export interface Reached {
+  id: string;
+  connector?: string;
+  hit: Intersection;
+}
+
+/**
+ * The first thing a ray reaches, passing over what the section plane clips and what is hidden.
+ * Select reaches connectors. **A tool never does:** it goes through them to what is behind, so a
+ * click gives it the same target whether connectors are shown or not.
+ */
+export function reach(
+  ray: Raycaster,
+  scene: { bodies: Pickable; connectors: Pickable },
+  by: "select" | "tool",
+  gone: { clipped(p: Vector3): boolean; hidden(id: string): boolean },
+): Reached | undefined {
+  const from = by === "select" ? [scene.bodies, scene.connectors] : [scene.bodies];
+  const objects = from.flatMap((f) => [...f.pickable()]);
+  for (const hit of ray.intersectObjects(objects, false)) {
+    if (gone.clipped(hit.point)) continue;
+    for (const f of from) {
+      const at = f.at(hit.object, hit.instanceId);
+      if (at && !gone.hidden(at.id)) return { ...at, hit };
+    }
+  }
+  return undefined;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Which connectors are drawn, and the box of each (bc)
+
+/** A record that says where its connector stands. */
+export type PosedConnector = Extract<ConnectorJson, { pose: unknown }>;
+
+/**
+ * The records that are drawn, with their items' drawings: those that say where the connector
+ * stands and whose item has a shape to draw. The view, the boxes and "n hidden" all ask this.
+ */
+export function drawnConnectors(
+  connectors: readonly ConnectorJson[] | undefined,
+  drawings: Readonly<Record<string, ConnectorDrawing>> | undefined,
+): { record: PosedConnector; drawing: ConnectorDrawing }[] {
+  if (!drawings) return [];
+  return (connectors ?? []).flatMap((record) => {
+    if (record.status === "unplaced" || !Object.hasOwn(drawings, record.item)) return [];
+    return [{ record, drawing: drawings[record.item] as ConnectorDrawing }];
+  });
+}
+
+/** The corners of a connector's box, in the world: its shape's bounds, turned by its pose. */
+export function connectorCorners(
+  { pose, neck_mm }: PosedConnector,
+  drawing: ConnectorDrawing,
+): V3[] {
+  const [lo, hi] = connectorBounds(drawing.shape, neck_mm);
+  const matrix = frameMatrix(pose.x, pose.y, pose.z, pose.origin);
+  const out: V3[] = [];
+  for (const x of [lo[0], hi[0]])
+    for (const y of [lo[1], hi[1]])
+      for (const z of [lo[2], hi[2]]) out.push(applyMatrix(matrix, [x, y, z]));
+  return out;
 }
 
 // ---------------------------------------------------------------------------------------------

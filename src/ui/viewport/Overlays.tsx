@@ -12,6 +12,7 @@ import { theme } from "../theme/theme.ts";
 import { inkOn, viewTheme } from "../theme/tokens.ts";
 import { LengthLabel } from "../tools/LengthEdit.tsx";
 import { gesture } from "../tools/state.ts";
+import { usePointerLabel } from "./pointer-label.ts";
 import { colourBy, drawnCorners, ghostsRest, viewer } from "./viewer.ts";
 import { endsWords, hoverWords, itemCode, legendItems } from "./words.ts";
 
@@ -78,15 +79,16 @@ export function HoverLabel() {
   const m = model.value;
   const p = pointer.value;
   const id = h?.from === "view" ? h.ids[0] : undefined;
+  const host = useRef<HTMLDivElement>(null);
   // Not while a gesture runs: the readout by the pointer says what matters then (review n5).
-  if (id === undefined || !m || !p || gesture.value) return null;
-  const lines = hoverWords(m, id, drawnCorners.value);
+  const lines =
+    id === undefined || !m || !p || gesture.value
+      ? undefined
+      : hoverWords(m, id, drawnCorners.value, h?.connector);
+  usePointerLabel(host, lines?.join("\n"), p);
+  if (!lines) return null;
   return (
-    <div
-      class="hover-label"
-      data-testid="hover-label"
-      style={{ left: `${p.x + 14}px`, top: `${p.y + 14}px` }}
-    >
+    <div class="hover-label" data-testid="hover-label" ref={host}>
       {lines.map((l, i) => (
         <div key={i} class={i === 0 ? "first" : undefined}>
           {l}

@@ -17,6 +17,7 @@ import { drawnCorners } from "../viewport/viewer.ts";
 import { inspectorActions, useReplaceAsked } from "./actions.ts";
 import { BarFields, ReplaceForm } from "./BarFields.tsx";
 import { barActions } from "./barActions.ts";
+import { CopyConnectors } from "./ConnectorRows.tsx";
 import { DeleteFlow } from "./Delete.tsx";
 import { BarDerived, Item, OtherDerived, ProjectItem } from "./Derived.tsx";
 import { editActions } from "./edit-actions.ts";
@@ -196,6 +197,7 @@ function EntityBody({
       {kind === "run" && <PlainFields m={m} id={id} title="Run" />}
       {kind === "pattern" && <PatternFields m={m} id={id} />}
       {kind === "copy" && <CopyBody m={m} id={id} />}
+      {kind === "copy" && <CopyConnectors m={m} id={id} />}
       {kind === "item" && <ItemBody m={m} id={id} />}
       {end && (
         <p>

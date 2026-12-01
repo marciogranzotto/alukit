@@ -1,10 +1,10 @@
-import { rm } from "node:fs/promises";
+import { cp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { scratchFixtures } from "#core/testing.ts";
+import { editJson, mergePatch, readJson, scratchFixtures } from "#core/testing.ts";
 import type { V3 } from "../mesh/model.ts";
 import type { Model } from "./model.ts";
-import { resolveTargets } from "./targets.ts";
+import { boxOf, resolveTargets } from "./targets.ts";
 import { SMALL, viewOf } from "./testing.ts";
 
 /** What refs stand for in the scene (targets.ts): on S0's small model, and on the cart. */
@@ -91,6 +91,133 @@ describe("resolveTargets", () => {
     expect(pt.ids).toEqual(["pt1"]);
     expect(pt.bodies.slice(0, 3)).toEqual(["b26", "c26", "c27"]);
     expect(pt.bodies).toContain("b26@6");
+  });
+
+  describe("a connection's connectors (bc)", () => {
+    /**
+     * The cart, with samples: a bracket of c1's far outside it, a pin with no drawing farther out,
+     * and a bracket that isn't placed. No real joint's connector stands so far from its bars.
+     */
+    const far = (): Model => {
+      const base = { connection: "c1", end: "b1.b", fidelity: "box" } as const;
+      const pose: { origin: V3; x: V3; y: V3; z: V3 } = {
+        origin: [-5000, 0, 0],
+        x: [0, 1, 0],
+        y: [-1, 0, 0],
+        z: [0, 0, 1],
+      };
+      const side = { face: "+x", across_mm: 0 } as const;
+      const shape = {
+        kind: "box",
+        box: [
+          [0, 0, 0],
+          [30, 20, 10],
+        ],
+      } as const;
+      return {
+        ...cart,
+        derived: {
+          ...cart.derived,
+          connectors: [
+            { ...base, id: "c1.k1", item: "t:box", status: "placed", by: "fit", pose, side },
+            {
+              ...base,
+              id: "c1.k2",
+              item: "t:none",
+              at_mm: [0, 0],
+              fidelity: "none",
+              status: "placed",
+              by: "seat",
+              pose: { ...pose, origin: [-9000, 0, 0] },
+              neck_mm: 40,
+            },
+            {
+              ...base,
+              id: "c1.k3",
+              end: "b2.b",
+              item: "t:box",
+              status: "unplaced",
+              reason: "unresolved",
+              text: "b2.b has no face to bear on, and Problems says why",
+              refs: ["b2"],
+            },
+          ],
+        },
+        display: {
+          ...cart.display,
+          connectors: {
+            "t:box": { fidelity: "box", shape: shape as never, estimated: [] },
+          },
+        },
+      };
+    };
+    const shown = (connection: string) => connection === "c1";
+
+    it("are in the connection's box while they are shown, turned by their poses", () => {
+      const m = far();
+      const without = boxOf(m, ["c1"], [[0, 0, 0]]);
+      expect(without).toEqual([
+        [0, 0, 0],
+        [0, 0, 0],
+      ]);
+      expect(boxOf(m, ["c1"], [], shown)).toEqual([
+        [-5020, 0, 0],
+        [-5000, 30, 10],
+      ]);
+      expect(boxOf(m, ["c1"], [], () => false)).toBeUndefined();
+      expect(resolveTargets(m, ["c1"], { connectors: shown }).box?.[0][0]).toBe(-5020);
+      expect(resolveTargets(m, ["c1"]).box?.[0][0]).toBeGreaterThan(-1000);
+    });
+
+    it("are in no other selection's box, nor the whole model's", () => {
+      const m = far();
+      expect(boxOf(m, ["b1"], [], () => true)).toEqual(boxOf(m, ["b1"]));
+      expect(boxOf(m, ["c2", "b1"], [], () => true)).toEqual(boxOf(m, ["c2", "b1"]));
+      expect(boxOf(m, undefined, [], () => true)).toEqual(boxOf(cart, undefined));
+      const whole = resolveTargets(m, [], { connectors: () => true });
+      expect(whole.box).toEqual(resolveTargets(cart, []).box);
+    });
+
+    it.each<[what: string, golden: string, change: string | undefined, [V3, V3] | undefined]>([
+      [
+        "a bracket",
+        "G52",
+        undefined,
+        [
+          [40, -19, 20],
+          [140, 19, 120],
+        ],
+      ],
+      [
+        "one turned round to the side chosen",
+        "G52",
+        "the post mid-span, -x chosen",
+        [
+          [180, -19, 20],
+          [280, 19, 120],
+        ],
+      ],
+      ["one that isn't placed", "G52", "the post 5 off the rail's groove", undefined],
+      [
+        "a seated pin that has no drawing",
+        "G55",
+        "a head on the far face, its height not given",
+        undefined,
+      ],
+    ])("read derive's own records: %s", async (what, golden, change, box) => {
+      const from = join(root, "golden-gen", golden);
+      const dir = `${from}-${what.replaceAll(/\W/g, "-")}`;
+      await cp(from, dir, { recursive: true });
+      const { cases } = readJson(join(from, "expected.json")) as {
+        cases: { name: string; patch: object }[];
+      };
+      const patch = change ? cases.find((c) => c.name === change)?.patch : {};
+      if (!patch) throw new Error(`${golden} has no case "${change}"`);
+      await editJson(join(dir, "alukit.json"), (doc) => Object.assign(doc, mergePatch(doc, patch)));
+      const m = await viewOf(dir);
+      expect(m.derived.connectors).toHaveLength(1);
+      expect(boxOf(m, ["c1"], [], shown)).toEqual(box);
+    });
   });
 
   it("no refs: the whole model's box, nothing to select", () => {

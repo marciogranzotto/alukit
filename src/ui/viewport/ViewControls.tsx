@@ -14,6 +14,7 @@ import {
   jointMarkers,
   projection,
   sectionPlane,
+  showConnectors,
   showProblems,
   viewer,
 } from "./viewer.ts";
@@ -205,9 +206,10 @@ function Toggle({
 
 /**
  * Three groups (S3.11): the views (standard views, orthographic, fit), the section plane, and
- * what the view shows (joint markers, problem badges, colour by item). Toggles say what they
- * turn on and show their state with `aria-pressed`, so the projection button names the action
- * (U58). Each shows S4.10's icon, and its word beside it from 1440 px; the word is its label.
+ * what the view shows (joint markers, connectors, problem badges, colour by item). Toggles say
+ * what they turn on and show their state with `aria-pressed`, so the projection button names the
+ * action (U58). Each shows S4.10's icon, and its word beside it from 1440 px; the word is its
+ * label.
  */
 export function ViewControls() {
   const v = viewer.value;
@@ -265,6 +267,16 @@ export function ViewControls() {
           state={jointMarkers.value}
           onClick={() => {
             jointMarkers.value = NEXT_JOINTS[jointMarkers.value];
+          }}
+        />
+        <Toggle
+          on={showConnectors.value}
+          testid="toggle-connectors"
+          icon="connectors"
+          word="Connectors"
+          title="The butts' brackets and pins: solid edges where placed, dashed where the side is assumed"
+          onClick={() => {
+            showConnectors.value = !showConnectors.value;
           }}
         />
         <Toggle

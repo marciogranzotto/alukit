@@ -1,14 +1,27 @@
 import { readFileSync } from "node:fs";
-import { rm } from "node:fs/promises";
+import { cp, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ProblemsAnswer } from "#core/problems/types.ts";
-import { scratchFixtures } from "#core/testing.ts";
+import { mergePatch, readJson, scratchFixtures } from "#core/testing.ts";
+import type { ConnectorJson, ConnectorSideJson } from "../../mesh/model.ts";
 import { cornersOf } from "../corners.ts";
 import type { Model } from "../model.ts";
 import { fromCheck } from "../problems/source.ts";
 import { viewOf } from "../testing.ts";
-import { badgesOf, barWords, hoverWords, legendItems } from "./words.ts";
+import {
+  badgesOf,
+  barWords,
+  connectorShapeWords,
+  connectorStatus,
+  estimateWords,
+  hoverWords,
+  legendItems,
+  placesAt,
+  placeWords,
+  reachWords,
+  sideWords,
+} from "./words.ts";
 
 /** What the viewport says and badges, on the cart, with S0's hand-made problems of the cart. */
 
@@ -55,6 +68,616 @@ describe("the viewport's words", () => {
     const items = legendItems(cart).map((x) => x.item);
     expect(items).toEqual([...new Set(cart.bom.groups.flatMap((g) => g.lines.map((l) => l.item)))]);
     expect(items).toContain("test:TS40");
+  });
+});
+
+describe("a connector's words (bc)", () => {
+  type Placed = Extract<ConnectorJson, { status: "placed" }>;
+  type Assumed = Extract<ConnectorJson, { status: "assumed" }>;
+  type Unplaced = Extract<ConnectorJson, { status: "unplaced" }>;
+  const at = (face: ConnectorSideJson["face"], across_mm = 0): ConnectorSideJson => ({
+    face,
+    across_mm,
+  });
+  const base = { id: "c1.k1", connection: "c1", item: "t:B38", end: "b2.a" } as const;
+  const pose: Placed["pose"] = {
+    origin: [0, 0, 0],
+    x: [1, 0, 0],
+    y: [0, 1, 0],
+    z: [0, 0, 1],
+  };
+  const placed = (more: Partial<Placed> = {}): Placed => ({
+    ...base,
+    fidelity: "box",
+    status: "placed",
+    by: "fit",
+    pose,
+    side: at("+x"),
+    ...more,
+  });
+  const assumed = (why: Assumed["why"], choices: ConnectorSideJson[]): Assumed => ({
+    ...base,
+    fidelity: "box",
+    status: "assumed",
+    why,
+    pose,
+    side: choices[0] as ConnectorSideJson,
+    choices,
+  });
+  const unplaced = (reason: Unplaced["reason"], text: string): Unplaced => ({
+    ...base,
+    fidelity: "box",
+    status: "unplaced",
+    reason,
+    text,
+  });
+  const estimate = { field: "shape/stand_mm", value: 7.8, low: 7.5, high: 8.1, note: "measured" };
+  /** The cart with these records: b2's +x faces world +Y, b3's axes none of the world's. */
+  const withRecords = (connectors: ConnectorJson[], estimated = [estimate]): Model => {
+    const { b2, b3 } = cart.derived.bars;
+    if (!b2 || !b3) throw new Error("the cart has no b2 or b3");
+    const s = Math.SQRT1_2;
+    return {
+      ...cart,
+      derived: {
+        ...cart.derived,
+        connectors,
+        bars: {
+          ...cart.derived.bars,
+          b2: { ...b2, frame: { x: [0, 1, 0], y: [-1, 0, 0], z: [0, 0, 1] } },
+          b3: { ...b3, frame: { x: [s, s, 0], y: [-s, s, 0], z: [0, 0, 1] } },
+        },
+      },
+      display: {
+        ...cart.display,
+        connectors: {
+          "t:B38": {
+            fidelity: "estimated",
+            shape: { kind: "box", box: [pose.x, pose.x] },
+            estimated,
+          },
+        },
+      },
+    };
+  };
+
+  it("says a place by its face and world direction, and how far across where it must", () => {
+    const m = withRecords([]);
+    expect(placeWords(m, "b2.a", at("+x"), [at("+x"), at("-x")])).toBe("+x (world +Y)");
+    expect(placeWords(m, "b2.a", at("-x"), [])).toBe("-x (world -Y)");
+    expect(placeWords(m, "b2.b", at("+y"), [])).toBe("+y (world -X)");
+    const two = [at("+x", -20), at("+x", 20), at("-x")];
+    expect(two.map((p) => placeWords(m, "b2.a", p, two))).toEqual([
+      "+x, -20 mm across (world +Y)",
+      "+x, 20 mm across (world +Y)",
+      "-x (world -Y)",
+    ]);
+    // A face that looks along no world axis is only named, as every face is.
+    expect(placeWords(m, "b3.a", at("+x"), [])).toBe("+x");
+    expect(placeWords(m, "b99.a", at("+x"), [])).toBe("+x");
+  });
+
+  it("says a side by its face, how far across, and its world direction where it has one", () => {
+    const m = withRecords([]);
+    expect(sideWords(m, "b2.a", "+x")).toBe("+x (world +Y)");
+    expect(sideWords(m, "b2.b", "-y", 20)).toBe("-y, 20 mm across (world +X)");
+    expect(sideWords(m, "b2.a", "-x", 0)).toBe("-x, 0 mm across (world -Y)");
+    expect(sideWords(m, "b3.a", "+x")).toBe("+x");
+    expect(sideWords(m, "b3.a", "+x", -20)).toBe("+x, -20 mm across");
+    expect(sideWords(m, "b99.a", "-y")).toBe("-y");
+  });
+
+  it("says how far across a choice is when its face has places that aren't listed", () => {
+    const m = withRecords([]);
+    const several = (across_mm: number) => ({
+      face: "+x" as const,
+      across_mm,
+      several: true as const,
+    });
+    expect(placeWords(m, "b2.a", several(20), [])).toBe("+x, 20 mm across (world +Y)");
+    expect(placeWords(m, "b2.a", several(0), [])).toBe("+x, 0 mm across (world +Y)");
+    expect(connectorStatus(assumed("conflict", [several(20)]))).toBe(
+      "side assumed: +x (20 mm across) is the only side left, but the connectors near it don't all fit",
+    );
+    expect(connectorStatus(assumed("sides", [several(0), at("-x")]))).toBe(
+      "side assumed: +x (0 mm across) or -x fits",
+    );
+  });
+
+  it("gathers an end's places from its own brackets' records, each once, in one order", () => {
+    const records = [
+      { ...assumed("sides", [at("-x"), at("+x", 20)]), id: "c1.k1" },
+      { ...placed({ by: "chosen", choices: [at("+x", 20), at("+x", -20)] }), id: "c1.k2" },
+      { ...placed({ side: at("+y") }), id: "c1.k3" },
+      // Another end, another connection, and one a fastener set holds.
+      { ...placed({ side: at("-y") }), id: "c1.k4", end: "b2.b" },
+      { ...placed({ side: at("-y") }), id: "c2.k1", connection: "c2" },
+      { ...placed({ side: at("-y") }), id: "c1.k5", at_mm: [0, 0] as [number, number] },
+      { ...unplaced("no-side", "none"), id: "c1.k6" },
+    ];
+    for (const list of [records, [...records].reverse()]) {
+      expect(placesAt(withRecords(list), "c1", "b2.a")).toEqual([
+        at("+x", -20),
+        at("+x", 0),
+        at("+x", 20),
+        at("-x"),
+        at("+y"),
+      ]);
+    }
+    expect(placesAt(withRecords([]), "c1", "b2.a")).toEqual([]);
+  });
+
+  const cases: [string, ConnectorJson, string][] = [
+    ["placed, the only place", placed(), "placed"],
+    ["chosen", placed({ by: "chosen", choices: [at("+x")] }), "placed, side chosen"],
+    ["a pin at its seat", placed({ by: "seat", side: undefined }), "placed at its seat"],
+    [
+      "two sides fit",
+      assumed("sides", [at("+x"), at("-x")]),
+      "side assumed: +x or -x fits; choose it here",
+    ],
+    [
+      "three places fit, two on a face",
+      assumed("sides", [at("+x", -20), at("+x", 20), at("-x")]),
+      "side assumed: +x (-20 mm across), +x (20 mm across) or -x fits; choose it here",
+    ],
+    [
+      "more places than a sentence can list",
+      assumed("sides", [at("+x", -40), at("+x"), at("+x", 40), at("-x")]),
+      "side assumed: 4 places on +x or -x fit; choose it here",
+    ],
+    ["one side listed", assumed("sides", [at("+x")]), "side assumed: +x; confirm it here"],
+    [
+      "one side that may not clear",
+      assumed("clearance", [at("+x")]),
+      "side assumed: +x is the only side left, but it may not clear what's near it; confirm it here",
+    ],
+    [
+      "sides that may not clear",
+      assumed("clearance", [at("+x"), at("-x")]),
+      "side assumed: it may not clear what's near it; its choices are +x and -x; choose it here",
+    ],
+    [
+      "one side in a conflict",
+      assumed("conflict", [at("+x")]),
+      "side assumed: +x is the only side left, but the connectors near it don't all fit; confirm it here",
+    ],
+    [
+      "sides in a conflict",
+      assumed("conflict", [at("+x"), at("-x")]),
+      "side assumed: the connectors near it don't all fit; its choices are +x and -x; choose it here",
+    ],
+    [
+      "many places in a conflict",
+      assumed("conflict", [at("+x", -40), at("+x"), at("+x", 40), at("-x")]),
+      "side assumed: the connectors near it don't all fit; its choices are 4 places on +x and -x; choose it here",
+    ],
+    [
+      "not placed, in derive's own words",
+      unplaced("clash", "it meets c7.k1 <b>and</b> c9.k1"),
+      "not placed: it meets c7.k1 <b>and</b> c9.k1",
+    ],
+  ];
+  it.each(cases)("says its status: %s", (_, r, words) => {
+    expect(connectorStatus(r, "here")).toBe(words);
+    // With nothing to change it by (a copy), it asks for nothing.
+    expect(connectorStatus(r)).toBe(words.replace(/; (choose|confirm) it here$/, ""));
+  });
+
+  it("never says other sides fit, or asks to choose among one, where there is only one", () => {
+    for (const why of ["sides", "clearance", "conflict"] as const) {
+      const words = connectorStatus(assumed(why, [at("+x")]), "here");
+      expect(words).toMatch(/^side assumed: \+x/);
+      expect(words).not.toMatch(/\bor\b|fits|choose/);
+    }
+    for (const why of ["clearance", "conflict"] as const) {
+      const r = assumed(why, [at("+x"), at("-x")]);
+      expect(connectorStatus(r, "here")).not.toMatch(/ fits/);
+    }
+  });
+
+  it("says what it can of one with no place listed, and neither makes one up nor asks", () => {
+    // Made up: derive always lists an assumed record's own side.
+    const none = (why: Assumed["why"]) => ({ ...assumed(why, [at("+x")]), choices: [] });
+    const missing = "no places are listed for it";
+    const words: Record<Assumed["why"], string> = {
+      sides: `side assumed: ${missing}`,
+      clearance: `side assumed: it may not clear what's near it; ${missing}`,
+      conflict: `side assumed: the connectors near it don't all fit; ${missing}`,
+    };
+    for (const [why, want] of Object.entries(words)) {
+      expect(connectorStatus(none(why as Assumed["why"]), "here"), why).toBe(want);
+      expect(connectorStatus(none(why as Assumed["why"]), "here", true), why).toBe(want);
+    }
+  });
+
+  it("doesn't say that places fit beside the end's other brackets", () => {
+    const shared = (places: ConnectorSideJson[]) =>
+      connectorStatus(assumed("sides", places), "here", true);
+    expect(shared([at("+x"), at("-x")])).toBe(
+      "side assumed: its choices are +x and -x; choose it here",
+    );
+    expect(shared([at("+x")])).toBe("side assumed: +x; confirm it here");
+  });
+
+  // One place, as many as a sentence lists, and more than that, for every reason.
+  const ONE = [at("+x")];
+  const THREE = [at("+x", -20), at("+x", 20), at("-x")];
+  const FOUR = [at("+x", -40), at("+x"), at("+x", 40), at("-x")];
+  const three = "+x (-20 mm across), +x (20 mm across)";
+  const clear = "it may not clear what's near it";
+  const near = "the connectors near it don't all fit";
+  const whys: Record<Assumed["why"], [places: ConnectorSideJson[], words: string][]> = {
+    sides: [
+      [ONE, "+x; confirm it here"],
+      [THREE, `${three} or -x fits; choose it here`],
+      [FOUR, "4 places on +x or -x fit; choose it here"],
+    ],
+    clearance: [
+      [ONE, `+x is the only side left, but ${clear}; confirm it here`],
+      [THREE, `${clear}; its choices are ${three} and -x; choose it here`],
+      [FOUR, `${clear}; its choices are 4 places on +x and -x; choose it here`],
+    ],
+    conflict: [
+      [ONE, `+x is the only side left, but ${near}; confirm it here`],
+      [THREE, `${near}; its choices are ${three} and -x; choose it here`],
+      [FOUR, `${near}; its choices are 4 places on +x and -x; choose it here`],
+    ],
+  };
+  it.each(
+    Object.entries(whys).flatMap(([why, all]) =>
+      all.map(([places, words]) => [why as Assumed["why"], places.length, places, words] as const),
+    ),
+  )(
+    "never makes an assumed place look certain, however short its list: %s, %i",
+    (why, _, places, words) => {
+      const said = connectorStatus(assumed(why, places), "here");
+      expect(said).toBe(`side assumed: ${words}`);
+      expect(connectorStatus(assumed(why, places))).toMatch(/^side assumed: /);
+      expect(said).not.toMatch(/placed|chosen/);
+      // Only `sides` says that its places fit; a conflict says only that not all can.
+      if (why !== "sides") expect(said.replace(near, "")).not.toMatch(/\bfits?\b/);
+    },
+  );
+
+  it("says every reason a connector has no place in derive's words, as written", () => {
+    const reasons: Record<Unplaced["reason"], true> = {
+      "no-rule": true,
+      unresolved: true,
+      body: true,
+      "end-face": true,
+      fit: true,
+      lifted: true,
+      angled: true,
+      turned: true,
+      "no-side": true,
+      clash: true,
+      counted: true,
+      "no-seat": true,
+    };
+    for (const reason of Object.keys(reasons) as Unplaced["reason"][]) {
+      const r = unplaced(reason, `because of ${reason}`);
+      expect(connectorStatus(r, "here")).toBe(`not placed: because of ${reason}`);
+    }
+  });
+
+  it("says how much of its shape is sourced, and that the rest isn't known", () => {
+    const m = withRecords([], []);
+    const words = (fidelity: ConnectorJson["fidelity"], neck_mm?: number) =>
+      connectorShapeWords(m, placed({ fidelity, ...(neck_mm === undefined ? {} : { neck_mm }) }));
+    expect(words("parametric")).toBe("its shape is sourced");
+    expect(words("estimated")).toBe("some of its sizes are estimated");
+    expect(words("partial", 3.79)).toBe("head and 3.79 mm of its neck; the rest isn't sourced");
+    expect(words("partial", 12)).toBe("head and 12 mm of its neck; the rest isn't sourced");
+    expect(words("partial")).toBe("its head alone; the rest isn't sourced");
+    expect(words("partial", 0)).toBe("its head alone; the rest isn't sourced");
+    expect(words("box")).toBe("box only, its shape isn't sourced");
+    expect(words("none")).toBe("not drawn, its shape isn't sourced");
+    const est = withRecords([]);
+    const r = placed({ fidelity: "estimated" });
+    expect(connectorShapeWords(est, r, "details in the inspector")).toBe(
+      "some of its sizes are estimated; details in the inspector",
+    );
+    // A pin's head can be estimated too, beside its neck.
+    expect(connectorShapeWords(est, placed({ fidelity: "partial", neck_mm: 3.79 }))).toBe(
+      "head and 3.79 mm of its neck; the rest isn't sourced; some of its sizes are estimated",
+    );
+  });
+
+  it("says what its box reaches, and that the shape itself may clear it", () => {
+    expect(reachWords(placed())).toBeUndefined();
+    expect(reachWords(placed({ reaches: [] }))).toBeUndefined();
+    expect(reachWords(placed({ reaches: ["b7"] }))).toBe(
+      "its box reaches b7; its real shape may clear it",
+    );
+    expect(reachWords(placed({ reaches: ["b7", "c5.k1"] }))).toBe(
+      "its box reaches b7 and c5.k1; its real shape may clear them",
+    );
+    expect(reachWords(unplaced("clash", "it meets c7.k1"))).toBeUndefined();
+  });
+
+  it("says an estimated value, its range, and its note as written and in full", () => {
+    expect(estimateWords(estimate)).toEqual({
+      name: "standing leg's thickness",
+      value: "7.8 mm (7.5 to 8.1 mm)",
+      note: "measured",
+    });
+    const field = "dims/k_mm";
+    expect(estimateWords({ field, value: 4.48 })).toEqual({
+      name: "head height",
+      value: "4.48 mm",
+    });
+    expect(estimateWords({ field, value: 4, low: 3 }).value).toBe("4 mm (3 mm or more)");
+    expect(estimateWords({ field, value: 4, high: 5 }).value).toBe("4 mm (5 mm or less)");
+    // A value no words are written for is named as its item names it, never left out.
+    expect(estimateWords({ field: "shape/new_part/w_mm", value: 1 }).name).toBe("shape new part w");
+    const long = `Simplified: ${"the fillets aren't drawn. ".repeat(40)}<img src=x>`;
+    expect(estimateWords({ field, value: 1, note: long }).note).toBe(long);
+  });
+
+  it("hovers a connector in two lines: its connection, then which connector it is", () => {
+    const hover = (r: ConnectorJson, more: ConnectorJson[] = []) =>
+      hoverWords(withRecords([r, ...more]), "c1", [], r.id);
+    expect(hover(placed())).toEqual([
+      "c1  ⊥ butt",
+      "B38 · b2, side +x (world +Y) · placed · box only, its shape isn't sourced",
+    ]);
+    expect(hover(assumed("sides", [at("+x"), at("-x")]))[1]).toBe(
+      "B38 · b2, side +x (world +Y) · side assumed: +x or -x fits; choose it in the inspector · box only, its shape isn't sourced",
+    );
+    const chosen = placed({ by: "chosen", choices: [at("+x")], reaches: ["b7"] });
+    expect(hover(chosen)[1]).toBe(
+      "B38 · b2, side +x (world +Y) · placed, side chosen · box only, its shape isn't sourced · its box reaches b7; its real shape may clear it",
+    );
+    const pin = placed({ by: "seat", side: undefined, fidelity: "partial", neck_mm: 3.79 });
+    expect(hoverWords(withRecords([pin], []), "c1", [], "c1.k1")[1]).toBe(
+      "B38 · b2 · placed at its seat · head and 3.79 mm of its neck; the rest isn't sourced",
+    );
+    // Estimates are said in short: their notes are the inspector's.
+    expect(hover(placed({ fidelity: "estimated" }))[1]).toBe(
+      "B38 · b2, side +x (world +Y) · placed · some of its sizes are estimated; details in the inspector",
+    );
+    expect(hover(placed({ context: true }))[1]).toMatch(/ · context, not part of the build$/);
+  });
+
+  it("says across when the end has several places on the face", () => {
+    const r = assumed("sides", [at("+x", -20), at("+x", 20)]);
+    expect(hoverWords(withRecords([r]), "c1", [], "c1.k1")[1]).toContain(
+      "side +x, -20 mm across (world +Y)",
+    );
+  });
+
+  it("says nothing of a record that isn't this connection's, or is gone", () => {
+    const m = withRecords([placed()]);
+    for (const gone of ["c1.k9", "c2.k1", undefined]) {
+      expect(hoverWords(m, "c1", [], gone)).toEqual(["c1  ⊥ butt"]);
+    }
+    // Never another body's words: the record is read only with its own connection.
+    expect(hoverWords(m, "b2", [], "c1.k1")).toEqual(hoverWords(m, "b2", []));
+    expect(hoverWords(m, "c2", [], "c1.k1")).toEqual(hoverWords(m, "c2", []));
+  });
+});
+
+describe("a connector's words, from what derive places (bc)", () => {
+  let copies = 0;
+  /**
+   * A golden's project as the app is given it, changed by one of its own cases (by name) or a
+   * patch: the same joints that its by-hand values are worked for.
+   */
+  async function golden(name: string, change: string | object = {}): Promise<Model> {
+    const from = join(root, "golden-gen", name);
+    const dir = `${from}-words-${++copies}`;
+    await cp(from, dir, { recursive: true });
+    const cases = (readJson(join(from, "expected.json")) as { cases?: { name: string }[] }).cases;
+    const found = cases?.find((c) => c.name === change) as { patch?: unknown } | undefined;
+    if (typeof change === "string" && !found) throw new Error(`${name} has no case "${change}"`);
+    const patch = typeof change === "string" ? found?.patch : change;
+    const path = join(dir, "alukit.json");
+    await writeFile(path, JSON.stringify(mergePatch(readJson(path), patch)));
+    return viewOf(dir);
+  }
+  const line = (m: Model, id: string) => hoverWords(m, id.split(".")[0] as string, [], id)[1];
+  const BOX = "box only, its shape isn't sourced";
+  const ROOM = "a longer rail, with room on both sides";
+  const TOGETHER = "each listed place is a possible side, but they may not all work together";
+  /**
+   * Two 50 wide brackets at one end, with four places on grooves 40 apart: two of them on one
+   * side meet. `saved` are the sides chosen for them.
+   */
+  const sharing = (...saved: object[]) => ({
+    bars: {
+      b1: { item: "test-bc:Q80", b: [900, 0, 0] },
+      b2: { item: "test-bc:Q80", a: [450, 0, 0], b: [450, 0, 640] },
+      b3: null,
+    },
+    connections: {
+      c1: {
+        connector: "test-bc:B50",
+        qty: 2,
+        ...(saved.length > 0 ? { connector_sides: { "b2.a": saved } } : {}),
+      },
+      c2: null,
+    },
+  });
+
+  /** c2's saved bracket is in the way of c1's +x at -20, so c1 lists one place on +x. */
+  const blocked = {
+    bars: {
+      b1: { item: "test-bc:Q80", b: [900, 0, 0] },
+      b2: { item: "test-bc:Q80", a: [300, 0, 0], b: [300, 0, 640] },
+      b3: { item: "test-bc:Q80", a: [440, 0, 0], b: [440, 0, 640] },
+    },
+    connections: {
+      c1: { connector: "test-bc:B38" },
+      c2: {
+        connector: "test-bc:B38",
+        connector_sides: { "b3.a": [{ face: "-x", across_mm: -20 }] },
+      },
+    },
+  };
+
+  /**
+   * c2's second bracket is a guess in a set that can't all fit, with its saved side's places
+   * listed too. c1's only place (y -34 to -6) settles and takes c2's -x at -20 (y -45 to 5), not
+   * its -x at 20 (-5 to 45). c3's and c4's saved sides meet, and c3's places on -x meet c2's on
+   * +x, so all four are one set, where only the first round counts. Worked out by hand from the
+   * rule, then checked with derive.
+   */
+  const post = (item: string, x: number, y = 0) => ({ item, a: [x, y, 0], b: [x, y, 640] });
+  const facing = (end: string, face: string) => ({
+    through: "b1",
+    type: "butt",
+    ends: [end],
+    connector: "test-bc:B38",
+    connector_sides: { [end]: [{ face, across_mm: -20 }] },
+  });
+  const guessed = {
+    bars: {
+      b1: { item: "test-bc:Q80", b: [600, 0, 0] },
+      b2: post("test-bc:Q40", 20, -20),
+      b3: post("test-bc:Q80", 140),
+      b4: post("test-bc:Q80", 280),
+      b5: post("test-bc:Q80", 420),
+    },
+    connections: {
+      c1: { connector: "test-bc:B38" },
+      c2: { ...facing("b3.a", "+x"), connector: "test-bc:B50", qty: 2 },
+      c3: facing("b4.a", "+x"),
+      c4: facing("b5.a", "-x"),
+    },
+  };
+
+  const real: [string, string, string | object, string, string][] = [
+    [
+      "a conflict that lists three, beside a side saved for its end",
+      "G56",
+      guessed,
+      "c2.k2",
+      `B50 · b3, side -x, 20 mm across (world -X) · side assumed: the connectors near it don't all fit; its choices are +x (-20 mm across), +x (20 mm across) and -x (20 mm across); choose it in the inspector · ${TOGETHER} · ${BOX}`,
+    ],
+    [
+      "a place whose face has another that is blocked",
+      "G56",
+      blocked,
+      "c1.k1",
+      `B38 · b2, side +x, 20 mm across (world +X) · side assumed: +x (20 mm across), -x (-20 mm across) or -x (20 mm across) fits; choose it in the inspector · ${BOX}`,
+    ],
+    [
+      "the only place, away from the centre",
+      "G54",
+      "a handed bracket",
+      "c1.k1",
+      `B38-HAND · b2, side +x, -20 mm across (world +X) · placed · ${BOX}`,
+    ],
+    [
+      "one of two brackets at an end",
+      "G56",
+      sharing(),
+      "c1.k1",
+      `B50 · b2, side +x, -20 mm across (world +X) · side assumed: its choices are 4 places on +x and -x; choose it in the inspector · ${TOGETHER} · ${BOX}`,
+    ],
+    [
+      "one beside a side saved for the same end, which two of its places would meet",
+      "G56",
+      sharing({ face: "+x", across_mm: -20 }),
+      "c1.k2",
+      `B50 · b2, side -x, -20 mm across (world -X) · side assumed: its choices are 4 places on +x and -x; choose it in the inspector · ${TOGETHER} · ${BOX}`,
+    ],
+    ["the only place", "G56", {}, "c1.k1", `B100 · b2, side +x (world +X) · placed · ${BOX}`],
+    [
+      "two sides that fit",
+      "G56",
+      ROOM,
+      "c1.k1",
+      `B100 · b2, side +x (world +X) · side assumed: +x or -x fits; choose it in the inspector · ${BOX}`,
+    ],
+    [
+      "two places on one side",
+      "G56",
+      "two wide brackets on one side",
+      "c1.k1",
+      `B50 · b2, side +x, -20 mm across (world +X) · side assumed: its choices are +x (-20 mm across) and +x (20 mm across); choose it in the inspector · ${TOGETHER} · ${BOX}`,
+    ],
+    [
+      "six places",
+      "G56",
+      "a guess takes the room",
+      "c1.k1",
+      `B50 · b2, side +x, -40 mm across (world +X) · side assumed: 6 places on +x or -x fit; choose it in the inspector · ${BOX}`,
+    ],
+    [
+      "a place whose box goes into a part",
+      "G56",
+      "a held bracket takes nothing",
+      "c1.k1",
+      `B100 · b2, side +x (world +X) · side assumed: +x is the only side left, but it may not clear what's near it; confirm it in the inspector · ${BOX} · its box reaches p1; its real shape may clear it`,
+    ],
+    [
+      "a conflict with one place",
+      "G56",
+      "a place beside a clash, after round 1",
+      "c3.k1",
+      `B100 · b2, side +x (world +X) · side assumed: +x is the only side left, but the connectors near it don't all fit; confirm it in the inspector · ${BOX}`,
+    ],
+    [
+      "a saved side that meets another joint's, as derive says it",
+      "G56",
+      "a conflicting choice beside its own place",
+      "c1.k1",
+      `B50 · b2 · not placed: +x at -20.00 meets c2's at b3.a, which is chosen too · ${BOX}`,
+    ],
+    [
+      "a pin in its seat",
+      "G55",
+      {},
+      "c1.k1",
+      "QC40 · b2 · placed at its seat · head and 3.79 mm of its neck; the rest isn't sourced",
+    ],
+  ];
+  it.each(real)("say it of %s", async (_, name, change, id, want) => {
+    expect(line(await golden(name, change), id)).toBe(want);
+  });
+
+  it("say that a place was chosen, from a side its own record offers", async () => {
+    const before = await golden("G56", ROOM);
+    const side = placesAt(before, "c1", "b2.a")[1];
+    expect(side?.face).toBe("-x");
+    const cases = readJson(join(root, "golden-gen/G56/expected.json")) as {
+      cases: { name: string; patch: object }[];
+    };
+    const patch = mergePatch(cases.cases.find((c) => c.name === ROOM)?.patch, {
+      connections: { c1: { connector_sides: { "b2.a": [side?.face] } } },
+    });
+    expect(line(await golden("G56", patch as object), "c1.k1")).toBe(
+      `B100 · b2, side -x (world -X) · placed, side chosen · ${BOX}`,
+    );
+  });
+
+  it("give every reason in derive's own words, however long, and as written", async () => {
+    const models = [
+      await golden("G56", "a guess takes the room"),
+      await golden("G56", "the inner sides chosen on two butts"),
+      cart,
+    ];
+    const unplaced = models
+      .flatMap((m) => m.derived.connectors ?? [])
+      .filter((r) => r.status === "unplaced");
+    expect(unplaced.map((r) => r.reason)).toEqual(["clash", "clash", "clash", "no-rule"]);
+    for (const r of unplaced) expect(connectorStatus(r)).toBe(`not placed: ${r.text}`);
+    expect(Math.max(...unplaced.map((r) => r.text.length))).toBeGreaterThan(200);
+  });
+
+  it("offer the second bracket of an end the places its first one lists", async () => {
+    const m = await golden("G56", "two wide brackets on one side");
+    expect((m.derived.connectors ?? []).map((r) => [r.id, r.status])).toEqual([
+      ["c1.k1", "assumed"],
+      ["c1.k2", "unplaced"],
+    ]);
+    const places = placesAt(m, "c1", "b2.a");
+    expect(places.map((p) => placeWords(m, "b2.a", p, places))).toEqual([
+      "+x, -20 mm across (world +X)",
+      "+x, 20 mm across (world +X)",
+    ]);
   });
 });
 

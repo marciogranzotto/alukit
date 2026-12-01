@@ -1,7 +1,10 @@
+import type { ConnectorEstimate } from "#core/connector-shape.ts";
 import type { ProblemsAnswer } from "#core/problems/types.ts";
+import type { ConnectorChoiceJson, ConnectorJson, ConnectorSideJson } from "../../mesh/model.ts";
 import type { ProblemBadge } from "../../viewer/scene.ts";
 import { type Corner, cornerKey } from "../corners.ts";
 import { deg, mm } from "../format.ts";
+import { faceDirection, listWords } from "../inspector/words.ts";
 import type { Model } from "../model.ts";
 import { resolveTargets } from "../targets.ts";
 
@@ -59,12 +62,295 @@ export function cornerWords(m: Model, c: Corner): string[] {
   ];
 }
 
+// A butt's connectors (bc): what the hover and the inspector both say of one. Everything comes
+// from its record and its item's drawing. Nothing here works out where a connector can stand.
+
+/** A number as the connectors' words write it: two decimals at most. */
+const num = (x: number) => String(Math.round(x * 100) / 100 || 0);
+
+const FACE_ORDER = ["+x", "-x", "+y", "-y"] as const;
+
+/** Whether two places are the same one. */
+export const samePlace = (a: ConnectorSideJson, b: ConnectorSideJson) =>
+  a.face === b.face && num(a.across_mm) === num(b.across_mm);
+
+/**
+ * A side of a butting bar in words, with how far across it when that is given, and the world
+ * direction it faces when that is along an axis: `+x, 20 mm across (world +X)`.
+ */
+export function sideWords(m: Model, end: string, face: string, across?: number): string {
+  const far = across === undefined ? "" : `, ${num(across)} mm across`;
+  const w = faceDirection(m, barOfEnd(end), face);
+  return `${face}${far}${w ? ` (world ${w})` : ""}`;
+}
+
+/**
+ * Whether its face alone doesn't say which place this is: another on that face is among `among`,
+ * or derive says there are more (`several`), whether or not a connector is in their way.
+ */
+function needsAcross(place: ConnectorChoiceJson, among: readonly ConnectorSideJson[]): boolean {
+  return place.several === true || among.some((x) => x.face === place.face && !samePlace(x, place));
+}
+
+/**
+ * A place a bracket can stand, in words: its face on the butting bar, how far across where the
+ * face alone doesn't say which place it is, and the world direction it faces when that is along
+ * an axis. `+x (world +X)`, `+x, 20 mm across (world +X)`.
+ */
+export function placeWords(
+  m: Model,
+  end: string,
+  place: ConnectorChoiceJson,
+  among: readonly ConnectorSideJson[],
+): string {
+  return sideWords(m, end, place.face, needsAcross(place, among) ? place.across_mm : undefined);
+}
+
+/**
+ * The side a connector stands on, in words. A record's own side doesn't say whether its face has
+ * other places, so its entry in its own choices does. One with no choices (`fit`) says how far
+ * across it is unless it is at the centre.
+ */
+export function ownSideWords(m: Model, r: ConnectorJson): string | undefined {
+  if (r.status === "unplaced" || r.side === undefined) return undefined;
+  const { side } = r;
+  const listed = r.choices?.find((c) => samePlace(c, side));
+  if (!listed && num(side.across_mm) !== "0") {
+    return sideWords(m, r.end, side.face, side.across_mm);
+  }
+  return placeWords(m, r.end, listed ?? side, placesAt(m, r.connection, r.end));
+}
+
+/** The bar of an end: what stands before its last dot, a pattern copy's number included. */
+const barOfEnd = (end: string) => end.slice(0, end.lastIndexOf("."));
+
+/**
+ * The places of a butting end's own brackets, as their records give them, each once, by face
+ * and then across. A connector that a fastener set holds (`at_mm`) has none to choose.
+ */
+export function placesAt(m: Model, connection: string, end: string): ConnectorSideJson[] {
+  const out: ConnectorSideJson[] = [];
+  for (const r of m.derived.connectors ?? []) {
+    if (r.connection !== connection || r.end !== end || r.at_mm || r.status === "unplaced") {
+      continue;
+    }
+    for (const p of [...(r.choices ?? []), ...(r.side ? [r.side] : [])]) {
+      if (!out.some((x) => samePlace(x, p))) out.push(p);
+    }
+  }
+  return out.sort(
+    (a, b) => FACE_ORDER.indexOf(a.face) - FACE_ORDER.indexOf(b.face) || a.across_mm - b.across_mm,
+  );
+}
+
+/** The most places a sentence lists. The inspector lists them all, however many there are. */
+const LISTED = 3;
+
+/** `+x, -x or +y`. */
+function joined(all: readonly string[], word: "or" | "and"): string {
+  const last = all[all.length - 1] ?? "";
+  return all.length > 1 ? `${all.slice(0, -1).join(", ")} ${word} ${last}` : last;
+}
+
+/**
+ * Places in a sentence: `+x or -x`, `+x (-20 mm across) or +x (20 mm across)`, and how many there
+ * are on which faces when they are more than a sentence can list: `6 places on +x or -x`.
+ */
+function listPlaces(places: readonly ConnectorChoiceJson[], word: "or" | "and"): string {
+  if (places.length > LISTED) {
+    const faces = FACE_ORDER.filter((f) => places.some((p) => p.face === f));
+    return `${places.length} places on ${joined(faces, word)}`;
+  }
+  const all = places.map((p) =>
+    needsAcross(p, places) ? `${p.face} (${num(p.across_mm)} mm across)` : p.face,
+  );
+  return joined(all, word);
+}
+
+type Assumed = Extract<ConnectorJson, { status: "assumed" }>;
+
+/**
+ * Whether a bracket with a side is one of several that its butt counts at its end, those with no
+ * place included. A connector that a fastener set holds (`at_mm`) is never one of them, nor is a
+ * pin, which has no side; and a pattern copy's connection and end are its own.
+ */
+export function sharesEnd(m: Model, r: ConnectorJson): boolean {
+  if (r.status === "unplaced" || r.side === undefined || r.at_mm) return false;
+  const beside = (m.derived.connectors ?? []).filter(
+    (x) => x.connection === r.connection && x.end === r.end && x.item === r.item && !x.at_mm,
+  );
+  return beside.length > 1;
+}
+
+/**
+ * What is true of the places listed for a bracket that shares its end: each can be saved as the
+ * end's only side, so it may still meet a side saved for another bracket there. Which ones do
+ * isn't in the records, and isn't worked out here.
+ */
+export function togetherWords(m: Model, r: ConnectorJson): string | undefined {
+  if (r.status === "unplaced" || (r.choices?.length ?? 0) < 2 || !sharesEnd(m, r)) {
+    return undefined;
+  }
+  return "each listed place is a possible side, but they may not all work together";
+}
+
+/**
+ * Why a connector's side is assumed. Only `sides` means that others fit as well, so only its
+ * words say so, and never for a bracket that shares its end (`sharesEnd`). Every reason has its
+ * own: one added later fails the type check here.
+ */
+function assumedWords({ why, choices }: Assumed, shared: boolean): string {
+  const only = choices.length === 1 ? listPlaces(choices, "or") : undefined;
+  const list =
+    choices.length > 0
+      ? `its choices are ${listPlaces(choices, "and")}`
+      : "no places are listed for it";
+  const because = (near: string) =>
+    only === undefined ? `${near}; ${list}` : `${only} is the only side left, but ${near}`;
+  switch (why) {
+    case "sides":
+      if (only !== undefined) return only;
+      if (shared || choices.length === 0) return list;
+      return `${listPlaces(choices, "or")} ${choices.length > LISTED ? "fit" : "fits"}`;
+    case "clearance":
+      return because("it may not clear what's near it");
+    case "conflict":
+      return because("the connectors near it don't all fit");
+    default:
+      return why satisfies never;
+  }
+}
+
+/** How sure a connector's place is, in a few words: what a mark beside it says. */
+export function statusWord(r: ConnectorJson): string {
+  if (r.status === "unplaced") return "not placed";
+  if (r.status === "assumed") return "side assumed";
+  if (r.by === "chosen") return "placed, side chosen";
+  return r.by === "seat" ? "placed at its seat" : "placed";
+}
+
+/**
+ * Why a connector's side is assumed, or why it isn't placed, in derive's own sentence as written;
+ * nothing for one that is placed. `ask` says where an assumed side can be changed, and `shared`
+ * that it is one of several brackets at its end (`sharesEnd`).
+ */
+export function statusWhy(r: ConnectorJson, ask?: string, shared = false): string | undefined {
+  if (r.status === "placed") return undefined;
+  if (r.status === "unplaced") return r.text;
+  const why = assumedWords(r, shared);
+  if (ask === undefined || r.choices.length === 0) return why;
+  return `${why}; ${r.choices.length === 1 ? "confirm it" : "choose it"} ${ask}`;
+}
+
+/** The two together: `placed`, `side assumed: +x or -x fits; …`, `not placed: …`. */
+export function connectorStatus(r: ConnectorJson, ask?: string, shared = false): string {
+  const why = statusWhy(r, ask, shared);
+  return why === undefined ? statusWord(r) : `${statusWord(r)}: ${why}`;
+}
+
+/** How much of a connector's shape is sourced; `where` says where its estimates are shown. */
+export function connectorShapeWords(m: Model, r: ConnectorJson, where?: string): string {
+  const estimated = `some of its sizes are estimated${where ? `; ${where}` : ""}`;
+  switch (r.fidelity) {
+    case "parametric":
+      return "its shape is sourced";
+    case "estimated":
+      return estimated;
+    case "partial": {
+      const neck = r.status === "unplaced" ? 0 : (r.neck_mm ?? 0);
+      const known = neck > 0 ? `head and ${num(neck)} mm of its neck` : "its head alone";
+      const some = connectorEstimates(m, r).length > 0 ? `; ${estimated}` : "";
+      return `${known}; the rest isn't sourced${some}`;
+    }
+    case "box":
+      return "box only, its shape isn't sourced";
+    case "none":
+      return "not drawn, its shape isn't sourced";
+    default:
+      return r.fidelity satisfies never;
+  }
+}
+
+/** The estimated values a connector's shape uses, placed or not. */
+export function connectorEstimates(m: Model, r: ConnectorJson): readonly ConnectorEstimate[] {
+  const all = m.display.connectors ?? {};
+  return Object.hasOwn(all, r.item) ? (all[r.item]?.estimated ?? []) : [];
+}
+
+/** What a connector's box goes into: the box, which is no proof that the connector does. */
+export function reachWords(r: ConnectorJson): string | undefined {
+  const reaches = r.status === "unplaced" ? [] : (r.reaches ?? []);
+  if (reaches.length === 0) return undefined;
+  return `its box reaches ${listWords(reaches)}; its real shape may clear ${reaches.length === 1 ? "it" : "them"}`;
+}
+
+/** What the shapes' values are called; any other is named as its item names it. */
+const ESTIMATE_NAMES: Readonly<Record<string, string>> = {
+  "shape/base_mm": "base leg's thickness",
+  "shape/stand_mm": "standing leg's thickness",
+  "shape/tip_r_mm": "radius of the legs' tips",
+  "shape/strut/base_at_mm": "where the strut meets the base leg",
+  "shape/strut/stand_at_mm": "where the strut meets the standing leg",
+  "shape/strut/t_mm": "strut's thickness",
+  "dims/dk_mm": "head diameter",
+  "dims/dw_mm": "head diameter",
+  "dims/k_mm": "head height",
+  "dims/d_mm": "neck diameter",
+  "dims/rf_mm": "radius of the head's dome",
+};
+
+/** An estimated value in words: what it is, its value and range, and its note as written. */
+export function estimateWords(e: ConnectorEstimate): {
+  name: string;
+  value: string;
+  note?: string;
+} {
+  const { low, high } = e;
+  const range =
+    low !== undefined && high !== undefined
+      ? ` (${num(low)} to ${num(high)} mm)`
+      : low !== undefined
+        ? ` (${num(low)} mm or more)`
+        : high !== undefined
+          ? ` (${num(high)} mm or less)`
+          : "";
+  return {
+    name: ESTIMATE_NAMES[e.field] ?? e.field.replace(/_mm$/, "").replace(/[/_]/g, " "),
+    value: `${num(e.value)} mm${range}`,
+    ...(e.note !== undefined ? { note: e.note } : {}),
+  };
+}
+
+/** Which connector the pointer is on, on one line: its item, side, status and shape. */
+function connectorLine(m: Model, r: ConnectorJson): string {
+  const side = ownSideWords(m, r);
+  return [
+    itemCode(m, r.item),
+    `${barOfEnd(r.end)}${side === undefined ? "" : `, side ${side}`}`,
+    connectorStatus(r, "in the inspector", sharesEnd(m, r)),
+    // A chosen side's words list no other place.
+    r.status === "assumed" ? togetherWords(m, r) : undefined,
+    connectorShapeWords(m, r, "details in the inspector"),
+    reachWords(r),
+    r.context ? "context, not part of the build" : undefined,
+  ]
+    .filter((x) => x !== undefined)
+    .join(" · ");
+}
+
 /**
  * What the hover label says about what the pointer is over (C §5.3): a bar's id, label, item
- * and cut length; a part's id, label and item; a connection's (its fasteners) id and type; a
- * corner's connections, through bar and state.
+ * and cut length; a part's id, label and item; a connection's (its fasteners) id and type, and
+ * with `connector`, its record under the pointer, which connector that is (bc); a corner's
+ * connections, through bar and state. A record that is gone, or another connection's, adds
+ * nothing.
  */
-export function hoverWords(m: Model, id: string, corners: readonly Corner[]): string[] {
+export function hoverWords(
+  m: Model,
+  id: string,
+  corners: readonly Corner[],
+  connector?: string,
+): string[] {
   const key = cornerKey(id);
   if (key !== undefined) {
     const c = corners.find((x) => x.key === key);
@@ -81,7 +367,11 @@ export function hoverWords(m: Model, id: string, corners: readonly Corner[]): st
     return [[id, label, itemCode(m, part.item)].filter(Boolean).join("  ")];
   }
   const t = connectionType(m, id);
-  return [t ? `${id}  ${CONNECTION_GLYPH[t] ?? ""} ${t}` : id];
+  const r =
+    connector === undefined
+      ? undefined
+      : m.derived.connectors?.find((x) => x.id === connector && x.connection === id);
+  return [t ? `${id}  ${CONNECTION_GLYPH[t] ?? ""} ${t}` : id, ...(r ? [connectorLine(m, r)] : [])];
 }
 
 /** A selected bar's ends as its label says them: each square, or at its angle. */

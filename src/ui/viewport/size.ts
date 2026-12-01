@@ -1,12 +1,12 @@
 import { effect, signal } from "@preact/signals";
 import type { V3 } from "../../mesh/model.ts";
-import { bodiesOf, selection } from "../focus.ts";
+import { bodiesOf, hidden, selection } from "../focus.ts";
 import { mm } from "../format.ts";
 import { onKey } from "../keys.ts";
 import type { Model } from "../model.ts";
 import { model } from "../store.ts";
 import { boxOf } from "../targets.ts";
-import { viewer } from "./viewer.ts";
+import { showConnectors, viewer } from "./viewer.ts";
 
 /**
  * The size readout (docs/ux/editing-audit.md E2.5, §4.6: the overall size is the dimension a
@@ -18,9 +18,16 @@ import { viewer } from "./viewer.ts";
 
 export type SizeBox = readonly [V3, V3];
 
-/** The box of the refs' bodies, or of the whole model; undefined when nothing draws them. */
+/** Whether the view shows a connection's connectors now (bc): they are on, and it isn't hidden. */
+export const connectorShown = (connection: string): boolean =>
+  showConnectors.value && !hidden.value.has(connection);
+
+/**
+ * The box of the refs' bodies, with the connectors shown of any connection among them, or of the
+ * whole model; undefined when nothing draws them.
+ */
 export function sizeOf(m: Model, refs?: readonly string[]): SizeBox | undefined {
-  return boxOf(m, refs ? bodiesOf(m, refs) : undefined);
+  return boxOf(m, refs ? bodiesOf(m, refs) : undefined, [], connectorShown);
 }
 
 /** A box's extent along each axis. */

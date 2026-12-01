@@ -160,16 +160,21 @@ export function worldAxis(v: readonly number[] | undefined): string | undefined 
   return i === undefined ? undefined : `${(v[i] as number) > 0 ? "+" : "-"}${"XYZ"[i]}`;
 }
 
+/** The world direction a bar's face looks along, when that is along an axis (`+X`), else none. */
+export function faceDirection(m: Model, bar: string, face: string): string | undefined {
+  const fr = m.derived.bars[bar]?.frame;
+  const along = face.endsWith("x") ? fr?.x : face.endsWith("y") ? fr?.y : undefined;
+  const sign = face.startsWith("-") ? -1 : 1;
+  return along ? worldAxis(along.map((c) => c * sign)) : undefined;
+}
+
 /**
  * A bar's face in words, with the world direction it faces when that is along an axis (review
  * m9): on a 40 × 80 rolled a quarter turn the face that looks along +X is the section's −y, so
  * "face -y (world +X)". As the Offset rows name the section's axes.
  */
 export function faceWords(m: Model, bar: string, face: string): string {
-  const fr = m.derived.bars[bar]?.frame;
-  const along = face.endsWith("x") ? fr?.x : face.endsWith("y") ? fr?.y : undefined;
-  const sign = face.startsWith("-") ? -1 : 1;
-  const w = along ? worldAxis(along.map((c) => c * sign)) : undefined;
+  const w = faceDirection(m, bar, face);
   return `face ${face}${w ? ` (world ${w})` : ""}`;
 }
 

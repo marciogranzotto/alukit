@@ -19,6 +19,8 @@ describe("icons", () => {
     ]) {
       expect(ICON_NAMES).toContain(name);
     }
-    expect(ICON_NAMES).toEqual(expect.arrayContaining(["colour-by", "problems"]));
+    expect(ICON_NAMES).toEqual(
+      expect.arrayContaining(["colour-by", "problems", "joints", "connectors"]),
+    );
   });
 });

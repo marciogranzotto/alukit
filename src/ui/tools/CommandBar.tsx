@@ -8,6 +8,7 @@ import { optionsText } from "../options.ts";
 import type { PaletteItem } from "../palette.ts";
 import { palette } from "../palette.ts";
 import { heard, model } from "../store.ts";
+import { usePointerLabel } from "../viewport/pointer-label.ts";
 import { measured } from "./commands.ts";
 import {
   activeTool,
@@ -56,13 +57,11 @@ const TAKES_VALUE: ReadonlySet<ToolName> = new Set(["draw", "place", "frame"]);
 /** The text by the pointer: what it snaps to, the length, what is typed. */
 function Hint() {
   const h = hint.value;
+  const host = useRef<HTMLDivElement>(null);
+  usePointerLabel(host, h?.text, h);
   if (!h) return null;
   return (
-    <div
-      class="tool-hint"
-      data-testid="tool-hint"
-      style={{ left: `${h.x + 14}px`, top: `${h.y + 14}px` }}
-    >
+    <div class="tool-hint" data-testid="tool-hint" ref={host}>
       {h.text}
     </div>
   );
