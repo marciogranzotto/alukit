@@ -80,7 +80,7 @@ function holeView(h: ResolvedHole): ViewHole {
  * corners or more, or legs longer than the bend's outside setback. Otherwise it is drawn as its
  * box, and the checks say why.
  */
-function shapeOf(r: ResolvedProjectItem): ViewShape | undefined {
+export function projectShape(r: ResolvedProjectItem): ViewShape | undefined {
   const T = r.thickness;
   if (T === undefined) return undefined;
   if (r.plate && r.plate.outline.length >= 3 && r.plate.area > TOL.len * TOL.len) {
@@ -143,7 +143,7 @@ export function displayParts(derived: Derived, own: OwnItems): Record<string, Vi
     const raw = found.ok ? (found.item as { bbox_mm?: unknown }).bbox_mm : undefined;
     const box = Array.isArray(raw) && raw.length === 2 ? (raw as [V3, V3]) : undefined;
     const r = own.resolved.get(p.item);
-    const shape = r ? shapeOf(r) : undefined;
+    const shape = r ? projectShape(r) : undefined;
     const m = r?.view.mass_kg;
     const named =
       (found.ok ? (found.item as { datums?: Readonly<Record<string, V3>> }).datums : undefined) ??

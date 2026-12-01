@@ -5,8 +5,8 @@ import { selection } from "../focus.ts";
 import { kgPerM } from "../format.ts";
 import { type OptionField, optionFields, pickedOptions } from "../options.ts";
 import { busy, type CommandOutcome, model, sendCommands, summary } from "../store.ts";
+import { CardPictures } from "./ItemPicture.tsx";
 import { offerPrice } from "./price.ts";
-import { SectionThumb } from "./SectionThumb.tsx";
 import { arm, cardOf, closeCatalog, pin } from "./state.ts";
 
 /**
@@ -241,7 +241,6 @@ export function Card({
   return (
     <div class="card-detail" data-testid="catalog-card" data-id={e.id}>
       <div class="card-head">
-        {card.section && <SectionThumb s={card.section} size={96} />}
         <div>
           <strong class="card-name">{e.name}</strong>
           <div class="sub">
@@ -262,6 +261,7 @@ export function Card({
           ×
         </button>
       </div>
+      <CardPictures card={card} />
       <table class="grid card-data">
         <tbody>
           {card.data.map((d) => (

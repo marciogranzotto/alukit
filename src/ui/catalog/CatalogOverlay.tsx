@@ -8,8 +8,10 @@ import { chord, describeKeys, onKey } from "../keys.ts";
 import { model } from "../store.ts";
 import { activeTool } from "../tools/state.ts";
 import { Card } from "./Card.tsx";
+import { ItemThumb, usePhotoFailed } from "./ItemPicture.tsx";
+import { listPicture, listWord, type Pictured } from "./picture.ts";
 import { fromWords } from "./price.ts";
-import { SectionThumb, sizeOf } from "./SectionThumb.tsx";
+import { sizeOf } from "./SectionThumb.tsx";
 import {
   type CatalogFilter,
   catalogChosen,
@@ -147,6 +149,9 @@ function KindRow() {
 }
 
 function ResultRow({ e }: { e: ListedEntry }) {
+  const [failed, onFail] = usePhotoFailed(e.photo);
+  const item: Pictured = { ...e, ...(e.thumb ? { section: e.thumb } : {}) };
+  const picture = listPicture(item, failed);
   const chosen = catalogChosen.value?.id === e.id;
   const size = e.kind === "bar" ? sizeOf(e) : undefined;
   const facts = [
@@ -157,6 +162,7 @@ function ResultRow({ e }: { e: ListedEntry }) {
     e.fidelity ? `${e.fidelity} section` : undefined,
     e.pinned ? "in use" : undefined,
     e.project ? "the project's own" : undefined,
+    listWord(item, picture),
   ].filter((x) => x !== undefined);
   return (
     <li>
@@ -169,7 +175,7 @@ function ResultRow({ e }: { e: ListedEntry }) {
           catalogChosen.value = { id: e.id, project: e.project === true };
         }}
       >
-        {e.thumb ? <SectionThumb s={e.thumb} /> : <span class="thumb none">{e.kind[0]}</span>}
+        <ItemThumb id={e.id} item={item} picture={picture} onFail={onFail} />
         <span class="card-text">
           <strong>{e.name}</strong>
           <span class="sub">{facts.join(" · ")}</span>

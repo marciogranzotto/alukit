@@ -207,6 +207,14 @@ use the arrow keys; the sizes are kept in your browser):
   options (only a value someone sells is preselected) and its offers. **Use for drawing** (or
   **Use for placing**) arms it, **Add to bin** keeps it at hand, **Replace selected** gives the
   selected bars or parts this item, and **Make it the default** writes the project's default bar. `Esc` closes it; it keeps its search and card.
+  Every item has a picture, with words for what it is. A photo may be of **this item**, or the
+  **product's**, which may show another size, colour or version: check the size in the name and
+  the data. Either may show more or less than you get: several of an item sold singly, one of a
+  pack, or parts that do not come with it. Check its offers, and the shop's page. With no photo,
+  the item is **drawn** from its own data, and its card says how exactly (some are only their
+  bounding box); with no shape either, it shows its kind's symbol and **no picture**. A profile
+  shows its section in the list, and its card shows both. The photos come with the catalog:
+  nothing is downloaded to show them.
 - **The 3D view** in the middle, with the tools on its left edge and the views on top. Under it
   the **status bar**: the connection, the step counter with who made the last step and when, what
   the tool asks for next, who else is editing, and the units.

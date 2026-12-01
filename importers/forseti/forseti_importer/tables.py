@@ -715,3 +715,81 @@ CHANNEL_SYSTEMS = {
     8: ["s30-c8", "s40-c8", "s45-c8", "s50-c8"],
     10: ["s45-c10"],
 }
+
+# --- Photos ----------------------------------------------------------------------------------
+
+#: Corrections to which shop photo an item shows (pictures.py), each from looking at the photo
+#: beside its product's name. A value is one of:
+#:   {"use": <image id>, "why": ...}      another photo of the same record's or product's gallery
+#:   {"use": "main", "why": ...}          its product's main photo
+#:   {"none": <why>}                      no photo of theirs shows the item
+#:   {"shows": "product", "why": ...}     the photo is not of this item alone
+#: One item's, by its id:
+PICTURE_BY_ITEM: dict[str, dict] = {
+    # The first picture has PF40-04's lipped, star-shaped corner chambers, at another scale. This
+    # profile's are plain squares, in the section read from the catalogue and in the shop's own
+    # drawing of it, its third picture (15570).
+    "PF30-04": {"none": "its pictures are PF40-04's, a factory floor and a drawing"},
+    # A ball screw sold with its nut, its end turned to 12 and 10 mm: its second picture, 10917,
+    # is the drawing that says so. The first shows a bare screw with a plain end. The kit's other
+    # pictures are that same screw (10955) and its small parts.
+    "FES1610-01": {"shows": "product", "why": "it shows the screw without its nut or turned end"},
+    "FES1610-01-KS": {"shows": "product", "why": "it shows the screw without its nut"},
+    # The picture 41 other screws have (12197; the outlines agree to 0.97, the edges to 0.78), in
+    # black. Its screw is 3.2 times as long as wide, measured; M6 x 16 is 2.7.
+    "PCI6-16-ZP": {"shows": "product", "why": "other sizes of screw have the same picture, in steel"},
+    # Two kits' pages give its length, 16 mm; only its code gives a width, 4.5 mm, which makes it
+    # 3.6 times as long as wide. The picture's is 4.8 to 5.1 times, measured.
+    "PCP45-16": {"shows": "product", "why": "its screw is too slender to be 4.5 x 16 mm"},
+}
+
+#: The images that are dimensioned drawings, not photos. The shop gives them to a variation as its
+#: picture. At a list's size their lines and numbers cannot be read, and they are not photos, so
+#: the product's main photo is shown instead, as the product's. Found by looking at all 506
+#: different files the first plan chose (2026-11-30).
+PICTURE_DRAWINGS: tuple[int, ...] = (
+    15397, 15398, 15408, 15439, 15445, 15446, 15469, 15472, 15474, 15475, 15476, 15481, 15493,
+    15496, 15521, 15522, 15523, 15572, 15573, 15574, 15575, 15581, 15582, 15617, 15618, 15620,
+    15723, 15724, 15725, 15760, 15761, 15767, 15769, 15771, 15772, 15773, 15775, 15777, 15778,
+    15779, 15781, 15805, 15806, 15807, 15808, 15809, 15810, 15811, 15814, 15815, 15817, 15818,
+    15819, 15834, 15836, 15837, 15839, 15840, 15843, 15847, 15848, 15852, 15877, 15878, 15880,
+    15881, 15886, 15914, 15915, 15916, 15917, 15918, 15919, 16711, 16712, 16716, 16717, 16718,
+    16780, 16783, 16784, 16785, 16857, 16859, 16887, 16888, 16889, 16890, 16895, 16896, 16897,
+    17005, 17006, 17008, 17068, 17069, 17070, 17207, 17208, 17209, 17210, 50182, 50184, 50185,
+    50389, 50390, 50391, 50395, 50396, 50397, 50398, 50407, 50408, 50409, 50414, 50415, 50416,
+    50420, 50421, 50422, 50426, 50438, 50439, 50440, 50443, 50445, 50448, 50449,
+)
+
+#: Pictures uploaded more than once, so that the ids alone do not say they are shared. Each is the
+#: same file, or the same picture at another scale, sharpened, recoloured or edited, as the others
+#: in its group, and none of them may be said to show its item alone: a recolour does not show that
+#: the picture is of that very item. Found by comparing every photo with every other, as files,
+#: cropped to its subject, by its outline and edges, and by its edges' directions once fitted, then
+#: by eye (2026-11-30). A pair that stays unclear is here too.
+PICTURE_COPIES: tuple[tuple[tuple[int, ...], str], ...] = (
+    ((4283, 4489), "the small and the large kit have the same picture"),
+    ((9644, 9678), "two bracket kits have the same picture"),
+    ((10510, 10548), "the 220 V and the 380 V inverter have the same picture"),
+    # One sharpened: once fitted, every label and mark on them agrees (correlation 0.98).
+    ((10473, 10482), "the 1 cv and the 2 cv inverter have the same picture"),
+    ((5709, 5717), "the NEMA 17 and the NEMA 23 motors have the same picture"),
+    ((10058, 10078), "two sizes of coupling have the same picture"),
+    ((10081, 10096, 10122), "three sizes of coupling have the same picture"),
+    ((5161, 10932), "two sizes of hinge have the same picture"),
+    ((5166, 10935, 10938, 10941), "four sizes of hinge have the same picture"),
+    # The kit's has the screw's picture, smaller, with the kit's small parts set beside it.
+    ((15799, 15803), "the ball screw and its kit have the same picture"),
+    # One picture of the actuator, of the frame and of the sheet, each recoloured.
+    ((10900, 10906), "the anodised and the black actuator have the same picture, recoloured"),
+    ((9218, 9224), "the matte and the black frame have the same picture, recoloured"),
+    ((8705, 8723), "other finishes of the sheet have the same picture, recoloured"),
+    # Outline, view and light agree; only the insides of the holes differ, as if redrawn.
+    ((12125, 17556), "three sizes of plate have the same picture, one with its holes redrawn"),
+)
+
+#: Every item's that would show an image, by the image's id:
+PICTURE_BY_IMAGE: dict[int, dict] = {
+    **{i: {"shows": "product", "why": why} for ids, why in PICTURE_COPIES for i in ids},
+    **{i: {"use": "main", "why": "the variation's picture is a dimensioned drawing"}
+       for i in PICTURE_DRAWINGS},
+}

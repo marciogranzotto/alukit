@@ -902,3 +902,33 @@ interface above; the owner stays the stream that made it.*
   changes of the same fields (rl 4).
 - **Expressions** (`core/expr.ts`): `foldConstants(src)` and `formatExpr(ast)`; every composer in
   `core/commands/numbers.ts` folds what it writes (rl 5–7).
+
+## Catalog pictures
+
+*A picture for every catalog item ([catalog-pictures.md](../notes/catalog-pictures.md), "cp").
+Each adds to an interface above; the owner stays the stream that made it. S2 owns the new ones.*
+
+- **Answers**: `ListedEntry` and `ItemCard` take `photo?: Photo` (`server/photos.ts`: `v`, its
+  version; `shows`, `item` or `product`; `options?`) and `figure?: Figure` (`mesh/figure.ts`), the
+  fields of `ItemPictures`. A bar has no figure: it is drawn from its section (cp 11, 15).
+- **What to show** (`catalog/picture.ts`, pure): `Pictured`, what an item can be shown by;
+  `listPicture` and `cardPicture`, which picture (`Picture`: a photo, a section, a drawing or
+  none); `caption`, `altText` and `listWord`, its words. New text about a picture belongs here. It
+  never says how many you get or what comes with it, and a photo's caption says that it may show
+  more or less (cp 16, 19, 20).
+- **Photos** (`catalog/photos.ts`): `photos`, the app's one `PhotoLoader`: `load(id, v)` gives a
+  `blob:` URL and `drop()`, and `ready(v)` one already here. `api.ts` adds `getImage(path)`. An
+  `<img>` never takes a server address, since it cannot send the token (cp 13, 14).
+- **Components** (`catalog/ItemPicture.tsx`): `ItemThumb`, 56 px and decorative, needs words beside
+  it; `CardPictures`, 160 px with a caption; `usePhotoFailed`, the fallback's state.
+  `SectionThumb` is as it was (cp 14, 19).
+- **Drawings** (`mesh/figure.ts`, `mesh/drawing.ts`): `Figure`, whose comment says how to add a
+  shape, `barFigure`, and `figureDrawing`, paths in paint order with a tone each (`seam` ones are
+  lines in a face's tone, over a smooth edge to a later face; faces have no stroke); `drawingOf`
+  (`catalog/drawings.ts`) caches them. No three.js, and the 3D view draws none of it (cp 15, 17).
+- **Tokens** (S4's `tokens.css`): `--photo-ground` (white in both themes); `--fig-shade`,
+  `--fig-lit`, `--fig-edge` and `--fig-hole`, a drawing's. The outline is in `contrast.ts`'s
+  `PAIRS`, 3:1 on `--bg-well` (cp 18).
+- **Tests** (`tests/e2e/helpers.ts`): `serveNew` takes the server's extra `env`, and `dev` a
+  `prepare`, as `serve` does. `FORSETI_PICTURES` names another photos folder, or a missing one
+  to show the catalog without them.

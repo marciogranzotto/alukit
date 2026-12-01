@@ -1,7 +1,8 @@
 # Forseti importer
 
 Builds `catalogs/forseti/catalog.json`, `offers.json` and `sections/` (layer 1, design §3.1, §11)
-from two inputs: a snapshot of the Forseti shop and the Forseti technical catalogue (PDF).
+from two inputs: a snapshot of the Forseti shop and the Forseti technical catalogue (PDF), and
+`pictures/` from the snapshot and the shop's photos ([below](#photos)).
 `families/` and `overrides.json` are hand-written and the importer never touches them.
 
 ## Running it
@@ -53,6 +54,54 @@ get it, rather than run; it reads the network only with `--fetch`, which first t
 The same snapshot and PDF give byte-identical files. `src/catalog/builtin.test.ts` runs the build
 twice and compares both runs with the committed files when `FORSETI_SNAPSHOT`, `FORSETI_PDF` and
 `FORSETI_PYTHON` (an interpreter with PyMuPDF) are set; otherwise it skips.
+
+## Photos
+
+**The photos come with the catalog**, in `catalogs/forseti/pictures/`, so a fresh clone shows
+them with nothing to download. These two commands are only for updating them, after a new
+snapshot and `build`:
+
+```sh
+.cache/forseti/venv/bin/python -I importers/forseti/import_forseti.py pictures .cache/forseti/snapshots/<date>
+.cache/forseti/venv/bin/python -I importers/forseti/import_forseti.py build-pictures .cache/forseti/snapshots/<date>
+```
+
+1. **See what changed.** `pictures --plan <snapshot>` prints each item's photo, how it was matched
+   (`sku`, `offer`, `product` or `reviewed`) and what it may be said to show. It asks for nothing,
+   and one snapshot always gives one plan.
+2. **Download.** `pictures` gets the photos not there yet into `.cache/forseti/pictures` (or a
+   second argument), which git ignores, and records each one's URL, hash, size, type and date in
+   `manifest.json`. It makes one request at a time, over a second apart, follows robots.txt, takes
+   only https URLs on the shop's own host (redirects included), and stops if the shop refuses or
+   answers with a page. If it stops, find out why before running it again; never work around it. A
+   later run keeps the files that are whole, and removes its own that no item uses. It needs a
+   WebP decoder to check each file: libwebp's `dwebp` (its package is `webp`), or macOS's own
+   `sips`.
+3. **Look at every new photo** beside its product's name and the items it is used for. Where it is
+   said to show one item (`item` in the plan), check what can be checked: its proportions or parts
+   against the item's sizes, and whether another photo is the same picture resized, recropped,
+   mirrored, sharpened, recoloured or edited. Comparing files or small grey grids missed some of
+   those before. Two items that share a picture are both labelled as the product's, unless
+   something shows that it is of that very item; a recolour does not. How many the photo shows,
+   and any part beside the item, need no correction: no label says what you get. Put corrections
+   in `tables.py`, never in the generated files: `PICTURE_DRAWINGS` for a drawing in place of a
+   photo, `PICTURE_COPIES` for one picture uploaded more than once, and `PICTURE_BY_ITEM` for one
+   item. Then run `pictures` again.
+4. **Build.** `build-pictures` makes `catalogs/forseti/pictures` (or a third argument) from the
+   snapshot, the catalog and the downloads, with no requests, and the same inputs give the same
+   bytes. It leaves out metadata and records what it removed, and the picture's own data is copied
+   byte for byte. It writes nothing if a photo is missing, damaged or over the limits (300 kB a
+   file, 40 MB in all), or is said to show one item when another has the same file. To look at a
+   build before it replaces the catalog's, build it somewhere else and run `alukit serve` with
+   `FORSETI_PICTURES` set to that folder.
+5. **Test.** `src/catalog/pictures.test.ts` checks every committed file against the manifest, and
+   runs `build-pictures` twice and compares both with the committed folder when `FORSETI_SNAPSHOT`
+   and `FORSETI_DOWNLOADS` (the downloads' folder) are set. `src/server/picture-coverage.test.ts`
+   holds how each item of the built-in catalogs is shown, so its counts change with the photos.
+
+The tests of the commands themselves need only Python's standard library and reach no network
+(`python3 -I importers/forseti/tests/test_pictures.py`); `pnpm test` runs them. Why each choice was
+made is in [`docs/notes/catalog-pictures.md`](../../docs/notes/catalog-pictures.md).
 
 ## What it reads
 
@@ -110,3 +159,4 @@ Choices of M2b are in `docs/notes/m2b-decisions.md`.
 | `build.py` | profiles, the M2a hardware families, kits, and the coverage check |
 | `rest.py` | the rest of the shop (M2b): every other product, classified by the rules in `tables.py` into fastener, connector, accessory, panel or `generic` |
 | `emit.py` | canonical JSON: key order kept, ids in the catalog's order, 100 columns |
+| `pictures.py` | each item's photo: which one, the downloads, and the catalog's copy of them |

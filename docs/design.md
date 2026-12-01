@@ -23,8 +23,8 @@ with the version that takes it up. Calls left for the owner's review are marked 
 and calls 31–34; after the second acceptance run, 36–38; after the third, 39; after the fourth,
 40–44; call 6 has since been decided, under "UX redesign, S1" below; the later groups add theirs,
 up to 63–64 after the decided frame's ninth run, 65–67 for the traced sections, 68–71 for the end
-handles and the Move tool, 72–77 in "3D editing, E1", 78–79 in "3D editing, E0", 80–84 in "Gap X11", 85–89 in "3D editing, E2", 90–94 in "3D editing, E3", 95–99 in "3D editing, E4", 100–104 in "3D editing, E5", 105–107 in "3D editing, integration", 108 in "An end a failing joint claims", 109–114 in "Editing polish, core", 115–119 in "Editing polish, app", 120–124 in "Review fixes, joins", 125–129 in "Review fixes, machining and speed", 130–134 in "Review fixes, app", 135–137 in "Re-check fixes, core", 138–140 in "Re-check fixes, app", 141–143 in "The review's last items", 144–146 in "CI on Linux" and 147–150 in "A price not given"). Changed text is marked *2.3*. The build was not changed for this draft, except as the
-groups below record, from "After acceptance run 2" to "A price not given". Notes are cited by
+handles and the Move tool, 72–77 in "3D editing, E1", 78–79 in "3D editing, E0", 80–84 in "Gap X11", 85–89 in "3D editing, E2", 90–94 in "3D editing, E3", 95–99 in "3D editing, E4", 100–104 in "3D editing, E5", 105–107 in "3D editing, integration", 108 in "An end a failing joint claims", 109–114 in "Editing polish, core", 115–119 in "Editing polish, app", 120–124 in "Review fixes, joins", 125–129 in "Review fixes, machining and speed", 130–134 in "Review fixes, app", 135–137 in "Re-check fixes, core", 138–140 in "Re-check fixes, app", 141–143 in "The review's last items", 144–146 in "CI on Linux", 147–150 in "A price not given" and 151–158 in "Catalog pictures"). Changed text is marked *2.3*. The build was not changed for this draft, except as the
+groups below record, from "After acceptance run 2" to "Catalog pictures". Notes are cited by
 name and decision number ("m4a 13" is decision 13 of
 [`notes/m4a-decisions.md`](notes/m4a-decisions.md)).
 
@@ -1050,6 +1050,27 @@ six offers change, rebuilt by the importer.
   `no_price` (in `search --json` too) says that none does. The rows, the card and the start card
   say "no price".
 
+### Catalog pictures
+
+Every catalog item is shown by a photo, a drawing or its kind's symbol, in the list and on its
+card, and says which ([`notes/catalog-pictures.md`](notes/catalog-pictures.md), cited as "cp"). No
+command, schema field, CLI path, golden value or fixture output changes. Each rule has a test that
+failed first.
+
+- §3.1, §11: **a catalog may have photos** (`pictures/`), each file once, named by its hash, with
+  its source, and a manifest of each item's photo, how it was matched and what it may be said to
+  show. They are no part of the catalog's content, hash or lock. The Forseti importer follows each
+  item through its offers, never by name, and its reviewed tables correct what looking at every
+  photo found. `build-pictures` makes the folder with no requests and leaves out metadata without
+  re-encoding (cp 1–10). Calls 151–154.
+- §7.1, §7.2: **`GET /api/catalog/picture`** finds a photo by its item's id, behind the same checks
+  as the rest of the API, and checks the file each time. The app fetches it with the token and
+  shows it from a `blob:` URL (cp 11–14). Call 155.
+- §8: **an item with no photo is drawn from its own data** as a shaded SVG, with no WebGL: a piece
+  of its section, its shape, a standard's sizes or its box, each labelled with how exact it is. No
+  connector is drawn this way. The list keeps a bar's section, and its card shows a picture too.
+  A photo's caption never says how many you get or what comes with it (cp 15–20). Calls 156–158.
+
 ## Draft 2.2 — what changed (2026-11-26)
 
 - **A shoe mitred square to a strut (gap G-A; §4.5, §16).** A plane's `normal` may name a bar:
@@ -1230,8 +1251,19 @@ catalogs/<id>/sections/*.json   section definitions, one file per section (3.5)
 catalogs/<id>/families/*.json   per-family modelling written by agents (mounting, fastener sets, ratings)
 catalogs/<id>/services.json     machining services and prices, by hand with page refs (not in v1)
 catalogs/<id>/overrides.json    corrections and accepted mismatches, each with provenance
-importers/<id>/                 the importer that regenerates catalog.json, offers.json and sections/
+catalogs/<id>/pictures/         2.3: the items' photos: manifest.json and files/<sha256>.webp (importer output)
+importers/<id>/                 the importer that regenerates catalog.json, offers.json, sections/ and pictures/
 ```
+
+**Photos** (*2.3*; cp 8, 9). `pictures/manifest.json` (`alukit.pictures/1`) gives each image's
+source URL, SHA-256, size, type, dimensions and the day it was fetched, and each item's image, how
+it was matched (`match`: `sku`, `offer`, `product`, or `reviewed` for a correction, with `why`),
+and what it may be said to show (`shows`: `item` when the photo may be of that item alone, else
+`product`). An item with no photo has the reason. A file is named by its own hash, so each picture
+is there once, and it holds no metadata: where some was left out, the manifest says what, and gives
+the download's hash and size. A file is at most 300 kB, and all of them 40 MB. The loader does not
+read the folder, so photos are no part of the catalog's content: they are in no hash, lock (§4.13)
+or output. A catalog may have none. Call 153.
 
 Items and offers are separate files because prices change at every read and items rarely do;
 diffs then stay readable.
@@ -3224,6 +3256,11 @@ Agents work at this level of meaning, so they never compute cut lengths by hand.
   serves the CLI, the server and the app ([e2](ux/e2-decisions.md) 5).
 - **`GET /api/catalog`** lists the built-in catalogs besides the project's (*2.3*): each one's id,
   name, item and bar counts, and whether it sells T-slot profile, so the app adds one by name.
+- **Pictures** (*2.3*; cp 11, 15). A catalog list's entries and an item's card say what its photo
+  shows (`photo`: its version, `shows`, and the options it shows when the others' photos differ)
+  and what it is drawn from without one (`figure`). **`GET /api/catalog/picture?id=…&v=…`** answers
+  the photo of a live item of a built-in catalog, found by the id through the manifest (§3.1),
+  never by a path. Call 155.
 
 Two paths keep a tab and the file in step, the event stream and the watcher; draft 1 had four
 (review m16).
@@ -3250,8 +3287,14 @@ had this class of bug ([GHSA-vg6x-rcgg-rjx6](https://github.com/vitejs/vite/secu
   present on `/api`, must be `same-origin` or `none` (a `no-cors` request carries no `Origin`).
   Every answer carries a CSP (own scripts and connections only, `frame-ancestors 'none'`),
   `X-Frame-Options: DENY`, `nosniff` and `Referrer-Policy: no-referrer`; API answers are
-  `no-store`. `GET /api/health` is the one `/api` path without the token: a liveness probe, it
+  `no-store`, except a photo asked for by its version, below (*2.3*). `GET /api/health` is the one `/api` path without the token: a liveness probe, it
   answers `{ "ok": true }` and nothing about the project.
+- **Photos** (*2.3*; cp 11–13). An `<img>` cannot send the token, so the app fetches a photo with
+  the header and shows it from a `blob:` URL, which the CSP allows: the token is in no address or
+  cookie. A photo's file is untrusted. Its place comes from its hash alone, and it is opened without
+  following a link and checked each time against the manifest's size and hash and a WebP's header;
+  anything else is a 404. With its version the answer is `private, immutable` with
+  `Vary: Authorization`, so the browser keeps it for this token alone; without one it is `no-store`.
 - **Paths**: every path in a request resolves (with symlinks) inside the project folder, or is
   refused. The server writes only inside the project; for an output elsewhere, the CLI receives
   the bytes and writes them itself.
@@ -3334,7 +3377,7 @@ acceptance scenarios, scripted, are `tests/e2e/editing.spec.ts`, with what they 
 | Area | Holds |
 |---|---|
 | Top bar | the Project menu (settings, revisions, Export GLB, help, the start card), the variant shown, undo and redo naming whose step they take back, the order's readiness, the revision ("Saved as …" or "Not saved"), the theme and help (*2.3*). The read-only banner is a bar of its own under it (*2.3*) |
-| Left | the parts bin over the outline (*2.3*). The bin holds what is armed, the items the project uses, and those pinned or armed lately; the outline is one tree of bars, joints by corner, parts, patterns, runs and points, by kind or by tag, each row in words with its problem mark. The catalog browser (vendor › kind › family, search, item cards with a section thumbnail, fidelity and key data; options and offers) opens wide over the left column and the viewport (`/`; *2.3*). *2.3* (zp): a price that is not given reads "no price" in a row, the card and the start card, never 0.00 |
+| Left | the parts bin over the outline (*2.3*). The bin holds what is armed, the items the project uses, and those pinned or armed lately; the outline is one tree of bars, joints by corner, parts, patterns, runs and points, by kind or by tag, each row in words with its problem mark. The catalog browser (vendor › kind › family, search, item cards with a picture (*2.3*), fidelity and key data; options and offers) opens wide over the left column and the viewport (`/`; *2.3*). *2.3* (zp): a price that is not given reads "no price" in a row, the card and the start card, never 0.00 |
 | Centre | the 3D viewport: perspective or orthographic, standard views (iso, top, front, side; *2.3*: and the gizmo's six ends), a section clipping plane, the ground. *2.3*: the tool rail on its left edge, the view controls on top, the command bar at its foot while a tool is active, and the status bar under it |
 | Right | the active tool's form (Connect, Pattern, the box frame), then the inspector (*2.3*): the selection's header with its edit buttons, its properties, edited in place (below, The inspector); a corner's arrangements; with nothing selected, the project panel (First steps, the project's summary, its params). Every number has a provenance popover; derived values (cut length, end angles, mass, price) are computed, never typed |
 | Bottom | the sheets (*2.3*): Cut list · BOM · Machining · Order & costs · Problems · Records, each tab with its badge. The checks and open items are in Problems, the decisions and the log in Records, the params in the project panel. `T` collapses them, `Shift+T` maximizes them over the viewport, which keeps its size under them |
@@ -3366,6 +3409,21 @@ As built (*2.3*):
   category. A bar of the size a query writes ranks first, the kinds follow the active tool, and a
   card arms its item, adds it to the bin, replaces the selection's item, or makes it the default
   bar (s1 3; s2 6).
+- **Every item has a picture** (*2.3*; cp 12–20): its photo, else a drawing from its own data, else
+  its kind's symbol with "no picture"; a photo that does not load counts as none. The list
+  shows it at 56 px, whole, in a box of its full size from the start, and fetches only the photos
+  near its window, four at a time. Beside the name the picture is decorative, and the row says
+  "product photo", "drawing", "drawn as its box" or "no picture"; only this item's own photo needs
+  no word. A bar keeps its section there, and its card shows its photo, or a piece of it, beside
+  the section. The card shows the picture at 160 px, with a caption and a text alternative: "Photo
+  of this item.", or "The shop's photo for this product. It may show another size, colour or
+  version". A photo says neither how many you get nor what comes with it, and the source often
+  does not say either, so each photo's caption adds that it may show more or less than you get. A
+  drawing's caption says how exact it is. It is a shaded SVG computed from only the
+  lengths the data gives, with no WebGL, context or shader program; no connector is drawn this way.
+  A photo is on white in both themes, and a drawing's outline is at least 3:1 on its ground. The
+  start card keeps its sections; the bin and the sheets keep their colour swatches, which are not
+  pictures. Calls 156–158.
 - **The sheets** settle on the revision the scene shows; Order & costs and Machining fetch when
   shown, keeping an older answer dimmed until the new one arrives, and say what the CLI says. One
   table system: a row hovers and selects what it names, and "Selection only" filters every sheet
@@ -3957,7 +4015,7 @@ src/viewer/    three.js scene sync, tools, snapping, picking
 src/ui/        Preact panels
 src/server/    node:http, the event stream, the watcher, security checks (also mounted in the Vite dev server)
 src/cli/       the alukit CLI
-catalogs/      forseti/, std/, ref-hiwin/
+catalogs/      forseti/ (2.3: with its photos), std/, ref-hiwin/
 importers/     forseti/ (Python + PyMuPDF; the PDF vector extraction proven in the survey)
 skills/alukit/ SKILL.md (command reference generated)
 tests/fixtures/ catalogs/test*/, golden-ends/, golden-gen/, cart/ (12), order/, base-frame/
@@ -4108,6 +4166,17 @@ Vite's HMR socket into every user's runtime, a second surface to secure, so it i
    editions print different moment ratings (MP, MY); the catalog keeps the cited edition's, with a
    note that the other's are lower. Which to use is open until loads are checked (v2).
 8. **`alukit catalog check forseti`** produces the computed-vs-published report.
+9. **Photos** (*2.3*; cp 1–10). The importer's `pictures` command gives each item the photo of the
+   shop record its price was read from, whose SKU must be the one its offer orders, and never
+   matches by name. It downloads into the gitignored cache, only to update them, one request at a
+   time, over a second apart, following robots.txt, from the shop's own host, and it stops when
+   the shop refuses. `build-pictures` then makes `catalogs/forseti/pictures` from those files, with
+   no requests and byte for byte the same each time. 1,033 of the 1,034 items have one: 233 their
+   own, 800 their product's, in 413 files (1.7 MB). Every photo was looked at beside its product's
+   name and the items it is used for. The reviewed tables replace 128 dimensioned drawings with
+   the product's main photo, mark 14 groups of pictures uploaded more than once, say that 4 more
+   items' photos are only their product's, and give PF30-04, whose picture is another profile's,
+   none.
 
 ## 12. v1 milestones (review M9)
 
@@ -4906,6 +4975,39 @@ reasons. Marking the room is the run's own change, in its project.
      the part is already here. In a catalog a person writes, an offer's 0 is no price, and
      `catalog check` warns. If an offer should be able to say it is free, that needs a field of its
      own (zp 4).
+151. *New in 2.3, catalog pictures, open.* An item's photo is found through its offers, by the shop
+     record its price names, whose SKU must be the one the offer orders; never by name. It may be
+     said to show the item only when no other item has it, and otherwise its product: a variation
+     given its product's main photo is not shown by it alone, nor is the only one sold by a
+     product that still lists other sizes (cp 1–3).
+152. *New in 2.3, catalog pictures, open.* A dimensioned drawing is not taken for a photo: the
+     product's main photo is shown instead, labelled as the product's. Pictures uploaded more than
+     once, also recoloured or edited, are marked as shared by a reviewed table; the build refuses, and the server lowers, any
+     claim the file hashes contradict. PF30-04 has no photo, since its only candidate is another
+     profile's (cp 4–7).
+153. *New in 2.3, catalog pictures, open.* A catalog's photos are its data, in its own folder with
+     their source, hash and date, outside its content, hash and lock. Each is the shop's smallest
+     version that is sharp at 160 px on a 2x display, at most 300 kB, and all of them at most 40 MB
+     (cp 3, 8).
+154. *New in 2.3, catalog pictures, open.* Metadata is removed by copying only the chunks a WebP is
+     drawn from, with no re-encoding; colour profiles stay. The manifest says what was removed and
+     gives the download's hash (cp 9).
+155. *New in 2.3, catalog pictures, open.* The app fetches a photo with the token and shows it from
+     a `blob:` URL, rather than put the token in an address or a cookie. The photo's version is in
+     its address, so the browser may keep it for that token. Only a built-in catalog's live items
+     have photos (cp 11–14).
+156. *New in 2.3, catalog pictures, open.* A drawing uses only lengths the data gives: a missing one
+     means no drawing. A bounding box is drawn as a box and labelled as only that. No connector is
+     drawn from this, even with a box, so their shapes can be designed on their own (cp 15, 16).
+157. *New in 2.3, catalog pictures, open.* Drawings are shaded SVGs, not WebGL: no second context,
+     no more shader programs and no first drawing that can stall the page, and the stylesheet colours
+     them. Faces are sorted by which hides which, not by their middles, which paints slots wrong
+     (cp 17).
+158. *New in 2.3, catalog pictures, open.* A bar keeps its section in the list, where sections are
+     compared, and its card shows its photo, or a drawn piece, beside the section. Pictures are 56
+     px in the list and 160 px on the card, on white for photos, never cropped, with their words
+     beside them. Every photo's caption says that it may show more or less than you get, rather
+     than a list of the photos that do. The start card keeps its sections (cp 14, 18–20).
 
 ## 15. Review 1 resolution
 

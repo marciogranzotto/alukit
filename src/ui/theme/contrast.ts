@@ -90,6 +90,7 @@ export const PAIRS: readonly Pair[] = [
     use: "a control's border",
   },
   { fg: "act", on: ["bg-panel", "bg-app", "bg-raised"], min: 3, use: "the focus ring" },
+  { fg: "fig-edge", on: ["bg-well"], min: 3, use: "a drawing's outline" },
 ];
 
 export interface Failure {

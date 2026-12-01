@@ -60,6 +60,16 @@ export async function getAtRev<T>(path: string): Promise<{ rev: number; body: T 
 }
 
 /**
+ * A GET of an image. Its address names its version, so the browser may keep it (the server says
+ * so), and it is asked for with the token as any other: an `<img>` cannot send the header.
+ */
+export async function getImage(path: string): Promise<Blob> {
+  const r = await fetch(path, { headers: headers(false) });
+  if (!r.ok) throw new ApiError(r.status, await r.json().catch(() => undefined));
+  return r.blob();
+}
+
+/**
  * Downloads a file the API answers (an export): the request carries the token, so the browser
  * cannot follow a plain link to it. The bytes become a blob the page saves under the name the
  * server gives in `Content-Disposition`. Resolves with that name.
