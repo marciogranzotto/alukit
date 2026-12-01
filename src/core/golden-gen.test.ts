@@ -523,7 +523,7 @@ function check(d: Derived, items: ItemSource, want: Expect, label: string): void
 const dirs = subdirs(join(FIXTURES, "golden-gen"));
 
 describe("golden generation cases (design §4.6)", () => {
-  it("has one fixture per case G22–G26 and G29–G56", () => {
+  it("has one fixture per case G22–G26 and G29–G57", () => {
     expect(dirs.map((d) => basename(d))).toEqual([
       "G22",
       "G23",
@@ -558,6 +558,7 @@ describe("golden generation cases (design §4.6)", () => {
       "G54",
       "G55",
       "G56",
+      "G57",
     ]);
   });
 
