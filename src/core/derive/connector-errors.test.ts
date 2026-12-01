@@ -92,7 +92,7 @@ describe("an error of the whole field (bc 7)", () => {
   const sides = named({ "b2.a": ["+x"], "b2.b": ["+x"] });
   const whole = (text: string) => wrong("", "", `${text}, so the sides named for it are not used`);
 
-  it.each([
+  const NO_SIDE: [string, string | null, string][] = [
     ["no connector", null, "c1 has no connector"],
     ["a joint recipe", "R-HOLD", "test-bc:R-HOLD is a joint recipe, which has no body"],
     ["an item of another kind", "SCR-M8x16", "test-bc:SCR-M8x16 is no connector"],
@@ -113,7 +113,9 @@ describe("an error of the whole field (bc 7)", () => {
       "B38-HEAD",
       "test-bc:B38-HEAD has a pin's head (dims.dw_mm) and a corner's two mounts, and it can't be both",
     ],
-  ])("says why no side can be used, once: %s", (_name, item, text) => {
+  ];
+
+  it.each(NO_SIDE)("says why no side can be used, once: %s", (_name, item, text) => {
     const connector = c1({ connector: item === null ? null : `test-bc:${item}` });
     const before = said(derive(joint(connector), items));
     expect(said(derive(joint(connector, sides), items))).toEqual([whole(text), ...before]);
@@ -124,6 +126,20 @@ describe("an error of the whole field (bc 7)", () => {
     const byDefault = { defaults: { butt: { connector: `test-bc:${item}` } } };
     const d = derive(joint(c1({ connector: null }), byDefault, sides), items);
     expect(said(d)).toEqual([whole(text)]);
+  });
+
+  it.each(NO_SIDE)("says nothing of a field that names no side: %s", (_name, item) => {
+    const connector = item === null ? null : `test-bc:${item}`;
+    const own = [c1({ connector })];
+    const byDefault = [c1({ connector: null }), { defaults: { butt: { connector } } }];
+    for (const patches of item === null ? [own] : [own, byDefault]) {
+      const doc = joint(...patches, named({}));
+      expect(doc).toHaveProperty("connections.c1.connector_sides", {});
+      const d = derive(doc, items);
+      const without = derive(joint(...patches), items);
+      expect(d.diagnostics).toEqual(without.diagnostics);
+      expect(d.connectors).toEqual(without.connectors);
+    }
   });
 
   type Mounts = NonNullable<ConnectorItem["mounts"]>;

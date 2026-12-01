@@ -190,9 +190,12 @@ function atText(u: ConnectorUnit): string {
 }
 
 export function placeConnectors(input: PlacementInput): ConnectorInstance[] {
-  // A butt with no connector has no unit, but a side named on it is still an error.
+  // A butt with no connector has no unit, but a side named on it is still an error. An empty field
+  // names none, so it is the same as no field.
   const named = [...input.ctx.conns].flatMap(([id, { spec, copy }]) =>
-    spec.type === "butt" && spec.connector_sides && !copy ? [{ id, spec }] : [],
+    spec.type === "butt" && Object.keys(spec.connector_sides ?? {}).length > 0 && !copy
+      ? [{ id, spec }]
+      : [],
   );
   if (input.units.length === 0 && named.length === 0) return [];
   return new Placement(input).run(named);

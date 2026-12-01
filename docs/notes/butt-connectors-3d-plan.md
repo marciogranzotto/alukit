@@ -391,7 +391,7 @@ export const ConnectorSides = z.record(EndRef, z.array(ConnectorSide).min(1));
   has more. The app saves a side it sets that way. `fmt` changes neither form: a formatter
   can't tell how many places a face has without deriving. Otherwise it's an ordinary field: its keys
   are sorted as the canonical form sorts any map's, and each list stays in the order written. A
-  missing field means AluKit chooses. Existing documents are unchanged and stay valid.
+  missing or empty field means AluKit chooses. Existing documents are unchanged and stay valid.
 - **The command** is `setConnection` (a merge patch), so undo, `--dry-run`, the server and the log
   already work:
   `alukit do <dir> '{"cmd":"setConnection","args":{"id":"c6","set":{"connector_sides":{"b12.a":["-x"]}}}}'`.
@@ -402,7 +402,7 @@ export const ConnectorSides = z.record(EndRef, z.array(ConnectorSide).min(1));
   Each is at the path of what it is about:
   - **`connector_sides`**, the whole field: the butt has no connector, or one that takes no side.
     AluKit then doesn't also report ends that aren't the butt's. If the item can't be found,
-    derive's own error is enough.
+    derive's own error is enough. An empty field gives no error.
   - **`connector_sides/<end>`**: the end isn't one of this butt's, or its brackets take no side.
   - **`connector_sides/<end>/<index>`**, one entry: its face's normal isn't along the through bar;
     the face has no place there (with the step that failed, as for `no-side`); `across_mm` matches

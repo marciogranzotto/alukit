@@ -2110,7 +2110,8 @@ limit, below). Each error is at what it's about:
 
 - **`connector_sides`**, the whole field: the butt has no connector, or one that takes no side.
   Derive then doesn't also report ends that aren't the butt's. If the item can't be found, derive's
-  own error is enough. This error has no `refs`.
+  own error is enough. This error has no `refs`. An empty field (`{}`) names no side, so it's the
+  same as no field, and gives no error.
 - **`connector_sides/<end>`**: the end isn't one of the butt's, its brackets take no side there, or
   the end has no face to bear on. A wrong end's error lists that end's own bar.
 - **`connector_sides/<end>/<index>`**: the face's normal isn't along the through bar; the face has
