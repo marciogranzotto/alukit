@@ -41,8 +41,9 @@ import type {
  * - Anything else has a reason and no pose.
  *
  * A person's choice of side (`connector_sides`, bc 7) is checked here too. An entry that can't be
- * used is an error at its own path, and the rule then chooses as if it weren't there, except for
- * chosen places that meet each other: none of those is drawn.
+ * used isn't, and the rule chooses as if it weren't there. The exception is chosen places that meet
+ * each other: none of those is drawn. On the template, an error says so, on the entry, its end or
+ * the whole field, unless an error on the butt already explains it. A pattern's copies report none.
  */
 
 /** How far past a face a bracket's legs are read, to find what stands in their way (bc 4). */
