@@ -173,6 +173,12 @@ function listed(xs: readonly string[]): string {
   return xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`;
 }
 
+/**
+ * Codes of the errors on a butting end that leave it on its default plane, whatever the joint's
+ * other ends do. An end face that can't be read (`chain`, `ref`) fails at every end of its joint.
+ */
+const END_ERRORS: ReadonlySet<string> = new Set(["two-providers", "angled-end", "plane"]);
+
 const sorted = (ids: Iterable<string>) => [...new Set(ids)].sort(compareIds);
 const barOf = (end: string) => end.slice(0, end.lastIndexOf("."));
 
@@ -894,28 +900,35 @@ class Placement {
   }
 
   /**
-   * Whether the butt has its own error for why an end has no seat. Some causes are reported
-   * elsewhere: on the bar, when it did not derive, or on the end, when two providers claim it or
-   * its cut is not declared.
+   * Whether the butt has its own error for why an end has no seat: one for the whole joint, or one
+   * for this end. Other causes are reported elsewhere: on the bar, when it did not derive, or on
+   * the end, when two providers claim it, its cut is not declared, or the end face it would bear
+   * on can't be read.
    */
   private told(u: ConnectorUnit): boolean {
     const spec = this.spec(u);
     const through = typeof spec.through === "string" ? spec.through.replace(/\.[ab]$/, "") : "";
     const joined = new Set([barOf(u.end), through, ...(spec.stack ?? [])]);
-    return this.in.ctx.d.list.some((d) => {
-      if (d.severity !== "error" || d.entity !== u.connection) return false;
-      switch (d.code) {
-        case "cycle":
-          return true;
-        case "butt-miss":
-          return d.refs?.includes(u.end) === true;
-        case "ref":
-          return d.refs?.some((r) => joined.has(r)) === true || d.field?.startsWith("through");
-        case "connection":
-          return d.field === "stack";
+    const errors = this.in.ctx.d.list.filter((d) => d.severity === "error");
+    const elsewhere =
+      !this.in.bars.has(barOf(u.end)) ||
+      errors.some((d) => d.entity === u.end && END_ERRORS.has(d.code));
+    return errors.some(({ entity, code, field = "", refs = [] }) => {
+      if (entity !== u.connection) return false;
+      // The body it is through, whatever is wrong with it or with where it is. One whose turn
+      // can't be read still stands, unturned.
+      if (field.startsWith("through/")) return !field.startsWith("through/at/rot_deg");
+      switch (code) {
         case "expr":
-        case "item":
-          return d.field === "spacer_mm" || d.field?.startsWith("through");
+          return field === "spacer_mm";
+        case "butt-miss":
+          return refs.includes(u.end);
+        case "ref":
+          return refs.some((r) => joined.has(r));
+        case "connection":
+          // The stack is read at each end by itself, so an error that names one of its bars can be
+          // another end's. One that names none is the joint's.
+          return field === "stack" && (refs.length === 0 || !elsewhere);
         default:
           return false;
       }
