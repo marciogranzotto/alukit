@@ -640,8 +640,103 @@ describe("another real joint's", () => {
   const sure = { status: "placed", fill: "translucent", line: "solid" } as const;
   const known = { status: "placed", fill: "opaque", line: "solid", hatched: true } as const;
   const plusX = "side +x (world +X)";
+  const SOURCED = "its shape is sourced";
+  const item = (id: string, ...joints: string[]) => ({
+    connections: Object.fromEntries(joints.map((c) => [c, { connector: `test-bc:${id}` }])),
+  });
+  const b38 = (x: number, z: number): Box => [
+    [x, -14, z],
+    [x + 38, 14, z + 38],
+  ];
 
-  it.each<[what: string, golden: string, changes: (string | object)[], want: Want[]]>([
+  type Row = [what: string, golden: string, changes: (string | object)[], want: Want[]];
+
+  /**
+   * G56's "a place beside a clash, after round 1", made smaller for brackets that reach 38, with
+   * their holes 20.5 to 29.5 out. b4's underside is at z = 80. c1's only place (x 240 to 278, z 20
+   * to 58) and c2's (x 252 to 290) clash on b1. c1's also meets c3's +x on b2, where c3's is from
+   * z = 42 up. c4's only place (x 140 to 178) settles, and takes c3's -x (162 to 200). So all four
+   * are one set, where only the first round counts, and c3's +x is all it has left.
+   */
+  const NEAR_CLASH = {
+    bars: {
+      b1: { a: [200, 0, 0], b: [330, 0, 0] },
+      b2: { a: [220, 0, 0], b: [220, 0, 100] },
+      b3: { a: [310, 0, 0], b: [310, 0, 70] },
+      b4: { item: "test-bc:Q40", a: [100, 0, 100], b: [330, 0, 100] },
+      b5: { item: "test-bc:Q40", a: [120, 0, -20], b: [120, 0, 100] },
+    },
+    connections: {
+      c3: { type: "butt", through: "b4", ends: ["b2.b"] },
+      c4: { type: "butt", through: "b4", ends: ["b5.b"] },
+    },
+  };
+
+  /**
+   * An assumed bracket with a shape is as see-through and dashed as an assumed box, and hatched
+   * if any of its sizes is estimated. On G52, b4 is at x 70 to 110 and z 50 to 90, and goes into
+   * the bracket's box alone.
+   */
+  const shapes = (
+    [
+      ["B38-SHAPE", SOURCED, false],
+      ["B38-EST", ESTIMATED, true],
+    ] as const
+  ).flatMap(([id, shape, hatched]): Row[] => {
+    const assumed = { id: "c1.k1", ...guess, hatched };
+    return [
+      [
+        `${id}, its side assumed,`,
+        "G52",
+        ["the post mid-span", item(id, "c1")],
+        [
+          {
+            ...assumed,
+            box: b38(320, 20),
+            at: [340, 1, 26],
+            says: `${id} · b2, ${plusX} · side assumed: +x or -x fits; choose it in the inspector · ${shape}`,
+          },
+        ],
+      ],
+      [
+        `${id}, assumed for clearance,`,
+        "G52",
+        ["a bar through the empty corner", item(id, "c1")],
+        [
+          {
+            ...assumed,
+            box: B38,
+            at: [60, 1, 26],
+            says: `${id} · b2, ${plusX} · side assumed: +x is the only side left, but it may not clear what's near it; confirm it in the inspector · ${shape} · its box reaches b4; its real shape may clear it`,
+          },
+        ],
+      ],
+      [
+        `${id}, in conflict and upside down, beside a placed one,`,
+        "G56",
+        [NEAR_CLASH, item(id, "c1", "c2", "c3", "c4")],
+        [
+          {
+            ...assumed,
+            id: "c3.k1",
+            box: b38(240, 42),
+            at: [260, 1, 80],
+            says: `${id} · b2, ${plusX} · side assumed: +x is the only side left, but the connectors near it don't all fit; confirm it in the inspector · ${shape}`,
+          },
+          {
+            id: "c4.k1",
+            ...known,
+            hatched,
+            box: b38(140, 42),
+            at: [160, 1, 80],
+            says: `${id} · b5, ${plusX} · placed · ${shape}`,
+          },
+        ],
+      ],
+    ];
+  });
+
+  it.each<Row>([
     [
       "bracket assumed for clearance, with what its box reaches, beside a placed one",
       "G56",
@@ -733,6 +828,51 @@ describe("another real joint's", () => {
         },
       ],
     ],
+    [
+      "box, on the side chosen,",
+      "G52",
+      ["the post mid-span, -x chosen"],
+      [
+        {
+          id: "c1.k1",
+          ...sure,
+          box: b100(180, 20),
+          at: [230, 1, 120],
+          says: `B100 · b2, side -x (world -X) · placed, side chosen · ${BOX}`,
+        },
+      ],
+    ],
+    [
+      "sourced shape",
+      "G57",
+      ["parametric: a shape from its source"],
+      [
+        {
+          id: "c1.k1",
+          ...known,
+          hatched: false,
+          box: B38,
+          at: [60, 1, 26],
+          says: `B38-SHAPE · b2, ${plusX} · placed · ${SOURCED}`,
+        },
+      ],
+    ],
+    [
+      "sourced shape, on the side chosen,",
+      "G52",
+      ["the post mid-span, -x chosen", item("B38-SHAPE", "c1")],
+      [
+        {
+          id: "c1.k1",
+          ...known,
+          hatched: false,
+          box: b38(242, 20),
+          at: [260, 1, 26],
+          says: `B38-SHAPE · b2, side -x (world -X) · placed, side chosen · ${SOURCED}`,
+        },
+      ],
+    ],
+    ...shapes,
   ])("%s is drawn, picked, named, hidden and measured", async (_, name, changes, want) => {
     const m = await golden(name, ...changes);
     const l = layerOf(m);
@@ -747,7 +887,10 @@ describe("another real joint's", () => {
       expect(shownBy(l)).toEqual(ids.filter((x) => x !== id));
       expect(pick(l, at)).toBeUndefined();
       expect(alone()).toBeUndefined();
-      hidden.value = new Set();
+      showAll();
+      isolate(m, [c]);
+      expect(shownBy(l)).toEqual([id]);
+      showAll();
     }
   });
 });
