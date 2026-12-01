@@ -1,6 +1,6 @@
 import { Fragment } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { ConnectorJson } from "../../mesh/model.ts";
+import type { ConnectorChoiceJson, ConnectorJson } from "../../mesh/model.ts";
 import { type Status, StatusMark } from "../common/StatusGlyph.tsx";
 import type { Diagnostic, Model } from "../model.ts";
 import { type CommandOutcome, sendCommands } from "../store.ts";
@@ -19,7 +19,15 @@ import {
   statusWord,
   togetherWords,
 } from "../viewport/words.ts";
-import { clearSideEdit, savedSides } from "./connection.ts";
+import {
+  chooseSideEdit,
+  clearSideEdit,
+  clearSidesFromEdit,
+  listedAs,
+  placeKey,
+  savedSides,
+  sideOf,
+} from "./connection.ts";
 import { pointsAt, Row } from "./Fields.tsx";
 import { type Edit, EditErrors, editOff } from "./rows.tsx";
 import { isObject, listWords, valueWords } from "./words.ts";
@@ -131,12 +139,41 @@ export interface SavedSide {
   problems: Diagnostic[];
 }
 
+/** What a side can be chosen from. */
+export interface SideChoice {
+  /** The option it has now: a listed place's, or one of the two below. */
+  value: string;
+  /** What leaving it to AluKit does, which is its option for `""`. */
+  alukit: string;
+  /** What that clears too. */
+  clears?: string;
+  /** Why nothing can be chosen yet. */
+  waits?: string;
+  places: { key: string; words: string; taken: boolean }[];
+}
+
+/** An option for a saved side that is none of the listed places: it can be seen, not chosen. */
+const UNLISTED = "saved";
+
+/** One of an end's sides: a saved one, or one that AluKit has until a person chooses it. */
+export interface SideRow {
+  key: string;
+  index: number;
+  field: string;
+  saved?: SavedSide;
+  /** None where no place is listed, or past the brackets that there are. */
+  choice?: SideChoice;
+}
+
 /** An end that has connectors, or sides saved for it. */
 export interface EndRows {
   end: string;
   field: string;
   lines: ConnectorLine[];
   saved: SavedSide[];
+  /** The places listed for its brackets. */
+  places: ConnectorChoiceJson[];
+  rows: SideRow[];
   /** Problems with the end as a whole. */
   problems: Diagnostic[];
   /** Whether one of its saved sides may be one that meets another, which draws neither. */
@@ -155,6 +192,92 @@ export function sideKeys(end: string, sides: readonly unknown[]): string[] {
     const nth = texts.slice(0, i).filter((t) => t === text).length;
     return JSON.stringify([end, text, nth, texts.filter((t) => t === text).length]);
   });
+}
+
+/**
+ * The key of a side that AluKit has: which one it is, of how many that are saved before it. When
+ * that number changes, it can be another's, or wait for another, so it is a new one.
+ */
+const emptyKey = (end: string, saved: number, index: number) => JSON.stringify([end, saved, index]);
+
+/** An end's own brackets, in their records' order. A fastener set's are where the set has them. */
+const bracketsAt = (m: Model, id: string, end: string) =>
+  recordsOf(m, id).filter((r) => r.end === end && !r.at_mm);
+
+/** The places that an end's brackets list, each once. */
+function listedPlaces(brackets: readonly ConnectorJson[]): ConnectorChoiceJson[] {
+  const by = new Map<string, ConnectorChoiceJson>();
+  for (const r of brackets) {
+    for (const c of r.status === "unplaced" ? [] : (r.choices ?? [])) {
+      if (!by.has(placeKey(c))) by.set(placeKey(c), c);
+    }
+  }
+  return [...by.values()];
+}
+
+/** What AluKit does with a bracket that no side is saved for, as its record has it now. */
+function alukitWords(m: Model, r: ConnectorJson | undefined): string {
+  if (r?.status === "unplaced") return "AluKit's choice: none, as it can't be placed now";
+  const side = r && ownSideWords(m, r);
+  if (side === undefined) return "AluKit will choose";
+  return `AluKit's choice: ${side}, ${r?.status === "assumed" ? "a guess" : "not a guess"}`;
+}
+
+/**
+ * An end's sides: every saved one, then one for each other bracket while any place is listed.
+ * Each saved side is found in the list by its place, and shown as it is when it isn't in it.
+ */
+function sideRows(
+  m: Model,
+  id: string,
+  end: string,
+  sides: readonly unknown[],
+  saved: readonly SavedSide[],
+): { places: ConnectorChoiceJson[]; rows: SideRow[] } {
+  const brackets = bracketsAt(m, id, end);
+  const places = listedPlaces(brackets);
+  const among = placesAt(m, id, end);
+  const at = sides.map((side) => listedAs(side, places));
+  // While each saved side has its bracket, the others are AluKit's, in order. Otherwise nothing
+  // says which of them is whose, or what AluKit would choose without a saved side.
+  const chosen = brackets.filter((r) => r.status === "placed" && r.by === "chosen");
+  const rest = chosen.length === sides.length ? brackets.filter((r) => !chosen.includes(r)) : [];
+
+  const choice = (index: number, own: SavedSide | undefined): SideChoice => {
+    const now = at[index];
+    const after = sides.slice(index + 1).map((_, i) => String(index + i + 2));
+    const others = after.length > 1 ? `sides ${listWords(after)}` : `side ${after[0]}`;
+    return {
+      value: own ? (now ? placeKey(now) : UNLISTED) : "",
+      alukit: own
+        ? `AluKit will choose${after.length > 0 ? `, and clear ${others}` : ""}`
+        : alukitWords(m, rest[index - sides.length]),
+      ...(after.length > 0 ? { clears: `AluKit's choice here also clears ${others}.` } : {}),
+      ...(index > sides.length ? { waits: `Choose side ${sides.length + 1} first.` } : {}),
+      places: places.map((place) => {
+        const by = at.findIndex((x, i) => x === place && i !== index);
+        const words = placeWords(m, end, place, among);
+        return {
+          key: placeKey(place),
+          words: by >= 0 ? `${words}, chosen for side ${by + 1}` : words,
+          taken: by >= 0,
+        };
+      }),
+    };
+  };
+
+  const open = places.length > 0 ? brackets.length : 0;
+  const rows = Array.from({ length: Math.max(sides.length, open) }, (_, index): SideRow => {
+    const own = saved[index];
+    return {
+      key: own?.key ?? emptyKey(end, sides.length, index),
+      index,
+      field: `${FIELD}/${end}/${index}`,
+      ...(own ? { saved: own } : {}),
+      ...(index < open ? { choice: choice(index, own) } : {}),
+    };
+  });
+  return { places, rows };
 }
 
 /** A saved side in words, or as it is written when it is none. */
@@ -203,7 +326,8 @@ export function connectorModel(
         (r) => r.end === e.end && r.status === "unplaced" && r.reason === "clash",
       );
       const mayMeet = clash && saved.some((s) => s.problems.length > 0);
-      return { ...e, saved, problems: problems(e.field), mayMeet };
+      const { places, rows } = sideRows(m, id, e.end, savedSides(written, e.end), saved);
+      return { ...e, saved, places, rows, problems: problems(e.field), mayMeet };
     }),
     estimates: estimatesOf(m, id),
     problems: problems(FIELD),
@@ -318,14 +442,18 @@ function useSideEdit(baseRev: number) {
   return { outcome, send };
 }
 
-/** What a clear was asked of, until the revision it makes is drawn or it is refused. */
+/** What an edit was asked of, until the revision it makes is drawn or it is refused. */
 interface Asked {
   end: string;
-  /** The button pressed, which a refusal gives the focus back to. */
+  /** The control used, which a refusal gives the focus back to. */
   from: HTMLElement;
-  /** The sides as they were, to tell when a revision has changed them. */
-  was: string;
+  /** The select that the same side has once the edit is drawn. */
+  next?: string;
 }
+
+/** A side's two controls, by its key. */
+const chooser = (key: string) => `choose ${key}`;
+const clearer = (key: string) => `clear ${key}`;
 
 /** A butt's connectors, as rows of its fields. */
 export function ConnectorRows({
@@ -339,7 +467,7 @@ export function ConnectorRows({
 }) {
   const { ends, estimates, problems } = connectorModel(m, id, w);
   const { outcome, send } = useSideEdit(m.rev);
-  // The key of the side last cleared: a refusal is below it, or after the rows once it isn't there.
+  // The key of the side last edited: a refusal is below it, or after the rows once it isn't there.
   const [last, setLast] = useState<string>();
   // Whether a side has been shown: with nothing left to say, a line still says that, for the
   // focus to be on.
@@ -349,43 +477,72 @@ export function ConnectorRows({
   const none = useRef<HTMLDivElement>(null);
   const asked = useRef<Asked | undefined>(undefined);
   const written = w[FIELD];
-  const now = JSON.stringify(written ?? null);
   const off = editOff();
 
   /** Puts the focus on an end's connectors, which say what became of them, or on what is left. */
   const focusEnd = (end: string) =>
     (lists.current.get(end) ?? [...lists.current.values()][0] ?? none.current)?.focus();
 
-  // A cleared side's button goes with it. The focus then goes to its end's connectors, never to
-  // another button that clears. A refusal gives it back.
+  const controls = useRef(new Map<string, { el: HTMLElement; end: string }>());
+  const control = (key: string, end: string) => (el: HTMLElement | null) => {
+    if (el) controls.current.set(key, { el, end });
+    else controls.current.delete(key);
+  };
+
+  // An edit's control can go with its side. Once the revision with the edit is drawn, the focus
+  // goes to the same side's select. Otherwise, as after Clear, it goes to the end's connectors,
+  // never to another side's control. A refusal gives it back.
   useEffect(() => {
     const a = asked.current;
-    if (!a || off) return;
-    const refused = outcome?.ok === false;
-    if (!refused && now === a.was) return;
+    if (!a || off || !outcome || (outcome.ok && m.rev < outcome.rev)) return;
     asked.current = undefined;
     const active = document.activeElement;
     if (active && active !== document.body && active !== a.from) return;
-    if (refused && a.from.isConnected) a.from.focus();
+    const next = a.next === undefined ? undefined : controls.current.get(a.next)?.el;
+    const to = outcome.ok ? next : a.from.isConnected ? a.from : undefined;
+    if (to) to.focus();
     else focusEnd(a.end);
-  }, [now, off, outcome]);
+  }, [m.rev, off, outcome]);
 
   // Any revision, another tab's too, can take away the control that has the focus, or move it,
   // which drops the focus in a browser that has no `moveBefore`. This reads which control that is
-  // before the rows are drawn again, so a focus moved elsewhere is never taken.
-  const controls = useRef(new Map<string, { el: HTMLElement; end: string }>());
+  // before the rows are drawn again, so a focus moved elsewhere is never taken. An edit made here
+  // is seen to above.
   const held = [...controls.current.values()].find((c) => c.el === document.activeElement);
   useLayoutEffect(() => {
     const active = document.activeElement;
-    if (!held || (active && active !== document.body)) return;
+    if (!held || asked.current || (active && active !== document.body)) return;
     if (held.el.isConnected) held.el.focus();
     else focusEnd(held.end);
   });
 
-  const clear = (end: string, side: SavedSide, from: HTMLElement) => {
-    asked.current = { end, from, was: now };
-    setLast(side.key);
-    void send(clearSideEdit(id, written, end, side.index), `clear ${end}'s side ${side.words}`);
+  const edit = (key: string, e: Edit, what: string, a: Asked) => {
+    asked.current = a;
+    setLast(key);
+    void send(e, what);
+  };
+  const clear = (end: string, side: SavedSide, from: HTMLElement) =>
+    edit(
+      side.key,
+      clearSideEdit(id, written, end, side.index),
+      `clear ${end}'s side ${side.words}`,
+      { end, from },
+    );
+  const choose = ({ end, places }: EndRows, { key, index }: SideRow, from: HTMLSelectElement) => {
+    const side = `${end}'s side ${index + 1}`;
+    if (from.value === "") {
+      const next = chooser(emptyKey(end, index, index));
+      const e = clearSidesFromEdit(id, written, end, index);
+      edit(key, e, `leave ${side} to AluKit`, { end, from, next });
+      return;
+    }
+    const e = chooseSideEdit(id, written, end, index, from.value, places);
+    // It is that place already.
+    if (!e) return;
+    const place = places.find((p) => placeKey(p) === from.value);
+    // No other side can be written the same: it would be that place too.
+    const [next] = place ? sideKeys(end, [sideOf(place)]).map(chooser) : [];
+    edit(key, e, `choose ${side}`, { end, from, ...(next === undefined ? {} : { next }) });
   };
 
   if (ends.length === 0 && problems.length === 0) {
@@ -429,43 +586,85 @@ export function ConnectorRows({
             </div>
           </Row>
           <SideProblems id={about(e.field)} field={e.field} list={e.problems} />
-          {e.saved.map((s) => {
-            const name =
-              e.saved.length > 1 ? `side ${s.index + 1} of ${e.saved.length}` : "the side";
-            const refusal = s.key === last ? outcome : undefined;
+          {e.rows.map((r) => {
+            const { saved: s, choice: c } = r;
+            const n = r.index + 1;
+            const many = e.rows.length > 1;
+            const which = many ? `side ${n} of ${e.rows.length}` : "the side";
+            const at = `${e.end}-${r.index}`;
+            const list = s?.problems ?? [];
+            const said = list.length > 0 ? [about(r.field)] : [];
+            const waits = `connector-waits-${id}-${r.field}`;
+            const clears = `connector-clears-${id}-${r.field}`;
+            const notes = [
+              ...(c?.waits === undefined ? [] : [waits]),
+              ...(c?.clears === undefined ? [] : [clears]),
+            ];
             return (
-              <Fragment key={s.key}>
-                <Row
-                  label={e.saved.length > 1 ? `Side ${s.index + 1}` : "Side"}
-                  fields={[s.field]}
-                  testid={`side-${e.end}-${s.index}`}
-                >
-                  {s.words}{" "}
-                  <button
-                    ref={(el: HTMLElement | null) => {
-                      if (el) controls.current.set(s.key, { el, end: e.end });
-                      else controls.current.delete(s.key);
-                    }}
-                    type="button"
-                    class="btn"
-                    data-testid={`clear-${e.end}-${s.index}`}
-                    aria-label={`Clear ${name} at ${e.end}: ${s.words}`}
-                    aria-describedby={s.problems.length > 0 ? about(s.field) : undefined}
-                    disabled={off}
-                    onClick={(ev) => clear(e.end, s, ev.currentTarget as HTMLElement)}
-                  >
-                    Clear
-                  </button>
+              <Fragment key={r.key}>
+                <Row label={many ? `Side ${n}` : "Side"} fields={[r.field]} testid={`side-${at}`}>
+                  {c ? (
+                    <select
+                      ref={control(chooser(r.key), e.end)}
+                      class="insp-select"
+                      data-testid={`choose-${at}`}
+                      aria-label={`${many ? `Side ${n} of ${e.rows.length}` : "Side"} at ${e.end}`}
+                      aria-describedby={[...said, ...notes].join(" ") || undefined}
+                      value={c.value}
+                      disabled={off || c.waits !== undefined}
+                      onChange={(ev) => choose(e, r, ev.currentTarget as HTMLSelectElement)}
+                    >
+                      <option value="">{c.alukit}</option>
+                      {s && c.value === UNLISTED && (
+                        <option value={UNLISTED} disabled>
+                          {`${s.words}, not one of these places`}
+                        </option>
+                      )}
+                      {c.places.map((p) => (
+                        <option key={p.key} value={p.key} disabled={p.taken}>
+                          {p.words}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    s?.words
+                  )}{" "}
+                  {s && (
+                    // Keyed, or it's a new button, without the focus, once there are words there.
+                    <button
+                      key="clear"
+                      ref={control(clearer(r.key), e.end)}
+                      type="button"
+                      class="btn"
+                      data-testid={`clear-${at}`}
+                      aria-label={`Clear ${which} at ${e.end}: ${s.words}`}
+                      aria-describedby={said[0]}
+                      disabled={off}
+                      onClick={(ev) => clear(e.end, s, ev.currentTarget as HTMLElement)}
+                    >
+                      Clear
+                    </button>
+                  )}
+                  {c?.waits !== undefined && (
+                    <p class="sub" id={waits} data-testid={`waits-${at}`}>
+                      {c.waits}
+                    </p>
+                  )}
+                  {c?.clears !== undefined && (
+                    <p class="sub" id={clears} data-testid={`also-clears-${at}`}>
+                      {c.clears}
+                    </p>
+                  )}
                 </Row>
-                <EditErrors outcome={refusal} name={`side-${e.end}-${s.index}`} />
-                <SideProblems id={about(s.field)} field={s.field} list={s.problems} />
+                <EditErrors outcome={r.key === last ? outcome : undefined} name={`side-${at}`} />
+                <SideProblems id={about(r.field)} field={r.field} list={list} />
               </Fragment>
             );
           })}
         </Fragment>
       ))}
       <SideProblems id={about(FIELD)} field={FIELD} list={problems} />
-      {!ends.some((e) => e.saved.some((s) => s.key === last)) && (
+      {!ends.some((e) => e.rows.some((r) => r.key === last)) && (
         <EditErrors outcome={outcome} name="sides" />
       )}
       <Estimates list={estimates} />

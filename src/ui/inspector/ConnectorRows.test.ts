@@ -1,9 +1,10 @@
-import { cp, rm } from "node:fs/promises";
+import { cp, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { h, render } from "preact";
 import { act } from "preact/test-utils";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { editJson, mergePatch, readJson, scratchFixtures } from "#core/testing.ts";
+import { capture } from "../../cli/testing.ts";
 import type { ProjectHost } from "../../server/host.ts";
 import type { Diagnostic, Model } from "../model.ts";
 import { busy, model, summary } from "../store.ts";
@@ -605,12 +606,18 @@ describe("the rows", () => {
     return el;
   }
   const named = (...names: string[]) => page.body.all((el) => names.includes(el.localName));
+  /**
+   * Uses a control, and waits for the answer to what that sends. The rows are drawn meanwhile, as
+   * on a page, with their controls off until then: `act` would hold that back until the end.
+   */
+  async function use(control: () => void): Promise<void> {
+    control();
+    await vi.waitFor(() => expect(busy.value).toBe(false));
+    await act(() => {});
+  }
   /** Clicks, waits for what it sends to be answered, and draws the revision that comes of it. */
   async function click(testid: string, connection: string): Promise<Model> {
-    await act(async () => {
-      get(testid).click();
-      await vi.waitFor(() => expect(busy.value).toBe(false));
-    });
+    await use(() => get(testid).click());
     return draw(connection);
   }
   const errors = (m: Model) =>
@@ -798,8 +805,8 @@ describe("the rows", () => {
     const after = await click("clear-b2.a-1", "c1");
     expect(sent).toHaveLength(1);
     expect(after.doc).toEqual(saved);
-    // Its row is gone now, so the refusal isn't lost, nor the focus.
-    expect(find("side-b2.a-1")).toBeUndefined();
+    // Its button is gone now, so the refusal isn't lost, nor the focus.
+    expect(find("clear-b2.a-1")).toBeUndefined();
     expect(page.body.text).toContain("the project changed meanwhile");
     expect(page.activeElement).toBe(get("connectors-b2.a"));
     // What is drawn now can be cleared.
@@ -820,10 +827,7 @@ describe("the rows", () => {
     // The store has it before the rows do, but the rows' sides are still the older ones.
     const later = await view();
     model.value = later;
-    await act(async () => {
-      get("clear-b2.a-1").click();
-      await vi.waitFor(() => expect(busy.value).toBe(false));
-    });
+    await use(() => get("clear-b2.a-1").click());
     expect(sentAs).toEqual([{ source: "ui", baseRev: shown.rev, strict: true }]);
     expect(get("row-side-b2.a-1-errors").text).toContain("the project changed meanwhile");
     const kept = await view();
@@ -917,10 +921,7 @@ describe("the rows", () => {
     expect(page.activeElement === button).toBe(now !== undefined);
     expect(sent).toEqual([]);
     // Pressing what has the focus clears that side, or nothing.
-    await act(async () => {
-      page.activeElement.click();
-      await vi.waitFor(() => expect(busy.value).toBe(false));
-    });
+    await use(() => page.activeElement.click());
     const left = to.filter((_, i) => i !== now);
     expect(sent).toEqual(
       now === undefined ? [] : [clearing("c1", left.length > 0 ? { "b2.a": left } : null)],
@@ -975,11 +976,10 @@ describe("the rows", () => {
     await open(await project("G56", WIDE));
     await draw("c1");
     const other = page.createElementNS("", "input");
-    await act(async () => {
+    await use(() => {
       get("clear-b2.a-0").click();
       page.body.insertBefore(other, null);
       other.focus();
-      await vi.waitFor(() => expect(busy.value).toBe(false));
     });
     await draw("c1");
     expect(sent).toHaveLength(1);
@@ -1069,6 +1069,570 @@ describe("the rows", () => {
     expect(get("clear-b2.a-0").disabled).toBe(true);
     get("clear-b2.a-0").click();
     expect(sent).toEqual([]);
+  });
+
+  /** A place as a select's value: its face, how far across, and whether its face has others. */
+  const place = (face: string, across = 0, several = false) =>
+    JSON.stringify([face, across, several]);
+  const selects = () => named("select").map((el) => el.attrs.get("data-testid"));
+  /** A select's options: each one's value and words, and whether it can be chosen. */
+  const options = (id: string) =>
+    (find(id)?.all((el) => el.localName === "option") ?? []).map(
+      (el) => [el.value, el.text, !el.disabled] as const,
+    );
+  /** Chooses, waits for the answer to what that sends, and draws the revision that comes of it. */
+  async function choose(id: string, value: string, connection: string): Promise<Model> {
+    expect(selects()).toContain(id);
+    await use(() => get(id).choose(value));
+    return draw(connection);
+  }
+  const savedAt = (m: Model, id: string, end: string) =>
+    (m.doc.connections as Record<string, { connector_sides?: O }>)[id]?.connector_sides?.[end];
+  /** The places of an end's brackets that stand where they were chosen to, in their order. */
+  const chosenAt = (m: Model, end: string) =>
+    (m.derived.connectors ?? []).flatMap((r) =>
+      r.end === end && r.status === "placed" && r.by === "chosen" ? [r.side] : [],
+    );
+  const brackets = (item: string, qty: number | null): O => ({
+    connections: { c1: { connector: `test-bc:${item}`, qty } },
+  });
+  const BEHIND = { face: "-x", across_mm: 20 };
+
+  describe("choosing a side", () => {
+    type Choice = {
+      from: (string | O)[];
+      id?: string;
+      end?: string;
+      index?: number;
+      to: string;
+      /** The end's whole list as it is sent, and the place that must be chosen then. */
+      sent: string;
+      at: O;
+    };
+    const cases: [string, Choice][] = [
+      [
+        "its face's only place, by the face alone",
+        { from: [ROOM], to: place("-x"), sent: '["-x"]', at: { face: "-x", across_mm: 0 } },
+      ],
+      [
+        "one of its face's places, with how far across",
+        {
+          from: [SHARED, brackets("B38", null)],
+          to: place("+x", 20, true),
+          sent: '[{"face":"+x","across_mm":20}]',
+          at: RIGHT,
+        },
+      ],
+      [
+        "its face's only open place, with how far across, as another is blocked",
+        {
+          from: [BLOCKED],
+          to: place("+x", 20, true),
+          sent: '[{"face":"+x","across_mm":20}]',
+          at: RIGHT,
+        },
+      ],
+      [
+        "another place, instead of a saved one",
+        {
+          from: [ROOM, sides("c1", { "b2.a": [{ face: "-x", across_mm: 0 }] })],
+          to: place("+x"),
+          sent: '["+x"]',
+          at: { face: "+x", across_mm: 0 },
+        },
+      ],
+      [
+        "another place, instead of one that can't be used",
+        {
+          from: [SHARED, sides("c1", { "b2.a": ["+x"] })],
+          to: place("-x", 20, true),
+          sent: '[{"face":"-x","across_mm":20}]',
+          at: BEHIND,
+        },
+      ],
+      [
+        "a second one, beside the first as it was saved",
+        {
+          from: [SHARED, sides("c1", { "b2.a": [{ across_mm: -20, face: "+x" }] })],
+          index: 1,
+          to: place("-x", 20, true),
+          sent: '[{"across_mm":-20,"face":"+x"},{"face":"-x","across_mm":20}]',
+          at: BEHIND,
+        },
+      ],
+      [
+        "the first of two, and the second stays",
+        {
+          from: [SHARED, sides("c1", { "b2.a": [LEFT, BEHIND] })],
+          to: place("+x", 20, true),
+          sent: '[{"face":"+x","across_mm":20},{"face":"-x","across_mm":20}]',
+          at: RIGHT,
+        },
+      ],
+      [
+        "a guess's place in a set that can't all fit",
+        {
+          from: [GUESSED],
+          id: "c2",
+          end: "b3.a",
+          index: 1,
+          to: place("-x", 20, true),
+          sent: '[{"face":"+x","across_mm":-20},{"face":"-x","across_mm":20}]',
+          at: BEHIND,
+        },
+      ],
+    ];
+
+    it.each(cases)("saves %s, as the CLI does", async (_, c) => {
+      const { id = "c1", end = "b2.a", index = 0 } = c;
+      const dir = await project("G56", ...c.from);
+      const copy = `${dir}-cli`;
+      await cp(dir, copy, { recursive: true });
+      await open(dir);
+      const before = await draw(id);
+      expect(options(`choose-${end}-${index}`).map(([value]) => value)).toContain(c.to);
+      expect(sent).toEqual([]);
+
+      const after = await choose(`choose-${end}-${index}`, c.to, id);
+      const text = `[{"cmd":"setConnection","args":{"id":"${id}","set":{"connector_sides":{"${end}":${c.sent}}}}}]`;
+      expect(sent.map((x) => JSON.stringify(x))).toEqual([text]);
+      expect(sentAs).toEqual([{ source: "ui", baseRev: before.rev, strict: true }]);
+      expect(after.rev).toBe(before.rev + 1);
+      expect(JSON.stringify(savedAt(after, id, end))).toBe(c.sent);
+      // It stands there, for certain, and nothing is wrong that wasn't.
+      expect(chosenAt(after, end)).toContainEqual(c.at);
+      expect(errors(after).filter((e) => e.startsWith(`${id} `))).toEqual([]);
+      expect(find(`choose-${end}-${index}`)?.value).toBe(c.to);
+
+      // The same text gives the same file, byte for byte.
+      const done = await capture(["do", copy, text]);
+      expect(done.code, done.err).toBe(0);
+      const file = (at: string) => readFile(join(at, "alukit.json"), "utf8");
+      expect(await file(copy)).toBe(await file(dir));
+
+      await host?.undo("test");
+      expect((await view()).doc).toEqual(before.doc);
+    });
+
+    it.each<[string, unknown]>([
+      ["its face", "-x"],
+      ["its face and how far across", { face: "-x", across_mm: 0 }],
+    ])("shows a face's only place as chosen, saved as %s, and keeps that", async (_, saved) => {
+      await open(await project("G56", ROOM, sides("c1", { "b2.a": [saved] })));
+      const before = await draw("c1");
+      expect(find("choose-b2.a-0")?.value).toBe(place("-x"));
+      // Neither opening it nor choosing the same place again sends anything.
+      const same = await choose("choose-b2.a-0", place("-x"), "c1");
+      expect(sent).toEqual([]);
+      expect([same.rev, same.doc]).toEqual([before.rev, before.doc]);
+
+      // As the first of two, its place isn't offered again, and it stays as it's saved.
+      await close();
+      const two = { connections: { c1: { qty: 2 } } };
+      await open(await project("G56", ROOM, two, sides("c1", { "b2.a": [saved] })));
+      await draw("c1");
+      expect(options("choose-b2.a-1")).toEqual([
+        ["", "AluKit's choice: +x (world +X), not a guess", true],
+        [place("+x"), "+x (world +X)", true],
+        [place("-x"), "-x (world -X), chosen for side 1", false],
+      ]);
+      await choose("choose-b2.a-1", place("-x"), "c1");
+      expect(sent).toEqual([]);
+      const after = await choose("choose-b2.a-1", place("+x"), "c1");
+      expect(JSON.stringify(sent)).toBe(
+        JSON.stringify([clearing("c1", { "b2.a": [saved, "+x"] })]),
+      );
+      expect(chosenAt(after, "b2.a")).toHaveLength(2);
+    });
+
+    it("says what AluKit does now, and whether it's a guess, only where a record shows it", async () => {
+      const says = (id: string) => options(id)[0]?.[1];
+      await open(await project("G56", SHARED));
+      await draw("c1");
+      expect(selects()).toEqual(["choose-b2.a-0", "choose-b2.a-1"]);
+      expect(says("choose-b2.a-0")).toBe("AluKit's choice: +x, -20 mm across (world +X), a guess");
+      expect(says("choose-b2.a-1")).toBe("AluKit's choice: -x, -20 mm across (world -X), a guess");
+      // One is saved: what AluKit would choose in its place isn't known.
+      await choose("choose-b2.a-0", place("+x", -20, true), "c1");
+      expect(says("choose-b2.a-0")).toBe("AluKit will choose");
+      expect(says("choose-b2.a-1")).toBe("AluKit's choice: -x, -20 mm across (world -X), a guess");
+      // One can't be used, so nothing says which record is whose.
+      await close();
+      await open(await project("G56", SHARED, sides("c1", { "b2.a": ["+x"] })));
+      await draw("c1");
+      expect(says("choose-b2.a-0")).toBe("AluKit will choose");
+      expect(says("choose-b2.a-1")).toBe("AluKit will choose");
+      // One has no place now.
+      await close();
+      await open(await project("G56", WIDE, sides("c1", { "b2.a": [LEFT] })));
+      await draw("c1");
+      expect(says("choose-b2.a-1")).toBe("AluKit's choice: none, as it can't be placed now");
+    });
+
+    it("says what leaving a side to AluKit clears with it, before it does", async () => {
+      const three = { "b2.a": [LEFT, BEHIND, RIGHT] };
+      await open(await project("G56", SHARED, brackets("B38", 3), sides("c1", three)));
+      const before = await draw("c1");
+      // Each select is its own saved side's, though the records are in the order of their places.
+      expect(chosenAt(before, "b2.a")).toEqual([LEFT, RIGHT, BEHIND]);
+      expect(selects().map((id) => find(id ?? "")?.value)).toEqual([
+        place("+x", -20, true),
+        place("-x", 20, true),
+        place("+x", 20, true),
+      ]);
+      const warned = (i: number, words: string | undefined) => {
+        const note = find(`also-clears-b2.a-${i}`);
+        expect(note?.text).toBe(words);
+        const told = get(`choose-b2.a-${i}`).attrs.get("aria-describedby")?.split(" ") ?? [];
+        expect(told).toEqual(note ? [note.attrs.get("id")] : []);
+      };
+      warned(0, "AluKit's choice here also clears sides 2 and 3.");
+      warned(1, "AluKit's choice here also clears side 3.");
+      warned(2, undefined);
+      expect(options("choose-b2.a-0")[0]).toEqual([
+        "",
+        "AluKit will choose, and clear sides 2 and 3",
+        true,
+      ]);
+      expect(options("choose-b2.a-2")[0]).toEqual(["", "AluKit will choose", true]);
+
+      // Clear takes out its own side alone; AluKit's choice takes the ones after it too.
+      await click("clear-b2.a-1", "c1");
+      await host?.undo("test");
+      await draw("c1");
+      const after = await choose("choose-b2.a-1", "", "c1");
+      await host?.undo("test");
+      await draw("c1");
+      await choose("choose-b2.a-0", "", "c1");
+      expect(sent).toEqual([
+        clearing("c1", { "b2.a": [LEFT, RIGHT] }),
+        clearing("c1", { "b2.a": [LEFT] }),
+        clearing("c1", null),
+      ]);
+      expect(chosenAt(after, "b2.a")).toEqual([LEFT]);
+      await host?.undo("test");
+      expect((await view()).doc).toEqual(before.doc);
+    });
+
+    it("names a side past the brackets there are, when leaving one to AluKit clears it", async () => {
+      await open(await project("G56", ROOM, sides("c1", { "b2.a": ["-x", "+x", "+y"] })));
+      await draw("c1");
+      expect(selects()).toEqual(["choose-b2.a-0"]);
+      expect(get("also-clears-b2.a-0").text).toBe(
+        "AluKit's choice here also clears sides 2 and 3.",
+      );
+      // Those have a Clear, and no choice. Their problems are below them.
+      for (const [i, words] of ["+x (world +X)", "+y"].entries()) {
+        expect(get(`side-b2.a-${i + 1}`).text).toContain(words);
+        expect(get(`clear-b2.a-${i + 1}`).disabled).toBe(false);
+        expect(get(`problems-connector_sides/b2.a/${i + 1}`).text).toContain("has 1 bracket");
+      }
+      await choose("choose-b2.a-0", "", "c1");
+      expect(sent).toEqual([clearing("c1", null)]);
+    });
+
+    it("chooses a side only once the ones before it are, and says so", async () => {
+      await open(await project("G56", SHARED, brackets("B38", 3)));
+      await draw("c1");
+      const off = () => selects().map((id) => find(id ?? "")?.disabled);
+      expect(off()).toEqual([false, true, true]);
+      expect(find("waits-b2.a-0")).toBeUndefined();
+      for (const i of [1, 2]) {
+        const why = get(`waits-b2.a-${i}`);
+        expect(why.text).toBe("Choose side 1 first.");
+        expect(get(`choose-b2.a-${i}`).attrs.get("aria-describedby")).toBe(why.attrs.get("id"));
+      }
+      await choose("choose-b2.a-0", place("-x", 20, true), "c1");
+      expect(off()).toEqual([false, false, true]);
+      expect(get("waits-b2.a-2").text).toBe("Choose side 2 first.");
+    });
+
+    it("keeps a side that isn't a listed place in view, chosen, and offers it no more", async () => {
+      await open(await project("G56", SHARED, sides("c1", { "b2.a": ["+x"] })));
+      const m = await draw("c1");
+      const select = find("choose-b2.a-0");
+      const own = options("choose-b2.a-0").find(([value]) => value === select?.value);
+      expect(own?.slice(1)).toEqual(["+x (world +X), not one of these places", false]);
+      const problem = sideProblems(m, "c1")[0];
+      expect(problem?.message).toContain("needs an across_mm");
+      const said = get("problems-connector_sides/b2.a/0");
+      expect(said.text).toContain(problem?.message ?? "no problem");
+      expect(select?.attrs.get("aria-describedby")).toBe(said.attrs.get("id"));
+      await click("clear-b2.a-0", "c1");
+      expect(sent).toEqual([clearing("c1", null)]);
+    });
+
+    it("says what each select and Clear is for", async () => {
+      const name = (id: string) => find(id)?.attrs.get("aria-label");
+      await open(await project("G56", ROOM, sides("c1", { "b2.a": ["-x"] })));
+      await draw("c1");
+      expect(name("choose-b2.a-0")).toBe("Side at b2.a");
+      expect(name("clear-b2.a-0")).toBe("Clear the side at b2.a: -x (world -X)");
+      await close();
+      await open(await project("G56", SHARED, sides("c1", { "b2.a": [LEFT] })));
+      await draw("c1");
+      expect(name("choose-b2.a-0")).toBe("Side 1 of 2 at b2.a");
+      expect(name("choose-b2.a-1")).toBe("Side 2 of 2 at b2.a");
+      expect(name("clear-b2.a-0")).toBe("Clear side 1 of 2 at b2.a: +x, -20 mm across (world +X)");
+      expect(find("clear-b2.a-1")).toBeUndefined();
+    });
+
+    it("says exactly what derive does when a choice meets its end's other, and each can be changed", async () => {
+      await open(await project("G56", WIDE, sides("c1", { "b2.a": [LEFT] })));
+      const before = await draw("c1");
+      expect(errors(before)).toEqual([]);
+      expect(get("together-b2.a").text).toContain("they may not all work together");
+      const both = await choose("choose-b2.a-1", place("+x", 20, true), "c1");
+      expect(sent).toEqual([clearing("c1", { "b2.a": [LEFT, RIGHT] })]);
+      const meets = (a: string, b: string) =>
+        `connector_sides: b2.a's side +x at ${a} meets its own on +x at ${b}, which is chosen too, so its bracket is not drawn`;
+      const want = [meets("-20.00", "20.00"), meets("20.00", "-20.00")];
+      expect(sideProblems(both, "c1").map((d) => [d.field, d.message])).toEqual(
+        want.map((text, i) => [`connector_sides/b2.a/${i}`, text]),
+      );
+      for (const [i, text] of want.entries()) {
+        expect(get(`problems-connector_sides/b2.a/${i}`).text).toBe(`error ${text}`);
+      }
+      // Nothing is listed while they meet, so each has a Clear, and the focus has a place to be.
+      expect(selects()).toEqual([]);
+      expect(page.activeElement).toBe(get("connectors-b2.a"));
+
+      // Clear the first, and the place it had can be chosen again.
+      const one = await click("clear-b2.a-0", "c1");
+      expect(errors(one)).toEqual([]);
+      const again = await choose("choose-b2.a-1", place("+x", -20, true), "c1");
+      expect(sent.slice(1)).toEqual([
+        clearing("c1", { "b2.a": [RIGHT] }),
+        clearing("c1", { "b2.a": [RIGHT, LEFT] }),
+      ]);
+      expect(errors(again)).toHaveLength(2);
+      for (const doc of [one.doc, both.doc, before.doc]) {
+        await host?.undo("test");
+        expect((await view()).doc).toEqual(doc);
+      }
+    });
+
+    const seat = { b2: { a: [300, 0, 0], b: [300, 0, 520] } };
+    const c1 = (of: O): O => ({ connections: { c1: of } });
+    /** Every state whose record lists no place, each with a side saved as well. */
+    const none: [string, string, (string | O)[]][] = [
+      ["placed fit", "G52", []],
+      ["placed seat", "G55", []],
+      ["unplaced no-rule", "G52", [{ bars: seat }, c1({ connector: "test-bc:B38-HEAD" })]],
+      ["unplaced unresolved", "G52", [{ bars: { b2: { a: [300, 200, 0], b: [300, 200, 520] } } }]],
+      [
+        "unplaced body",
+        "G52",
+        [{ bars: seat }, c1({ through: { body: "test-bc:B38", at: [285, 0, 0] } })],
+      ],
+      [
+        "unplaced end-face",
+        "G52",
+        [{ bars: { b2: { a: [600, 0, 0], b: [1100, 0, 0] } } }, c1({ through: "b1.b" })],
+      ],
+      [
+        "unplaced fit",
+        "G52",
+        [{ bars: { b2: { ...seat.b2, item: "test-bc:O40" } } }, c1({ connector: "test-bc:B38" })],
+      ],
+      ["unplaced lifted", "G52", [{ bars: seat }, c1({ spacer_mm: 5 })]],
+      ["unplaced angled", "G53", ["a 45 degree brace"]],
+      ["unplaced turned", "G53", ["the post not rolled"]],
+      ["unplaced no-side", "G52", ["the post 5 off the rail's groove"]],
+      ["unplaced clash", "G56", [TWO, sides("c1", { "b2.a": ["+x"] })]],
+      ["unplaced counted", "G55", ["two counted in one place"]],
+      ["unplaced no-seat", "G55", ["the post off the groove"]],
+    ];
+    it.each(none)("offers nothing when %s, and its side can go", async (state, from, changes) => {
+      const saved = from === "G56" ? "+x" : "-x";
+      await open(await project(from, sides("c1", { "b2.a": [saved] }), ...changes));
+      const m = await draw("c1");
+      expect(statuses(m).filter((s) => s.startsWith("c1.k1 "))).toEqual([`c1.k1 ${state}`]);
+      expect(selects()).toEqual([]);
+      const certain = state === "placed fit" ? ONLY : "placed at its seat";
+      for (const r of m.derived.connectors ?? []) {
+        if (r.connection !== "c1") continue;
+        const why = r.status === "unplaced" ? r.text : certain;
+        expect(get(`connector-${r.id}`).text).toContain(why);
+      }
+      // The saved side is still there to see and to clear, whatever derive says of it.
+      expect(get("side-b2.a-0").text).toContain(saved);
+      const after = await click("clear-b2.a-0", "c1");
+      expect(sent).toEqual([clearing("c1", null)]);
+      expect(savedAt(after, "c1", "b2.a")).toBeUndefined();
+    });
+
+    it("offers nothing at an end whose bar doesn't exist, in the joint or not", async () => {
+      for (const ends of [["b2.a"], ["b2.a", "b9.a"]]) {
+        const gone = c1({ ends, connector_sides: { "b9.a": ["+x"] } });
+        await open(await project("G56", ROOM, gone));
+        const m = await draw("c1");
+        expect((m.doc.bars as O).b9).toBeUndefined();
+        expect(selects()).toEqual(["choose-b2.a-0"]);
+        expect(get("side-b9.a-0").text).toContain("+x");
+        expect(get("clear-b9.a-0").disabled).toBe(false);
+        await act(() => render(null, page.body as never));
+        await close();
+      }
+    });
+
+    it.each<[string, boolean, string, unknown[]]>([
+      ["a place, on an older page", false, place("-x"), ["-x"]],
+      ["a place, with the store ahead", true, place("-x"), ["-x"]],
+      ["AluKit's choice, on an older page", false, "", []],
+      ["AluKit's choice, with the store ahead", true, "", []],
+    ])("refuses %s, changes nothing, and says why below it", async (_, ahead, to, list) => {
+      await open(await project("G56", ROOM, sides("c1", { "b2.a": ["+x"] })));
+      const shown = await draw("c1");
+      await theyLeave({ "b3.a": ["+x"] });
+      const theirs = await view();
+      if (ahead) model.value = theirs;
+      expect(selects()).toContain("choose-b2.a-0");
+      const select = get("choose-b2.a-0");
+      await use(() => select.choose(to));
+      expect(sentAs).toEqual([{ source: "ui", baseRev: shown.rev, strict: true }]);
+      const now = await view();
+      expect([now.rev, now.doc]).toEqual([theirs.rev, theirs.doc]);
+      expect(get("row-side-b2.a-0-errors").text).toContain("the project changed meanwhile");
+      // It shows what is saved, not what was refused, and has the focus.
+      expect(select.value).toBe(place("+x"));
+      expect(focused()).toBe("choose-b2.a-0");
+
+      // On the new revision it's done, with the other's side as they left it.
+      await draw("c1");
+      const done = await choose("choose-b2.a-0", to, "c1");
+      const kept = { ...(list.length > 0 ? { "b2.a": list } : {}), "b3.a": ["+x"] };
+      expect((done.doc.connections as { c1: O }).c1.connector_sides).toEqual(kept);
+      expect(find("row-side-b2.a-0-errors")).toBeUndefined();
+      await host?.undo("test");
+      expect((await view()).doc).toEqual(theirs.doc);
+    });
+
+    it("never saves a place from a list that has changed since, and says why", async () => {
+      await open(await project("G56", BLOCKED));
+      await draw("c1");
+      const old = place("+x", 20, true);
+      const values = () => options("choose-b2.a-0").map(([value]) => value);
+      expect(values()).toContain(old);
+      // Another writer moves c2's bracket in front of that place, while the list is open.
+      const moved = { "b3.a": [{ face: "-x", across_mm: 20 }] };
+      const r = await host?.commands({ commands: clearing("c2", moved) as never, source: "cli" });
+      expect(r?.ok, JSON.stringify(r)).toBe(true);
+      const m = await draw("c1");
+      expect(values()).not.toContain(old);
+      expect(values()).toContain(place("+x", -20, true));
+      await act(() => get("choose-b2.a-0").change(old));
+      expect(sent).toEqual([]);
+      expect(get("row-side-b2.a-0-errors").text).toContain(
+        "that place is not listed for b2.a now: its places may have changed",
+      );
+      expect(get("choose-b2.a-0").value).toBe("");
+      expect((await view()).rev).toBe(m.rev);
+    });
+
+    it("shows a refusal exactly as the server words it", async () => {
+      await open(await project("G56", ROOM));
+      await draw("c1");
+      const message = "connector_sides/b9.b: there is no bar b9";
+      const refused = [{ code: "ref", message, field: "connector_sides/b9.b" }];
+      answer = { ok: false, failed: { index: 0, cmd: "setConnection", errors: refused } };
+      await choose("choose-b2.a-0", place("-x"), "c1");
+      const said = get("row-side-b2.a-0-errors").text;
+      expect(said).toBe(`refused connector_sides/b9.b ${message}`);
+    });
+
+    it("can't be used while a command runs or the project is read-only", async () => {
+      await open(await project("G56", SHARED, sides("c1", { "b2.a": [LEFT] })));
+      await draw("c1");
+      const off = () => named("select", "button").map((el) => el.disabled);
+      expect(off()).toEqual([false, false, false]);
+      let during: boolean[] = [];
+      answering = async () => {
+        during = off();
+        get("choose-b2.a-0").choose(place("-x", 20, true));
+      };
+      await choose("choose-b2.a-1", place("-x", -20, true), "c1");
+      answering = undefined;
+      expect(during).toEqual([true, true, true]);
+      expect(sent).toHaveLength(1);
+
+      summary.value = { status: { readOnly: true } } as never;
+      await draw("c1");
+      expect(off()).toEqual([true, true, true, true]);
+      get("choose-b2.a-0").choose(place("-x", 20, true));
+      get("clear-b2.a-0").click();
+      expect(sent).toHaveLength(1);
+    });
+
+    // A browser may or may not take the focus from a select while its edit is sent.
+    describe.each([false, true])("when a disabled select keeps the focus: %s", (keeps) => {
+      const start = async (...changes: (string | O)[]) => {
+        page.keepsDisabled = keeps;
+        await open(await project("G56", ...changes));
+        return draw("c1");
+      };
+
+      it("keeps the focus on its own select, or on its end's connectors once that has gone", async () => {
+        await start(SHARED);
+        await choose("choose-b2.a-0", place("+x", -20, true), "c1");
+        expect(focused()).toBe("choose-b2.a-0");
+        await choose("choose-b2.a-1", place("-x", 20, true), "c1");
+        expect(focused()).toBe("choose-b2.a-1");
+        await choose("choose-b2.a-0", place("+x", 20, true), "c1");
+        expect(focused()).toBe("choose-b2.a-0");
+        await choose("choose-b2.a-0", "", "c1");
+        expect(focused()).toBe("choose-b2.a-0");
+        expect(get("choose-b2.a-0").value).toBe("");
+        // These two meet, so no place is listed.
+        await choose("choose-b2.a-0", place("+x", 20, true), "c1");
+        await choose("choose-b2.a-1", place("+x", -20, true), "c1");
+        expect(focused()).toBe("connectors-b2.a");
+      });
+
+      it("never puts the focus on another side's select", async () => {
+        await start(SHARED, sides("c1", { "b2.a": [LEFT, BEHIND] }));
+        expect(selects()).toEqual(["choose-b2.a-0", "choose-b2.a-1"]);
+        get("choose-b2.a-0").focus();
+        await theyLeave({ "b2.a": [BEHIND] });
+        await draw("c1");
+        expect(focused()).toBe("connectors-b2.a");
+        // A side that stays keeps it, wherever it is now.
+        get("choose-b2.a-0").focus();
+        await theyLeave({ "b2.a": [LEFT, BEHIND] });
+        await draw("c1");
+        expect(focused()).toBe("choose-b2.a-1");
+        // One that AluKit has doesn't turn into one that another writer has saved.
+        await theyLeave({ "b2.a": [LEFT] });
+        await draw("c1");
+        expect(focused()).toBe("connectors-b2.a");
+        get("choose-b2.a-1").focus();
+        await theyLeave({ "b2.a": [LEFT, BEHIND] });
+        await draw("c1");
+        expect(focused()).toBe("connectors-b2.a");
+        // Nor into one that waits.
+        await theyLeave({ "b2.a": [LEFT] });
+        await draw("c1");
+        get("choose-b2.a-1").focus();
+        await theyLeave(null);
+        await draw("c1");
+        expect(get("choose-b2.a-1").disabled).toBe(true);
+        expect(focused()).toBe("connectors-b2.a");
+        expect(sent).toEqual([]);
+      });
+
+      it("goes on with the focus as before, after an edit that another writer takes back at once", async () => {
+        await start(SHARED, sides("c1", { "b2.a": [LEFT, BEHIND] }));
+        answering = async () => void (await host?.undo("cli"));
+        await choose("choose-b2.a-1", place("-x", -20, true), "c1");
+        answering = undefined;
+        expect(focused()).toBe("connectors-b2.a");
+        // The next revision takes away what has the focus, and that is still seen to.
+        get("choose-b2.a-1").focus();
+        await theyLeave({ "b2.a": [LEFT] });
+        await draw("c1");
+        expect(focused()).toBe("connectors-b2.a");
+      });
+    });
   });
 
   it("say a pattern copy's in the same words, with its estimates and no control", async () => {

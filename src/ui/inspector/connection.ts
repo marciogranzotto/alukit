@@ -1,3 +1,5 @@
+import { TOL } from "#core/tolerances.ts";
+import type { ConnectorChoiceJson } from "../../mesh/model.ts";
 import { parseTyped, typedNumber } from "../tools/typed.ts";
 import type { Edit } from "./rows.tsx";
 
@@ -117,6 +119,63 @@ function sidesEdit(id: string, written: unknown, end: string, sides: readonly un
   if (sides.length > 0) return connectionSet(id, { connector_sides: { [end]: sides } });
   const others = Object.keys(isObject(written) ? written : {}).filter((k) => k !== end);
   return connectionSet(id, { connector_sides: others.length === 0 ? null : { [end]: null } });
+}
+
+/** A place that derive lists for an end's brackets, as `choices` gives it. */
+type Listed = Pick<ConnectorChoiceJson, "face" | "across_mm" | "several">;
+
+/** A listed place as a butt saves it: its face, with how far across where that has several. */
+export function sideOf({ face, across_mm, several }: Listed): unknown {
+  return several ? { face, across_mm } : face;
+}
+
+/**
+ * Which listed place a saved side is, if any, as derive reads it: how far across is the nearest
+ * place there, within its tolerance, and a face alone is its only place, so none of several.
+ */
+export function listedAs<T extends Listed>(side: unknown, choices: readonly T[]): T | undefined {
+  if (typeof side === "string") return choices.find((c) => c.face === side && !c.several);
+  if (!isObject(side) || typeof side.across_mm !== "number") return undefined;
+  const { face, across_mm } = side;
+  const off = (c: T) => Math.abs(c.across_mm - across_mm);
+  return choices
+    .filter((c) => c.face === face && off(c) <= TOL.len)
+    .reduce<T | undefined>((near, c) => (near && off(near) <= off(c) ? near : c), undefined);
+}
+
+/** A listed place as a select's value: all of what is saved for it, and whether that is needed. */
+export function placeKey({ face, across_mm, several }: Listed): string {
+  return JSON.stringify([face, across_mm, several === true]);
+}
+
+/**
+ * One end's side at `index` set to the listed place with that key, as one `setConnection`. The
+ * others stay as written and in their order. Undefined when that side is this place already,
+ * however it is written: there is nothing to send. Only a place that is listed now can be chosen,
+ * each once, and a side only after the ones before it, as their list has no gaps.
+ */
+export function chooseSideEdit(
+  id: string,
+  written: unknown,
+  end: string,
+  index: number,
+  key: string,
+  choices: readonly Listed[],
+): Edit | undefined {
+  const place = choices.find((c) => placeKey(c) === key);
+  if (!place) {
+    return { why: `that place is not listed for ${end} now: its places may have changed` };
+  }
+  const sides = savedSides(written, end);
+  const at = sides.findIndex((side) => listedAs(side, choices) === place);
+  if (index in sides && listedAs(sides[index], choices) === place) return undefined;
+  if (at >= 0) return { why: `that place is chosen for side ${at + 1} already` };
+  if (index > sides.length) return { why: `choose side ${sides.length + 1} first` };
+  return sidesEdit(id, written, end, [
+    ...sides.slice(0, index),
+    sideOf(place),
+    ...sides.slice(index + 1),
+  ]);
 }
 
 /** Why a side can't be cleared: another tab or the CLI took it out first. */

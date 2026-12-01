@@ -62,10 +62,14 @@ export class FakeElement extends FakeNode {
   get disabled(): boolean {
     return this.#disabled;
   }
-  /** A browser can take the focus from a control that is disabled, and doesn't give it back. */
+  /**
+   * A browser can take the focus from a control that is disabled, and doesn't give it back. One
+   * that hasn't yet when it can be used again keeps it there (`keepsDisabled`).
+   */
   set disabled(v: boolean) {
     this.#disabled = v;
-    if (v && this.ownerDocument.focused === this) this.ownerDocument.focused = undefined;
+    const page = this.ownerDocument;
+    if (v && !page.keepsDisabled && page.focused === this) page.focused = undefined;
   }
   get firstChild(): FakeNode | null {
     return this.childNodes[0] ?? null;
@@ -108,7 +112,11 @@ export class FakeElement extends FakeNode {
     if (!option) {
       throw new Error(`no option "${value}", only ${options.map((el) => `"${el.value}"`)}`);
     }
-    if (this.disabled || !this.isConnected || option.disabled) return;
+    if (!option.disabled) this.change(value);
+  }
+  /** Gives a select a value, as choosing from a list that was opened before it changed can. */
+  change(value: string): void {
+    if (this.disabled || !this.isConnected) return;
     this.focus();
     this.value = value;
     this.#fire("change");
@@ -126,6 +134,8 @@ export class FakeElement extends FakeNode {
 
 export class FakePage {
   focused: FakeElement | undefined;
+  /** Whether a control that is disabled keeps the focus. */
+  keepsDisabled = false;
   body = new FakeElement("http://www.w3.org/1999/xhtml", "body", this);
   createElementNS(namespace: string, name: string): FakeElement {
     return new FakeElement(namespace, name, this);
@@ -138,7 +148,7 @@ export class FakePage {
     const el = this.focused;
     const takes =
       el?.isConnected &&
-      !el.disabled &&
+      (!el.disabled || this.keepsDisabled) &&
       (["button", "select", "input"].includes(el.localName) || el.attrs.has("tabindex"));
     return el && takes ? el : this.body;
   }
