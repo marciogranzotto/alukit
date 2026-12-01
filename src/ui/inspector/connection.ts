@@ -1,3 +1,4 @@
+import { compareIds } from "#core/ids.ts";
 import { TOL } from "#core/tolerances.ts";
 import type { ConnectorChoiceJson } from "../../mesh/model.ts";
 import { parseTyped, typedNumber } from "../tools/typed.ts";
@@ -206,6 +207,36 @@ export function clearSidesFromEdit(id: string, written: unknown, end: string, in
   const sides = savedSides(written, end);
   if (!(index in sides)) return sideGone(end);
   return sidesEdit(id, written, end, sides.slice(0, index));
+}
+
+/**
+ * Whether this is an end of a bar that isn't in the document. `bars` is the document's own: a bar
+ * can be there without being derived.
+ */
+export function isMissing(bars: unknown, end: string): boolean {
+  const bar = /^(b\d+)\.[ab]$/.exec(end)?.[1];
+  return bar !== undefined && !(isObject(bars) && Object.hasOwn(bars, bar));
+}
+
+/** The ends of missing bars that a butt names sides for, in id order. */
+export function missingEnds(written: unknown, bars: unknown): string[] {
+  return Object.keys(isObject(written) ? written : {})
+    .filter((end) => isMissing(bars, end))
+    .sort(compareIds);
+}
+
+/**
+ * Every side saved for a missing bar, cleared in one `setConnection`, with the others as written.
+ * Any edit that writes the butt and leaves one of them is refused, so they can't go one by one.
+ */
+export function clearMissingEdit(id: string, written: unknown, bars: unknown): Edit {
+  const ends = missingEnds(written, bars);
+  if (ends.length === 0) {
+    return { why: `${id} has no sides for missing bars now: they may have changed meanwhile` };
+  }
+  const all = ends.length === Object.keys(isObject(written) ? written : {}).length;
+  const each = Object.fromEntries(ends.map((end) => [end, null]));
+  return connectionSet(id, { connector_sides: all ? null : each });
 }
 
 /** A station's face or groove, as its merge patch: a station is on one or the other, or neither. */

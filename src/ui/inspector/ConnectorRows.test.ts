@@ -14,6 +14,7 @@ import {
   ConnectorRows,
   CopyConnectors,
   connectorLines,
+  connectorModel,
   estimatesOf,
   problemsAt,
   sideProblems,
@@ -751,25 +752,25 @@ describe("the rows", () => {
   });
 
   it("show and clear the sides that nothing uses, wherever they are, and keep the rest", async () => {
-    const saved = { "b2.a": ["+y", "-x", "+x"], "b9.b": ["+x"] };
+    const saved = { "b2.a": ["+y", "-x", "+x"], "b3.b": ["+x"] };
     await open(await project("G56", ROOM, sides("c1", saved)));
     await draw("c1");
-    // A face that isn't along the rail, two more sides than brackets, and another butt's end.
+    // A face that isn't along the rail, two more sides than brackets, and an end that isn't c1's.
     for (const at of ["b2.a/0", "b2.a/1", "b2.a/2"]) {
       expect(get(`problems-connector_sides/${at}`).text).not.toBe("");
     }
-    expect(get("side-b9.b-0").text).toContain("+x");
-    expect(get("problems-connector_sides/b9.b").text).toContain("b9.b is not one of c1's ends");
+    expect(get("side-b3.b-0").text).toContain("+x");
+    expect(get("problems-connector_sides/b3.b").text).toContain("b3.b is not one of c1's ends");
 
     await click("clear-b2.a-0", "c1");
     expect(page.activeElement).toBe(get("connectors-b2.a"));
-    await click("clear-b9.b-0", "c1");
+    await click("clear-b3.b-0", "c1");
     expect(sent).toEqual([
       clearing("c1", { "b2.a": ["-x", "+x"] }),
-      clearing("c1", { "b9.b": null }),
+      clearing("c1", { "b3.b": null }),
     ]);
     // That end's rows are gone, so the focus is on the first that are left.
-    expect(find("connectors-b9.b")).toBeUndefined();
+    expect(find("connectors-b3.b")).toBeUndefined();
     expect(page.activeElement).toBe(get("connectors-b2.a"));
   });
 
@@ -1470,7 +1471,8 @@ describe("the rows", () => {
         expect((m.doc.bars as O).b9).toBeUndefined();
         expect(selects()).toEqual(["choose-b2.a-0"]);
         expect(get("side-b9.a-0").text).toContain("+x");
-        expect(get("clear-b9.a-0").disabled).toBe(false);
+        expect(find("clear-b9.a-0")).toBeUndefined();
+        expect(get("clear-missing").disabled).toBe(false);
         await act(() => render(null, page.body as never));
         await close();
       }
@@ -1632,6 +1634,324 @@ describe("the rows", () => {
         await draw("c1");
         expect(focused()).toBe("connectors-b2.a");
       });
+    });
+  });
+
+  // An edit that writes the butt is refused while any of these is left, so they go together.
+  describe("sides saved for bars that don't exist", () => {
+    let dir: string;
+    /** c1 with these sides: only a file edited by hand can have a missing bar's. */
+    async function start(of: O, ...changes: (string | O)[]): Promise<Model> {
+      dir = await project("G56", ROOM, sides("c1", of), ...changes);
+      await open(dir);
+      return draw("c1");
+    }
+    /** Another such edit of the file, which the host takes in as its watcher does. */
+    async function byHand(of: O): Promise<void> {
+      const { rev } = await view();
+      await editJson(
+        join(dir, "alukit.json"),
+        (doc: { connections: { c1: { connector_sides: O } } }) => {
+          doc.connections.c1.connector_sides = of;
+        },
+      );
+      await host?.checkFiles();
+      const now = await view();
+      expect([now.rev, saved(now)]).toEqual([rev + 1, of]);
+    }
+    const saved = (m: Model) =>
+      (m.doc.connections as { c1: { connector_sides?: O } }).c1.connector_sides;
+    /** The revision and the document, as text: in its order too. */
+    const exactly = (m: Model) => [m.rev, JSON.stringify(m.doc)];
+    const buttons = () => named("button").map((el) => el.attrs.get("data-testid"));
+    const button = (): FakeElement => {
+      expect(buttons()).toContain("clear-missing");
+      return get("clear-missing");
+    };
+    /** All that a person can do here: each button that says it clears one, while it's there. */
+    async function clearThem(): Promise<Model> {
+      const used = new Set<string | undefined>();
+      for (;;) {
+        const at = named("button")
+          .filter((el) => /\bb(8|9|10)\.[ab]\b/.test(el.attrs.get("aria-label") ?? el.text))
+          .map((el) => el.attrs.get("data-testid"))
+          .find((id) => !used.has(id));
+        if (at === undefined) return view();
+        used.add(at);
+        await click(at, "c1");
+      }
+    }
+    const QTY = [{ cmd: "setConnection", args: { id: "c1", set: { qty: 1 } } }];
+    const cli = (commands: unknown) =>
+      host?.commands({ commands: commands as never, source: "cli" });
+
+    it.each<[string, O, O, string]>([
+      ["several sides of one end", { "b9.a": ["+x", "-x"] }, { "b9.a": ["-x"] }, "b9"],
+      ["the sides of two bars", { "b9.a": ["+x"], "b8.a": ["-x"] }, { "b9.a": null }, "b8"],
+    ])("clears %s in one step, as one at a time is refused", async (_, of, one, bar) => {
+      const before = await start(of);
+      const copy = `${dir}-cli`;
+      await cp(dir, copy, { recursive: true });
+      const field = `connector_sides/${bar}.a`;
+      const message = `${field}: there is no bar ${bar}`;
+      expect(await cli(clearing("c1", one))).toMatchObject({
+        ok: false,
+        failed: { index: 0, errors: [{ code: "ref", entity: "c1", field, refs: [bar], message }] },
+      });
+      expect(await cli(QTY)).toMatchObject({ ok: false });
+      expect(exactly(await view())).toEqual(exactly(before));
+
+      const after = await clearThem();
+      expect(saved(after), "after each button that clears one").toBeUndefined();
+      expect(sent).toEqual([clearing("c1", null)]);
+      expect(sentAs).toEqual([{ source: "ui", baseRev: before.rev, strict: true }]);
+      expect(after.rev).toBe(before.rev + 1);
+      expect(errors(after)).toEqual([]);
+      // The same text gives the same file, byte for byte.
+      const done = await capture(["do", copy, JSON.stringify(sent[0])]);
+      expect(done.code, done.err).toBe(0);
+      const file = (at: string) => readFile(join(at, "alukit.json"), "utf8");
+      expect(await file(copy)).toBe(await file(dir));
+
+      await host?.undo("test");
+      expect(JSON.stringify((await view()).doc)).toBe(JSON.stringify(before.doc));
+      await host?.redo("test");
+      expect(await cli(QTY)).toMatchObject({ ok: true });
+    });
+
+    const clearReal = () => click("clear-b2.a-0", "c1");
+    const chooseReal = () => choose("choose-b2.a-0", place("-x"), "c1");
+    it.each<[string, () => Promise<Model>, O, O | undefined]>([
+      ["clearing", clearReal, { "b2.a": ["-x"] }, undefined],
+      ["choosing", chooseReal, {}, { "b2.a": ["-x"] }],
+    ])("lets %s a real end's side work, refused until then", async (_, edit, real, to) => {
+      const before = await start({ ...real, "b9.a": ["+x", "-x"] });
+      expect(exactly(await edit())).toEqual(exactly(before));
+      const field = "connector_sides/b9.a";
+      expect(get("row-side-b2.a-0-errors").text).toBe(
+        `refused ${field} ${field}: there is no bar b9`,
+      );
+
+      sent = [];
+      const after = await clearThem();
+      const only = Object.keys(real).length === 0;
+      expect(saved(after), "after each button that clears one").toEqual(only ? undefined : real);
+      expect(sent).toEqual([clearing("c1", only ? null : { "b9.a": null })]);
+      expect(after.rev).toBe(before.rev + 1);
+      await host?.undo("test");
+      expect(JSON.stringify((await view()).doc)).toBe(JSON.stringify(before.doc));
+
+      await host?.redo("test");
+      await draw("c1");
+      const done = await edit();
+      expect(find("row-side-b2.a-0-errors")).toBeUndefined();
+      expect(saved(done)).toEqual(to);
+    });
+
+    it("says what it clears, and keeps every other side as it's written", async () => {
+      const real = { "b3.b": ["+x"], "b2.a": [{ across_mm: 0, face: "-x" }] };
+      const missing = { "b10.a": ["+x"], "b9.a": ["-x", { across_mm: 0, face: "+x" }] };
+      const before = await start({ ...missing, ...real });
+      // Each is still shown, with derive's problem with it, and so is one for a bar that exists.
+      for (const [at, words] of [
+        ["b9.a-0", "-x"],
+        ["b9.a-1", "+x"],
+        ["b10.a-0", "+x"],
+      ]) {
+        expect(get(`side-${at}`).text).toContain(words);
+      }
+      for (const end of ["b9.a", "b10.a", "b3.b"]) {
+        expect(get(`problems-connector_sides/${end}`).text).toContain(
+          `${end} is not one of c1's ends`,
+        );
+      }
+      expect(buttons().sort()).toEqual(["clear-b2.a-0", "clear-b3.b-0", "clear-missing"]);
+      expect(button().text).toBe("Clear 3 sides saved for b9.a and b10.a");
+      const why = get("missing-why");
+      expect(why.text).toBe(
+        "b9 and b10 don't exist. Changes to c1 are refused while these sides are saved.",
+      );
+      expect(button().attrs.get("aria-describedby")).toBe(why.attrs.get("id"));
+
+      // Until then, the one for a bar that exists is refused, in the server's words.
+      expect(exactly(await click("clear-b3.b-0", "c1"))).toEqual(exactly(before));
+      for (const bar of ["b9", "b10"]) {
+        expect(get("row-side-b3.b-0-errors").text).toContain(
+          `connector_sides/${bar}.a: there is no bar ${bar}`,
+        );
+      }
+      const after = await click("clear-missing", "c1");
+      expect(JSON.stringify(sent[1])).toBe(
+        JSON.stringify(clearing("c1", { "b9.a": null, "b10.a": null })),
+      );
+      const kept = Object.entries(saved(before) ?? {}).filter(([end]) => end in real);
+      expect(JSON.stringify(saved(after))).toBe(JSON.stringify(Object.fromEntries(kept)));
+      expect(buttons()).not.toContain("clear-missing");
+      await click("clear-b3.b-0", "c1");
+      expect(saved(await view())).toEqual({ "b2.a": real["b2.a"] });
+    });
+
+    it("names one side, and each bar once", async () => {
+      await start({ "b9.a": ["+x"] });
+      expect(button().text).toBe("Clear 1 side saved for b9.a");
+      expect(get("missing-why").text).toBe(
+        "b9 doesn't exist. Changes to c1 are refused while this side is saved.",
+      );
+      await byHand({ "b9.b": ["+x"], "b9.a": ["+x"] });
+      await draw("c1");
+      expect(button().text).toBe("Clear 2 sides saved for b9.a and b9.b");
+      expect(get("missing-why").text).toContain("b9 doesn't exist.");
+    });
+
+    it.each<[string, O, string | undefined]>([
+      ["it can't be derived", { bars: { b3: { a: [700, 0, 0], b: [700, 0, 0] } } }, undefined],
+      [
+        "this variant hasn't got it",
+        { bars: { b3: { not_in: ["short"] } }, variants: { list: { full: {}, short: {} } } },
+        "short",
+      ],
+    ])("keeps a side's own button if its bar exists, though %s", async (_, change, variant) => {
+      dir = await project("G56", ROOM, sides("c1", { "b3.a": ["+x"], "b9.a": ["+x"] }), change);
+      await open(dir);
+      const m = await draw("c1", variant);
+      expect(Object.keys(m.doc.bars as O)).toContain("b3");
+      expect(Object.keys(m.derived.bars)).not.toContain("b3");
+      expect(buttons()).toEqual(["clear-b3.a-0", "clear-missing"]);
+      expect(button().text).toBe("Clear 1 side saved for b9.a");
+      const after = await click("clear-missing", "c1");
+      expect(saved(after)).toEqual({ "b3.a": ["+x"] });
+      await click("clear-b3.a-0", "c1");
+      expect(sent).toEqual([clearing("c1", { "b9.a": null }), clearing("c1", null)]);
+      expect(saved(await view())).toBeUndefined();
+    });
+
+    it("offers no place at a missing bar's end, even if its record lists some", async () => {
+      const m = await golden("G56", ROOM);
+      const w = (m.doc.connections as { c1: O }).c1;
+      const offered = () =>
+        connectorModel(m, "c1", w).ends.flatMap((e) =>
+          e.rows.flatMap((r) => (r.choice ? [`${e.end} ${r.choice.places.length}`] : [])),
+        );
+      expect(offered()).toEqual(["b2.a 2"]);
+      // Made up: derive lists no place for a bar that isn't there. These are b2's, from before.
+      delete (m.doc.bars as O).b2;
+      expect(offered()).toEqual([]);
+    });
+
+    // Another writer adds a side at a real end. This page would clear the whole field.
+    describe.each<[string, () => Promise<void>, boolean]>([
+      ["beside it, by hand", () => byHand({ "b9.a": ["+x"], "b2.a": ["-x"] }), true],
+      ["and clears it", () => theyLeave({ "b9.a": null, "b2.a": ["-x"] }), false],
+    ])("when another writer saves a side %s", (_, change, stays) => {
+      it.each([
+        ["on an older page", false],
+        ["with the store ahead", true],
+      ])("clears nothing, says why, and keeps the focus, %s", async (_, ahead) => {
+        const shown = await start({ "b9.a": ["+x"] });
+        const pressed = button();
+        await change();
+        const theirs = await view();
+        if (ahead) model.value = theirs;
+        await use(() => pressed.click());
+        expect(sent).toEqual([clearing("c1", null)]);
+        expect(sentAs).toEqual([{ source: "ui", baseRev: shown.rev, strict: true }]);
+        expect(exactly(await view())).toEqual(exactly(theirs));
+        const refusals = () =>
+          ["row-missing-errors", "row-sides-errors"].filter((at) =>
+            find(at)?.text.includes("the project changed meanwhile"),
+          );
+        expect(refusals()).toEqual(["row-missing-errors"]);
+        expect(focused()).toBe("clear-missing");
+
+        // Drawn again, the refusal is still by the button, or after the rows once that has gone.
+        await draw("c1");
+        expect(buttons().includes("clear-missing")).toBe(stays);
+        expect(refusals()).toEqual([stays ? "row-missing-errors" : "row-sides-errors"]);
+        expect(focused()).toBe(stays ? "clear-missing" : "connectors-b2.a");
+        if (!stays) return;
+        const after = await click("clear-missing", "c1");
+        expect(sent[1]).toEqual(clearing("c1", { "b9.a": null }));
+        expect(saved(after)).toEqual({ "b2.a": ["-x"] });
+        expect(find("row-missing-errors")).toBeUndefined();
+      });
+    });
+
+    it("never keeps the focus once it would clear something else", async () => {
+      await start({ "b2.a": ["-x"], "b9.a": ["+x"] });
+      const first = button();
+      first.focus();
+      await byHand({ "b2.a": ["+x"], "b9.a": ["+x"] });
+      await draw("c1");
+      expect(focused()).toBe("clear-missing");
+      expect(page.activeElement === first).toBe(true);
+      await byHand({ "b2.a": ["+x"], "b9.a": ["+x", "-x"] });
+      await draw("c1");
+      expect(button().text).toBe("Clear 2 sides saved for b9.a");
+      expect(focused()).toBe("connectors-b9.a");
+      button().focus();
+      await byHand({ "b2.a": ["+x"] });
+      await draw("c1");
+      expect(focused()).toBe("connectors-b2.a");
+      expect(sent).toEqual([]);
+    });
+
+    it.each([false, true])(
+      "puts the focus on what is left, or back when refused (a disabled button keeps it: %s)",
+      async (keeps) => {
+        page.keepsDisabled = keeps;
+        await start({ "b2.a": ["-x"], "b9.a": ["+x", "-x"] });
+        button();
+        await click("clear-missing", "c1");
+        expect(focused()).toBe("connectors-b2.a");
+        await act(() => render(null, page.body as never));
+        await close();
+
+        await start({ "b9.a": ["+x"] }, { connections: { c1: { connector: null } } });
+        button();
+        const errors = [{ code: "x", message: "refused, for a reason" }];
+        answer = { ok: false, failed: { index: 0, cmd: "setConnection", errors } };
+        await click("clear-missing", "c1");
+        answer = undefined;
+        expect(get("row-missing-errors").text).toBe("refused  refused, for a reason");
+        expect(focused()).toBe("clear-missing");
+        await click("clear-missing", "c1");
+        expect(page.activeElement.text).toBe("No sides are saved now.");
+      },
+    );
+
+    it.each<[string, O, string, string]>([
+      ["hole_faces name a missing bar", { hole_faces: { "b7.a": "+x" } }, "hole_faces/b7.a", "b7"],
+      ["ends name it", { ends: ["b2.a", "b9.a"] }, "ends/1", "b9"],
+    ])("shows a refusal as the server words it, when its %s", async (_, more, field, bar) => {
+      const before = await start({ "b9.a": ["+x"] }, { connections: { c1: more } });
+      button();
+      const after = await click("clear-missing", "c1");
+      expect(sent).toEqual([clearing("c1", null)]);
+      expect(exactly(after)).toEqual(exactly(before));
+      expect(get("row-missing-errors").text).toBe(
+        `refused ${field} ${field}: there is no bar ${bar}`,
+      );
+      expect(focused()).toBe("clear-missing");
+    });
+
+    it("can't be used while a command runs or the project is read-only", async () => {
+      await start({ "b9.a": ["+x", "-x"] });
+      button();
+      let during: boolean | undefined;
+      answering = async () => {
+        during = get("clear-missing").disabled;
+        get("clear-missing").click();
+      };
+      await click("clear-missing", "c1");
+      answering = undefined;
+      expect(during).toBe(true);
+      expect(sent).toHaveLength(1);
+      await host?.undo("test");
+      summary.value = { status: { readOnly: true } } as never;
+      await draw("c1");
+      expect(button().disabled).toBe(true);
+      button().click();
+      expect(sent).toHaveLength(1);
     });
   });
 

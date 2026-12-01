@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   chooseSideEdit,
+  clearMissingEdit,
   clearSideEdit,
   clearSidesFromEdit,
   holeFaceCode,
   holeFacesEdit,
+  isMissing,
   lengthEdit,
   listedAs,
+  missingEnds,
   offsetEdit,
   placeKey,
   quantityEdit,
@@ -130,6 +133,47 @@ describe("clearing the sides a butt names for its brackets (bc 7)", () => {
       expect(clear("c1", undefined, "b2.a", 0)).toEqual({ why });
     }
     expect(sides).toEqual(before);
+  });
+});
+
+describe("the sides a butt names for bars that don't exist (bc 7)", () => {
+  const bars = { b1: {}, b2: {} };
+
+  it("are those of whole ends of bars that the document hasn't, in id order", () => {
+    expect(["b9.a", "b9.b", "b10.a"].map((end) => isMissing(bars, end))).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(["b1.a", "b2.b"].map((end) => isMissing(bars, end))).toEqual([false, false]);
+    // None of these is an end, so none is a bar's.
+    const other = ["b9", "b9.c", "b9.a/0", "xb9.a", "b9@1.a", "", "toString"];
+    expect(other.filter((end) => isMissing(bars, end))).toEqual([]);
+    expect(isMissing(undefined, "b1.a")).toBe(true);
+
+    const written = { "b10.a": ["+x"], "b2.a": ["-x"], "b9.b": ["+x"], "b9.a": ["+y"] };
+    expect(missingEnds(written, bars)).toEqual(["b9.a", "b9.b", "b10.a"]);
+    expect(missingEnds({ "b2.a": ["-x"] }, bars)).toEqual([]);
+    expect(missingEnds(undefined, bars)).toEqual([]);
+  });
+
+  it("are cleared together, and the field goes when nothing else is in it", () => {
+    const text = (written: unknown) => JSON.stringify(clearMissingEdit("c1", written, bars));
+    const sent = (of: string) =>
+      `{"commands":[{"cmd":"setConnection","args":{"id":"c1","set":{"connector_sides":${of}}}}]}`;
+    const mixed = { "b10.a": ["+x"], "b2.a": ["-x"], "b1.b": ["+y"], "b9.a": ["+y", "-x"] };
+    const before = structuredClone(mixed);
+    expect(text(mixed)).toBe(sent('{"b9.a":null,"b10.a":null}'));
+    expect(mixed).toEqual(before);
+    expect(text({ "b9.a": ["+x"] })).toBe(sent("null"));
+    expect(text({ "b9.a": ["+x"], "b8.b": ["-x"] })).toBe(sent("null"));
+  });
+
+  it("send nothing when there are none", () => {
+    const why = "c1 has no sides for missing bars now: they may have changed meanwhile";
+    for (const written of [undefined, {}, { "b2.a": ["-x"] }]) {
+      expect(clearMissingEdit("c1", written, bars)).toEqual({ why });
+    }
   });
 });
 

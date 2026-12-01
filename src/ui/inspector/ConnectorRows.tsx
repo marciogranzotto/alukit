@@ -2,6 +2,7 @@ import { Fragment } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ConnectorChoiceJson, ConnectorJson } from "../../mesh/model.ts";
 import { type Status, StatusMark } from "../common/StatusGlyph.tsx";
+import { plural } from "../format.ts";
 import type { Diagnostic, Model } from "../model.ts";
 import { type CommandOutcome, sendCommands } from "../store.ts";
 import {
@@ -21,9 +22,12 @@ import {
 } from "../viewport/words.ts";
 import {
   chooseSideEdit,
+  clearMissingEdit,
   clearSideEdit,
   clearSidesFromEdit,
+  isMissing,
   listedAs,
+  missingEnds,
   placeKey,
   savedSides,
   sideOf,
@@ -171,6 +175,8 @@ export interface EndRows {
   field: string;
   lines: ConnectorLine[];
   saved: SavedSide[];
+  /** Whether its bar isn't in the document, so its sides are cleared with the others like it. */
+  missing: boolean;
   /** The places listed for its brackets. */
   places: ConnectorChoiceJson[];
   rows: SideRow[];
@@ -178,6 +184,17 @@ export interface EndRows {
   problems: Diagnostic[];
   /** Whether one of its saved sides may be one that meets another, which draws neither. */
   mayMeet: boolean;
+}
+
+/** The sides saved for bars that don't exist, which one button clears. */
+export interface MissingSides {
+  /** All that the button clears, as written: one that clears anything else is another button. */
+  key: string;
+  /** The first of their ends. */
+  end: string;
+  /** What the button says. */
+  clear: string;
+  why: string;
 }
 
 /**
@@ -235,7 +252,8 @@ function sideRows(
   saved: readonly SavedSide[],
 ): { places: ConnectorChoiceJson[]; rows: SideRow[] } {
   const brackets = bracketsAt(m, id, end);
-  const places = listedPlaces(brackets);
+  // A choice for a missing bar would be refused, so there is none, whatever a record lists.
+  const places = isMissing(m.doc.bars, end) ? [] : listedPlaces(brackets);
   const among = placesAt(m, id, end);
   const at = sides.map((side) => listedAs(side, places));
   // While each saved side has its bracket, the others are AluKit's, in order. Otherwise nothing
@@ -290,6 +308,27 @@ function savedWords(m: Model, end: string, side: unknown): string {
 }
 
 /**
+ * What one button clears, and why. Other fields can have the butt's edits refused too, so this
+ * doesn't say that clearing these is enough.
+ */
+function missingSides(m: Model, id: string, written: unknown): MissingSides | undefined {
+  const ends = missingEnds(written, m.doc.bars);
+  const [end] = ends;
+  if (end === undefined) return undefined;
+  const sides = ends.map((e) => savedSides(written, e));
+  const n = sides.flat().length;
+  const bars = [...new Set(ends.map((e) => e.split(".")[0] as string))];
+  const exist = bars.length > 1 ? "don't exist" : "doesn't exist";
+  const saved = n > 1 ? "these sides are saved" : "this side is saved";
+  return {
+    key: JSON.stringify(ends.map((e, i) => [e, sides[i]])),
+    end,
+    clear: `Clear ${plural(n, "side")} saved for ${listWords(ends)}`,
+    why: `${listWords(bars)} ${exist}. Changes to ${id} are refused while ${saved}.`,
+  };
+}
+
+/**
  * All that a butt's rows say: each end in the order written, then any other that a side is saved
  * for, with each problem where it belongs, and those with the field as a whole.
  */
@@ -297,7 +336,12 @@ export function connectorModel(
   m: Model,
   id: string,
   w: Readonly<Record<string, unknown>>,
-): { ends: EndRows[]; estimates: ItemEstimates[]; problems: Diagnostic[] } {
+): {
+  ends: EndRows[];
+  missing: MissingSides | undefined;
+  estimates: ItemEstimates[];
+  problems: Diagnostic[];
+} {
   const written = w[FIELD];
   const own = Array.isArray(w.ends) ? w.ends.filter((e) => typeof e === "string") : [];
   const named = isObject(written) ? Object.keys(written) : [];
@@ -327,8 +371,10 @@ export function connectorModel(
       );
       const mayMeet = clash && saved.some((s) => s.problems.length > 0);
       const { places, rows } = sideRows(m, id, e.end, savedSides(written, e.end), saved);
-      return { ...e, saved, places, rows, problems: problems(e.field), mayMeet };
+      const missing = isMissing(m.doc.bars, e.end);
+      return { ...e, saved, missing, places, rows, problems: problems(e.field), mayMeet };
     }),
+    missing: missingSides(m, id, written),
     estimates: estimatesOf(m, id),
     problems: problems(FIELD),
   };
@@ -465,7 +511,7 @@ export function ConnectorRows({
   id: string;
   w: Readonly<Record<string, unknown>>;
 }) {
-  const { ends, estimates, problems } = connectorModel(m, id, w);
+  const { ends, missing, estimates, problems } = connectorModel(m, id, w);
   const { outcome, send } = useSideEdit(m.rev);
   // The key of the side last edited: a refusal is below it, or after the rows once it isn't there.
   const [last, setLast] = useState<string>();
@@ -528,6 +574,11 @@ export function ConnectorRows({
       `clear ${end}'s side ${side.words}`,
       { end, from },
     );
+  const clearMissing = ({ key, end }: MissingSides, from: HTMLElement) =>
+    edit(key, clearMissingEdit(id, written, m.doc.bars), `clear ${id}'s sides for missing bars`, {
+      end,
+      from,
+    });
   const choose = ({ end, places }: EndRows, { key, index }: SideRow, from: HTMLSelectElement) => {
     const side = `${end}'s side ${index + 1}`;
     if (from.value === "") {
@@ -629,7 +680,7 @@ export function ConnectorRows({
                   ) : (
                     s?.words
                   )}{" "}
-                  {s && (
+                  {s && !e.missing && (
                     // Keyed, or it's a new button, without the focus, once there are words there.
                     <button
                       key="clear"
@@ -663,8 +714,29 @@ export function ConnectorRows({
           })}
         </Fragment>
       ))}
+      {missing && (
+        <Fragment key={missing.key}>
+          <Row label="Missing bars" testid="sides-missing">
+            <p id={`connector-missing-${id}`} data-testid="missing-why">
+              {missing.why}
+            </p>
+            <button
+              ref={control(clearer(missing.key), missing.end)}
+              type="button"
+              class="btn"
+              data-testid="clear-missing"
+              aria-describedby={`connector-missing-${id}`}
+              disabled={off}
+              onClick={(ev) => clearMissing(missing, ev.currentTarget as HTMLElement)}
+            >
+              {missing.clear}
+            </button>
+          </Row>
+          <EditErrors outcome={missing.key === last ? outcome : undefined} name="missing" />
+        </Fragment>
+      )}
       <SideProblems id={about(FIELD)} field={FIELD} list={problems} />
-      {!ends.some((e) => e.rows.some((r) => r.key === last)) && (
+      {missing?.key !== last && !ends.some((e) => e.rows.some((r) => r.key === last)) && (
         <EditErrors outcome={outcome} name="sides" />
       )}
       <Estimates list={estimates} />
