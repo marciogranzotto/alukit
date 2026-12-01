@@ -11,6 +11,7 @@ import {
 } from "three";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { editJson, mergePatch, readJson, scratchFixtures } from "#core/testing.ts";
+import { capture } from "../../cli/testing.ts";
 import type { V3 } from "../../mesh/model.ts";
 import { ConnectorLayer } from "../../viewer/connectors.ts";
 import { type Pickable, reach } from "../../viewer/pick.ts";
@@ -471,5 +472,151 @@ describe("a pin at its mount's hole", () => {
     isolate(m, ["b2"]);
     expect([...hidden.value].sort()).toEqual(["b1", "c1"]);
     expect(shownBy(l)).toEqual([]);
+  });
+});
+
+/**
+ * Forseti's own items, in a project that the CLI makes and locks: four posts on a 2400 rail, and a
+ * context post on a 1000 context rail, all with a post's middle at its x and a rail's top at
+ * z = 20. CT100-388 is 100 x 38 x 100 from its heel, which stands 20 from its post's middle, and
+ * the far hole on its base is 90 from its heel. So 100 from a rail's end, it can't stand on the
+ * side nearer that end, and c1's and c5's have one side left. c2's has both. c3's post is of
+ * another system. c4's pin bears on PF40-01's 3.79 lips, at z = 16.21. Its head is 18 across and
+ * 4.48 high, and its height and its dome's radius are estimates.
+ */
+describe("Forseti's own connectors", () => {
+  const bar = (item: string, a: V3, b: V3, more: object = {}) => ({
+    item: `forseti:${item}`,
+    a,
+    b,
+    ...more,
+  });
+  const post = (x: number, item = "PF40-01") => bar(item, [x, 0, 0], [x, 0, 600]);
+  const butt = (through: string, end: string, item = "CT100-388") => ({
+    type: "butt",
+    through,
+    ends: [end],
+    connector: `forseti:${item}`,
+  });
+  const LAYOUT = {
+    bars: {
+      b1: bar("PF40-01", [0, 0, 0], [2400, 0, 0]),
+      b2: post(2300),
+      b3: post(1200),
+      b4: post(600, "PF30-01"),
+      b5: post(1800),
+      b6: bar("PF40-01", [0, 3000, 0], [1000, 3000, 0], { context: true }),
+      b7: bar("PF40-01", [900, 3000, 0], [900, 3000, 600], { context: true }),
+    },
+    connections: {
+      c1: butt("b1", "b2.a"),
+      c2: butt("b1", "b3.a"),
+      c3: butt("b1", "b4.a"),
+      c4: butt("b1", "b5.a", "CN40-01"),
+      c5: butt("b6", "b7.a"),
+    },
+  };
+  let m: Model;
+  beforeAll(async () => {
+    const dir = join(root, "forseti");
+    const cli = async (...args: string[]) => {
+      const { code, out, err } = await capture(args);
+      expect(code, `${args[0]}: ${out}${err}`).toBe(0);
+    };
+    await cli("new", dir, "--catalog", "forseti", "--currency", "BRL");
+    await editJson(join(dir, "alukit.json"), (doc) => Object.assign(doc, mergePatch(doc, LAYOUT)));
+    await cli("lock", "update", dir);
+    m = await viewOf(dir);
+  });
+
+  /** A CT100-388's box, from its least x and its post's y. */
+  const box = (x: number, y: number): Box => [
+    [x, y - 19, 20],
+    [x + 100, y + 19, 120],
+  ];
+  const minus = (post: string) => `CT100-388 · ${post}, side -x (world -X) · placed · ${BOX}`;
+
+  it("are drawn, picked and named where they are placed", () => {
+    expectDrawn(m, layerOf(m), [
+      {
+        id: "c1.k1",
+        status: "placed",
+        fill: "translucent",
+        line: "solid",
+        box: box(2180, 0),
+        at: [2230, 1, 120],
+        says: minus("b2"),
+      },
+      {
+        id: "c2.k1",
+        status: "assumed",
+        fill: "translucent",
+        line: "dashed",
+        box: box(1220, 0),
+        at: [1270, 1, 120],
+        says: `CT100-388 · b3, side +x (world +X) · side assumed: +x or -x fits; choose it in the inspector · ${BOX}`,
+      },
+      {
+        id: "c4.k1",
+        status: "placed",
+        fill: "opaque",
+        line: "solid",
+        hatched: true,
+        open: true,
+        box: [
+          [1791, -9, 11.73],
+          [1809, 9, 20],
+        ],
+        at: [1806, 0.5, 16.21],
+        says: "CN40-01 · b5 · placed at its seat · head and 3.79 mm of its neck; the rest isn't sourced; some of its sizes are estimated; details in the inspector",
+      },
+      {
+        id: "c5.k1",
+        status: "placed",
+        fill: "translucent",
+        line: "solid",
+        context: true,
+        box: box(780, 3000),
+        at: [830, 3001, 120],
+        says: `${minus("b7")} · context, not part of the build`,
+      },
+    ]);
+    // c3's bracket is counted all the same, and has a drawing, but no place.
+    expect(m.derived.connectors?.find((r) => r.id === "c3.k1")).toMatchObject({
+      item: "forseti:CT100-388",
+      fidelity: "box",
+      status: "unplaced",
+      reason: "fit",
+    });
+  });
+
+  it("hide, isolate and count in their sizes one joint at a time", () => {
+    const l = layerOf(m);
+    const alone = (id: string) =>
+      boxOf(m, [id], [], connectorShown)?.map((p) => rounded(new Vector3(...p)));
+    const AT = [
+      [2230, 1],
+      [1270, 1],
+      [1806, 0.5],
+      [830, 3001],
+    ];
+    const picked = () => AT.map((p) => pick(l, p)?.connector);
+    expect(drawnBodies(m).filter((id) => id.startsWith("c"))).toEqual(["c1", "c2", "c4", "c5"]);
+    expect(picked()).toEqual(["c1.k1", "c2.k1", "c4.k1", "c5.k1"]);
+    expect(alone("c1")).toEqual(box(2180, 0));
+    expect(alone("c3")).toBeUndefined();
+    expect(alone("c4")).toEqual([
+      [1791, -9, 11.73],
+      [1809, 9, 20],
+    ]);
+    hide(m, ["c1"]);
+    expect([...hidden.value].sort()).toEqual(["b1", "b2", "c1"]);
+    expect(shownBy(l)).toEqual(["c2.k1", "c4.k1", "c5.k1"]);
+    expect(picked()).toEqual([undefined, "c2.k1", "c4.k1", "c5.k1"]);
+    expect(alone("c1")).toBeUndefined();
+    showAll();
+    isolate(m, ["c4"]);
+    expect(shownBy(l)).toEqual(["c4.k1"]);
+    expect(picked()).toEqual([undefined, undefined, "c4.k1", undefined]);
   });
 });
