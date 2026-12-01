@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Diagnostic } from "./diagnostics.ts";
+import type { ItemSource } from "./items.ts";
+import type { Ring } from "./section-properties.ts";
 
 /** Helpers for the geometry core's fixture tests. */
 
@@ -146,4 +148,17 @@ export function latticeBatch(): object[] {
       args: { ids: ids(144, 96), along: { dir: [0, 1, 0] }, pitch_mm: 700, count: 7 },
     },
   ];
+}
+
+/**
+ * The same items, and one bar more: `ref`'s, named `as`, whose section is drawn with another
+ * outline and keeps its declared box. A catalog can say that: `catalog check` only warns, and only
+ * when the two differ by more than 0.1 mm.
+ */
+export function withOutline(items: ItemSource, ref: string, as: string, outline: Ring): ItemSource {
+  const found = items.item(ref);
+  if (!found.ok || !found.bar) throw new Error(`${ref} is no bar`);
+  const section = { ...found.bar.section, draw: { outline, holes: [] } };
+  const bar = { ...found, id: as, bar: { ...found.bar, id: as, section } };
+  return { ...items, item: (r) => (r === as ? bar : items.item(r)) };
 }

@@ -161,6 +161,20 @@ describe("connectorJson (bc, §2.7)", () => {
     expect(JSON.stringify(json)).toBe(r.out);
   });
 
+  it("writes no -0, though these records hold it (their JSON text can't show one)", () => {
+    const minusZeros = (v: unknown, path: string): string[] => {
+      if (typeof v === "number") return Object.is(v, -0) ? [path] : [];
+      if (typeof v !== "object" || v === null) return [];
+      return Object.entries(v).flatMap(([k, x]) => minusZeros(x, `${path}/${k}`));
+    };
+    const samples = Object.entries(RECORDS);
+    const held = samples.flatMap(([name, r]) => minusZeros(r.in, name));
+    expect(held).toContain("placed, every field/pose/origin/1");
+    expect(held).toContain("placed, every field/pose/z/0");
+    expect(held).toContain("unplaced/at/1");
+    expect(samples.flatMap(([name, r]) => minusZeros(connectorJson(r.in), name))).toEqual([]);
+  });
+
   // The other way round, and field by field, is the type checker's to say (`pnpm typecheck`).
   // Assigning both ways is not enough for that: an optional field one type lacks still assigns.
 
