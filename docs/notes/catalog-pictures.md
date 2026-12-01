@@ -995,3 +995,81 @@ during the SwiftShader trial block, which is not in the results.
 This load is a limitation. No block is dropped, repeated or added for it, versions are compared only
 within a block, and the load does not explain a result away. Any times that arrive after the results
 are read will be added separately, with when they arrived.
+
+#### The traced tests: no cause is settled
+
+**Measured.** The load above was committed at 21:07:21, and the rule's script then ran once, with a
+load average of 17.3 before and 16.6 after. All 26 blocks on SwiftShader and 132 on the GPU
+finished, none failed, and each version took each place in the order 2 and 44 times. Every run had
+120 frames and passed its checks, with the same page state in every run of a version. Both used
+Chromium 159.0.8154.6, on SwiftShader and on the Apple M1 Max. **By the rule, all three cases are
+not settled, so no code changes.**
+
+Mean work in ms a frame. These are amounts of work, which can overlap, and not frame times:
+
+| Version (SwiftShader) | Raster tasks | GPU tasks | Page | Decoding and uploading |
+|---|---|---|---|---|
+| main, first | 0.0434 | 1.1683 | 0.1101 | 0 |
+| main, second | 0.0432 | 1.7719 | 0.1114 | 0 |
+| without photos | 0.0437 | 3.2725 | 0.1376 | 0 |
+| its clip off | 0.0466 | 2.9893 | 0.1345 | 0 |
+| its border solid | 0.0466 | 1.3558 | 0.1383 | 0 |
+| its symbol hidden | 0.0469 | 2.9884 | 0.1180 | 0 |
+| its pictures 44 px | 0.0452 | 2.8853 | 0.1223 | 0 |
+| all four | 0.0466 | 1.3863 | 0.1111 | 0 |
+| with photos | 0.0546 | 3.7522 | 0.7609 | 0.1307 |
+| its clip off | 0.0552 | 3.7122 | 0.6887 | 0.1337 |
+| its pictures 44 px | 0.0634 | 4.1792 | 0.8287 | 0.1468 |
+| both | 0.0610 | 4.2212 | 0.7250 | 0.1509 |
+| its images hidden | 0.0416 | 1.2205 | 0.2342 | 0 |
+
+| Version (GPU) | Raster tasks | GPU tasks | Page | Decoding and uploading |
+|---|---|---|---|---|
+| main | 0.0815 | 0.0782 | 0.1814 | 0 |
+| with photos | 0.0730 | 0.2589 | 1.0378 | 0.1551 |
+| with photos, preloaded | 0.0182 | 0.1432 | 0.2916 | 0.0223 |
+
+**On SwiftShader,** main differs from itself: its two runs' work differs with p = 0.0372, and the
+rule stops at any p below 0.05. That alone leaves both cases not settled. These are the numbers the
+rule printed for each candidate. They do not name a cause:
+
+| Case | Turned off | Work it removes, ms a frame (95% interval) | Share of the extra work | Work test | Slow frames |
+|---|---|---|---|---|---|
+| without photos (extra +1.8297, +1.3533 to +2.2626) | H1, clip | +0.2834 (+0.0125 to +0.6036) | 15% | fails | support it |
+| | H2, dashed border | +1.9132 (+1.6323 to +2.2348) | 105% | passes | support it |
+| | H3, symbol | +0.3007 (−0.1596 to +0.7606) | 16% | fails | support it |
+| | H4, 56 px pictures | +0.4011 (+0.0727 to +0.7815) | 22% | fails | support it |
+| | H6, all four | +1.9099 (+1.6898 to +2.1666) | 104% | passes | support it |
+| with photos (extra +3.0743, +2.5311 to +3.7138) | H1, clip | +0.1086 (−0.2604 to +0.4926) | 4% | fails | support it |
+| | H4, 56 px pictures | −0.5197 (−1.2620 to +0.2706) | −17% | fails | support it |
+| | H5, images | +3.2021 (+2.7702 to +3.7898) | 104% | passes | do not |
+| | H6, clip and 44 px | −0.4596 (−1.3372 to +0.4173) | −15% | fails | support it |
+
+Each version had 9 slow frames, and raster grew most in all of them. Without photos, H2 is the only
+one that passes alone, but the control comes first, so it is **not** a named cause. With photos,
+nothing passes: hiding the images removes the extra work, but also their drawing, and decoding or
+uploading grew most in none of the slow frames. That case would be not settled even without the
+control.
+
+**On the GPU,** the version with photos had 7 slow frames. Time with no traced page work grew most
+in 5 of them, and traced work of no named type in 2. The rule cannot name a cause from that, so
+this case is not settled either. Waiting is a limitation, not proof that the page is fast.
+Preloading also failed its check: before every one of its 132 runs, all 80 photos were loaded and
+each `decode()` succeeded, but none of the 132 was free of decode events during the scroll. Each
+had 33 `ImageDecodeTask` events, and none had a `Decode Image` or a `Decode LazyPixelRef`. The rule
+counts all three names, so preloading does not count. These counts do not show whether the photos
+were decoded again.
+
+**What to keep in mind:**
+
+- The breakdown's "raster" includes the GPU process's raster work (the `RasterDecoderImpl` events),
+  while the raster column above is only the page's `RasterTask`, and the GPU column counts the whole
+  of each `GPUTask`. So slow frames can be mostly "raster" even where that column is small (**read
+  from code** in the test's scripts). The candidates H1 to H4 and H6 allow both types.
+- The made-up data's numbers stay with these results: with nothing different, the rule named a wrong
+  cause in 9 of 400 SwiftShader cases and H6 in one, and none in 200 on the GPU. They apply only to
+  that made-up data, and do not say how often it would be wrong with real traces. Even a named cause
+  would need phase A to show that its fix works.
+- The tests do not say why main differs from itself. The load is not used to explain it.
+- Phase A's result has not changed: the list scrolls slower in all three cases. These tests only
+  looked for causes.
