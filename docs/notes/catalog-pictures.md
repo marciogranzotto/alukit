@@ -1073,3 +1073,84 @@ were decoded again.
 - The tests do not say why main differs from itself. The load is not used to explain it.
 - Phase A's result has not changed: the list scrolls slower in all three cases. These tests only
   looked for causes.
+
+#### Load reported after the results were read
+
+**This list arrived at 21:11:21, after the results had been read.** The load section above was
+committed at 21:07:21, the analysis ran once from 21:07:28 to 21:07:30, and its output was first
+read at 21:07:31. So this load could not be recorded before them, and nothing above has been changed
+for it. The analysis was not run again, and no results were opened to write this section. Only the
+saved block start times were used, as before. All times are local, on 2026-11-30.
+
+**This list is incomplete**, so a block with no run below may still have had other work beside it:
+
+- The first of the other tasks was still working. It has not reported its other single-file tests,
+  type checks and lint runs since 20:24, or any timed runs after 20:55:14.
+- The task on the app was still working too, and gave no times for anything since 20:24: single-file
+  tests (some of them run many times, such as 40-case tests and deliberate breaks), type checks,
+  lint and small scripts.
+- The coordination work also included many short git reads and note updates, without `nice` and
+  without times.
+
+All the runs below are by the first of the other tasks: 53 in all, one process each under `nice -n
+15`, and one at a time. The times are to the second, so an end counts to the end of its second, and
+a range of blocks may be too wide:
+
+| When (local) | Blocks they could have overlapped |
+|---|---|
+| 20:25:53 to 20:25:56 | SwiftShader 17 |
+| 20:25:57 to 20:25:59 | SwiftShader 17 to 18 |
+| 20:28:33 to 20:28:41; 20:28:42 to 20:28:43 | SwiftShader 20 |
+| 20:29:10 to 20:29:15; 20:29:28 to 20:29:35; 20:29:35 to 20:29:37; 20:29:37 to 20:29:43; 20:29:43 to 20:29:45 | SwiftShader 21 |
+| 20:30:09 to 20:30:11; 20:30:15 to 20:30:17; 20:30:17 to 20:30:20 | SwiftShader 22 |
+| 20:32:12 to 20:32:13; 20:32:14 to 20:32:15; 20:32:21 to 20:32:26; 20:32:27 to 20:32:32; 20:32:32 to 20:32:35 | SwiftShader 24 |
+| 20:34:24, with no end given. These ran one at a time, so it had ended by 20:34:42, when the next began (**inferred**) | GPU 2 to 4 |
+| 20:34:42 to 20:34:43 | GPU 4 |
+| 20:35:11 to 20:35:12 | GPU 6 |
+| 20:36:40 to 20:36:41; 20:36:42 to 20:36:43 | GPU 12 |
+| 20:36:59 to 20:37:01; 20:37:02 to 20:37:03 | GPU 13 |
+| 20:40:00 to 20:40:01 | GPU 25 |
+| 20:41:17 to 20:41:22 | GPU 31 |
+| 20:43:37 to 20:43:39 | GPU 40 |
+| 20:45:32 to 20:45:39 | GPU 48 |
+| 20:45:39 to 20:45:41 | GPU 48 to 49 |
+| 20:46:26 to 20:46:34; 20:46:35 to 20:46:36 | GPU 52 |
+| 20:46:52 to 20:46:54 | GPU 53 to 54 |
+| 20:47:30 to 20:47:37 | GPU 56 |
+| 20:47:38 to 20:47:39 | GPU 56 to 57 |
+| 20:47:40 to 20:47:42; 20:47:42 to 20:47:50 | GPU 57 |
+| 20:47:51 to 20:47:53 | GPU 57 to 58 |
+| 20:47:54 to 20:48:00; 20:48:01 to 20:48:07 | GPU 58 |
+| one run at some point from 20:48:07 to 20:48:18; its exact times were cut off | GPU 58 to 59 |
+| 20:48:18 to 20:48:20 | GPU 59 |
+| 20:48:21 to 20:48:26 | GPU 59 to 60 |
+| 20:48:27 to 20:48:33 | GPU 60 |
+| 20:48:34 to 20:48:40 | GPU 60 to 61 |
+| 20:48:41 to 20:48:47 | GPU 61 |
+| 20:48:48 to 20:48:55 | GPU 61 to 62 |
+| 20:48:56 to 20:49:02 | GPU 62 |
+| 20:51:56 to 20:51:58 | GPU 74 |
+| 20:52:53 to 20:52:55 | GPU 78 |
+| 20:53:05 to 20:53:07 | GPU 79 |
+| 20:53:49 to 20:53:58 | GPU 82 |
+| 20:54:17 to 20:54:34 | GPU 84 to 85 |
+| 20:55:12 to 20:55:14 | GPU 87 to 88 |
+
+Coordination work with times. The scans' main steps ran under `nice`, but their short hash and git
+commands did not. Nothing else in this table did:
+
+| Load | When (local) | Blocks it could have overlapped |
+|---|---|---|
+| scans | 20:29:45 to 20:29:47 | SwiftShader 21 |
+| | 20:30:32 to 20:30:35 | SwiftShader 22 |
+| | 20:32:57 to 20:32:58 | SwiftShader 25 |
+| | 20:38:49 to 20:38:50 | GPU 20 to 21 |
+| | 20:42:44 to 20:42:45 | GPU 36 to 37 |
+| | 20:57:06 to 20:57:07 | GPU 95 |
+| | 21:02:57, starting and ending in the same second | GPU 119 |
+| reading three small images | 20:58:04, starting and ending in the same second | GPU 99 |
+| short process checks, the first with one reading of the load average | 20:41:08 and 20:41:15 | GPU 30 |
+| | 20:41:38 | GPU 32 |
+
+This load is a limitation too. No block is dropped, repeated or added for it, and it does not
+explain a result away. The verdicts above do not change: all three cases are not settled.
