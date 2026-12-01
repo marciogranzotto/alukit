@@ -307,6 +307,29 @@ describe("the rule's own cases (bc 5)", () => {
     });
   });
 
+  it("makes no place certain because its group's own saved sides meet", () => {
+    // a and b meet, so each conflicts and uses up a bracket. f, which meets neither, is the only
+    // free place for the last one. With nothing saved, a and b still meet, so f isn't certain.
+    const saved = outcome(layout(["c1 x3: a! b! f"], ["a-b"]));
+    expect(group(saved, "c1")).toMatchObject({
+      conflicting: ["a", "b"],
+      fit: [],
+      picks: [{ place: "f", why: "conflict" }],
+      missing: 0,
+    });
+    const unsaved = outcome(layout(["c1 x3: a b f"], ["a-b"]));
+    expect(group(unsaved, "c1").fit).not.toContain("f");
+  });
+
+  it("keeps a place certain whose group's saved sides meet only other groups' choices", () => {
+    // a and b don't meet, but each meets another group's only choice. f meets nothing. With
+    // nothing saved, c1 needs all three of its places and none of them meet, so f is certain too.
+    const saved = outcome(layout(["c1 x3: a! b! f", "c2: c!", "c3: d!"], ["a-c", "b-d"]));
+    expect(group(saved, "c1")).toMatchObject({ conflicting: ["a", "b"], fit: ["f"], missing: 0 });
+    const unsaved = outcome(layout(["c1 x3: a b f", "c2: c", "c3: d"], ["a-c", "b-d"]));
+    expect(group(unsaved, "c1").fit).toContain("f");
+  });
+
   it("picks no place that meets another group's conflicting choice, in any order", () => {
     // a and b are chosen and meet. x meets b, so c3 has only y.
     const groups = ["c1: p a!", "c2: b! q", "c3: x y"];

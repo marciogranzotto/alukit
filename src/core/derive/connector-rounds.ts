@@ -10,9 +10,11 @@
  *    uses up one of its group's brackets. It still keeps its place from any guess. The others are
  *    facts.
  * 2. **Linked sets.** Groups whose places meet, directly or through other groups, are one set.
- * 3. **Rounds.** A group with no more free places than brackets, none of which meet, is forced:
- *    its free places are new. A new place that meets another group's new, held or clashed place
- *    clashes. Otherwise it is held if it reaches into a member, and settled if not.
+ * 3. **Rounds.** A group is forced when it has free places, no more than the brackets it still
+ *    needs, and no two places among those and its own conflicting choices meet. Those choices
+ *    count too, or saving choices that meet could make another place certain. A forced group's
+ *    free places are new. A new place that meets another group's new, held, clashed or conflicting
+ *    place clashes. Otherwise it is held if it reaches into a member, and settled if not.
  * 4. **The full pass** lets settled and held places remove the places they meet, only to find the
  *    sets that can't all fit: a conflicting choice, a clash, or a group left with room for fewer
  *    brackets than it has on its own. Such a set is contradictory.
@@ -20,11 +22,15 @@
  *    alone, which uses each group's own places and the facts, so it can't depend on which round
  *    got somewhere first.
  * 6. **Picks** fill what is left, as guesses: they settle nothing. None is at a place that meets a
- *    choice, so every guess can be chosen. Conflicting choices do this only here: they must never
- *    make a place certain.
+ *    choice, so every guess can be chosen.
+ *
+ * Conflicting choices matter in the rounds too: they can stop their own group from being forced,
+ * or make another group's new place clash. They must never make a place certain.
  *
  * It doesn't search every arrangement of a set, so a set that can't all fit may not be found to
- * be contradictory. What it calls certain is in every arrangement of a set that does fit.
+ * be contradictory. The aim is that, in a set that can all fit, every `fit` place is in every full
+ * arrangement. The tests check this on generated layouts, in sets with no conflicting choice, and
+ * don't prove it.
  */
 
 /** One connection's own brackets at one butting end: how many, and where they could stand. */
