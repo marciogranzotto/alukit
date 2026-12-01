@@ -15,6 +15,7 @@ import type { V3 } from "../../mesh/model.ts";
 import { ConnectorLayer } from "../../viewer/connectors.ts";
 import { type Pickable, reach } from "../../viewer/pick.ts";
 import { drawnBodies, hidden, hiddenCount, hide, isolate, showAll } from "../focus.ts";
+import { connectorModel } from "../inspector/ConnectorRows.tsx";
 import type { Model } from "../model.ts";
 import { boxOf } from "../targets.ts";
 import { viewOf } from "../testing.ts";
@@ -290,5 +291,110 @@ describe("a live pattern's copies", () => {
     hidden.value = new Set();
     showConnectors.value = false;
     expect(size("c1@2")).toBe(PLAIN);
+  });
+});
+
+/**
+ * G52's post, 40 wide at x = 20, flush with the end of its 600 rail, whose top is at z = 20. A
+ * bracket's heel is at x = 40, on its +x side: the rail doesn't go under its other one. A joint is
+ * context only when every bar it joins is (X11), so with one of the two marked it is the build's.
+ */
+describe("a context joint's", () => {
+  const CONTEXT = { bars: { b1: { context: true }, b2: { context: true } } };
+  const SHAPED = { connections: { c1: { connector: "test-bc:B38-SHAPE" } } };
+  const SIDE = "side +x (world +X)";
+  const NOT_BUILT = "context, not part of the build";
+  // Its legs are 6 thick: 20 out from the heel, a ray meets the base leg's top, not the box's.
+  const shaped: Omit<Want, "fill" | "says"> = {
+    id: "c1.k1",
+    status: "placed",
+    line: "solid",
+    box: [
+      [40, -14, 20],
+      [78, 14, 58],
+    ],
+    at: [60, 1, 26],
+  };
+  const SAYS = `B38-SHAPE · b2, ${SIDE} · placed · its shape is sourced`;
+
+  it("box is drawn in context's colour, picked, and said not to be part of the build", async () => {
+    const m = await golden("G52", CONTEXT);
+    const l = layerOf(m);
+    expectDrawn(m, l, [
+      {
+        id: "c1.k1",
+        status: "placed",
+        fill: "translucent",
+        line: "solid",
+        context: true,
+        box: [
+          [40, -19, 20],
+          [140, 19, 120],
+        ],
+        at: [90, 1, 120],
+        says: `B100 · b2, ${SIDE} · placed · ${BOX} · ${NOT_BUILT}`,
+      },
+    ]);
+    expect(l.counts()).toMatchObject({ placed: 1, assumed: 0, context: 1 });
+  });
+
+  it("known shape is translucent only because it is context", async () => {
+    const m = await golden("G52", CONTEXT, SHAPED);
+    expectDrawn(m, layerOf(m), [
+      { ...shaped, fill: "translucent", context: true, says: `${SAYS} · ${NOT_BUILT}` },
+    ]);
+  });
+
+  it.each(["b1", "b2"])("look isn't taken where only %s is context", async (bar) => {
+    const m = await golden("G52", { bars: { [bar]: { context: true } } }, SHAPED);
+    expectDrawn(m, layerOf(m), [{ ...shaped, fill: "opaque", says: SAYS }]);
+  });
+
+  // Mid-span, at x = 300, both sides are on the rail.
+  it("assumed side is dashed, and the inspector has the choice its hover asks for", async () => {
+    const m = await golden("G52", "the post mid-span", CONTEXT);
+    expectDrawn(m, layerOf(m), [
+      {
+        id: "c1.k1",
+        status: "assumed",
+        fill: "translucent",
+        line: "dashed",
+        context: true,
+        box: [
+          [320, -19, 20],
+          [420, 19, 120],
+        ],
+        at: [370, 1, 120],
+        says: `B100 · b2, ${SIDE} · side assumed: +x or -x fits; choose it in the inspector · ${BOX} · ${NOT_BUILT}`,
+      },
+    ]);
+    const { c1 } = m.doc.connections as { c1: Record<string, unknown> };
+    const offered = connectorModel(m, "c1", c1).ends.flatMap((e) =>
+      e.rows.map((r) => r.choice?.places.map((p) => p.words)),
+    );
+    expect(offered).toEqual([["+x (world +X)", "-x (world -X)"]]);
+  });
+
+  it("connector hides, isolates and counts in its size as any other's does", async () => {
+    const m = await golden("G52", CONTEXT);
+    const l = layerOf(m);
+    const alone = () => boxOf(m, ["c1"], [], connectorShown);
+    expect([...drawnBodies(m)].sort()).toEqual(["b1", "b2", "c1"]);
+    expect(alone()).toEqual([
+      [40, -19, 20],
+      [140, 19, 120],
+    ]);
+    hide(m, ["c1"]);
+    expect(shownBy(l)).toEqual([]);
+    expect(pick(l, [90, 1])).toBeUndefined();
+    expect(hiddenCount(m, hidden.value)).toBe(3);
+    expect(alone()).toBeUndefined();
+    showAll();
+    isolate(m, ["b1"]);
+    expect([...hidden.value].sort()).toEqual(["b2", "c1"]);
+    expect(shownBy(l)).toEqual([]);
+    isolate(m, ["c1"]);
+    expect([...hidden.value]).toEqual([]);
+    expect(shownBy(l)).toEqual(["c1.k1"]);
   });
 });
