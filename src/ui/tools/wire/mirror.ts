@@ -1,5 +1,4 @@
-import { taggedWords } from "#core/commands/copies.ts";
-import { idList } from "#core/commands/words.ts";
+import { idList, taggedWords } from "#core/commands/words.ts";
 import { compareIds } from "#core/ids.ts";
 import type { V3 } from "../../../mesh/model.ts";
 import type { ToolPointer, Viewer } from "../../../viewer/scene.ts";
