@@ -35,6 +35,7 @@ type P2 = [number, number];
 type RGB = [number, number, number];
 
 interface Joint {
+  type: string;
   through: string;
   ends: string[];
   connector_sides?: Record<string, unknown>;
@@ -2267,7 +2268,9 @@ test("on the 1,008-bar lattice with a bracket at every butting end, a Move's pre
   });
   running.push(s);
   // What is timed has every bar, butt and bracket: an empty model would be fast.
-  expect(Object.keys(await jointsOf(s.dir))).toHaveLength(672);
+  const joints = Object.values(await jointsOf(s.dir));
+  expect(joints).toHaveLength(672);
+  expect(joints.filter((j) => j.type !== "butt")).toEqual([]);
   const records = await recordsOf(s.dir);
   expect(records).toHaveLength(1344);
   expect(records.filter((r) => r.status === "placed")).toHaveLength(1344);
