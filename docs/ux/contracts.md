@@ -620,7 +620,9 @@ marked with another owner, whose files E4 changed by the smallest addition.*
   that claims an end and why it fails; `planeWords(plane)`, an end's own plane in words.
 - **End edits** (`src/ui/inspector/endEdits.ts`, new, pure): `endFields`, `planeKind`,
   `endPatch(m, bar, end, set)`, `faceStops`, `endStopsNear`, `detachBatch`, `planeBatch`,
-  `pickedPlane(m, pick, hit)`, `EndPick` (`{ bar, end, kind: "face" | "end" }`). The rows
+  `pickedPlane(m, pick, hit)`, `EndPick` (`{ bar, end, kind: "face" | "end" }`). *Since bc*,
+  `endPatch`, `detachBatch` and `planeBatch` each give an `EndEdit`: its `commands`, and `how` they
+  are sent, as `sendCommands`' options. Every sender passes `how` on and never decides it. The rows
   (`Ends.tsx`: `EndRows`) carry `row-end-{e}`, `end-cut-{e}`, `end-extend-{e}`, `end-plane-{e}`,
   `end-face-{e}`, `end-flush-{e}`, `end-pick-{e}`, `end-detach-{e}`, `end-pick-note`.
 - **The end pick** (`src/ui/tools/wire/ends.ts`): `endPick`, a signal (`EndPick` and an optional
@@ -976,7 +978,8 @@ only by adding, and only its owner changes it.*
 | The label by the pointer: `PointerLabel`, `PointerCheck`, `trackPointer`, `checkPointer`, `usePointerLabel`, `watchBox`, `pointerLabelAt`, `labelWidth`, `POINTER_GAP_PX` | `src/ui/viewport/pointer-label.ts` | C | What a click would do, said by the pointer, and kept inside the view |
 | The words: `hoverWords`, `statusWord`, `statusWhy`, `connectorStatus`, `connectorShapeWords`, `connectorEstimates`, `estimateWords`, `reachWords`, `sideWords`, `placeWords`, `ownSideWords`, `placesAt`, `samePlace`, `sharesEnd`, `togetherWords` | `src/ui/viewport/words.ts` | C | Shared by the hover and the inspector |
 | The inspector: `ConnectorRows`, `CopyConnectors` and their rows' models (`connectorModel`, `connectorLines`, `estimatesOf`, `sideKeys`, `sideProblems`, `problemsAt`); the edits (`savedSides`, `sideOf`, `listedAs`, `placeKey`, `chooseSideEdit`, `clearSideEdit`, `clearSidesFromEdit`, `isMissing`, `missingEnds`, `clearMissingEdit`) | `src/ui/inspector/ConnectorRows.tsx`, `connection.ts` | C | Each change is one `setConnection`. A copy's rows are read-only. `faceDirection(m, bar, face)` (`src/ui/inspector/words.ts`) gives a face's world direction, when it is along an axis |
-| **Strict edits**: `sendCommands(…, { strict?, inline?, baseRev? })`, `useSend().send(…, { strict?, baseRev? })` | `src/ui/store.ts`, `src/ui/inspector/Fields.tsx` | C (additions) | The edits of saved sides, an end's plane and a freed end (`Ends.tsx`), and the end pick (`wire/ends.ts`) are `strict`, from the revision their model has: they write whole fields, so a step in between would be undone. Such an edit is refused with "the project changed meanwhile; try again on the new revision" |
+| **Strict edits**: `sendCommands(…, { strict?, inline?, baseRev? })`, `useSend().send(…, { strict?, baseRev? })`, `EndEdit` | `src/ui/store.ts`, `src/ui/inspector/Fields.tsx`, `endEdits.ts` | C (additions) | Edits of saved sides, every edit of an end's plane (the end pick's too, `wire/ends.ts`) and Free are `strict`, from the revision their model has. So is clearing an end's cut or extension where that removes the whole end, or all of the bar's `ends`. Each could undo a step in between, or remove what it added. Such an edit is refused with "the project changed meanwhile; try again on the new revision". A cut or extension that only changes its own field isn't strict |
+| **Going back after a refusal**: `CommitInput`'s `onCommit(text, back)` | `src/ui/inspector/Fields.tsx` | C (additions) | A refused text stays as typed unless `onCommit` calls `back`, which does nothing if something has been typed since. Otherwise the field goes back to the value as written by then, and has the focus again if it had it when it committed and nothing else has it. Only an end's extension calls `back`, when a clear is refused |
 
 **An angle's profile.** Its points are `[x, z]`, and it is swept along y from `y0` to `y1`.
 

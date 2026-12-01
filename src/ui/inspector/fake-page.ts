@@ -94,10 +94,32 @@ export class FakeElement extends FakeNode {
     this.#on.delete(type.toLowerCase());
   }
   focus(): void {
-    if (!this.disabled && this.isConnected) this.ownerDocument.focused = this;
+    const page = this.ownerDocument;
+    if (this.disabled || !this.isConnected || page.focused === this) return;
+    page.focused?.blur();
+    page.focused = this;
   }
-  #fire(type: string): void {
-    this.#on.get(type)?.call(this, { type, currentTarget: this, target: this });
+  /** Leaves it, as a person does. The body has the focus by the time it is told. */
+  blur(): void {
+    const page = this.ownerDocument;
+    if (page.focused !== this) return;
+    page.focused = undefined;
+    this.#fire("blur");
+  }
+  #fire(type: string, more: object = {}): void {
+    this.#on.get(type)?.call(this, { type, currentTarget: this, target: this, ...more });
+  }
+  /** Types a text in place of what a field has, as a person can in one that isn't disabled. */
+  type(text: string): void {
+    if (this.disabled || !this.isConnected) return;
+    this.focus();
+    this.value = text;
+    this.#fire("input");
+  }
+  /** Presses a key, which only what has the focus gets. */
+  press(key: string): void {
+    if (this.disabled || this.ownerDocument.activeElement !== this) return;
+    this.#fire("keydown", { key, preventDefault() {} });
   }
   /** As a browser does: a control that is disabled or gone can't be used. */
   click(): void {

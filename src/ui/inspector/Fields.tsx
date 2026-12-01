@@ -1,5 +1,5 @@
 import { type ComponentChildren, createContext } from "preact";
-import { useContext, useEffect, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Errors } from "../Feedback.tsx";
 import { shown } from "../focus.ts";
 import type { Model } from "../model.ts";
@@ -110,7 +110,12 @@ export function RowErrors({ outcome }: { outcome: CommandOutcome | undefined }) 
 
 /**
  * A text field that commits on Enter (or on leaving it, when changed) and goes back to the value
- * as written on Esc. The value follows the document while the field is not being typed in.
+ * as written on Esc. The value follows the document while the field is not being typed in. A
+ * refused text stays as typed, unless `onCommit` calls `back`, which it is given with the text.
+ * That does nothing if something has been typed since. Otherwise the field goes back to the value
+ * as written by then, and has the focus again if it had it when it committed and nothing else has
+ * it now: a browser can take the focus from a field that is off until the answer, and doesn't
+ * return it.
  */
 export function CommitInput({
   value,
@@ -122,7 +127,7 @@ export function CommitInput({
   placeholder,
 }: {
   value: string;
-  onCommit: (text: string) => void;
+  onCommit: (text: string, back: () => void) => void;
   label: string;
   testid?: string;
   size?: number;
@@ -131,15 +136,36 @@ export function CommitInput({
 }) {
   const [text, setText] = useState(value);
   const typing = useRef(false);
+  const input = useRef<HTMLInputElement>(null);
+  /** How many times something has been typed: a commit's answer leaves later typing alone. */
+  const typed = useRef(0);
+  /** The value as written now, which can have changed since a commit. */
+  const latest = useRef(value);
+  latest.current = value;
   useEffect(() => {
     if (!typing.current) setText(value);
   }, [value]);
+  /** A new one each time the focus is to be given back, after the answer has been drawn. */
+  const [refocus, setRefocus] = useState<object>();
+  useLayoutEffect(() => {
+    if (!refocus) return;
+    const active = document.activeElement;
+    if (!active || active === document.body) input.current?.focus();
+  }, [refocus]);
   const commit = () => {
     typing.current = false;
-    if (text.trim() !== value.trim()) onCommit(text);
+    if (text.trim() === value.trim()) return;
+    const then = typed.current;
+    const focused = document.activeElement === input.current;
+    onCommit(text, () => {
+      if (typed.current !== then) return;
+      setText(latest.current);
+      if (focused) setRefocus({});
+    });
   };
   return (
     <input
+      ref={input}
       class="insp-input"
       aria-label={label}
       value={text}
@@ -149,6 +175,7 @@ export function CommitInput({
       {...(testid ? { "data-testid": testid } : {})}
       onInput={(e) => {
         typing.current = true;
+        typed.current++;
         setText((e.currentTarget as HTMLInputElement).value);
       }}
       onKeyDown={(e) => {

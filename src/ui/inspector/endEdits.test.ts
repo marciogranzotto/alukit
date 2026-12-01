@@ -46,11 +46,14 @@ async function fresh(...at: string[]): Promise<string> {
 
 describe("an end's fields", () => {
   it("writes a cut or an extension on the end, and leaves no empty end behind", () => {
+    const set = (of: unknown) => [{ cmd: "setBar", args: { id: "b3", set: of } }];
+    const strict = { strict: true, baseRev: ends.rev };
     expect(endPatch(ends, "b3", "b", { cut: "angle" })).toEqual({
-      cmd: "setBar",
-      args: { id: "b3", set: { ends: { b: { cut: "angle" } } } },
+      commands: set({ ends: { b: { cut: "angle" } } }),
+      how: {},
     });
-    // Removing an end's only field removes `ends` itself.
+    // Removing an end's only field removes `ends` itself. A step since could have added a field
+    // to what it removes, so either removal is strict.
     const withCut = {
       ...ends,
       doc: {
@@ -66,28 +69,30 @@ describe("an end's fields", () => {
       },
     } as Model;
     expect(endFields(withCut, "b3", "b")).toEqual({ cut: "square" });
-    expect(endPatch(withCut, "b3", "b", { cut: null }).args).toEqual({
-      id: "b3",
-      set: { ends: { b: null } },
+    expect(endPatch(withCut, "b3", "b", { cut: null })).toEqual({
+      commands: set({ ends: { b: null } }),
+      how: strict,
     });
-    expect(endPatch(withCut, "b3", "a", { extend_mm: null }).args).toEqual({
-      id: "b3",
-      set: { ends: { a: null } },
+    expect(endPatch(withCut, "b3", "a", { extend_mm: null })).toEqual({
+      commands: set({ ends: { a: null } }),
+      how: strict,
     });
-    expect(endPatch(ends, "b3", "b", { cut: null }).args).toEqual({
-      id: "b3",
-      set: { ends: null },
+    expect(endPatch(ends, "b3", "b", { cut: null })).toEqual({
+      commands: set({ ends: null }),
+      how: strict,
     });
   });
 
   it("extends an end by a number or a param, and the cut follows", async () => {
-    const m = await viewOf(await fresh("ux", "ends"), [
-      endPatch(ends, "b3", "b", { extend_mm: 10 }),
-    ]);
+    const m = await viewOf(
+      await fresh("ux", "ends"),
+      endPatch(ends, "b3", "b", { extend_mm: 10 }).commands,
+    );
     expect(m.derived.bars.b3?.cut_mm).toBe(310);
-    const l = await viewOf(await fresh("ux", "ends"), [
-      endPatch(ends, "b3", "b", { extend_mm: "L / 40" }),
-    ]);
+    const l = await viewOf(
+      await fresh("ux", "ends"),
+      endPatch(ends, "b3", "b", { extend_mm: "L / 40" }).commands,
+    );
     // L = 400 (the fixture's param): 10 longer, kept over L.
     expect(endFields(l, "b3", "b")).toEqual({ extend: "L / 40" });
     expect(l.derived.bars.b3?.cut_mm).toBe(310);
@@ -110,9 +115,16 @@ describe("an end's plane", () => {
   });
 
   it("stops an end at a face, as one step, and the cut is the face's", async () => {
-    const m = await viewOf(await fresh("ux", "ends"), [
-      ...planeBatch(ends, "b3", "b", { face: { bar: "b1", face: "+x" } }, false),
-    ]);
+    const { commands, how } = planeBatch(
+      ends,
+      "b3",
+      "b",
+      { face: { bar: "b1", face: "+x" } },
+      false,
+    );
+    // It frees no joint, and it is strict all the same.
+    expect(how).toEqual({ strict: true, baseRev: ends.rev });
+    const m = await viewOf(await fresh("ux", "ends"), commands);
     expect(m.derived.bars.b3?.cut_mm).toBe(580);
     expect(endWords(m, "b3", "b").text).toBe("stops at b1's face +x, square, longer by 280.00 mm");
   });
@@ -160,16 +172,19 @@ describe("an end's plane", () => {
   it("declares an angled plane's cut in the same step, and frees a claimed end first", async () => {
     // b2.a butts on b1 (c1): a plane of its own replaces the butt, so the end keeps one provider.
     const batch = planeBatch(ends, "b2", "a", { face: { bar: "b1", face: "+x" } }, true);
-    expect(batch).toEqual([
-      { cmd: "removeEntity", args: { id: "c1" } },
-      {
-        cmd: "setBar",
-        args: {
-          id: "b2",
-          set: { ends: { a: { plane: { face: { bar: "b1", face: "+x" } }, cut: "angle" } } },
+    expect(batch).toEqual({
+      commands: [
+        { cmd: "removeEntity", args: { id: "c1" } },
+        {
+          cmd: "setBar",
+          args: {
+            id: "b2",
+            set: { ends: { a: { plane: { face: { bar: "b1", face: "+x" } }, cut: "angle" } } },
+          },
         },
-      },
-    ]);
+      ],
+      how: { strict: true, baseRev: ends.rev },
+    });
   });
 });
 
@@ -178,12 +193,14 @@ describe("freeing an end from what claims it", () => {
     expect(detachBatch(ends, "b2", "a")).toEqual({
       commands: [{ cmd: "removeEntity", args: { id: "c1" } }],
       from: ["c1"],
+      how: { strict: true, baseRev: ends.rev },
     });
     expect(detachBatch(frame, "b7", "a")).toEqual({
       commands: [
         { cmd: "setConnection", args: { id: "c1", set: { ends: ["b1.b", "b2.b", "b8.a"] } } },
       ],
       from: ["c1"],
+      how: { strict: true, baseRev: frame.rev },
     });
     // A free end: nothing to free it from.
     expect(detachBatch(ends, "b3", "b")).toBeUndefined();
@@ -267,7 +284,7 @@ describe("a side chosen at an end that leaves its butt (bc 7)", () => {
       (m) => {
         const s = faceStops(m, "b2", "a")[0];
         if (!s) throw new Error("no face meets b2.a's line");
-        return planeBatch(m, "b2", "a", { face: { bar: s.bar, face: s.face } }, s.angled);
+        return planeBatch(m, "b2", "a", { face: { bar: s.bar, face: s.face } }, s.angled).commands;
       },
       { face: { bar: "b1", face: "+y" } },
     ],
@@ -276,7 +293,7 @@ describe("a side chosen at an end that leaves its butt (bc 7)", () => {
       (m) => {
         const s = endStopsNear(m, "b2", "a").find((x) => x.end === "b3.a");
         if (!s) throw new Error("b3.a is not offered");
-        return planeBatch(m, "b2", "a", { of: s.end }, s.angled);
+        return planeBatch(m, "b2", "a", { of: s.end }, s.angled).commands;
       },
       { of: "b3.a" },
     ],
@@ -289,7 +306,7 @@ describe("a side chosen at an end that leaves its butt (bc 7)", () => {
           { id: "b1", face: "+y", p: [200, 0, 20] },
         );
         if ("why" in got) throw new Error(got.why);
-        return planeBatch(m, "b2", "a", got.plane, got.angled);
+        return planeBatch(m, "b2", "a", got.plane, got.angled).commands;
       },
       { face: { bar: "b1", face: "+y" } },
     ],
@@ -302,7 +319,7 @@ describe("a side chosen at an end that leaves its butt (bc 7)", () => {
           { id: "b3", face: "a", p: [450, 0, 20] },
         );
         if ("why" in got) throw new Error(got.why);
-        return planeBatch(m, "b2", "a", got.plane, got.angled);
+        return planeBatch(m, "b2", "a", got.plane, got.angled).commands;
       },
       { of: "b3.a" },
     ],
@@ -381,7 +398,7 @@ describe("a side chosen at an end that leaves its butt (bc 7)", () => {
         expect(view().doc).toEqual(was.doc);
         await run(commands);
         await run([
-          ...(plane ? [endPatch(view(), "b2", "a", { plane: null })] : []),
+          ...(plane ? endPatch(view(), "b2", "a", { plane: null }).commands : []),
           { cmd: "setConnection", args: { id: "c1", set: { ends: ["b2.a", ...rest] } } },
         ]);
         const back = view();
@@ -400,6 +417,7 @@ describe("a side chosen at an end that leaves its butt (bc 7)", () => {
     expect(detachBatch(m, "b2", "a")).toEqual({
       commands: [{ cmd: "removeEntity", args: { id: "c1" } }],
       from: ["c1"],
+      how: { strict: true, baseRev: m.rev },
     });
   });
 

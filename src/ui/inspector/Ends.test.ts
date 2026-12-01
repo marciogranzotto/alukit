@@ -15,9 +15,12 @@ import { EndRows } from "./Ends.tsx";
 import { type FakeElement, FakePage } from "./fake-page.ts";
 
 /**
- * Freeing an end from its joint on a page older than another writer's step: every way the app
- * does it, with the real rows and the real end pick, sent to a real host. What the pick hits is
- * given, since there is no WebGL here; press.test.ts picks it with real rays.
+ * A bar's end edited on a page older than another writer's step, with the real rows and the real
+ * end pick, sent to a real host: every way the app frees an end from its joint, then the end's
+ * cut, extension and plane, and what its extension shows once a clear is refused. What the pick
+ * hits is given, since there is no WebGL here; press.test.ts picks it with real rays. The page
+ * only stands in for a browser's: it shows where the rows put the focus, and not what a browser
+ * does with it.
  */
 
 type O = Record<string, unknown>;
@@ -127,7 +130,7 @@ const CASES: [string, Case][] = [
 
 const STALE = "the project changed meanwhile; try again on the new revision";
 
-describe("freeing an end on a page older than another writer's step", () => {
+describe("an end edited on a page older than another writer's step", () => {
   let page: FakePage;
   let host: ProjectHost;
   let tools: Tools | undefined;
@@ -136,11 +139,17 @@ describe("freeing an end on a page older than another writer's step", () => {
   let hit: Hit | undefined;
   /** Each request the page sent. */
   let sent: O[];
+  /** Answers a request instead of the host, when there is one. */
+  let reply: (() => { status: number; body: unknown }) | undefined;
+  /** What happens after the host has its answer, and before the page does. */
+  let answering: (() => Promise<void>) | undefined;
   let copies = 0;
 
   beforeEach(() => {
     page = new FakePage();
     sent = [];
+    reply = undefined;
+    answering = undefined;
     vi.stubGlobal("document", page);
     vi.stubGlobal("sessionStorage", { getItem: () => null });
     vi.stubGlobal("requestAnimationFrame", () => 0);
@@ -148,7 +157,12 @@ describe("freeing an end on a page older than another writer's step", () => {
     vi.stubGlobal("fetch", async (_path: string, o: { body: string }) => {
       const request = JSON.parse(o.body) as O;
       sent.push(request);
+      if (reply) {
+        const { status, body } = reply();
+        return { status, json: async () => body };
+      }
       const r = await host.commands(request as never);
+      await answering?.();
       const refused = !r.ok && r.kind === "refused" ? 422 : 409;
       return { status: r.ok ? 200 : refused, json: async () => r };
     });
@@ -165,12 +179,14 @@ describe("freeing an end on a page older than another writer's step", () => {
     vi.unstubAllGlobals();
   });
 
-  async function open({ bars, joint }: Case): Promise<void> {
+  type Project = Pick<Case, "bars"> & { joint?: O; params?: O };
+  async function open({ bars, joint, params }: Project): Promise<void> {
     const dir = join(root, "golden-gen", `G56-ends-${++copies}`);
     await cp(join(root, "golden-gen", "G56"), dir, { recursive: true });
     await editJson(join(dir, "alukit.json"), (d: O) => {
       d.bars = bars;
-      d.connections = { c1: joint };
+      d.connections = joint ? { c1: joint } : {};
+      if (params) d.params = params;
     });
     const { ProjectHost } = await import("../../server/host.ts");
     host = await ProjectHost.open({ dir, watch: false });
@@ -192,6 +208,15 @@ describe("freeing an end on a page older than another writer's step", () => {
       press();
       await vi.waitFor(() => expect(busy.value).toBe(false));
     });
+  }
+  /**
+   * The same, with the rows drawn meanwhile, as on a page, and their controls off until the
+   * answer: `act` would hold that back until the end.
+   */
+  async function use(press: () => void): Promise<void> {
+    press();
+    await vi.waitFor(() => expect(busy.value).toBe(false));
+    await act(() => {});
   }
   /** The bar's rows, drawn from a model, as the inspector draws them. */
   const rows = (m: Model, id: string) =>
@@ -323,5 +348,509 @@ describe("freeing an end on a page older than another writer's step", () => {
     expect(own?.ends?.a?.plane).toEqual(way.plane?.(c));
     await host.undo("test");
     expect((await view()).doc).toEqual(theirs.doc);
+  });
+
+  /** A rail and two posts that stand above its face +y. Nothing joins them. */
+  const loose = (ends?: O): O => ({
+    b1: { item: "test-bc:Q40", a: [0, 0, 0], b: [900, 0, 0] },
+    b2: { item: "test-bc:Q40", a: [450, 0, 100], b: [450, 0, 520], ...(ends ? { ends } : {}) },
+    b3: { item: "test-bc:Q40", a: [700, 0, 100], b: [700, 0, 520] },
+  });
+  const endsOf = (m: Model) => (m.doc.bars as Record<string, { ends?: O }>).b2?.ends;
+  const errors = (m: Model) => m.derived.diagnostics.filter((d) => d.severity === "error");
+  /** Another writer's change to b2's ends, and the model with it. */
+  async function theyChange(ends: O): Promise<Model> {
+    const r = await host.commands({
+      commands: [{ cmd: "setBar", args: { id: "b2", set: { ends } } }] as never,
+      source: "cli",
+    });
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    return view();
+  }
+  /** What is said below an end's row, before the next row. */
+  function said(e: "a" | "b"): string {
+    const all = page.body.all((x) => x.localName === "tr");
+    const below = all.slice(all.indexOf(get(`row-end-${e}`)) + 1);
+    const next = below.findIndex((x) => x.attrs.get("class") !== "row-errors");
+    return (next < 0 ? below : below.slice(0, next)).map((x) => x.text).join("\n");
+  }
+
+  const EXTEND = "end-extend-a";
+  const type = (text: string) => act(() => get(EXTEND).type(text));
+  const enter = async (text: string) => {
+    await type(text);
+    await use(() => get(EXTEND).press("Enter"));
+  };
+  const choice = (id: string, value: string) => () => use(() => get(id).choose(value));
+
+  describe("its cut, extension and plane", () => {
+    interface Field {
+      name: string;
+      own: O;
+      /** Another field of the same end, which nothing here clears. */
+      other: O;
+      control: string;
+      /** What the control shows with the field, and without it. */
+      shows: [string, string];
+      clear(): Promise<void>;
+    }
+    const extension = (name: string, text: string): Field => ({
+      name: `the extension ${name}`,
+      own: { extend_mm: 10 },
+      other: { cut: "square" },
+      control: EXTEND,
+      shows: ["10", "0"],
+      clear: () => enter(text),
+    });
+    const plane: Field = {
+      name: "the plane",
+      own: { plane: { face: { bar: "b1", face: "+y" } } },
+      other: { extend_mm: -5 },
+      control: "end-plane-a",
+      shows: ["face", "joint"],
+      clear: choice("end-plane-a", "joint"),
+    };
+    const fields: Field[] = [
+      {
+        name: "the cut",
+        own: { cut: "square" },
+        other: { extend_mm: -5 },
+        control: "end-cut-a",
+        shows: ["square", ""],
+        clear: choice("end-cut-a", ""),
+      },
+      extension("left empty", ""),
+      extension("typed as 0", "0"),
+      extension("typed as a sum that comes to 0", "5 - 5"),
+      plane,
+    ];
+    const beside: O = { extend_mm: 5 };
+
+    /** What the page has, what its edit would send, what another writer adds, and what's left. */
+    type Removal = { of: string; was: O; set: O; adds: O; left: O };
+    const removals = ({ own, other }: Field): Removal[] => [
+      {
+        of: "its end",
+        was: { a: own, b: beside },
+        set: { ends: { a: null } },
+        adds: { a: other },
+        left: { a: other, b: beside },
+      },
+      {
+        of: "all the ends",
+        was: { a: own },
+        set: { ends: null },
+        adds: { b: beside },
+        left: { b: beside },
+      },
+    ];
+    // Every edit of a plane is strict, even one that would undo nothing here.
+    const alone: Removal = {
+      of: "the plane alone",
+      was: { a: { ...plane.own, ...plane.other } },
+      set: { ends: { a: { plane: null } } },
+      adds: { b: beside },
+      left: { a: plane.other, b: beside },
+    };
+    const refused = fields
+      .flatMap((f) => [...removals(f), ...(f === plane ? [alone] : [])].map((r) => ({ f, r })))
+      .flatMap((x) => [false, true].map((ahead) => ({ ...x, ahead })))
+      .map((x) => ({
+        ...x,
+        title: `${x.f.name}, which removes ${x.r.of}${x.ahead ? ", with the store ahead" : ""}`,
+      }));
+
+    it.each(refused)("refuses to clear $title", async ({ f, r, ahead }) => {
+      await open({ bars: loose(r.was) });
+      const old = await view();
+      const theirs = await theyChange(r.adds);
+      expect([...errors(old), ...errors(theirs)]).toEqual([]);
+
+      model.value = ahead ? theirs : old;
+      await rows(old, "b2");
+      const control = get(f.control);
+      expect(control.value).toBe(f.shows[0]);
+      await f.clear();
+      const now = await view();
+      expect(endsOf(now)).toEqual(endsOf(theirs));
+      expect([now.rev, now.doc]).toEqual([theirs.rev, theirs.doc]);
+      expect(sent).toEqual([
+        {
+          commands: [{ cmd: "setBar", args: { id: "b2", set: r.set } }],
+          source: "ui",
+          baseRev: old.rev,
+          strict: true,
+        },
+      ]);
+      // Its reason is below that end, and the control shows what is saved, before the new
+      // revision is drawn and after it.
+      expect([said("a"), said("b")]).toEqual([expect.stringContaining(STALE), ""]);
+      expect(notice.value).toBeUndefined();
+      expect(control.value).toBe(f.shows[0]);
+      model.value = theirs;
+      await rows(theirs, "b2");
+      expect(get(f.control) === control).toBe(true);
+      expect(control.value).toBe(f.shows[0]);
+
+      // The same edit works on the new revision, and keeps what they added.
+      await f.clear();
+      const done = await view();
+      expect(done.rev).toBe(theirs.rev + 1);
+      expect(endsOf(done)).toEqual(r.left);
+      expect(errors(done)).toEqual([]);
+      await rows(done, "b2");
+      expect([said("a"), control.value]).toEqual(["", f.shows[1]]);
+      await host.undo("test");
+      expect((await view()).doc).toEqual(theirs.doc);
+    });
+
+    it.each([false, true])("refuses a 0 typed where there is none (ahead: %s)", async (ahead) => {
+      await open({ bars: loose() });
+      const old = await view();
+      const theirs = await theyChange({ b: beside });
+      model.value = ahead ? theirs : old;
+      await rows(old, "b2");
+      await enter("0.0");
+      expect((await view()).doc).toEqual(theirs.doc);
+      expect(sent).toEqual([
+        {
+          commands: [{ cmd: "setBar", args: { id: "b2", set: { ends: null } } }],
+          source: "ui",
+          baseRev: old.rev,
+          strict: true,
+        },
+      ]);
+      expect(said("a")).toContain(STALE);
+      expect(get(EXTEND).value).toBe("0");
+    });
+
+    const both = { cut: "square", extend_mm: 10 };
+    const accepted = (
+      [
+        ["a cut", {}, choice("end-cut-a", "square"), { extend_mm: -5 }, { cut: "square" }],
+        ["no cut beside an extension", both, choice("end-cut-a", ""), { extend_mm: -5 }, {}],
+        ["an extension", {}, () => enter("12"), { cut: "square" }, { extend_mm: 12 }],
+        ["no extension beside a cut", both, () => enter("0"), undefined, { cut: "square" }],
+      ] as [string, O, () => Promise<void>, O | undefined, O][]
+    ).flatMap(([name, was, edit, adds, left]) =>
+      [false, true].map((ahead) => ({ name, was, edit, adds, left, ahead })),
+    );
+    it.each(accepted)("saves $name, and keeps both changes (ahead: $ahead)", async (c) => {
+      const { was, edit, adds, left, ahead } = c;
+      await open({ bars: loose(Object.keys(was).length > 0 ? { a: was } : undefined) });
+      const old = await view();
+      const theirs = await theyChange({ ...(adds ? { a: adds } : {}), b: beside });
+      model.value = ahead ? theirs : old;
+      await rows(old, "b2");
+      await edit();
+      expect(sent).toHaveLength(1);
+      const { commands: _, ...how } = sent[0] as O;
+      expect(how).toEqual({ source: "ui", baseRev: (ahead ? theirs : old).rev });
+      const done = await view();
+      expect(done.rev).toBe(theirs.rev + 1);
+      expect(endsOf(done)).toEqual({ a: { ...left, ...adds }, b: beside });
+      expect(errors(done)).toEqual([]);
+      expect(said("a")).toBe("");
+    });
+
+    it("says why an edit is refused below an extension that it can't read", async () => {
+      await open({ bars: loose({ a: { cut: "square" } }) });
+      const old = await view();
+      await theyChange({ a: { extend_mm: -5 } });
+      model.value = old;
+      await rows(old, "b2");
+      const unread = '"abc" is no param of this project';
+      await enter("abc");
+      expect(sent).toEqual([]);
+      expect(said("a")).toContain(unread);
+      await choice("end-cut-a", "")();
+      expect(sent).toHaveLength(1);
+      expect(endsOf(await view())).toEqual({ a: { cut: "square", extend_mm: -5 } });
+      expect(said("a")).toContain(unread);
+      expect(said("a")).toContain(STALE);
+      expect(get(EXTEND).value).toBe("abc");
+      // Another text that it can't read says only that.
+      await enter("abd");
+      expect(said("a")).toContain('"abd" is no param of this project');
+      expect(said("a")).not.toContain(STALE);
+      expect(sent).toHaveLength(1);
+    });
+  });
+
+  describe("its extension, once a clear is refused", () => {
+    /** An extension of 10, which another writer's step leaves or changes. */
+    const TEN: O = { a: { extend_mm: 10 } };
+    const theirs: [what: string, ends: O, shows: string][] = [
+      ["left as it was", { b: { extend_mm: 5 } }, "10"],
+      ["changed", { a: { extend_mm: 40 } }, "40"],
+    ];
+    /** Opens TEN, draws it, and makes another writer's step, which the page has not drawn. */
+    async function older(ends: O = { b: { extend_mm: 5 } }): Promise<Model> {
+      await open({ bars: loose(TEN) });
+      const old = await view();
+      model.value = old;
+      await rows(old, "b2");
+      return theyChange(ends);
+    }
+    const draw = async (m: Model) => {
+      model.value = m;
+      await rows(m, "b2");
+    };
+    /** Holds the next answer back until the function that this gives is called. */
+    function hold(): () => void {
+      let release = () => {};
+      const held = new Promise<void>((done) => {
+        release = done;
+      });
+      answering = () => {
+        answering = undefined;
+        return held;
+      };
+      return () => release();
+    }
+    /** Clears it, with the answer held back. */
+    async function ask(text = "0"): Promise<() => void> {
+      const release = hold();
+      await type(text);
+      get(EXTEND).press("Enter");
+      await vi.waitFor(() => expect(answering).toBeUndefined());
+      return release;
+    }
+    /** Gives the answer, and waits until its reason is there. */
+    async function answer(release: () => void): Promise<void> {
+      release();
+      await vi.waitFor(() => expect(said("a")).toContain(STALE));
+      await act(() => {});
+    }
+    const other = () => {
+      const el = page.createElementNS("", "input");
+      page.body.insertBefore(el, null);
+      return el;
+    };
+    /** What has the focus: comparing the elements themselves prints them whole. */
+    const focused = () => {
+      const el = page.activeElement;
+      return el === page.body ? "the page" : (el.attrs.get("data-testid") ?? "another field");
+    };
+
+    const REFUSED: [string, () => { status: number; body: unknown }, string][] = [
+      [
+        "the command is refused",
+        () => ({
+          status: 422,
+          body: {
+            ok: false,
+            failed: { index: 0, cmd: "setBar", errors: [{ message: "for a reason" }] },
+          },
+        }),
+        "for a reason",
+      ],
+      [
+        "the project is read-only",
+        () => ({ status: 409, body: { ok: false, status: { message: "it is read-only" } } }),
+        "it is read-only",
+      ],
+      ["the server fails", () => ({ status: 500, body: {} }), "the server answered 500"],
+      [
+        "no answer comes",
+        () => {
+          throw new Error("no answer came");
+        },
+        "no answer came",
+      ],
+    ];
+    const clears = ["", "0", "5 - 5"];
+    it.each(REFUSED.flatMap(([why, r, text]) => clears.map((c) => ({ why, r, text, c }))))(
+      'shows what is saved, and the reason, when $why (typed "$c")',
+      async ({ r, text, c }) => {
+        // Its patch only clears its own field, so nothing but the answer says it was refused.
+        await open({ bars: loose({ a: { extend_mm: 10, cut: "square" } }) });
+        await draw(await view());
+        const field = get(EXTEND);
+        reply = r;
+        await enter(c);
+        expect(sent).toHaveLength(1);
+        expect(sent[0]).not.toHaveProperty("strict");
+        expect(field.value).toBe("10");
+        expect(said("a")).toContain(text);
+        expect(get(EXTEND) === field).toBe(true);
+      },
+    );
+
+    const values = ["12", "P", "P + 3"];
+    it.each(REFUSED.flatMap(([why, r, text]) => values.map((c) => ({ why, r, text, c }))))(
+      'keeps what was typed when $why, and it is no clear (typed "$c")',
+      async ({ r, text, c }) => {
+        // P comes to 0, but an extension written with a param is kept as typed, so clears nothing.
+        await open({ bars: loose(TEN), params: { P: 0 } });
+        await draw(await view());
+        reply = r;
+        await enter(c);
+        const set = { ends: { a: { extend_mm: c === "12" ? 12 : c } } };
+        expect(sent.map((s) => s.commands)).toEqual([[{ cmd: "setBar", args: { id: "b2", set } }]]);
+        expect(get(EXTEND).value).toBe(c);
+        expect(said("a")).toContain(text);
+      },
+    );
+
+    it.each(theirs)("shows what is saved now, before or after the answer: %s", async (...c) => {
+      const [, ends, shows] = c;
+      for (const first of ["the answer", "the revision"]) {
+        const now = await older(ends);
+        const release = await ask();
+        if (first === "the revision") await draw(now);
+        await answer(release);
+        expect(get(EXTEND).value, first).toBe(first === "the answer" ? "10" : shows);
+        await draw(now);
+        expect(get(EXTEND).value, first).toBe(shows);
+        expect(said("a"), first).toContain(STALE);
+        expect((await view()).doc, first).toEqual(now.doc);
+        await act(() => render(null, page.body as never));
+        await host.close();
+      }
+    });
+
+    const later = theirs.flatMap(([what, ends]) =>
+      ["before the answer", "after the answer", "never"].map((when) => ({ what, ends, when })),
+    );
+    it.each(later)("keeps what is typed since: $what, drawn $when", async ({ ends, when }) => {
+      const now = await older(ends);
+      const release = await ask();
+      // Another request's answer lets the field be used again first.
+      await act(() => {
+        busy.value = false;
+      });
+      await type("25");
+      if (when === "before the answer") await draw(now);
+      await answer(release);
+      expect(get(EXTEND).value).toBe("25");
+      if (when === "after the answer") await draw(now);
+      expect(get(EXTEND).value).toBe("25");
+      expect(focused()).toBe(EXTEND);
+      // It can still be sent.
+      expect(sent).toHaveLength(1);
+      await use(() => get(EXTEND).press("Enter"));
+      expect(sent).toHaveLength(2);
+      expect((endsOf(await view()) as { a: O }).a).toEqual({ extend_mm: 25 });
+    });
+
+    it("keeps what is typed and sent since", async () => {
+      await older();
+      const release = await ask();
+      await act(() => {
+        busy.value = false;
+      });
+      await enter("25");
+      expect(sent).toHaveLength(2);
+      await answer(release);
+      expect(get(EXTEND).value).toBe("25");
+      expect((endsOf(await view()) as { a: O }).a).toEqual({ extend_mm: 25 });
+    });
+
+    it.each(["Enter", "leaving it"])("sends a clear once: by %s, then leaving it", async (how) => {
+      for (const keeps of [false, true]) {
+        page.keepsDisabled = keeps;
+        await older();
+        const release = hold();
+        await type("0");
+        const field = get(EXTEND);
+        if (how === "Enter") field.press("Enter");
+        else field.blur();
+        await vi.waitFor(() => expect(answering).toBeUndefined());
+        field.blur();
+        await answer(release);
+        expect(sent, "leaving what was sent").toHaveLength(1);
+        // With what is saved there instead, there is nothing to send.
+        expect(field.value).toBe("10");
+        await act(() => field.focus());
+        await use(() => field.blur());
+        expect(sent, "leaving what is saved").toHaveLength(1);
+        await act(() => field.focus());
+        await use(() => field.press("Enter"));
+        expect(sent, "Enter on what is saved").toHaveLength(1);
+        await act(() => render(null, page.body as never));
+        await host.close();
+        sent = [];
+      }
+    });
+
+    it("sends the same clear again when it is typed again, and it works once drawn", async () => {
+      const now = await older();
+      for (const n of [1, 2]) {
+        await enter("0");
+        expect(sent).toHaveLength(n);
+        expect(get(EXTEND).value).toBe("10");
+        expect(said("a")).toContain(STALE);
+      }
+      await draw(now);
+      await type("0");
+      await use(() => get(EXTEND).blur());
+      expect(sent).toHaveLength(3);
+      const done = await view();
+      expect(endsOf(done)).toEqual({ b: { extend_mm: 5 } });
+      await draw(done);
+      expect([get(EXTEND).value, said("a")]).toEqual(["0", ""]);
+    });
+
+    // A browser may keep the focus on a field that is off until the answer, or take it. This page
+    // does one or the other. What a browser does is for the browser's own tests.
+    describe.each([false, true])("and the focus (kept on a field that's off: %s)", (keeps) => {
+      beforeEach(() => {
+        page.keepsDisabled = keeps;
+      });
+
+      it("stays on the field", async () => {
+        await older();
+        const release = await ask();
+        expect(get(EXTEND).disabled).toBe(true);
+        expect(focused()).toBe(keeps ? EXTEND : "the page");
+        await answer(release);
+        expect(get(EXTEND).disabled).toBe(false);
+        expect(focused()).toBe(EXTEND);
+      });
+
+      it("isn't taken from where it went before the answer", async () => {
+        await older();
+        const release = await ask();
+        const el = other();
+        el.focus();
+        await answer(release);
+        expect(get(EXTEND).value).toBe("10");
+        expect(focused()).toBe("another field");
+        el.remove();
+      });
+
+      it.each(["another field", "the page"])("isn't taken from %s, left for it", async (to) => {
+        await older();
+        const release = hold();
+        await type("0");
+        const el = other();
+        if (to === "the page") get(EXTEND).blur();
+        else el.focus();
+        await vi.waitFor(() => expect(answering).toBeUndefined());
+        expect(focused()).toBe(to);
+        await answer(release);
+        expect(get(EXTEND).value).toBe("10");
+        expect(focused()).toBe(to);
+        el.remove();
+      });
+    });
+
+    it("changes no other field: a refused label stays as typed, and its focus as it was", async () => {
+      const { LabelRows } = await import("./BarFields.tsx");
+      const bars = loose();
+      await open({ bars: { ...bars, b2: { ...(bars.b2 as O), label: "a post" } } });
+      const m = await view();
+      model.value = m;
+      await act(() => render(h(LabelRows, { m, id: "b2" }), page.body as never));
+      reply = REFUSED[0]?.[1];
+      const field = get("field-label");
+      await act(() => field.type(""));
+      await use(() => field.press("Enter"));
+      expect(sent).toHaveLength(1);
+      expect(page.body.text).toContain("for a reason");
+      expect(field.value).toBe("");
+      expect(focused()).toBe("the page");
+    });
   });
 });

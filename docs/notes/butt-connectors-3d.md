@@ -73,9 +73,13 @@ a browser:
 - **Edges that stand out.** An edge takes the first theme colour that stands out from its body by
   3:1, with `edge.otherInk` last, or if none does, the one that stands out most. Edges are opaque,
   except on a ghosted connector, where they fade.
-- **Strict edits.** The edits of saved sides, an end's plane and a freed end, and the end pick,
-  write whole fields, so a step made in between would be undone. They are refused if the project has
-  changed since the revision they were built from.
+- **Strict edits.** Edits of saved sides, every edit of an end's plane (the end pick's too) and Free
+  are refused if the project has changed since the revision they were built from. So is clearing an
+  end's cut or extension where that removes the whole end, or all of the bar's `ends`. Each could
+  undo a step made in between, or remove what it added. A cut or extension that only changes its
+  own field isn't strict. Below, "An end's edits on an older page" gives the tests.
+- **A refused clear.** If clearing an end's extension is refused, the field goes back to the saved
+  value, or it would look cleared. Anything typed since stays, and so does any other refused value.
 - **Labels by the pointer** say what a click would do with some tools. They stay inside the view,
   and are worked out at most once a frame.
 
@@ -324,6 +328,25 @@ Here, a real record is one that derive made.
   all 8, it threw an error before that bracket was picked. Making `reach` skip connectors failed all
   14 rows, on the picking check itself. Only the four rows with two joints can catch the break in
   isolating (**measured**).
+
+### An end's edits on an older page
+
+The app decides whether to remove a whole end, or all of a bar's `ends`, from the page's copy. So
+clearing a cut, an extension or a plane could also remove a field that another writer had just
+added. **This is older than connectors**: before this fix, this branch hadn't changed the code that
+builds the edit (**read from code**).
+
+- `src/ui/inspector/Ends.test.ts` sends the real rows' edits to a real host. Before the fix, 22 of
+  its tests lost the other writer's field: 20 that clear a cut, an extension or a plane, and 2 that
+  type a 0 where there is no extension (**measured** on `65e1e11`, with only the tests and their
+  stand-in page changed). Now each is refused, keeps the other writer's field and gives its reason
+  below that end. All but the last two are also made again on the new revision, where they work.
+- After a refusal, the cut and the plane show what is saved, and so does the extension when a clear
+  of it is refused. Before the fix, a text that the extension couldn't read also hid why another edit
+  of that end was refused, and now both reasons show (both **measured** with the same stand-in page,
+  on this fix before its commit).
+- **What this doesn't show.** That page isn't a browser's. It tries both ways in which a browser
+  might treat the focus of a disabled field, but it can't show which one a browser uses.
 
 ## Saved sides: known limits
 
@@ -605,6 +628,9 @@ has been checked in a browser.** Still to check:
 - **Edits:**
   - each edit from an older page: it must be refused, and work when tried again
   - **Free**, the corner tool's **Apply**, and plane choices and picks, also when one detaches an end
+  - a refused change of an end's cut, extension or plane: what each control shows, and where the
+    extension's focus goes, also when someone leaves the field or types in it before the answer
+  - all of `ends.spec.ts`, which uses the cut, extension and plane controls
   - deleting a post, and a joint whose `hole_faces` or `ends` names a missing bar
   - exploding a pattern, and edits through a pattern and a variant
   - edits that race another writer's
