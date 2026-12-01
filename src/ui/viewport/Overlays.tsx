@@ -13,6 +13,7 @@ import { inkOn, viewTheme } from "../theme/tokens.ts";
 import { LengthLabel } from "../tools/LengthEdit.tsx";
 import { gesture } from "../tools/state.ts";
 import { usePointerLabel } from "./pointer-label.ts";
+import { connectorShown } from "./size.ts";
 import { colourBy, drawnCorners, ghostsRest, viewer } from "./viewer.ts";
 import { endsWords, hoverWords, itemCode, legendItems } from "./words.ts";
 
@@ -150,7 +151,8 @@ export function Callout() {
   const go = (d: number) => {
     const next = (k + d + n) % n;
     step.value = next;
-    const one = resolveTargets(m, [t.ids[next] as string]);
+    // Framed with its connectors where they are shown, as Show frames it (bc).
+    const one = resolveTargets(m, [t.ids[next] as string], { connectors: connectorShown });
     const v = viewer.value;
     if (one.box) v?.fitBox(one.box);
     v?.pulse(new Set(one.bodies));
