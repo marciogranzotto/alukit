@@ -300,19 +300,21 @@ export interface Viewer {
   pickAt(clientX: number, clientY: number, skip?: ReadonlySet<string>): Hit | undefined;
   /**
    * Calls back on a right-click that did not move (4 px or less, as a click), with what is under
-   * the pointer (a joint marker as `corner:<key>`, else a body) and where; a right-drag still
-   * pans. Returns the undo.
+   * the pointer (a joint marker as `corner:<key>`, else a body or a connector) and where; a
+   * right-drag still pans. A connector's `Hit` has its connection as `id` and its record as
+   * `connector` (bc). Returns the undo.
    */
   onContextMenu(cb: (hit: Hit | undefined, client: readonly [number, number]) => void): () => void;
   /**
    * The bodies hidden from the view (E-UX-9), by id (a bar, a part, a pattern copy, a connection's
    * fasteners): not drawn, not picked, left out of a box select, the x-ray, the badges, and the
-   * joint markers whose bars are all hidden; the camera fits what is left. No material changes.
+   * joint markers whose bars are all hidden. A connection's connectors are hidden with it (bc): not
+   * drawn, not picked and left out of the x-ray. The camera fits `shownBox`. No material changes.
    */
   setHidden(ids: ReadonlySet<string>): void;
   /**
    * Looks from a standard view (iso, top, front, right or side, left, back, bottom), fitted to
-   * the model, or from one of the document's named views (§4.2). False for an unknown name.
+   * `shownBox`, or from one of the document's named views (§4.2). False for an unknown name.
    */
   setView(name: string, views?: Readonly<Record<string, DocView>>, animate?: boolean): boolean;
   setProjection(p: Projection): void;
@@ -320,7 +322,10 @@ export interface Viewer {
   /** How the camera takes a wheel: Mouse (it zooms) or Trackpad (it pans); a pinch zooms in both. */
   setNavigation(n: Navigation): void;
   fitView(): void;
-  /** Fits the camera to the given entities, or to the whole model when there are none. */
+  /**
+   * Fits the camera to the given entities. With none, or when their box is empty, it fits the same
+   * box as a standard view (`shownBox`).
+   */
   fitSelection(ids: ReadonlySet<string>): void;
   /** Renders now, whatever changed: a snapshot reads the canvas right after. */
   renderNow(): void;

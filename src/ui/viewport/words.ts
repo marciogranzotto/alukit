@@ -195,9 +195,9 @@ export function togetherWords(m: Model, r: ConnectorJson): string | undefined {
 }
 
 /**
- * Why a connector's side is assumed. Only `sides` means that others fit as well, so only its
- * words say so, and never for a bracket that shares its end (`sharesEnd`). Every reason has its
- * own: one added later fails the type check here.
+ * Why a connector's side is assumed. `sides` is a pick, where the rule proves no more. Only its
+ * words say that places fit, and never for a bracket that shares its end (`sharesEnd`). Every
+ * reason has its own: one added later fails the type check here.
  */
 function assumedWords({ why, choices }: Assumed, shared: boolean): string {
   const only = choices.length === 1 ? listPlaces(choices, "or") : undefined;
