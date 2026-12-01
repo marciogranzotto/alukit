@@ -4,8 +4,8 @@ import type { ConnectorShape } from "#core/connector-shape.ts";
 import { connectorBounds } from "./connector-bounds.ts";
 
 /**
- * A connector's bounds in its item's frame (docs/notes/butt-connectors-3d-plan.md §4, "bc"). The
- * expected corners are read off each shape by hand.
+ * A connector's bounds in its shape's own frame (docs/notes/butt-connectors-3d-plan.md §4, "bc").
+ * The expected corners are read off each shape by hand.
  */
 
 describe("a connector's bounds (bc)", () => {

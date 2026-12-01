@@ -413,7 +413,11 @@ export interface FaceResult {
 // A butt's connectors in 3D (docs/notes/butt-connectors-3d-plan.md §2.7, "bc"). Display only:
 // no count, cut, hole, seat or check reads them.
 
-/** The item frame (§3.2) in the world: y = z × x, so never a reflection. */
+/**
+ * Where a connector's shape stands in the world. For a bracket, it is the item frame (§3.2). For a
+ * pin, it starts at the middle of its head's bearing face, with z toward the butting bar (the
+ * plan's §2.5). y = z × x, so never a reflection.
+ */
 export interface ConnectorPose {
   origin: V3;
   x: V3;

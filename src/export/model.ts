@@ -30,7 +30,7 @@ import type { GltfMaterial, GltfMesh, GltfNode, GltfScene } from "./glb.ts";
  *   for a bar or a piece cut from stock, the order's lines for an item), options and cut length;
  *   a project shape's kind, or that a part is a placeholder; a hole's part, id, type and rod.
  * - After the fasteners, one node per **placed** connector of a butt that has a drawing (bc),
- *   named `<id> <item>`, with its item's frame as its matrix. One mesh per item, neck and
+ *   named `<id> <item>`, with the connector's pose as its matrix. One mesh per item, neck and
  *   material. An assumed or unplaced connector is left out: a GLB has no dashed edge to show that
  *   a pose is a guess. They are not bodies, so `bbox()` leaves them out (`extent.ts`). `extras`
  *   says how much of the shape is sourced (`fidelity`) and how it was placed (`placed_by`); a

@@ -97,7 +97,10 @@ interface ConnectorRecordJson {
 }
 
 interface PosedConnectorJson extends ConnectorRecordJson {
-  /** The item frame (§3.2) in the world. */
+  /**
+   * Where its shape stands in the world: a bracket's item frame (§3.2), or from the middle of a
+   * pin's head's bearing face (`ConnectorPose`).
+   */
   pose: { origin: V3; x: V3; y: V3; z: V3 };
   /** A bracket's side; a pin has none. */
   side?: ConnectorSideJson;

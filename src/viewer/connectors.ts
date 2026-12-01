@@ -120,7 +120,7 @@ interface Edges {
   colours: BufferAttribute;
 }
 
-/** A shape's triangles and edges in its item's frame, made once a build. */
+/** A shape's triangles and edges in its own frame (`ConnectorShape`), made once a build. */
 interface Made {
   mesh: ReturnType<typeof connectorMesh>;
   edges: Float32Array;

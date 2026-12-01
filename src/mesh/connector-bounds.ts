@@ -8,7 +8,7 @@ import type { V3 } from "./model.ts";
  */
 
 /**
- * The low and high corners of a connector's shape, exactly, in its item's frame (§3.2).
+ * The low and high corners of a connector's shape, exactly, in its own frame (`ConnectorShape`).
  *
  * `neck` is how much of a pin's neck to count, in mm, none by default; any other shape ignores it
  * (as `connectorMesh` does). A pin's head counts whole, its dome's height included. An angle's

@@ -6,9 +6,9 @@ import { prismMesh } from "./items.ts";
 import type { V3 } from "./model.ts";
 
 /**
- * A connector's triangles and edges, in its item's frame (§3.2), for the viewer and the GLB alike
- * (docs/notes/butt-connectors-3d-plan.md §4, "bc"). They are made from its shape alone
- * (`src/core/connector-shape.ts`), never from a joint, a derived model or a bar. Nothing here
+ * A connector's triangles and edges, in its shape's own frame (`ConnectorShape`), for the viewer
+ * and the GLB alike (docs/notes/butt-connectors-3d-plan.md §4, "bc"). They are made from its shape
+ * alone (`src/core/connector-shape.ts`), never from a joint, a derived model or a bar. Nothing here
  * renders. The same shape always gives the same bytes.
  *
  * - An angle, and a box as a plain rectangle, is a profile in the x–z plane, swept along y
@@ -34,9 +34,9 @@ const AROUND: readonly P2[] = Array.from({ length: SIDES }, (_, i) => {
 });
 
 /**
- * Triangles in the item frame, wound counter-clockwise seen from outside, an angle's openings cut
- * through its ends and walled inside. `neck` is how much of a pin's neck to make, in mm, none by
- * default; any other shape ignores it.
+ * Triangles in the shape's own frame (`ConnectorShape`), wound counter-clockwise seen from outside,
+ * an angle's openings cut through its ends and walled inside. `neck` is how much of a pin's neck to
+ * make, in mm, none by default; any other shape ignores it.
  */
 export function connectorMesh(shape: ConnectorShape, neck = 0): MeshData {
   if (shape.kind === "pin") return turned(pinBands(shape, neck));
@@ -48,10 +48,10 @@ export function connectorMesh(shape: ConnectorShape, neck = 0): MeshData {
 }
 
 /**
- * Sharp edges as pairs of end points (x, y, z each) in the item frame, an angle's openings
- * included. `open` is the ring where a pin's known neck stops: an edge, never a face. It is pairs
- * of end points too, and closed: its last pair ends at its first point. It is there only when some
- * neck is, and is not among `edges`.
+ * Sharp edges as pairs of end points (x, y, z each) in the shape's own frame (`ConnectorShape`), an
+ * angle's openings included. `open` is the ring where a pin's known neck stops: an edge, never a
+ * face. It is pairs of end points too, and closed: its last pair ends at its first point. It is
+ * there only when some neck is, and is not among `edges`.
  */
 export function connectorEdges(
   shape: ConnectorShape,
