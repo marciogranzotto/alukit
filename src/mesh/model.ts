@@ -106,7 +106,7 @@ interface PosedConnectorJson extends ConnectorRecordJson {
   side?: ConnectorSideJson;
   /** A pin: how much of its neck is known. */
   neck_mm?: number;
-  /** Members and connectors its box goes into: the box, not proof of a collision. */
+  /** Members and brackets its box goes into: the box, not proof of a collision. */
   reaches?: readonly string[];
 }
 

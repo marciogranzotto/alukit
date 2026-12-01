@@ -479,7 +479,7 @@ interface PosedConnector extends ConnectorRecord {
   side?: ConnectorSidePlace;
   /** A pin: how much of its neck, from its bearing face toward the butting bar, is known. */
   neck?: number;
-  /** Members and connectors its box goes into (the box, not proof of a collision), in id order. */
+  /** Members and brackets its box goes into (the box, not proof of a collision), in id order. */
   reaches?: readonly string[];
 }
 

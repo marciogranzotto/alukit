@@ -41,9 +41,10 @@ import type { Hex, ViewTheme } from "./theme.ts";
  *
  * - **how sure its place is:** solid edges when placed, dashed edges and a translucent body when
  *   its side is assumed;
- * - **how much of its shape is sourced:** opaque when known, translucent when it is only a box,
- *   hatched when a value of it is estimated. A pin's known neck stops at an open ring, dashed; a
- *   pin with none is hatched, so it can't pass for a whole one.
+ * - **how much of its shape is sourced:** translucent when it is only a box (a body is also
+ *   translucent when it is assumed or context, and opaque otherwise), hatched when a value of it
+ *   is estimated. A pin's known neck stops at an open ring, dashed; a pin with none is hatched, so
+ *   it can't pass for a whole one.
  *
  * Context (X11) is translucent in its own tone. The words say all of it too
  * (`src/ui/viewport/words.ts`).

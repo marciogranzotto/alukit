@@ -208,8 +208,8 @@ export function resolveTargets(m: Model, refs: readonly Ref[], ctx: TargetContex
       for (const t of [...strings(pattern.template), ...copies]) if (isEntity(m, t)) draw(t);
       return;
     }
-    // A connection: itself (its fasteners) and its bars, and where it is: its first fastener's
-    // head, else its first end.
+    // A connection: itself (its fasteners and connectors) and its bars, and where it is: its
+    // first fastener's head, else its first end.
     const cbars = connectionBars(id);
     draw(id);
     for (const b of cbars) draw(b);

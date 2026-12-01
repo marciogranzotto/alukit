@@ -129,11 +129,11 @@ export function clearShow(): void {
 /**
  * What the view hides and isolates (docs/ux/editing-audit.md E-UX-9, E2.4): view state, like the
  * section plane, never a step, per tab. `hidden` are the bodies not drawn (bars, parts, pattern
- * copies, a connection's fasteners, by id); picks and snaps pass them over (the tools give it as
- * their `skip`, and the viewer's own pick reads it through `setHidden`). `isolated` is what
- * Isolate keeps, the rest being in `hidden`; undefined when nothing is isolated. Isolate writes
- * the rest into `hidden` rather than keeping a second set, so every reader of `hidden` (the
- * tools' snaps, the viewer) passes over it with no change (e2 6).
+ * copies, a connection's fasteners and connectors, by id); picks and snaps pass them over (the
+ * tools give it as their `skip`, and the viewer's own pick reads it through `setHidden`).
+ * `isolated` is what Isolate keeps, the rest being in `hidden`; undefined when nothing is
+ * isolated. Isolate writes the rest into `hidden` rather than keeping a second set, so every
+ * reader of `hidden` (the tools' snaps, the viewer) passes over it with no change (e2 6).
  */
 export const hidden = signal<ReadonlySet<string>>(new Set());
 export const isolated = signal<ReadonlySet<string> | undefined>(undefined);

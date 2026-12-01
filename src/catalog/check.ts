@@ -213,8 +213,9 @@ export function checkCatalog(
           });
         }
       });
-      // A shape that can't be drawn falls back to its box without a word in the app, so each thing
-      // wrong with it is an error here (bc). The rules are the ones the drawing uses. They try
+      // An item whose shape can't be drawn is drawn as if it had none, without a word in the app:
+      // as its box if it has one with room in it, and otherwise not at all. So each thing wrong
+      // with the shape is an error here (bc). The rules are the ones the drawing uses. They try
       // every length's whole range: a range that allows no shape contradicts the data, even where
       // the values themselves make one.
       for (const p of connectorShapeProblems(it)) {

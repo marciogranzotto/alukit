@@ -205,9 +205,10 @@ export interface Grab {
 export interface Hit {
   id: string;
   /**
-   * The connector's record, when a right-click in Select hits one (its `id` is the connection).
-   * Only for saying what was hit: nothing selects, hides or stores it. A tool's pick never has
-   * one, because it goes through connectors (`reach`).
+   * The connector's record, when a right-click hits one (its `id` is the connection). A
+   * right-click picks as Select does, whatever the tool; only the app's menu is limited to
+   * Select, with no drag on. Only for saying what was hit: nothing selects, hides or stores it.
+   * A tool's pick never has one, because it goes through connectors (`reach`).
    */
   connector?: string;
   p: V3;
