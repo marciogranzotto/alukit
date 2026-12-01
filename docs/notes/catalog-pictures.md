@@ -402,6 +402,10 @@ arrive, and that scrolling to the end fetches more, each once.
 
 ## Scrolling: is it slower?
 
+**Yes, in three of the four cases measured** (phase A, below). No cause was found and nothing was
+fixed. The pictures are added with this slowdown, as an exception to this test's own rule (see "The
+decision", at the end).
+
 ### What raised the question
 
 **Measured** before this test, and kept apart from it: three runs against `105bcb9`, in headless
@@ -1071,6 +1075,9 @@ were decoded again.
   that made-up data, and do not say how often it would be wrong with real traces. Even a named cause
   would need phase A to show that its fix works.
 - The tests do not say why main differs from itself. The load is not used to explain it.
+- **A check after the verdict:** the same script was run again on the same data, separately from
+  this task, and its output was byte-identical (reported to this task, which did not run it). It
+  checks the output above. It is not a second analysis, and the verdict does not depend on it.
 - Phase A's result has not changed: the list scrolls slower in all three cases. These tests only
   looked for causes.
 
@@ -1085,7 +1092,8 @@ saved block start times were used, as before. All times are local, on 2026-11-30
 **This list is incomplete**, so a block with no run below may still have had other work beside it:
 
 - The first of the other tasks was still working. It has not reported its other single-file tests,
-  type checks and lint runs since 20:24, or any timed runs after 20:55:14.
+  type checks and lint runs since 20:24, or any timed runs after 20:55:14 (some of those came later:
+  see the end of this section).
 - The task on the app was still working too, and gave no times for anything since 20:24: single-file
   tests (some of them run many times, such as 40-case tests and deliberate breaks), type checks,
   lint and small scripts.
@@ -1152,5 +1160,50 @@ commands did not. Nothing else in this table did:
 | short process checks, the first with one reading of the load average | 20:41:08 and 20:41:15 | GPU 30 |
 | | 20:41:38 | GPU 32 |
 
-This load is a limitation too. No block is dropped, repeated or added for it, and it does not
-explain a result away. The verdicts above do not change: all three cases are not settled.
+**More runs were reported later still: this list arrived at 21:28:13.** They are by the first of the
+other tasks, after the last one listed for it above. The task on the app has still given no times.
+The blocks were found in the same way, from the saved block start times alone. No results were
+opened and the analysis was not run again. The times are to the second, so an end counts to the end
+of its second:
+
+| When (local) | Blocks they could have overlapped |
+|---|---|
+| a test run that was stopped early: 20:57:51 to some time before 20:59:07 (when exactly was not recorded) | GPU 98 to 103 |
+| 21:01:26 to 21:01:29 | GPU 113 |
+| 21:02:25 to 21:02:28 | GPU 117 |
+| 21:02:52 to 21:02:55 | GPU 119 |
+| 21:03:39 to 21:03:49 | GPU 122 to 123 |
+| 21:05:17 to 21:05:18 | GPU 129 |
+| a second run at 21:05:18, with no other time given | GPU 129, and later ones if it lasted longer |
+| 21:05:56 to 21:06:01 | GPU 131 |
+| 21:06:01 to 21:06:11 | not known: the GPU test ended at 21:06:01, so these times do not say whether they overlapped |
+
+All the load in this section is a limitation too. No block is dropped, repeated or added for it, and
+it does not explain a result away. The verdicts above do not change: all three cases are not
+settled.
+
+### The decision: the pictures are added with the slowdown
+
+**Decided on 2026-11-30, after all the results above were known.** The pictures are added now, with
+the slowdown that phase A measured, and the slowdown will be looked into separately. **This is an
+exception to the rule's "stop", not a pass.** The rule's verdict stands: all three cases are not
+settled, and H2 is not a named cause.
+
+- **The slowdown is real in three cases:** on SwiftShader without photos and with them, and on the
+  GPU with photos. These are phase A's counts. Each version ran 192 times on each renderer, for
+  23,040 frames:
+
+  | Renderer | Version | Runs with a frame over 25 ms | Frames over 25 ms |
+  |---|---|---|---|
+  | SwiftShader | main, first and second | 15 and 16 | 26 and 27 |
+  | SwiftShader | without photos | 41 | 88 |
+  | SwiftShader | with photos | 31 | 71 |
+  | GPU | main, first and second | 0 and 0 | 0 and 0 |
+  | GPU | without photos | 0 | 0 |
+  | GPU | with photos | 9 | 13 |
+
+  The GPU without photos had no frame over 25 ms, which does not show that nothing is slower there.
+- **No cause was found, and nothing was fixed.** No code changed for the slowdown.
+- **The comparison was not run again.** After the version that phase A measured, every photo's
+  caption became longer, and eight items' photos became labelled as the product's. Neither change
+  was measured.
