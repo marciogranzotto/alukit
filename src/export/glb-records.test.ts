@@ -21,10 +21,11 @@ import { projectGlb } from "./project.ts";
 
 /**
  * The butts' connectors in the display model and the GLB, from the records derive gives (bc, §8
- * and §9). What must be there comes from the records worked out by hand in G52 to G56, and, for
- * Forseti's items and a context joint, from the layout below. `glb.test.ts` covers with sample
- * records what no real one gives: a parametric or an estimated shape (no catalog item has a
- * shape), one placed with no drawing, and ids past 9.
+ * and §9). What must be there comes from the records worked out by hand in G52 to G57, and, for
+ * Forseti's items and a context joint, from the layout below. G57 has a parametric and an
+ * estimated shape, from test items, as no Forseti item has a shape. G55 and G57 have a seated pin
+ * with no drawing. `glb.test.ts` covers with sample records what none of these has, such as ids
+ * past 9.
  */
 
 const AS_OF = "2026-11-26";
@@ -112,7 +113,7 @@ interface Golden {
   expect: { connectors: ConnectorJson[] };
   cases?: { name: string; patch: unknown; expect: { connectors: ConnectorJson[] } }[];
 }
-const GOLDENS = ["G52", "G53", "G54", "G55", "G56"].map((id) => {
+const GOLDENS = ["G52", "G53", "G54", "G55", "G56", "G57"].map((id) => {
   const dir = join(FIXTURES, "golden-gen", id);
   const golden = readJson(join(dir, "expected.json")) as Golden;
   return { id, dir, golden };
