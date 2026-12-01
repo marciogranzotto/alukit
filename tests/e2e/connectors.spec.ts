@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, type Page, type Request, test } from "@playwright/test";
 import { editJson, latticeBatch, mergePatch, readJson } from "../../src/core/testing.ts";
@@ -53,7 +53,12 @@ interface Sent {
 interface Counts {
   __links: number;
   __leftOut: number;
+  /** The revision of the server's problems that the page took last. */
+  __problems?: number;
 }
+
+/** On each test that checks, prints or saves how long something took, so a run can leave it out. */
+const TIMING = "@timing";
 
 const THEMES = ["dark", "light"] as const;
 const T = "the post mid-span";
@@ -195,6 +200,24 @@ async function setTheme(page: Page, theme: (typeof THEMES)[number]): Promise<voi
 /** The camera at rest: a move is marked as one when it is asked for, before any frame draws it. */
 async function atRest(page: Page): Promise<void> {
   await expect.poll(() => page.evaluate(() => window.__alukit?.camera()?.moving)).toBe(false);
+}
+
+/**
+ * The view quite still, for what a pixel decides. `atRest` can come with up to 0.01 of the zoom
+ * still to go, which is much of it once the view is zoomed far out.
+ */
+async function still(page: Page): Promise<void> {
+  const places = () =>
+    page.evaluate(() =>
+      JSON.stringify([window.__alukit?.screen([0, 0, 0]), window.__alukit?.screen([600, 0, 520])]),
+    );
+  await expect
+    .poll(async () => {
+      const was = await places();
+      await painted(page);
+      return (await places()) === was;
+    })
+    .toBe(true);
 }
 
 const FROM = { Front: [0, -1, 0], Left: [-1, 0, 0], Right: [1, 0, 0], Top: [0, 0, 1] } as const;
@@ -383,7 +406,7 @@ async function lineLook(
   };
 }
 
-/** Counts the WebGL program links, from the page's first. */
+/** Counts the WebGL program links, from the page's first, and notes the problems it takes. */
 async function countLinks(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const w = window as unknown as Counts;
@@ -393,7 +416,35 @@ async function countLinks(page: Page): Promise<void> {
       w.__links++;
       link.call(this, p);
     };
+    const json = Response.prototype.json;
+    Response.prototype.json = async function () {
+      const body = await json.call(this);
+      if (/\/api\/problems(\?|$)/.test(this.url)) w.__problems = body.rev;
+      return body;
+    };
   });
+}
+
+/**
+ * Waits until a frame has drawn a revision's model and its last badges, on a page that
+ * `countLinks` watches. The badges are the check's at first, and the server's once its problems
+ * come. The page gives the view those in the task that reads them, which sets `badgeFrame` back to
+ * 0. So once their revision is noted, `badgeFrame` is above 0 only after a frame has drawn them.
+ */
+async function allDrawn(page: Page, rev: number): Promise<void> {
+  await page.waitForFunction(
+    (r) => {
+      const { modelFrame = 0, badgeFrame = 0 } = window.__alukit?.frames() ?? {};
+      return (
+        window.__alukit?.drawnRev() === r &&
+        (window as unknown as Counts).__problems === r &&
+        modelFrame > 0 &&
+        badgeFrame > 0
+      );
+    },
+    rev,
+    { timeout: 15_000, polling: 10 },
+  );
 }
 
 /**
@@ -545,19 +596,50 @@ test("a joint's marker is picked before the bracket under the pointer, and the b
   await openTab(page, s);
   await look(page, "Front");
   await setJoints(page, "all");
-  // Just inside the bracket's corner. A marker is picked up to 9 pixels away, so zoom out until
-  // this is within that.
-  const on: V3 = [43, -19, 23];
-  const gap = async () => {
-    const [m, p] = [await screen(page, [20, 0, 0]), await screen(page, on)];
-    return Math.hypot(m[0] - p[0], m[1] - p[1]);
+  // From here the bracket is a square, x 40 to 140 and z 20 to 120, and the marker, at x 20 and
+  // z 0, is picked up to 9 pixels away. `inset` is how far inside the square's near corner the
+  // pointer goes, each way. With k pixels to a millimetre, it is then √2 (20 k + inset) from the
+  // marker, and 100 k - inset inside the two far edges. A browser can drop the fraction of where a
+  // pointer is, up to a pixel each way. Even so, with 3.2, it is:
+  // - 2.2 inside the two near edges;
+  // - at least 2 inside the far ones when 100 k - 3.2 - 1 ≥ 2, so when k ≥ 0.062;
+  // - in the marker's reach when √2 (20 k + 3.2 + 1) ≤ 9, so when k ≤ 0.108.
+  const inset = 3.2;
+  const middle = 0.085;
+  const zoom = async () => {
+    const [a, b] = [await screen(page, [40, -19, 20]), await screen(page, [140, -19, 20])];
+    return (b[0] - a[0]) / 100;
   };
-  await point(page, on);
-  for (let now = await gap(); now > 8; now = await gap()) {
-    await page.mouse.wheel(0, 200);
-    await expect.poll(gap).toBeLessThan(now);
-    await atRest(page);
-  }
+  // A turn of the wheel multiplies the zoom by the same again each time, and by how much depends
+  // on the system. So one turn measures it, and another goes the rest of the way.
+  const turn = async (by: number) => {
+    const was = await zoom();
+    await page.mouse.wheel(0, by);
+    await expect.poll(zoom).toBeLessThan(was);
+    await still(page);
+    return zoom();
+  };
+  await point(page, [90, -19, 70]);
+  await still(page);
+  const before = await zoom();
+  const once = await turn(100);
+  const k = await turn((100 * Math.log(middle / once)) / Math.log(once / before));
+  const on: V3 = [40 + inset / k, -19, 20 + inset / k];
+  const [mark, near, far, there] = [
+    await screen(page, [20, 0, 0]),
+    await screen(page, [40, -19, 20]),
+    await screen(page, [140, -19, 120]),
+    await screen(page, on),
+  ];
+  const inside = Math.min(
+    there[0] - near[0],
+    near[1] - there[1],
+    far[0] - there[0],
+    there[1] - far[1],
+  );
+  const away = Math.hypot(there[0] - mark[0], there[1] - mark[1]);
+  expect(inside - 1, `${k} pixels to a millimetre`).toBeGreaterThanOrEqual(2);
+  expect(away + Math.SQRT2, `${k} pixels to a millimetre`).toBeLessThanOrEqual(9);
 
   let at = await hover(page, on);
   await expect(page.getByTestId("hover-label")).toBeVisible();
@@ -875,9 +957,9 @@ test("a side chosen in the app writes the same file and derives the same as with
   expect(await derive(app.dir)).toBe(await derive(other.dir));
 });
 
-test("a side chosen with the CLI moves its bracket in two open tabs within 1 s", async ({
-  context,
-}) => {
+test("a side chosen with the CLI moves its bracket in two open tabs within 1 s", {
+  tag: TIMING,
+}, async ({ context }) => {
   const s = await project("G52", T);
   const tabs = [await context.newPage(), await context.newPage()];
   for (const tab of tabs) await openTab(tab, s);
@@ -1184,6 +1266,59 @@ test("hiding, isolating, the section plane and the view's toggles change what is
   expect(await rev(page)).toBe(0);
   expect({ doc: await text(s.dir), order: await order() }).toEqual(before);
   expect(errors).toEqual([]);
+});
+
+test("the section plane cuts what is drawn of a bracket, and leaves its other side as it was", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const s = await project("G52");
+  await openTab(page, s);
+  await page.getByTestId("toggle-problems").click();
+  await look(page, "Front");
+  await still(page);
+  // The bracket each side of x 90, where the plane goes, and clear of the line drawn there. Its
+  // top edge and its far one are in these too, and nothing else is.
+  const sides = [
+    grid(await screen(page, [45, -19, 25]), await screen(page, [85, -19, 125])),
+    grid(await screen(page, [95, -19, 25]), await screen(page, [145, -19, 125])),
+  ];
+  /** How many pixels of each side show the bracket: those that change when it isn't drawn. */
+  const showing = async () => {
+    const on: RGB[][] = [];
+    for (const side of sides) on.push(await pixelsAt(page, side));
+    await showConnectors(page, false);
+    const counts: number[] = [];
+    for (const [i, side] of sides.entries()) {
+      const off = await pixelsAt(page, side);
+      counts.push(off.filter((c, n) => distance(c, on[i]?.[n] as RGB) > 0).length);
+    }
+    await showConnectors(page, true);
+    return counts;
+  };
+  // Uncut, it fills most of both.
+  const whole = await showing();
+  for (const [i, side] of sides.entries()) {
+    expect(whole[i]).toBeGreaterThan(side.length / 2);
+  }
+
+  await page.getByTestId("section").click();
+  await page.getByTestId("section-at").fill("90");
+  await expect.poll(() => page.evaluate(() => window.__alukit?.section()?.at_mm)).toBe(90);
+  const cut = () =>
+    page.evaluate(() => [
+      window.__alukit?.clipped([65, -19, 70]),
+      window.__alukit?.clipped([120, -19, 70]),
+    ]);
+  if ((await cut())[0]) await page.getByTestId("section-flip").click();
+  await expect.poll(cut).toEqual([false, true]);
+  expect(await showing()).toEqual([whole[0], 0]);
+  await page.getByTestId("section-flip").click();
+  await expect.poll(cut).toEqual([true, false]);
+  expect(await showing()).toEqual([0, whole[1]]);
+  await page.getByTestId("section").click();
+  await expect(page.getByTestId("section-tools")).toHaveCount(0);
+  expect(await showing()).toEqual(whole);
 });
 
 test("hiding a post doesn't hide its pin", async ({ page }) => {
@@ -1689,29 +1824,44 @@ for (const theme of THEMES) {
   }
 }
 
-/** Lasting objects that each prime a program, and the first measured change that draws with it. */
-const PRIMERS = [
-  { primer: "opaque primer", first: "a bracket" },
-  { primer: "translucent primer", first: "assumed" },
-  { primer: "dashed edge primer", first: "assumed" },
-  { primer: "selection x-ray (dashed)", first: "selected" },
-  // The solid edge's has the same program as the bars' outline, which any project with a bar
-  // draws with first, so leaving it out shows nothing here. src/viewer/connectors.test.ts
-  // compares each primer's program with what it stands for.
-] as const;
+/**
+ * Lasting objects that each prime a program: the first measured change that draws with it, and
+ * whether the section plane is off or on when leaving it out shows. Any connector makes both kinds
+ * of edge, and three.js takes an object's program before it looks at how much of it there is to
+ * draw. So a solid bracket needs the dashed edges' program, though it has none of them.
+ */
+const PRIMERS: { primer: string; first: string; planes: readonly ("off" | "on")[] }[] = [
+  { primer: "opaque primer", first: "a bracket", planes: ["off", "on"] },
+  { primer: "translucent primer", first: "assumed", planes: ["off", "on"] },
+  { primer: "dashed edge primer", first: "a bracket", planes: ["off", "on"] },
+  { primer: "selection x-ray (dashed)", first: "selected", planes: ["on"] },
+];
 
 /**
- * Takes a project opened with no connectors through every way one is drawn, and gives the shader
- * links of each change: read after the frame that drew it, not after some frames.
+ * The exceptions: each should have the same program as something that is linked anyway, so leaving
+ * it out shows nothing. With the plane on, the x-ray is cut and the tools' guide isn't, so their
+ * programs differ. src/viewer/connectors.test.ts compares the connectors' own programs alone, so it
+ * still shows that each is needed.
+ */
+const SHARED: { primer: string; like: string; planes: readonly ("off" | "on")[] }[] = [
+  { primer: "solid edge primer", like: "the bars' outlines", planes: ["off", "on"] },
+  { primer: "selection x-ray (dashed)", like: "the tools' guide", planes: ["off"] },
+];
+
+/**
+ * Takes a project opened with no connectors through every way one is drawn. It gives the shader
+ * links of each change, read once its model and badges have been drawn, not after some frames. It
+ * also gives their total since the first count, which has any link made between two changes too.
  */
 async function linksOf(
   page: Page,
   s: Served,
   section: boolean,
-): Promise<{ what: string; links: number }[]> {
+): Promise<{ changes: { what: string; links: number }[]; total: number }> {
   const links = () => page.evaluate(() => (window as unknown as Counts).__links);
   const frames = () => page.evaluate(() => window.__alukit?.frames()?.frames ?? 0);
   await openTab(page, s);
+  await allDrawn(page, 0);
   expect(await drawn(page)).toEqual([]);
   expect(await links()).toBeGreaterThan(0);
   if (section) {
@@ -1720,24 +1870,27 @@ async function linksOf(
     await page.getByTestId("section").click();
     await expect(page.getByTestId("section-tools")).toBeVisible();
     await expect.poll(frames).toBeGreaterThan(before.frames);
+    await painted(page);
+    await allDrawn(page, 0);
     test.info().annotations.push({
       type: "links",
       description: `turning the section plane on: ${(await links()) - before.links}`,
     });
   }
 
-  const out: { what: string; links: number }[] = [];
+  const first = await links();
+  const changes: { what: string; links: number }[] = [];
   const measure = async (what: string, change: () => Promise<void>) => {
     const before = await links();
     await change();
-    out.push({ what, links: (await links()) - before });
+    changes.push({ what, links: (await links()) - before });
   };
   let n = 0;
   const revision = (what: string, commands: object[], as: object[]) =>
     measure(what, async () => {
       const was = await modelFrame(page);
       await step(s.dir, commands);
-      await waitDrawn(page, ++n);
+      await allDrawn(page, ++n);
       await expect.poll(() => modelFrame(page)).toBeGreaterThan(was);
       expect(await drawn(page)).toMatchObject(as);
     });
@@ -1747,12 +1900,15 @@ async function linksOf(
       await change();
       await expect.poll(frames).toBeGreaterThan(was);
       await painted(page);
+      await allDrawn(page, n);
     });
 
   const sourced = { item: "test-bc:B38-SHAPE", fill: "opaque", ...CERTAIN };
   await revision("a bracket", [setJoint("c1", { connector: "test-bc:B38-SHAPE" })], [sourced]);
   await revision("assumed", [setPost(300)], [GUESS]);
   await view("selected", () => selectByIds(page, ["c1"]));
+  await view("connectors off", () => showConnectors(page, false));
+  await view("connectors on again", () => showConnectors(page, true));
   await revision(
     "chosen",
     [setJoint("c1", { connector_sides: { "b2.a": ["-x"] } })],
@@ -1772,7 +1928,18 @@ async function linksOf(
     [setPost(300), setJoint("c1", { connector: "test-bc:QC40", connector_sides: null })],
     [{ item: "test-bc:QC40", open: true, fill: "opaque", ...CERTAIN }],
   );
-  return out;
+  // At the rail's end again, where a bracket has one place.
+  await revision(
+    "an estimated shape",
+    [setPost(20), setJoint("c1", { connector: "test-bc:B38-EST" })],
+    [{ item: "test-bc:B38-EST", fill: "opaque", hatched: true, ...CERTAIN }],
+  );
+  await revision(
+    "a box",
+    [setJoint("c1", { connector: "test-bc:B100" })],
+    [{ item: "test-bc:B100", fill: "translucent", hatched: false, ...CERTAIN }],
+  );
+  return { changes, total: (await links()) - first };
 }
 
 for (const section of [false, true]) {
@@ -1785,27 +1952,51 @@ for (const section of [false, true]) {
       await countLinks(page);
       await setTheme(page, theme);
       const s = await project("G52", undefined, NO_CONNECTOR);
-      const changes = await linksOf(page, s, section);
+      const { changes, total } = await linksOf(page, s, section);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-      expect(changes).toHaveLength(8);
+      expect(changes).toHaveLength(12);
       expect(changes.filter((c) => c.links !== 0)).toEqual([]);
+      expect(total).toBe(0);
     });
   }
 
+  /**
+   * Counts the links without one of the lasting objects, and checks that it was there to leave out
+   * of each compile: the startup's, and the plane's.
+   */
+  const linksWithout = async (page: Page, primer: string) => {
+    await countLinks(page);
+    await leaveOut(page, primer);
+    const s = await project("G52", undefined, NO_CONNECTOR);
+    const found = await linksOf(page, s, section);
+    const left = await page.evaluate(() => (window as unknown as Counts).__leftOut);
+    expect(left).toBe(section ? 2 : 1);
+    return found;
+  };
+
   // The test above can fail: without any one of these, it does.
-  for (const { primer, first } of PRIMERS) {
+  for (const { primer, first, planes } of PRIMERS) {
+    if (!planes.includes(plane)) continue;
     test(`without the ${primer}, "${first}" links a shader program (section plane ${plane})`, async ({
       page,
     }) => {
       test.setTimeout(90_000);
-      await countLinks(page);
-      await leaveOut(page, primer);
-      const s = await project("G52", undefined, NO_CONNECTOR);
-      const changes = await linksOf(page, s, section);
-      // It was there to leave out, at each compile: the startup's, and the plane's.
-      const left = await page.evaluate(() => (window as unknown as Counts).__leftOut);
-      expect(left).toBe(section ? 2 : 1);
+      const { changes } = await linksWithout(page, primer);
       expect(changes.find((c) => c.what === first)?.links).toBeGreaterThan(0);
+    });
+  }
+
+  // The exceptions: without one of these, the test above shouldn't fail. If leaving one out links a
+  // program after all, its own test here fails.
+  for (const { primer, like, planes } of SHARED) {
+    if (!planes.includes(plane)) continue;
+    test(`without the ${primer}, nothing links a shader program, as it shares its own with ${like} (section plane ${plane})`, async ({
+      page,
+    }) => {
+      test.setTimeout(90_000);
+      const { changes, total } = await linksWithout(page, primer);
+      expect(changes.filter((c) => c.links !== 0)).toEqual([]);
+      expect(total).toBe(0);
     });
   }
 }
@@ -1836,24 +2027,50 @@ const toolState = (page: Page) =>
     };
   });
 
+/**
+ * Opens a project on a new page, and checks that no tool has anything yet. It has to be a new one:
+ * the app takes the token out of its address, so going to the same one again only changes what is
+ * after its #, which keeps the page and all its tools have.
+ */
+async function openFresh(page: Page, s: Served): Promise<void> {
+  await openTab(page, s);
+  expect(await page.evaluate(() => window.__alukit?.tool())).toEqual({
+    name: "select",
+    anchor: "c",
+    roll: 0,
+  });
+  expect(await toolState(page)).toEqual({ selection: [] });
+}
+
 test("each tool says and does the same through a bracket as with it hidden, or with none", async ({
-  page,
+  context,
 }) => {
   test.setTimeout(180_000);
-  const errors = pageErrors(page);
-  const sent = sentBy(page);
-  const bracket = await project("G52");
-  const none = await project("G52", undefined, NO_CONNECTOR);
-  // From the right, all of the post that is behind the bracket is a press away.
+  const errors: string[][] = [];
+  const sent: Sent[][] = [];
+  // Draw does nothing without a bar.
+  const bar = { defaults: { bar: { item: "test-bc:Q40" } } };
+  const bracket = await project("G52", undefined, bar);
+  const none = await project("G52", undefined, { ...bar, ...NO_CONNECTOR });
+  // From the right, all of the post that is behind the bracket is a press away. Draw starts only at
+  // a snap, and a line has to be within 7 pixels to give one. So Draw's point is 2 mm from the line
+  // down the middle of the post's face. The other tools' is 8 mm from the nearest line.
   const through = async (s: Served, on: boolean) => {
-    await openTab(page, s);
+    const page = await context.newPage();
+    errors.push(pageErrors(page));
+    sent.push(sentBy(page));
+    await openFresh(page, s);
     await showConnectors(page, on);
     await look(page, "Right");
     const out: Record<string, Awaited<ReturnType<typeof toolState>>[]> = {};
     for (const tool of TOOLS) {
       await page.getByTestId(`tool-${tool}`).click();
       await expect(page.getByTestId(`tool-${tool}`)).toHaveAttribute("aria-pressed", "true");
-      const at = await point(page, [140, 12, 70]);
+      if (tool === "draw") {
+        // Its bar comes after the model.
+        await expect(page.getByTestId("palette-bar")).toHaveAttribute("data-id", "test-bc:Q40");
+      }
+      const at = await point(page, [140, tool === "draw" ? 2 : 12, 70]);
       const says = await toolState(page);
       await page.mouse.click(at[0], at[1]);
       await painted(page);
@@ -1862,6 +2079,7 @@ test("each tool says and does the same through a bracket as with it hidden, or w
       await page.getByTestId("tool-select").click();
       await selectNone(page);
     }
+    await page.close();
     return out;
   };
   const shown = await through(bracket, true);
@@ -1873,6 +2091,8 @@ test("each tool says and does the same through a bracket as with it hidden, or w
   expect(shown.move?.[1]).toMatchObject({ gesture: "move", selection: ["b2"] });
   expect(shown.rotate?.[0]?.hint).toContain("selects b2, to turn it");
   expect(shown.rotate?.[1]).toMatchObject({ selection: ["b2"] });
+  expect(shown.draw?.[0]).toMatchObject({ snap: "b2 +x face at 70" });
+  expect(shown.draw?.[1]).toMatchObject({ start: "b2 +x face at 70" });
   expect(shown.connect?.[0]?.hint).toContain("b2");
   for (const states of Object.values(shown)) {
     for (const { hint, selection } of states) {
@@ -1880,8 +2100,8 @@ test("each tool says and does the same through a bracket as with it hidden, or w
       expect(selection).not.toContain("c1");
     }
   }
-  expect(sent).toEqual([]);
-  expect(errors).toEqual([]);
+  expect(sent.flat()).toEqual([]);
+  expect(errors.flat()).toEqual([]);
 });
 
 test("Move's label comes with the pointer at rest, and says what its press takes", async ({
@@ -1957,16 +2177,69 @@ test("Move's label passes over what is hidden or cut away, and names the snap it
   expect(sent).toEqual([]);
 });
 
-test("an armed end pick says and tints what its click takes, with brackets shown, hidden or absent", async ({
+/**
+ * Drags the camera from an empty part of the view to the page's corner, and lets go there, where
+ * the view isn't told that the button came up. Then it looks from the front again.
+ */
+async function dragOff(page: Page): Promise<void> {
+  const position = () => page.evaluate(() => window.__alukit?.camera()?.position);
+  const before = await position();
+  await point(page, [400, 0, 300]);
+  await page.mouse.down();
+  await page.mouse.move(0, 0, { steps: 12 });
+  await page.mouse.up();
+  await atRest(page);
+  expect(await position()).not.toEqual(before);
+  await look(page, "Front");
+}
+
+test("after a camera drag that ends off the view, what the pointer is on hovers", async ({
   page,
 }) => {
+  const s = await project("G52");
+  await openTab(page, s);
+  await look(page, "Front");
+  const label = page.getByTestId("hover-label");
+  await point(page, [20, -20, 300]);
+  await expect(label).toContainText("b2");
+  await dragOff(page);
+  await expect(label).toHaveCount(0);
+  await point(page, [20, -20, 300]);
+  await expect(label).toContainText("b2");
+  expect(await hovered(page)).toEqual(["b2"]);
+});
+
+test("after a camera drag that ends off the view, a tool shows its preview", async ({ page }) => {
+  const s = await project("G52");
+  await openTab(page, s);
+  await look(page, "Front");
+  // The view sends Connect a move only while it thinks no button is down. Move and Rotate can also
+  // get one through their drags, which don't depend on that.
+  const tool = page.getByTestId("tool-connect");
+  await tool.click();
+  await expect(tool).toHaveAttribute("aria-pressed", "true");
+  const hint = page.getByTestId("tool-hint");
+  await point(page, [20, -20, 300]);
+  await expect(hint).toContainText("bar b2");
+  await dragOff(page);
+  await expect(tool).toHaveAttribute("aria-pressed", "true");
+  expect((await toolState(page)).hint).toBeUndefined();
+  await point(page, [20, -20, 300]);
+  await expect(hint).toContainText("bar b2");
+});
+
+test("an armed end pick says and tints what its click takes, with brackets shown, hidden or absent", async ({
+  context,
+}) => {
   test.setTimeout(90_000);
-  const sent = sentBy(page);
+  const sent: Sent[][] = [];
   const bracket = await project("G52", T);
   const none = await project("G52", T, NO_CONNECTOR);
-  const note = page.getByTestId("end-pick-note");
   const picking = async (s: Served, on: boolean) => {
-    await openTab(page, s);
+    const page = await context.newPage();
+    sent.push(sentBy(page));
+    await openFresh(page, s);
+    const note = page.getByTestId("end-pick-note");
     await showConnectors(page, on);
     await setJoints(page, "all");
     await look(page, "Front");
@@ -1995,6 +2268,7 @@ test("an armed end pick says and tints what its click takes, with brackets shown
     await page.keyboard.press("Escape");
     await expect(note).toHaveCount(0);
     expect((await toolState(page)).hint).toBeUndefined();
+    await page.close();
     return out;
   };
   const shown = await picking(bracket, true);
@@ -2013,7 +2287,7 @@ test("an armed end pick says and tints what its click takes, with brackets shown
     expect(shown[where]?.hint).toContain("a click here cancels the pick · ");
     expect(shown[where]?.hovered).toBeUndefined();
   }
-  expect(sent).toEqual([]);
+  expect(sent.flat()).toEqual([]);
 });
 
 test("a face picked in the view frees the end and its chosen side in one step, and Undo restores both", async ({
@@ -2461,6 +2735,194 @@ test("one button clears every side saved for a missing bar, and what it blocked 
   expect(await drawn(page)).toMatchObject([{ item: "test-bc:B38", ...CERTAIN }]);
 });
 
+// Where the focus should go in five more cases. Only a browser can say whether it does, as only it
+// takes the focus from what is turned off or taken away.
+
+test("Ctrl+Z on the line that says no sides are saved puts the focus on the end it brings back", async ({
+  page,
+}) => {
+  const s = await project("G52", undefined, {
+    connections: { c1: { connector: null, connector_sides: { "b2.a": ["+x"] } } },
+  });
+  await openTab(page, s);
+  await selectByIds(page, ["c1"]);
+  await tabTo(page, "clear-b2.a-0");
+  await page.keyboard.press("Enter");
+  await waitDrawn(page, 1);
+  const line = page.getByText("No sides are saved now.");
+  await expect(line).toBeFocused();
+
+  await page.keyboard.press("ControlOrMeta+z");
+  await waitDrawn(page, 2);
+  await expect(line).toHaveCount(0);
+  await painted(page);
+  await expect(page.getByTestId("connectors-b2.a")).toBeFocused();
+});
+
+test("a revision that takes away a missing bar's end, with the focus on it, puts it on one that is left", async ({
+  page,
+}) => {
+  const s = await project("G52", undefined, {
+    connections: { c1: { connector_sides: { "b9.a": ["+x"] } } },
+  });
+  const byHand = (sides: object | undefined) =>
+    editJson(join(s.dir, "alukit.json"), (doc) => {
+      doc.connections.c1.connector_sides = sides;
+    });
+  await openTab(page, s);
+  await selectByIds(page, ["c1"]);
+  await tabTo(page, "clear-missing");
+  // The button clears something else now, so it is a new one, and the focus goes to the end.
+  await byHand({ "b9.a": ["+x", "-x"] });
+  await waitDrawn(page, 1);
+  const end = page.getByTestId("connectors-b9.a");
+  await expect(end).toBeFocused();
+
+  await byHand(undefined);
+  await waitDrawn(page, 2);
+  await expect(end).toHaveCount(0);
+  await painted(page);
+  await expect(page.getByTestId("connectors-b2.a")).toBeFocused();
+});
+
+/**
+ * Holds what the page sends to `url`, except a preview's dry run. `sent` resolves when the first is
+ * sent, and `go` lets it and any later ones reach the server.
+ */
+async function hold(page: Page, url: string): Promise<{ sent: Promise<void>; go: () => void }> {
+  let took = () => {};
+  const sent = new Promise<void>((done) => {
+    took = done;
+  });
+  let go = () => {};
+  const until = new Promise<void>((done) => {
+    go = done;
+  });
+  await page.route(url, async (route) => {
+    if (!(route.request().postDataJSON() as Sent).dryRun) {
+      took();
+      await until;
+    }
+    await route.continue();
+  });
+  return { sent, go };
+}
+
+test("Ctrl+Z on a Clear keeps the focus there, though it is off until the undo is answered", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const s = await project("G52", CHOSEN);
+  await openTab(page, s);
+  // This page made the step, so it undoes it without asking first. The step leaves c1 as it is.
+  await selectByIds(page, ["b1"]);
+  const field = page.getByTestId("end-extend-b");
+  await field.fill("5");
+  await field.press("Enter");
+  await waitDrawn(page, 1);
+
+  await selectByIds(page, ["c1"]);
+  const clear = page.getByTestId("clear-b2.a-0");
+  await tabTo(page, "clear-b2.a-0");
+  const undo = await hold(page, "**/api/undo");
+  await page.keyboard.press("ControlOrMeta+z");
+  await undo.sent;
+  await expect(clear).toBeDisabled();
+  await painted(page);
+  undo.go();
+  await waitDrawn(page, 2);
+  await expect(clear).toBeEnabled();
+  await painted(page);
+  await expect(clear).toBeFocused();
+});
+
+/** The rail's free end, 10 longer, with nothing else: clearing that is refused on an older page. */
+const LONGER = { bars: { b1: { ends: { b: { extend_mm: 10 } } } } };
+
+/** An empty part of the inspector's column, where a click leaves the focus on nothing. */
+async function emptyPart(page: Page): Promise<P2> {
+  const at = await page.evaluate((): [number, number] | undefined => {
+    const column = document.querySelector("aside.right") as HTMLElement;
+    const box = column.getBoundingClientRect();
+    for (let y = box.bottom - 5; y > box.top; y -= 5) {
+      for (let x = box.left + 5; x < box.left + column.clientWidth; x += 5) {
+        const on = document.elementFromPoint(x, y);
+        if (on === column || on?.getAttribute("data-testid") === "properties") return [x, y];
+      }
+    }
+    return undefined;
+  });
+  if (!at) throw new Error("the inspector's column has no empty part");
+  return at;
+}
+
+test("a refused clear of an extension leaves the focus where a click put it, and the next key a shortcut", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const s = await project("G52", T, LONGER);
+  await openTab(page, s);
+  await selectByIds(page, ["b1"]);
+  const field = page.getByTestId("end-extend-b");
+  await expect(field).toHaveValue("10");
+  const edit = await hold(page, "**/api/commands");
+  await field.fill("0");
+  await field.press("Enter");
+  await edit.sent;
+  await expect(field).toBeDisabled();
+  const at = await emptyPart(page);
+  await page.mouse.click(at[0], at[1]);
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  expect(await selected(page)).toEqual(["b1"]);
+
+  // Another writer's step comes first, and is drawn before the edit is refused.
+  await step(s.dir, [setJoint("c1", { connector_sides: { "b2.a": ["-x"] } })]);
+  await waitDrawn(page, 1);
+  edit.go();
+  await expect(page.getByTestId("form-errors")).toContainText(STALE);
+  await expect(field).toBeEnabled();
+  await expect(field).toHaveValue("10");
+  await painted(page);
+  // Soft, so each is checked whatever the others find. A focused field takes the key as text.
+  await expect.soft(field).not.toBeFocused();
+  await page.keyboard.press("d");
+  await expect.soft(page.getByTestId("tool-move")).toHaveAttribute("aria-pressed", "true");
+  await expect.soft(field).toHaveValue("10");
+});
+
+test("a refused clear of an extension gives its field the focus back, even if it is still off at first", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const s = await project("G52", undefined, LONGER);
+  await openTab(page, s);
+  await selectByIds(page, ["b1"]);
+  const field = page.getByTestId("end-extend-b");
+  await expect(field).toHaveValue("10");
+  const edit = await hold(page, "**/api/commands");
+  await field.fill("0");
+  await field.press("Enter");
+  await edit.sent;
+
+  // A hand edit that isn't valid makes the project read-only, so the field stays off.
+  const readOnly = () => page.evaluate(() => window.__alukit?.readOnly());
+  const good = await text(s.dir);
+  await writeFile(join(s.dir, "alukit.json"), "{");
+  await expect.poll(readOnly).toBe(true);
+  edit.go();
+  await expect(page.getByTestId("form-errors")).toContainText("the files are not valid");
+  await expect(field).toBeDisabled();
+  await expect(field).toHaveValue("10");
+  await painted(page);
+
+  await writeFile(join(s.dir, "alukit.json"), good);
+  await expect.poll(readOnly).toBe(false);
+  await expect(field).toBeEnabled();
+  await painted(page);
+  await expect(field).toBeFocused();
+  expect(await rev(page)).toBe(0);
+});
+
 // Where another of the joint's fields names a missing bar too, no edit of one field alone goes
 // through, and the app has no control that fixes both: deleting the joint is its way out.
 for (const { what, more } of [
@@ -2480,9 +2942,9 @@ for (const { what, more } of [
   });
 }
 
-test("on the 1,008-bar lattice with a bracket at every butting end, a Move's preview and its step each answer within 500 ms at the server", async ({
-  page,
-}) => {
+test("on the 1,008-bar lattice with a bracket at every butting end, a Move's preview and its step each answer within 500 ms at the server", {
+  tag: TIMING,
+}, async ({ page }) => {
   test.setTimeout(300_000);
   const s = await serve("ux/lattice", async (dir) => {
     await editJson(join(dir, "alukit.json"), (doc) => {

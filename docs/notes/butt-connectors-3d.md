@@ -688,7 +688,7 @@ has been checked in a browser.** Still to check:
 
 - **The spec:** run all of it, with no limit loosened, and check its time on CI. It leaves out
   exploding, editing a saved side through a pattern, variants that leave out a post, other cascades,
-  copies, context joints, the solid edge's primer, and how long derive and JSON each take.
+  copies, context joints, and how long derive and JSON each take.
 - **The look,** in both themes:
   - every status and fidelity, the real contrast of edges and text, fog, thin lines and the
     outlines' thickness
@@ -725,9 +725,17 @@ has been checked in a browser.** Still to check:
 - **Shader links:**
   - None on any revision, with the section plane off and on, in both themes. That includes showing
     connectors, and the first connector when the section plane is already on.
-  - Without any one primer, the test must fail. The solid edge's is the exception: the bars' outlines
-    use the same program, so only the unit test can catch that it's missing (reported in the build,
-    not rechecked).
+  - Without any one primer, the test must fail, with two exceptions. In those, nothing should link
+    without the primer, so this test can't show that it's needed, but the unit test does. Each
+    exception has its own browser test, which expects nothing to link. **Those tests haven't been
+    run**, and their run decides whether both exceptions are right.
+    - **The solid edge.** The bars' outlines should have the same program. Both materials are made
+      with the same options, their colours have four parts, and the section plane cuts both (**read
+      from code**). The rest of three.js's key for a program wasn't compared.
+    - **The dashed x-ray, with the section plane off.** Its own object is its primer. The tools'
+      guide line should have the same program: every part of the key that three.js 0.187.0 makes
+      for the two is the same (**read from code**). With the plane on, the x-ray is cut and the guide
+      isn't, so the test must fail without the x-ray.
 - **The server and two tabs:** a CLI edit must appear in both tabs, within the limit in plan §7.4.
 - **The lattice test,** its triangle count, and a GLB exported from the app. Plan §6 gives the limit
   for triangles.
