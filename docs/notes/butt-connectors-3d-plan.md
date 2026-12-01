@@ -1,10 +1,12 @@
 # A butt's connectors in 3D: the plan (bc)
 
-*2026-11-30. A plan, not a record: nothing here is built. It lifts the v1 limit in design §4.5, "A
-butt's connector": a bracket, plate or quick connector is counted, has no position, and is not
-drawn. The [editing audit](../ux/editing-audit.md) (row 43, §11 call 2) left it for v1.1; the owner
-has since asked for it. Decisions here are cited as **bc 1**, **bc 2** …; the design calls they
-need are 150–159, which the integration pass writes into design §14.*
+*2026-11-30, corrected 2026-12-01. A plan, not a record: its tests, budgets and steps say what was
+wanted, not what has been run. Where building it showed a statement here to be wrong, the text now
+says what the code does. It is about a v1 limit in design §4.5, "A butt's connector": a bracket,
+plate or quick connector was counted, had no position, and was not drawn. The [editing
+audit](../ux/editing-audit.md) (row 43, §11 call 2) left it for v1.1; the owner has since asked for
+it. Decisions here are cited as **bc 1**, **bc 2** …; the design calls they need are 159–168, and
+169 came up in the build (§8). They are in design §14.*
 
 Labels: **measured** (run, with how), **read from code** (file and line at `105bcb9`), **read from
 source** (with a link), **inferred**. Measurements came from throwaway scripts kept out of the
@@ -20,13 +22,16 @@ comments, where § means the design, and in the table of design changes in §8.
 - A **corner bracket** stands where its item's two mounting faces, the through face and one side of
   the butting bar put it, with every screw hole over a groove and on its bar. A **quick connector**
   stands where derive already seats its head. Every other connector gets a reason, not a pose.
-- If exactly as many sides fit as there are brackets to place, they are **placed**. If more fit, the
-  pick is **assumed**: drawn with dashed edges, named as assumed, left out of the GLB, and never
-  used to settle another bracket. The user fixes a side with `connector_sides`.
+- A bracket is **placed** where the rule can settle its side, or where the user chose one. It is
+  **assumed** if its side is a pick, where the rule proves no more, if the only one left may hit a
+  member, or if the only one left is beside connectors that don't all fit (§2.4). An assumed
+  bracket is drawn with dashed edges, named as assumed, left out of the GLB, and never used to
+  settle another bracket. The user fixes a side with `connector_sides`.
 - It is **display only**. Counts, cut lists, orders, costs, machining, checks and `bbox()` keep
   their bytes. `derive --json` gains a `connectors` list, and the GLB gains placed connectors.
 - **5 of Forseti's 100 connectors** can be placed and drawn from today's data: four brackets as
-  their boxes, and one quick connector in part. **6 more** can from printed drawings alone.
+  their boxes, and one quick connector in part. Five CT38 brackets are candidates, from p. 33's
+  printed sizes, and none was added.
 
 ## 1. What exists today
 
@@ -87,12 +92,12 @@ drawing:
 
 | Codes | What is printed | Status |
 |---|---|---|
-| CT38-03, -06, -07, -08, -09, -10 (p. 33) | legs 38 × 38, base leg 6, tip radius R4, width E, and each leg's hole distance and diameter | **6: place and box from print** |
+| CT38-03, -06, -07, -08, -09, -10 (p. 33) | legs 38 × 38, base leg 6, tip radius R4, width E, and each leg's hole distance and diameter | **5 of these 6 are candidates; none was added.** The bracketed part of CT38-10's catalog name gives only table tops |
 | CT38-09-PP, -11-4, -11-24 | none by these codes; the table has -09 and one -11 | 3: settle which row each follows |
 | CT75-05, -06, -07 (p. 34) | legs 75, one 5.00 thickness, one hole 60 from the heel on each leg, width, strut 3.50 | 3: the page says "2 or 4 holes" but draws one per leg; settle which is sold |
 | CTP01-01 (p. 31) | 25.40 × 25.40 × 28, one 3.18 thickness, Ø7 through, 15 to the hole on one leg | 1: settle the other leg's hole, drawn but not dimensioned (about 15, read by eye) |
 | CTA20-01 and the black CTA20-01P (p. 33) | 20 × 20 × 17, both legs 3, slot 6 wide with 3 of travel | 2: the slot's place along the leg must be measured; confirm that -01P is the same part |
-| CT100 (pp. 34–35) | legs 100, base leg 8, strut 8, holes at 35 and 90 | already in the catalog; the standing leg's thickness and the strut's place are not printed |
+| CT100 (pp. 34–35) | legs 100, base leg 8 (p. 34 only: p. 35 doesn't print it), holes at 35 and 90 | already in the catalog; the standing leg's thickness and the strut's place are not printed |
 | CN30-01, -01R, CN45-01, CN50-01 (p. 24) | diameters only | no axial length, and the one drawing does not say which code it shows, so CN40-01's measured head height must not be scaled to them |
 | CN30-06 and -07, CN40-06 and -07 (p. 26) | pins with a milled head, with lengths | a rectangular head, which `dims` cannot say; later |
 | The plates (pp. 27–31) | hole pitch and size on some; others lack an outline, a thickness or both | no placement rule in this version (bc 1) |
@@ -115,14 +120,17 @@ drawing:
 | Group | Number | Shown as |
 |---|---|---|
 | **Today's data** | **5** | CT100 × 4: the box. CN40-01: its head, and its neck as far as the rail's face (partial) |
-| **Complete in print** | **+6** | CT38-03, -06, -07, -08, -09, -10: the box; then their shape, once the standing leg is measured |
+| **Candidates from p. 33** | **+5** | CT38-03, -06, -07, -08 and -09; none was added. When one is: the box; then its shape, once the standing leg is measured |
 | **Print, once one question is settled** | **+7** | CT38-09-PP, -11-4 and -11-24; CT75 × 3; CTP01-01 |
 | **After one measurement** | **+2** | CTA20-01 and -01P |
-| **Everything else** | **80** | never drawn on a butt by this plan: 36 plates (PLU40-01 among them), 30 end connectors, 4 other brackets (CBF40-01, CCA20-01, CTI20-01, CTI50-01), 3 cubes, 4 splices, 3 hinges. Where a butt uses one, its inspector gives the reason |
+| **Everything else** | **81** | never drawn on a butt by this plan: 36 plates (PLU40-01 among them), 30 end connectors, 5 other brackets (CBF40-01, CCA20-01, CTI20-01, CTI50-01 and CT38-10), 3 cubes, 4 splices, 3 hinges. Where a butt uses one, its inspector gives the reason |
 
-Being able to place an item doesn't make every joint suit it. CT38-10 is sold for fixing table tops,
-and CT38-09's shop name covers both a table top and a perpendicular joint. Both can be placed
-geometrically; the catalog review must confirm their use on a butt before adding their data.
+Being able to place an item doesn't make every joint suit it. CT38-10 isn't a candidate. The
+bracketed part of its catalog name gives only table tops ("Cantoneira Para: Montagem de Tampo").
+The rest of its name, which CT38-09 shares, says table tops or perpendicular mounting. CT38-09's
+bracketed part gives both. The catalog's two kits whose codes start with CT38-10 say "(PARA
+TAMPO)", but it doesn't list what they contain. Before any candidate's data is added, its use on a
+butt must still be confirmed.
 
 ### 1.3 How other tools do it
 
@@ -170,17 +178,22 @@ Each record goes through the checks below. The first that fails gives its reason
 
 | # | Reason | When |
 |---|---|---|
-| 1 | `no-rule` | the item is neither a corner (§2.3) nor a pin (§2.5); the text names what its data lacks |
+| 1 | `no-rule` | the item is neither a corner (§2.3) nor a pin (§2.5), or is both; or it is a corner bracket that a fastener set holds. The text says which |
 | 2 | `unresolved` | the joint did not resolve: an end with no plane from this butt, or no seat |
-| 3 | `body` | it bears on a body, which has no grooves |
-| 4 | `end-face` | it bears on a bar's end, which has no grooves |
-| 5 | `fit` | derive says the item does not fit the joined bars |
+| 3 | `body` | the joint is **through** a body, which has no grooves, even when a stack lies between |
+| 4 | `end-face` | the joint is **through** a bar's end, which has no grooves, even when a stack lies between |
+| 5 | `fit` | the butt's own corner bracket doesn't fit the system of the through bar or of this end's bar, whatever else holds them; or derive says a joined bar isn't held |
 | 6 | `lifted` | a corner only: a spacer or a stack lies between the faces, and nothing says whether the bracket bears on it or on the through bar |
 | 7 | `angled` | the joint is off square (§2.2) |
 | 8 | per kind | a corner: `turned`, `no-side`, `clash`. A pin: `counted`, `no-seat` |
 
-A wrong `connector_sides` entry does not remove a pose. It is an error, the entry is not used, and
-the rule chooses as if it were not there (§2.6).
+A wrong `connector_sides` entry isn't used. It doesn't remove a pose: the rule chooses as if the
+entry weren't there. There is one exception. Valid chosen places that meet each other are
+**conflicting**. None of them is drawn. Each is recorded as `clash` and still uses up one of its
+end's brackets. On the template, wrong and conflicting entries both get an error, unless an error
+on the butt already explains it; a pattern's copies report none (§2.6). No guessed bracket, held
+or picked (§2.4), stands in a place that meets a valid saved side. A saved side that isn't valid
+keeps nothing away.
 
 ### 2.2 The joint's frame
 
@@ -199,10 +212,12 @@ it finds a face (§3.3, finding 1).
 ### 2.3 Corner brackets
 
 **An item is a corner** when, to 1e-9, it has exactly two mounts; one has normal (0, 0, −1) (the
-**base**) and the other (−1, 0, 0) (the **standing** leg); each has at least one hole on its own
-plane; and it has a `bbox_mm`. The rule uses the item frame of design §3.2 (+z away from the face
-it mounts on, +x along the bar it mounts on). It ignores `frame`, which gives the rating
-directions. Let `z0` be the z of the base's plane and `x0` the x of the standing leg's.
+**base**) and the other (−1, 0, 0) (the **standing** leg); each has at least one hole, and **every**
+hole of both is on its own mount's plane; and it has a `bbox_mm` with room in it. An item with both
+a corner's mounts and a pin's head (§2.5) is `no-rule`. The rule uses the item frame of design §3.2
+(+z away from the face it mounts on, +x along the bar it mounts on). It ignores `frame`, which
+gives the rating directions. Let `z0` be the z of the base's plane and `x0` the x of the standing
+leg's.
 
 **The places.** Every plane and groove line is read on the placed section, so anchors, offsets and
 rolls need no case of their own. For each butting side face S in the order **+y, −y, +x, −x**:
@@ -215,11 +230,11 @@ rolls need no case of their own. For each butting side face S in the order **+y,
 2. **The heel.** Choose the origin O so that `x·O = x·p_S − x0` and `z·O = z·p_F − z0`.
    Translating the mount plane points by O puts both mount planes on their bars' faces.
 3. **Across.** Let `G_F` and `G_S` be the y coordinates of the groove centre lines of T's F and K's
-   S. Take each `c` in `G_F` in increasing order. With `h₀` the first base hole's y, try
-   `y·O = c − h₀`. Keep it when every base hole has a line of `G_F`, and every standing hole a line
-   of `G_S`, at its y within `tol.len`. Merge values that differ by no more than `tol.len`, keeping
-   the smaller. A hole is read at its centre; v1 uses no slot travel. The bracket isn't centred by
-   guesswork: with a groove on one face only, it has no place.
+   S, read beside the joint. Take each `c` in `G_F` in increasing order. With `h₀` the first base
+   hole's y, try `y·O = c − h₀`. Keep it when every base hole has a line of `G_F`, and every
+   standing hole a line of `G_S`, at its y within `tol.len`. Merge values that differ by no more
+   than `tol.len`, keeping the smaller. A hole is read at its centre; v1 uses no slot travel. The
+   bracket isn't centred by guesswork: with a groove on one face only, it has no place.
 4. **On the bars.** Each hole, a circle of radius r centred at X on a face with outward normal f,
    must be wholly on its bar. At each of that bar's two end planes (point E, outward normal m):
    `m·(X − E) + r·|m − (m·f) f| ≤ tol.len`. This is how `on-piece.ts:57` measures a hole past a
@@ -240,14 +255,15 @@ rolls need no case of their own. For each butting side face S in the order **+y,
    that along every separating axis: the face normals of both bodies and the cross products of
    their edge directions. Touching is not overlap.
 
-A place is `(S, across)`. **`across_mm`** is O's offset from S's centre line, along the station's
-`u` on S (design §4.3: the bar's local +x on ±y faces, its local +y on ±x faces). Places sort by S
-in the order above, then by increasing `across_mm`. Each pair gives one pose: two places never give
-the same body.
+A place is `(S, across)`. **`across_mm`** is O's offset from the centre line of S's box face, along
+the station's `u` on S (design §4.3: the bar's local +x on ±y faces, its local +y on ±x faces).
+Places sort by S in the order above, then by increasing `across_mm`. Each pair gives one pose: two
+places never give the same body.
 
 If no place is left, the reason is `no-side`, and the text goes through the parallel sides in
 order: "no groove lines up", "a hole is past b1's end", "under b15". When a side fails for more than
-one reason, the first failed step (3, 4, then the pads) is the one named.
+one reason, the first failed step (3, 4, then the pads) is the one named. A bracket can also be
+`no-side` when the end has places: §2.4 says what that means.
 
 ### 2.4 Which places the brackets take (bc 5)
 
@@ -257,34 +273,55 @@ of different groups **meet** when a pad of one goes into a pad of the other by m
 `tol.len`. Two places of the same group on the same side meet the same way: on a wide face, a
 second bracket may not fit beside the first.
 
-```text
-settled(g) = the valid chosen places of g (§2.6). Two that meet, across groups or in one, are
-             an error on each of their connections; neither is used, and both are `clash`.
-repeat
-  for every group g: need(g) = qty − settled(g) − held(g)
-                     free(g) = its places that are not settled, held or clashed, and that meet
-                               no settled place
-  new = every free place of every g where 0 < need(g), |free(g)| ≤ need(g),
-        and no two of free(g) meet each other
-  stop when new is empty
-  any two places in new that meet (across groups): both become clashed; leave them out
-  each remaining place with `reaches`: held(g) += it (ASSUMED, "clearance")
-  each remaining place without `reaches`: settled(g) += it (PLACED, "fit")
-then for the groups still with need(g) > 0, by connection id, then the end's place in `ends`:
-  take free places in order (those without `reaches` first) that meet no settled, held, or
-  already picked place, until need(g) is met: ASSUMED ("sides")
-  give what is left `clash` if a place of g clashed, else `no-side`
-```
+1. **Choices.** Valid chosen places (§2.6) that meet each other, in one group or two, are
+   conflicting. None of them is drawn. Each uses up one bracket, and gets an error on the template
+   (§2.6). Every other valid chosen place is a fact, and removes the free places it meets.
+2. **Linked sets.** Groups whose places meet, directly or through other groups, are one linked set.
+3. **Rounds.** A group is **forced** when it has free places, but no more than the brackets it
+   still needs, and no two places among those and its own conflicting choices meet. In each round,
+   the free places of all forced groups become new together. A new place **clashes** if it meets
+   another group's new, held, clashed or conflicting place. Otherwise it is **held** if its box
+   reaches a member, or **fit** if not. The rounds stop when no group is forced.
+4. **The full pass.** In these rounds, both fit and held places remove the free places they meet.
+   This pass only finds **contradictory** sets. A set is contradictory if it has a conflicting
+   choice or a clash, or if one of its groups that lost a place in this pass now has room for fewer
+   brackets than it had after step 1, with only the facts' places removed. These maximums are exact.
+5. **The results.** The rounds start again, and only fit places remove others. A contradictory set
+   gets only the first round.
+6. **Picks.** Groups take turns by connection id, then by the end's place in `ends`. A free place is
+   **open** if it meets no conflicting choice, and **usable** if it also meets nothing drawn. Each
+   group takes the most usable places that can stand together, up to the number it still needs. It
+   prefers places whose boxes reach no member, as long as that doesn't reduce the number.
 
-Only settled places remove another group's place. **Held and picked places never do, so a guess
-can't make another bracket look certain.** Each round looks at all the groups together, so neither
-the order of the document nor the order of the ids affects what is settled; ids only decide the
-assumed picks. Each round that continues either settles, holds or clashes a place, so it stops.
-When `free(g)` has fewer places than `need(g)`, those places are still used, and only the rest have
-no side. When same-group places meet, that group is never settled automatically: whichever fits
-is a choice. A chosen place keeps `reaches` as a note: the person chose its pose, but not its
-clearance. After all this, any two drawn connectors whose boxes go into each other without their
-pads meeting each list the other in `reaches`. That is a note too: it changes no status.
+Facts are `placed` as `chosen`, and fit places as `fit`. Held and picked places are `assumed`. A
+held place's `why` is `clearance`. A pick's is `conflict` if the set is contradictory, the group has
+no more open places than it needs, and none of those meet each other. Otherwise it is `sides`.
+
+In the results, facts and fit places remove other places. **Held and picked places never do, so a
+guess can't make another bracket look certain.** Each round looks at all the groups together, so
+neither the order of the document nor the order of the ids affects what is settled; ids only decide
+the assumed picks. Each round that continues makes at least one free place fit, held or clashed, so
+the rounds stop. While any two of the places that step 3 compares meet, it doesn't force that
+group. The rule doesn't search every arrangement, so it may not find every set that can't all fit.
+The aim is that, in a set that can all fit, every fit place is in every full arrangement. Generated
+layouts with no conflicting choice test this, and don't prove it.
+
+**Brackets left over.** A group's **room** is the places that were still free before any picks and
+meet none of its own chosen, conflicting, fit or held places. If one of its places clashed, or if
+more places in its room could stand together than it picked (counting no further than it needs),
+the brackets left over are `clash`. Otherwise they are `no-side`. Each conflicting choice is
+recorded as `clash` too. By itself, it doesn't change the reason for the other brackets of **its own
+group**. Another group's can: places that meet another group's conflicting choice still count as
+room, so that choice can make the brackets left over `clash`.
+
+So `no-side` means that none of the missing brackets can stand while this end's saved sides stay as
+they are. It takes into account the end's certain brackets and all its valid saved sides,
+conflicting ones included, and the other groups' fit places and their valid saved sides that don't
+conflict. **It doesn't say what a different choice at that end would allow.**
+
+A chosen place keeps `reaches` as a note: the person chose its pose, but not its clearance. After
+all this, any two drawn brackets whose boxes go into each other without their pads meeting each
+list the other in `reaches`. That is a note too: it changes no status.
 
 So:
 
@@ -294,10 +331,11 @@ So:
 
 ### 2.5 Quick connectors (pins)
 
-**An item is a pin** when its `dims` give a head: `dk_mm` or `dw_mm`, as `ownHead` reads them. The
-body also needs `d_mm` and `k_mm`; derive's slot seat requires `k_mm`, but a far-face seat does
-not. A pin with a pose but without both body dimensions is recorded with `fidelity: "none"` and is
-not drawn.
+**An item is a pin** when its `dims` give a head, `dk_mm` or `dw_mm`, and it isn't also a corner
+(§2.3). The body also needs `d_mm` and `k_mm`; derive's slot seat requires `k_mm`, but a far-face
+seat does not. A pin without a valid pin shape (§4) is recorded with `fidelity: "none"` and isn't
+drawn, **even if it has a `bbox_mm`**. Its pose starts at the centre of its head's bearing face,
+and nothing found in the parts read for this says where that point is in its box.
 
 Derive has already seated the head. Under the lips, its bearing face stands the groove's lip depth
 below F (`slotSeat`, `hardware.ts:970`). On the far face, it stands where `onFarFace`
@@ -314,11 +352,12 @@ again, or the drawing could disagree with the machining. It is a step of the sam
 - **`neck_mm`** is the distance along z from O to the through bar's face F. Only that much of the
   neck is known. The part past F is in the post's core, and its length isn't printed.
 
-Its reasons are `counted` (more than one at the same place: `qty` above one per end, or a set
-entry's `qty` above one) and `no-seat` (derive did not seat it, for the reason Problems gives). A
-pin on an `angled` joint has no pose even if derive seated its head (§3.3, finding 1). A spacer
-or stack needs no separate check, since `jointPoint` already carries the point onto F. Pins take no
-side, and what is in their way stays the cross hole's check (X9 and F11).
+Its reasons are `counted` (more than one pin, of the same item or not, in one place) and `no-seat`
+(derive did not seat it, for the reason Problems gives). Two positions are one place when they're
+at most `tol.len` apart, and so are positions that others between them link. A pin on an `angled`
+joint has no pose even if derive seated its head (§3.3, finding 1). A spacer or stack needs no
+separate check, since `jointPoint` already carries the point onto F. Pins take no side, and what
+is in their way stays the cross hole's check (X9 and F11).
 
 **What is not drawn.** The sets' screws, nuts, washers and T-nuts stay counts in `hardware`, with
 no pose and no body: a bracket's screw has no sourced length, and a T-nut's place along its groove
@@ -358,25 +397,69 @@ export const ConnectorSides = z.record(EndRef, z.array(ConnectorSide).min(1));
   `alukit do <dir> '{"cmd":"setConnection","args":{"id":"c6","set":{"connector_sides":{"b12.a":["-x"]}}}}'`.
   Setting an end to `null` removes it. The app's edit removes the field with its last end, as
   `holeFacesEdit` does (`src/ui/inspector/connection.ts:100`).
-- **Its errors** have code `connection`, field `connector_sides` and the connection as entity, and
-  are reported once, by the template rather than by its copies. The entry is not used when: its key
-  is not one of this butt's ends; the butt has no connector, or one that takes no side; its face's
-  normal isn't along the through bar; the face has no place there (with the step that failed, as
-  for `no-side`); `across_mm` matches no place within `tol.len`; a bare face has several places
-  (they are listed); an entry repeats another; or there are more entries than `qty` (the first
-  `qty` are kept). Two chosen places that meet are an error on each connection.
+- **Its errors** have code `connection` and the connection as entity. The template reports each
+  one once, unless an error on the butt already explains it, and its copies report none (below).
+  Each is at the path of what it is about:
+  - **`connector_sides`**, the whole field: the butt has no connector, or one that takes no side.
+    AluKit then doesn't also report ends that aren't the butt's. If the item can't be found,
+    derive's own error is enough.
+  - **`connector_sides/<end>`**: the end isn't one of this butt's, or its brackets take no side.
+  - **`connector_sides/<end>/<index>`**, one entry: its face's normal isn't along the through bar;
+    the face has no place there (with the step that failed, as for `no-side`); `across_mm` matches
+    no place within `tol.len`; a bare face has several places (they are listed); an entry repeats
+    another; there are more entries than `qty` (only the first `qty` are read); or its place meets
+    another chosen place. The index counts from 0 in the **saved** list, unused entries included.
+
+  Errors about one of the butt's ends, or an entry there, list that end's bar first in `refs`. A
+  wrong end's error lists that end's own bar, and a whole-field error lists none. If a butt lists
+  an end twice, only the first group uses the sides saved for it.
+- **An end with no face to bear on.** If it has saved sides, AluKit adds one error at
+  `connector_sides/<end>`, unless the butt **already** has an error that explains why. These count:
+  - any error under `through/`, except `through/at/rot_deg`;
+  - an `expr` error on `spacer_mm`;
+  - a `butt-miss` whose `refs` include this end;
+  - a `ref` error whose `refs` include the end's bar, the through bar or a stack bar;
+  - a `connection` error on `stack`, if it has no `refs`. If it has some, it counts only when the
+    end has no separate cause: its bar derived, and the end has no `two-providers`, `angled-end` or
+    `plane` error.
+- **A known limit: an error only a copy has isn't reported** (**read from code**, not run). A
+  copy's surroundings can differ from its template's, so a saved side that works on the template
+  may fail only on a copy. Nothing then reports an error for that copy's saved side.
+  - **If the entry is wrong there,** it isn't used, and the rule chooses as if it weren't there. The
+    bracket may stand on another side, and may be `placed` by `fit`, or it may be left out. If it's
+    `placed` and has a drawing, it's in the GLB.
+  - **If it conflicts there,** that bracket isn't drawn and its record is `clash`. The copy doesn't
+    report it. Another saved side it meets can still report its own error, unless that one is on a
+    copy too.
+  - Connectors are display only, so none of this changes counts, cuts, orders or machining.
 - **It follows the bar through edits. `hole_faces` does not** (finding 2): its faces name a
-  connector's unturned positions, while this one names a physical side. So reverse and mirror must
-  turn it:
-  - `rewrite.ts` gets an optional `side?(bar, { face, across_mm? }, where)`, next to `face`.
-    `reverseBar` (`geometry.ts:222`) and `mirror` (`mirror.ts:482`) use their `mapFace` on `face`
-    and negate `across_mm` when `flipsU` says so. The default keeps it. The keys go through
-    `rw.end`, as `hole_faces` keys do, so `splitBar`, `array` and `explodePattern` carry the field;
-    in derive, `patterns.ts` renames a live copy's keys;
-  - `refs.ts` calls `c.endKeys(x.connector_sides, ["connector_sides"])` for a butt, so a cascade or
-    a variant drops the entries of a missing end;
-  - a world rotation keeps it. An edit that only changes a bar's `roll_deg` does not turn it, since
+  connector's unturned positions, while this one names a physical side.
+  - An entry moves with a bar only when its key is exactly end a or b of a bar that has an end in
+    the butt's valid `ends`. The key then follows that bar, as `ends` does. Each valid side turns
+    with the bar's section, and `across_mm` changes sign if its direction is reversed. Each side
+    stays in the form it was saved in. Only a valid face, with no `across_mm` or a finite one, can
+    be changed.
+  - Any other key or side stays as written, and its bar is never looked up. That includes the
+    through bar, unrelated bars and broken keys. So the schema can still refuse what is broken.
+  - A wrong entry is **dropped** if its resulting key is one of the butt's rewritten ends, even if
+    no valid entry has that key. A copy leaves it out, and the original keeps it. **An edit in
+    place, such as a split, removes it from the joint itself.** If two wrong entries end up with
+    the same key, the first one is kept. The field goes with its last entry, but a field that was
+    already empty stays. When an invalid entry is dropped, its schema error goes too.
+  - A live pattern's copies keep their template's sides, under their own ends. So do `array` and
+    `explodePattern`. An edit may list a joint whose only change is a wrong entry that follows its
+    bar.
+  - Removing an end removes its entry, and the field with its last entry, in cascades and variants
+    too. Only a plain `setConnection` that sets the last entry to `null` leaves `{}`.
+  - A world rotation keeps it. An edit that only changes a bar's `roll_deg` doesn't turn it, since
     its faces turn with the bar. If the chosen side no longer fits, derive says so.
+- **A key for a bar that doesn't exist is still a reference**, so any edit that writes the joint or a
+  copy of it is refused, with code `ref`, at that key:
+  `connector_sides/b9.a: there is no bar b9`. Setting that end to `null` works, and so does setting
+  the whole field to `null`, or every missing end to `null` in one `set`. With several missing
+  ends, clearing them one at a time is refused, even in one batch, because the first command
+  leaves another. So is removing one of several sides from a missing end's list. Don't rely on the
+  order of the errors. On a copy, `entity` is the id the copy would have had.
 
 ### 2.7 Records
 
@@ -385,7 +468,11 @@ Types in `src/core/derive/types.ts` (world millimetres and unit vectors):
 ```ts
 export type ConnectorFidelity = "parametric" | "estimated" | "partial" | "box" | "none";
 
-/** The item frame (§3.2) in the world: y = z × x, so never a reflection. */
+/**
+ * Where a connector's shape stands in the world. For a bracket, it is the item frame (§3.2). For a
+ * pin, it starts at the middle of its head's bearing face, with z toward the butting bar (the
+ * plan's §2.5). y = z × x, so never a reflection.
+ */
 export interface ConnectorPose {
   origin: V3;
   x: V3;
@@ -397,6 +484,12 @@ export interface ConnectorPose {
 export interface ConnectorSidePlace {
   face: Face;
   across: number;
+}
+
+/** A place a bracket could take. */
+export interface ConnectorChoice extends ConnectorSidePlace {
+  /** Its face has other places, blocked ones included. Never saved. */
+  several?: true;
 }
 
 export type ConnectorReason =
@@ -426,7 +519,7 @@ interface PosedConnector extends ConnectorRecord {
   side?: ConnectorSidePlace;
   /** A pin: how much of its neck, from its bearing face toward the butting bar, is known. */
   neck?: number;
-  /** Members and connectors its box goes into (the box, not proof of a collision), in id order. */
+  /** Members and brackets its box goes into (the box, not proof of a collision), in id order. */
   reaches?: readonly string[];
 }
 
@@ -436,13 +529,17 @@ export type ConnectorInstance =
       /** `fit`: the only place left. `chosen`: connector_sides. `seat`: a pin at derive's seat. */
       by: "fit" | "chosen" | "seat";
       /** When `chosen`: the sides it could take, its own included. */
-      choices?: readonly ConnectorSidePlace[];
+      choices?: readonly ConnectorChoice[];
     })
   | (PosedConnector & {
       status: "assumed";
-      /** `sides`: others fit equally well. `clearance`: its only place may hit a member. */
-      why: "sides" | "clearance";
-      choices: readonly ConnectorSidePlace[];
+      /**
+       * `sides`: a pick, where the rule proves no more. `clearance`: the only place left, but its
+       * box goes into a member. `conflict`: the only place left, but the connectors near it don't
+       * all fit.
+       */
+      why: "sides" | "clearance" | "conflict";
+      choices: readonly ConnectorChoice[];
     })
   | (ConnectorRecord & {
       status: "unplaced";
@@ -456,16 +553,48 @@ export type ConnectorInstance =
 
 `Derived.connectors: readonly ConnectorInstance[]` is sorted by connection (`compareIds`), then by
 n. n counts through: the butt's ends, in the order of its `ends`; then, at each end, the own
-connector's units (in the order chosen, settled, held, assumed, then unplaced; by place order
-within each); then the units from fastener sets, in mount, entry and hole order. **n is stable only
-for the same derive input**: it can change when a side is chosen, so nothing may store it.
-`choices` lists that group's places that meet no other group's settled place, together with its
-own settled, held and picked ones. They are in place order.
+connector's units (chosen, fit, held and then picked, whatever the pick's `why`; then one for each
+conflicting choice; each of these in place order; then the missing ones); then the units from
+fastener sets, in mount, entry and hole order. **n is stable only for the same derive input**: it
+can change when a side is chosen, so nothing may store it.
+
+`choices` lists, in place order, a group's places that meet no **other** group's chosen, conflicting
+or fit place. It includes the group's own chosen, held and picked places. Only `assumed` and
+`chosen` records have it. Each can be saved as that end's **only** side, and is then drawn as
+`chosen`. This doesn't mean that two can be saved together: with `qty` above 1, two saved sides at
+one end can meet, and both are then conflicting (§2.4). A choice can still reach a member, or meet
+another group's held or picked place.
+
+`several: true` means that the group has more than one place on that face, so a saved side needs
+its `across_mm`. Places that another connector blocks still count, so `choices` may list only one.
+`several` is only in the output: the schema refuses it in a saved side with
+`unknown field "several"`.
+
+**The words of a clash.** These examples have made-up ids, faces and positions:
+
+- A conflicting choice's record: `+x meets c1's at b3.a, which is chosen too`. If it meets several
+  chosen places, it ends `which are chosen too`. Its error is
+  `connector_sides: b2.a's side +x meets c1's at b3.a, which is chosen too, so its bracket is not drawn`.
+- The brackets left over, side by side: the face, then why. A side with no place gives the step
+  that failed, such as `+x: no groove lines up`. A side with places gives one or more reasons,
+  such as `its own bracket is there` or `its own brackets are there`,
+  `a place chosen there meets another`, `two of its own places meet`,
+  `one would meet its own on -x` (then `, which is chosen but conflicts` when it does) and
+  `one would meet c2's at b3.a`. For another group's conflicting choice, the last of these ends
+  `, which is chosen but conflicts`, or `, which are chosen but conflict` when the choices belong
+  to several groups.
 
 `hardware.ts` passes this through `GenOut` (in `fastenings.ts`), and placement reads nothing else
 from it:
 
 ```ts
+/** A joined bar whose system a connector doesn't fit, or that has none, with its item. */
+export interface SystemMisfit {
+  bar: string;
+  item: string;
+  system?: string;
+}
+
 /** The connectors a butt counts in one place at one butting end. */
 export interface ConnectorUnit {
   connection: string;
@@ -477,8 +606,10 @@ export interface ConnectorUnit {
   at?: readonly [number, number];
   /** How many stand at this place. */
   qty: number;
-  /** False when derive reports that the connector does not fit the joined bars. */
+  /** Whether derive says that every joined bar is held. */
   fits: boolean;
+  /** The butt's own connector alone: its systems, and each joined bar of none of them. */
+  systems?: { fits: readonly string[]; misfits: readonly SystemMisfit[] };
   /** A spacer or a stack lies between the two faces. */
   lifted: boolean;
   /** Where derive seated this pin's head. */
@@ -503,8 +634,9 @@ example:
 }
 ```
 
-`alukit derive <dir> --json --select connectors` prints only that list. The other text outputs do
-not change. `snapshot` uses the app's renderer, so it draws what the app draws.
+`alukit derive <dir> --json --select connectors` prints that list. As with any `--select`, it also
+keeps `schema`, `variant` and `lock`, when the model has them. The other text outputs do not
+change. `snapshot` uses the app's renderer, so it draws what the app draws.
 
 ### 2.8 Worked by hand
 
@@ -592,10 +724,10 @@ with no diagnostic, and seats a quick connector's head as if the joint were squa
 | # | Decision | Ruled out, and why |
 |---|---|---|
 | bc 1 | Placement uses the item's own geometry (two mounts, or a head). Anything else gets a reason. Flat plates are left out of this version: no item says which holes go on which bar, so no plate rule is designed | **The `subtype`**: brackets include a floor bracket and internal corner brackets, so the name doesn't give the geometry. **A plate rule now**: the search could be finite, since holes over a groove in each bar fix both lateral positions, but no Forseti item has the data to check it against |
-| bc 2 | A frame-to-frame mate on design §3.2's item frame, always a proper rotation | **Fitting bounding boxes**: can't tell a base from a standing leg. **Reflecting the position at end b**, as reading the same section position at both ends would for a rigid part (**inferred**): turns a handed part inside out (case 3). **A new catalog field naming each face**: CT100's data already says it, and existing locks would need an update |
+| bc 2 | For a bracket, a frame-to-frame mate on design §3.2's item frame, always a proper rotation. A pin's pose isn't built from that frame (bc 8) | **Fitting bounding boxes**: can't tell a base from a standing leg. **Reflecting the position at end b**, as reading the same section position at both ends would for a rigid part (**inferred**): turns a handed part inside out (case 3). **A new catalog field naming each face**: CT100's data already says it, and existing locks would need an update |
 | bc 3 | Groove lines set the position across the face; holes must be on the piece by the in-face test | **Centring the bracket**: on a wide face it could sit between the grooves. **The `sa` and `sb` test**: wrong on a slanted cut (case 4) |
 | bc 4 | Pads block; the box only marks `reaches` | **The holes' mouths**: miss a bar standing on the bracket's leg (case 5). **The whole box as a block**: refuses a place because of the empty corner. **Exact solids**: only a few items have sourced shapes |
-| bc 5 | Rounds over all groups together. Only settled places remove another's place; assumed picks come last | **Greedy, in document order**: reordering entities could move a bracket. **Counting assumed picks**: makes another group's guess look certain. **A maximum matching**: it can't show that only one physical arrangement is possible, and is harder to explain |
+| bc 5 | Rounds over all groups together. In the results, only facts and fit places remove another's place; assumed picks come last. Room and picks are counted as exact maximums, but not every arrangement is searched | **Greedy, in document order**: reordering entities could move a bracket. **Counting assumed picks**: makes another group's guess look certain. **A maximum matching**: it can't show that only one physical arrangement is possible, and is harder to explain |
 | bc 6 | An assumed bracket is drawn, but looks different and is named | **Drawing nothing until a side is chosen**: nothing shows where the choice is. **Drawing it like a placed one**: shows a guess as fact. The owner can choose the first (§10, decision 1) |
 | bc 7 | One field, `connector_sides`, with the butting bar's face and, when needed, `across_mm` | **The through bar's end ("toward b1.b")**: needs remapping when it is reversed or split. **A world direction**: stops matching when the joint is rotated. **An instance id or index**: changes when a side is chosen. **A free pose**: the document would copy what derive already knows. **`hole_faces` itself**: it names the holes' positions, which don't turn with the bar |
 | bc 8 | A pin stands at derive's own seat, with its own squareness test | **Working out its position again**: the drawing and machining could disagree. **Trusting the seat on an angled joint**: it is wrong there (finding 1) |
@@ -614,10 +746,11 @@ with no diagnostic, and seats a quick connector's head as if the joint were squa
 | Cut lists, BOM, orders, costs, mass | **none** | connectors are counted as before; a pose doesn't change how many there are |
 | Machining, `hole_faces`, the cross hole's checks (X9, F11) | **none** | the cross hole's face and position already depend on these rules; changing them is a separate decision |
 | Head seats, rooms, fit | **none** | pins read them |
-| Diagnostics | **none**, unless a document uses `connector_sides` | an existing document must not become blocked. A bracket with no place stays in the inspector (§10, decision 3) |
+| Diagnostics | **none**, unless a document uses `connector_sides`. There is one exception: the words of one existing error, which refuses a stack with a connector's own spacer (gap X2) | an existing document must not become blocked. A bracket with no place stays in the inspector (§10, decision 3). That error gave "v1 places no connector" as its reason, which stops being true. Only its words change |
 | `bbox()`, and the checks and order gates that read it | **none**: connectors are left out | a bracket leg can reach 10 mm past a rail's end, so including it could flip a size check or an order's READY/BLOCKED (§10, decision 2). `modelBodies` (`extent.ts:115`) keeps them out, and the design's "every drawn body" must say so |
 | Collisions | **not a new check**; `reaches` is only a note | the bounding box isn't the body |
-| The camera's whole-model fit, the ground and the section plane's range | **none** | `modelBox` (`scene.ts:1281`) leaves connectors out; a selected connection's box includes its own |
+| The ground and the section plane's range | **none** | `modelBox` (`scene.ts:1281`) leaves connectors out |
+| What the camera fits | the model's box, without connectors, when nothing is selected or hidden. **When something is hidden,** Fit with nothing selected uses the bars and parts still shown; with none shown, the connectors shown; with none of those either, the model's box. A selection's box includes its connections' shown connectors. If it's empty, Fit does the same as with nothing selected. The standard views do too; the document's named views use their saved camera | `shownBox` and `boxOf` in `scene.ts`. With a connection isolated and no bar shown, there is nothing else to fit |
 | `derive --json`, the view model, stored revisions | **new data** (below) | this is the contract |
 | GLB | **placed connectors only**, chosen sides included; never assumed or unplaced ones | it has no reliable dashed edge, so a guess could look certain in another program |
 | `snapshot` | shows what the app shows, assumed poses included, with their dashed edges | they differ in shape, not only in colour |
@@ -653,13 +786,13 @@ with no diagnostic, and seats a quick connector's head as if the joint were squa
 - **`golden-gen.test.ts:493`** names G52 to G57 and compares their `connectors`. Adding
   `connector_sides` changes the generated skill reference. Adding `shape` to the item schema
   changes `alukit catalog schema item`. A chunk near Vite's 500 kB advice could pass it (§7.4).
-- **Catalog data** for the six CT38 items changes their catalog entry and hash. An existing lock
-  keeps its copy, so its project shows them only after `alukit lock update`. The new `mounts` and
-  holes must have **no `fasteners`**. In a test on the worked project, its 10 CT100 butts came out
-  the same whether their item had no geometry, or its box, datums, frame, faces and holes without
-  the sets (**measured**: same diagnostics, hardware, operations, cuts, pieces and seats). Repeat
-  that test for each item added. A set would add screws to the order, so adding one is separate
-  work with its own change of orders.
+- **Catalog data.** No CT38 was added. Adding one changes its catalog entry and hash. An existing
+  lock keeps its copy, so its project shows the bracket only after `alukit lock update`. The new
+  `mounts` and holes must have **no `fasteners`**. In a test on the worked project, its 10 CT100
+  butts came out the same whether their item had no geometry, or its box, datums, frame, faces and
+  holes without the sets (**measured**: same diagnostics, hardware, operations, cuts, pieces and
+  seats). Repeat that test for each item added. A set would add screws to the order, so adding one
+  is separate work with its own change of orders.
 
 ### 3.3 Existing errors this found
 
@@ -724,10 +857,11 @@ shape: z.strictObject({
 - **Every value has a source.** A printed value is `src`. An unprinted one is `est` with `low`,
   `high` and how it was measured; if it wasn't measured, leave it out. Omit all optional edge detail
   that has no source. If a required value is missing, omit `shape` and use the box.
-- CT38 starts as a box. Its shape needs `base_mm` 6 (`src`), `tip_r_mm` 4 (`src`) and a measured
-  `stand_mm` (`est`, with its range; §1.2). Its inner chamfer is not dimensioned, so it is left out
-  and the data note says so. CT100 stays a box until its standing leg and its strut's position are
-  measured with their uncertainty.
+- No CT38 is in this version. A candidate would start as a box. Its shape needs `base_mm` 6
+  (`src`), `tip_r_mm` 4 (`src`) and a measured `stand_mm` (`est`, with its range; §1.2). Its inner
+  chamfer is not dimensioned, so it is left out and the data note says so. CT100 stays a box until
+  its standing leg, its strut's position and, for the two on p. 35, its base leg have a source or
+  are measured with their uncertainty.
 - Put hand-checked data in `families/`. **Never edit the generated files.** The catalog review
   confirms the source, every value, its use on a butt and that no fastener set changes (§3.2).
 
@@ -737,23 +871,30 @@ shape: z.strictObject({
 |---|---|---|
 | `partial` | a pin: head Ø from `dw_mm` or else `dk_mm`, height `k_mm`, optional dome `rf_mm`, neck `d_mm` × `neck` | an opaque head and known neck; an open, dashed ring where the known neck stops. CN40-01's height and dome are estimates, and the inspector says so |
 | `parametric` | a valid `shape` with no `est` value | opaque, solid edges |
-| `estimated` | a valid `shape` with at least one `est` value | the same solid; a hatched mark in the inspector, and the words say which dimensions are estimated and by how much |
-| `box` | a `bbox_mm`, but no valid shape | a translucent box with solid edges; the words say "box only, its shape isn't sourced" |
-| `none` | no drawable geometry | not drawn; its reason is in the inspector, and the joint's marker stays |
+| `estimated` | a valid `shape` with at least one `est` value | the same solid, hatched in the 3D view; the inspector's words say which dimensions are estimated and by how much |
+| `box` | a `bbox_mm`, but no valid shape, and it isn't a pin (§2.5). An item that's both a pin and a corner can be a box, but it's `no-rule` and never has a pose | a translucent box with solid edges; the words say "box only, its shape isn't sourced" |
+| `none` | no drawable geometry, or a pin without a valid pin shape | not drawn; its reason is in the inspector, and the joint's marker stays |
 
 A level describes the item, not its pose: status, reasons and dashes do that (§5). A box never
 stands for the true solid, and nobody should scale it to look like a bracket. If `rf_mm` can't
 make a valid cap (R ≤ rf and h ≤ k), draw a flat head: that removes the dome's claim without
 inventing its radius.
 
-**One generator for the viewer, the GLB and the catalog pictures.**
-`src/mesh/connectors.ts` has no three.js renderer and does not read a joint, a derived model or a
-bar:
+**One source of shapes for the viewer, the GLB and the catalog pictures.**
+`src/core/connector-shape.ts` makes each item's shape. It has no three.js and nothing from
+`src/mesh/` or `src/ui/`. For the viewer and the GLB, `src/mesh/connectors.ts` makes that shape's
+triangles and edges. Neither reads a joint, a derived model or a bar.
+
+In `src/core/connector-shape.ts`:
 
 ```ts
-/** The JSON shape data, in the item's frame: what both renderers read. */
+/**
+ * A connector's shape, as JSON: what every renderer reads. An angle and a box are in their item's
+ * frame (§3.2), and a pin is in its pose's, from the middle of its head's bearing face.
+ */
 export type ConnectorShape =
-  | { kind: "angle"; ring: P2[]; y0: number; y1: number }   // the x–z profile, swept along y
+  // The x–z profile, swept along y. `holes` are its openings, `[]` without one.
+  | { kind: "angle"; ring: P2[]; holes: P2[][]; y0: number; y1: number }
   | { kind: "pin"; head_d: number; head_h: number; dome_r?: number; neck_d: number }
   | { kind: "box"; box: readonly [V3, V3] };
 
@@ -766,9 +907,14 @@ export interface ConnectorDrawing {
 
 /** A connector item's drawable shape; undefined when it has none. Pure, so it can be cached. */
 export function connectorDrawing(item: ConnectorItem): ConnectorDrawing | undefined;
-/** Triangles in the item frame. `neck` is in mm; a catalog picture passes 0 and shows the head only. */
+```
+
+In `src/mesh/connectors.ts`:
+
+```ts
+/** Triangles in the shape's own frame. `neck` is in mm, and 0 unless it's given. */
 export function connectorMesh(shape: ConnectorShape, neck?: number): MeshData;
-/** Edges as endpoint pairs in the item frame; `open` is a pin's unfinished end, a ring. */
+/** Edges as endpoint pairs in the shape's own frame; `open` is a pin's unfinished end, a ring. */
 export function connectorEdges(
   shape: ConnectorShape,
   neck?: number,
@@ -778,20 +924,21 @@ export function connectorEdges(
 - **`MeshInput.display.connectors`** is a `Record<itemId, ConnectorDrawing>` for the items that
   have a drawing. `meshDisplay` builds it once per item. The browser and the GLB combine it with
   `derived.connectors`. Both match on `item`, and on `neck` for pins.
-- **The catalog pictures use the same data.** An item without a photo is drawn with
-  `connectorDrawing` and `connectorMesh(shape, 0)`, in its own frame, so no joint or pose is
-  needed. For items whose drawing is undefined, use the placeholder picture, not an invented shape.
-  That agent's generators for other item kinds may return the same `MeshData`; they don't change
+- **The catalog pictures use the same data.** An item without a photo is drawn from its
+  `connectorDrawing`, in its own frame, so no joint or pose is needed, and a pin shows its head
+  alone. They never use `connectorMesh`: they paint prisms with openings, not triangles, so only
+  their tests compare them with it, at `neck` 0. For items whose drawing is undefined, use the
+  placeholder picture, not an invented shape. The generators for other item kinds don't change
   `ConnectorShape` or make connector shapes. Whoever merges second puts a small adapter around the
-  first's API and doesn't make a second generator.
+  first's API and doesn't make a second source of shapes.
 - **Holes aren't drawn on the model's connectors in this version.** On the bracket lattice, hole
   markers would add 5,376 rods of 16 segments, about 344,000 triangles. Their sourced centres and
   diameters stay in the mount data for a later catalog picture. An added fillet must use a sourced
   radius and at most 8 segments (`ARC_SEGMENTS`).
 
 **The GLB.** One mesh per item, `neck` and material, shared by its instances. There is one
-top-level node per drawable placed connector, after the fasteners and in id order, named
-`<id> <item>`, with the item frame's matrix. Its `extras` are `kind: "connector"`, `id`,
+top-level node per drawable placed connector, after the fasteners, by connection and then number,
+named `<id> <item>`, with its pose as its matrix. Its `extras` are `kind: "connector"`, `id`,
 `connection`, `item`, `fidelity`, `placed_by`, the SKU when there is one, and `context: true` when
 it applies (with no SKU). Estimated and partial levels are stated in `fidelity`, even in viewers
 that don't show the difference. Its new tone, `COLOURS.connector`, is in the export palette, so it
@@ -813,63 +960,81 @@ could not share.
 | **Placed** | opaque with solid edges | translucent with solid edges |
 | **Assumed** | translucent with **dashed** edges | translucent with **dashed** edges |
 
-- The label, hover and inspector say "placed", "side assumed" or "not placed", and the fidelity in
+- **Also translucent:** context. **Also dashed:** the ring where a pin's known neck stops.
+  **Hatched:** a body with any estimated value, or a pin with no known neck.
+- The hover and inspector say "placed", "side assumed" or "not placed", and the fidelity in
   words. A chosen place with `reaches` says "its box reaches b7; its real shape may clear it".
   That is neither a clash nor a problem.
-- New theme tokens: `body.connector`, `edge.connector` and `edge.assumed`, for both themes
-  (`src/ui/theme/tokens.ts`). `theme.test.ts` must check at least 3:1 (WCAG 1.4.11), without
-  rounding, for a solid edge and a dashed edge against both background stops and the connector's
-  body colour, composited at the opacity used. Text must be 4.5:1 (WCAG 1.4.3). Also look at
-  screenshots in both themes: the 3D light and anti-aliasing change the result.
+- New theme tokens: `body.connector`, `edge.connector`, `edge.assumed` and `edge.otherInk`, for
+  both themes (`src/ui/theme/tokens.ts`). Edges are drawn opaque, except on a ghosted connector,
+  where they fade. Their colour is the first that stands out from the body as painted by 3:1, with
+  the theme's other ink last, or if none does, the one that stands out most (`connectorInk`).
+  `theme.test.ts` must check at least 3:1 (WCAG 1.4.11), without rounding, for a solid edge and a
+  dashed edge against both background stops and the connector's body colour, composited at the
+  opacity used. Text must be 4.5:1 (WCAG 1.4.3). Also look at screenshots in both themes: the 3D
+  light and anti-aliasing change the result.
 - **X-ray, selection, hover and section** use the same tones, tint, clipping and outline as other
   bodies. The x-ray shows a solid line for a placed connector and a dashed line for an assumed
   one. The dashed program clips too.
 
 **Picking.** Clicking a connector selects its **connection**, so the inspector opens with its
 `connector_sides` (the same as a fastener). The instance's `ids` are connection ids. `Hit` also
-gets optional `connector?: string` for the **record id**, used only for the hover words, not for
-selection or history. Joint markers keep their existing priority and still win a pick. Connector
-meshes must be pickable even though they are in their own group (and not the group the model's box
-uses). The right-click menu shows the actions on the connection.
+gets optional `connector?: string` for the **record id**, which only says what was hit: nothing
+selects, hides or stores it. Select's hover passes the id separately, for the hover words. Joint
+markers keep their existing priority and still win a pick. Connector meshes must be pickable even
+though they are in their own group (and not the group the model's box uses). The right-click menu
+shows the actions on the connection. **Only Select picks connectors.** The other tools pass
+through them, so a click gives a tool the same target whether connectors are shown or not (call
+169). A right-click's `Hit` can include a connector with any tool, because the viewer always picks
+as Select does there. The app's menu opens only in Select, with no drag on.
 
 **Hover** has two lines: `c1  ⊥ butt`, then
 `CT100-388 · b2, side +x (world +X) · placed · box only, its shape isn't sourced`. If assumed:
-`… · side assumed: +x or −x fits; choose it in the inspector`. A pin's says
-`head and 3.79 mm of its neck; the rest isn't sourced`.
+`… · side assumed: +x or -x fits; choose it in the inspector · …`. A pin's says
+`head and 3.79 mm of its neck; the rest isn't sourced`, and then when it uses estimates,
+`; some of its sizes are estimated; details in the inspector`. The hover lists up to three places,
+then gives a count and their faces. The inspector lists them all.
 
 **Joint markers** stay as they are: a connector is hardware, while a marker shows the joint's
 state. A connector with no drawing, or no pose, leaves its marker and its explanation. No marker is
 shown as joined or hidden because of a connector.
 
 **The inspector** (`ConnectorRows.tsx`, below the butt's `connector` row) has one line per record:
-its end, item, status glyph and word, fidelity, and its side or the reason. A bracket with at least
-one option, at an end that can take a side, has a control:
+its id, item, status glyph and word, fidelity, and its side or the reason, under its end. An end
+whose brackets list at least one place has a control:
 
-- With `qty` 1, it's one select: "AluKit's choice", then each place in words and by its world
-  direction: `+x (world +X)`, or `+x, 20 mm across (world +X)` when the face has more than one.
-  AluKit's choice names the side it would use and, if assumed, says so.
+- With `qty` 1, it's one select: what AluKit does with the bracket, then each place in words and by
+  its world direction: `+x (world +X)`, or `+x, 20 mm across (world +X)` when the face has more
+  than one. While AluKit's choice has a side, its option names it and says whether it's a guess.
 - With `qty` above 1, it has one select per bracket. The list can't name the same place twice. The
-  first select fills the first entry, and so on; "AluKit's choice" after an entry removes that entry
-  and any that follow.
-- Each change is one `setConnection`. A refusal or derived error appears below its own control, not
-  only in Problems. A pin's row only explains its seat.
+  first select fills the first entry, and so on, so a later one waits for the ones before it. The
+  first option on a saved side leaves it to AluKit, and clears that side and any after it.
+- Each change is one `setConnection`, built from the revision shown. It is refused if the project
+  has changed since then (`strict`). A refusal or derived error appears below its own control where
+  it has one, not only in Problems. A pin's row only explains its seat. A pattern copy's rows are
+  read-only.
 
 The controls are labelled and work by keyboard, with a focus outline. "Dashed" also needs its word:
-no one should have to see a dash to know that a side is assumed. The inspector can use a place in
-`choices` without working out any geometry itself. If the record says no place is valid, the
-control does not offer one. It must also show and clear a written entry that derive refused, even
-when that entry is not in `choices`.
+no one should have to see a dash to know that a side is assumed.
 
-**Show connectors** (`ViewControls.tsx`, next to Joints) is an on/off toggle, on by default, kept
-for this tab. It has an icon, a word and `aria-pressed`. It shows and hides the drawing only: no
-command, document change, selection change or status change. Hidden connectors aren't drawn or
-picked, and don't count in a selection's box. Joints stay as they are. Turning it on links no
-shader program.
+`choices` gives places that the control can offer without working out any geometry. Each can be
+saved as its end's only side. With `qty` above 1, two can meet, and each error appears beside its
+own entry. The app saves the face alone, unless the choice has `several`; then it saves the face
+and its `across_mm`, but never `several`. Entries that aren't used, aren't in `choices` or name the
+wrong end can still be seen and cleared. With several ends of missing bars, clearing only one is
+refused (§2.6), so one button clears every side saved for a missing bar, in one `setConnection`.
 
-**Hide and isolate** work like fasteners. Hiding a connection hides its connectors; hiding only a
-bar doesn't. That is useful for a quick connector inside the profile: hide its post, or use the
-section plane or x-ray, to see its known part. A connector follows only its own connection's
-visibility. Isolate, "n hidden", pick, snap and fit agree. No connector adds a snap target.
+**The Connectors button** in the Show group (`ViewControls.tsx`, next to Joints) is an on/off
+toggle. It is on when the page loads, and stays as it was set until the page reloads. It has an
+icon, a word and `aria-pressed`. It shows and hides the drawing only: no command, document change,
+selection change or status change. Hidden connectors aren't drawn or picked, and don't count in a
+selection's box. Joints stay as they are. Turning it on links no shader program.
+
+**Hide and isolate** work like fasteners. Hiding a connection hides its connectors and, as before,
+its bars; hiding only a bar doesn't hide its connectors. That is useful for a quick connector
+inside the profile: hide its post, or use the section plane or x-ray, to see its known part. A
+connector follows only its own connection's visibility. Isolate, "n hidden", pick, snap and fit
+agree. No connector adds a snap target.
 
 **The section plane** clips connector faces and solid and dashed edges, and leaves them out of a
 pick on the hidden side. **Colour by item** gives each connector its item's colour and lists it in
@@ -944,12 +1109,13 @@ has to be done on an idle machine.
 | **One merged mesh** | No. It copies vertices and normals on each revision, requires triangle-to-record picking, and updates a large buffer to hide one connector. Use merged **edges**, as bars do, with a range per record and separate solid and dashed buffers |
 | **`BatchedMesh`** | Not now. It combines **different** geometries with the same material, and most draws here have the same geometry. Its picking, hiding and x-ray would be new code. Try it only if a measured number of shapes makes draw calls a problem |
 
-**Materials and links.** `scene.ts` keeps **one** opaque and **one** translucent connector surface
-material, plus a solid and a dashed edge material. Use the existing context side material where its
-look is right. Nothing is created or disposed per revision. At startup, one hidden primer has to
-match **each distinct shader variant that can appear later**: an instanced opaque surface with
-instance colours, an instanced translucent one, a solid edge with vertex colours and alpha, a dashed
-edge with line distance, and the solid and dashed x-ray. The material, geometry attributes and flags
+**Materials and links.** `ConnectorLayer` (`src/viewer/connectors.ts`) keeps five materials for as
+long as it lasts: one opaque surface, one translucent surface (boxes, assumed places and context
+share it), a solid edge, a dashed edge and a dashed x-ray. No material is created or disposed per
+revision. At startup, one hidden primer has to match **each distinct shader variant that can appear
+later**: an instanced opaque surface with instance colours, an instanced translucent one, a solid
+edge with vertex colours and alpha, a dashed edge with line distance, and the solid and dashed
+x-ray. The material, geometry attributes and flags
 must match. `renderer.compile` (`scene.ts:2020`) then links each before the first frame. Turning on
 the section plane can link programs at that time, as today; a revision with it already on must not.
 If a selected, hovered or ghosted state uses another shader variant, it needs a primer too.
@@ -983,7 +1149,7 @@ bracket with `fasteners` as well as the ones without. Every added item is synthe
 | **G53: turned, angled and slanted** | Cases 2, 4 and 7: **(24, 32, 20)** with y = (−0.8, 0.6, 0); unrolled, `turned` at 36.87°; `angled` at 45.00°. The 45° rail cut with the post at x = 67: 1.77 past, one place at (87, 0, 20); at x = 70: both places, +x assumed. A hole disc exactly on the cut plane passes, 0.02 mm past fails |
 | **G54: ends, mirroring and wide faces** | Case 3: below at end b, **(40, 0, −20)** with y = −Y, and its mirror at **(560, 0, 20)**. Every determinant is +1. Two 80 mm faces, with grooves 20 either side of the centre: B38 on the post's +x face has O at `across_mm` −20 and +20, in that order. `qty` 1 is assumed at −20, and `across_mm: 20` selects the other. With `qty` 2 both fit (28 mm wide, 40 apart). A wide two-row bracket has one place at across 0. An offset row with no matching standing groove has no place |
 | **G55: pins** | Case 6, both ends, including the x and z axes and 3.79 neck. Pins in a recipe at (−20, −20) and (20, 20), on an 80 × 80 rail and post with the post's end at z = 40: O is **(280, −20, 36.21)** and **(320, 20, 36.21)**. Their cross holes are on −y and +y, so y is +X and −X. A named cross-hole face turns x and changes no seat. A far-face head has the far face's O and the depth to the near face as its neck. Angled: `angled`, even though `heads` exists. Off groove: `no-seat`. `qty` 2: both records are `counted` |
-| **G56: brackets that meet** | Two uprights at x = 100 and x = 250, on a rail from 0 to 600, with one B100 each. The first has only its +x side; the base pads are 120–220 and, on the second's −x side, 130–230: they meet, so the second's other side is settled: O = (270, 0, 20). On a rail from 0 to 320, the second's +x side is off the rail, so both remaining places **clash** and neither is drawn. On a rail from 0 to 700 with posts at 250 and 400, both groups have two places and the inner pads meet (270–370 and 280–380): both stay **assumed**. Reverse connection id order and JSON key order and check that a settled place doesn't change. Chosen places that meet give one error on each connection. Two places in one group that meet don't settle by themselves |
+| **G56: brackets that meet** | Two uprights at x = 100 and x = 250, on a rail from 0 to 600, with one B100 each. The first has only its +x side; the base pads are 120–220 and, on the second's −x side, 130–230: they meet, so the second's other side is settled: O = (270, 0, 20). On a rail from 0 to 320, the second's +x side is off the rail, so both remaining places **clash** and neither is drawn. On a rail from 0 to 700 with posts at 250 and 400, both groups have two places and the inner pads meet (270–370 and 280–380): both stay **assumed**. Reverse connection id order and JSON key order and check that a settled place doesn't change. Chosen places that meet give one error on each connection. Two places in one group that meet don't settle by themselves. A conflicting choice leaves no guessed bracket in a place that meets it |
 | **G57: reasons and records** | One case for every reason in §2.1. The order of reasons is tested by a joint that has two. A recipe has no record, but its two pins do. A `held_by` pair has two records with their own poses. Boxes, estimated shapes, sourced shapes and an invalid shape each have their expected fidelity. Each butt's record counts equal its `hardware` counts, including a non-seated connector held by a set with `qty` 2. Adding mounts without fasteners changes no order line, while adding sets does (the control that tests the comparison) |
 
 ### 7.2 Tests to write first
@@ -1037,11 +1203,11 @@ drawn model, and for the page's own answers, not for time:
 | Do | Expected |
 |---|---|
 | Open the unrolled case 1. Hover, click and right-click its bracket | The hover says the item, side, `placed` and box level. Picking it selects `c1`; the inspector and menu match. Its solid edge, box and joint marker are visible in both themes |
-| Open the T | Dashed edges, plus the words "side assumed: +x or −x". Choose −x by keyboard. The app sends one step, the pose moves from (320, 0, 20) to (280, 0, 20), its edges become solid, and the inspector says "chosen". Undo restores all of that |
+| Open the T | Dashed edges, plus the words "side assumed: +x or -x". Choose −x by keyboard. The app sends one step, the pose moves from (320, 0, 20) to (280, 0, 20), its edges become solid, and the inspector says "chosen". Undo restores all of that |
 | Make the same edit with `alukit do` in another copy | The two documents and their derived JSON are byte-identical. With two tabs open, a CLI edit appears in each, with the correct pose and revision, in under **1 s** |
 | Set a wrong side, then put it right | The error appears by its control and in Problems, and the rule's own choice stays drawn. Correcting it removes both the error and the old choice |
 | Mirror, reverse, split, duplicate and undo a chosen side with `across_mm` | Each joint keeps the same physical side. Cut lists match the core's results; undo restores the document |
-| Hide the connection, isolate its post, change Show connectors, section and x-ray, and colour by item | Nothing hidden can be picked. Hiding the post doesn't hide its pin. The solid and dashed shapes behave as in §5, while joint markers and selection stay put. No view command changes the document or the order's readiness |
+| Hide the connection, isolate its post, use the Connectors button, the section and the x-ray, and colour by item | Nothing hidden can be picked. Hiding the post doesn't hide its pin. The solid and dashed shapes behave as in §5, while joint markers and selection stay put. No view command changes the document or the order's readiness |
 | Draw or move a bar of a joint with a connector, stop before Enter, cancel, then commit | The preview draws no new connector. On cancel nothing changes. On commit, scene and JSON use the same new revision, and an incomplete gesture sends no step |
 | View a `none`, partial, box and estimated item | Each has its exact words and shape (or none). An unplaced item gives its reason, and its joint marker stays. It never appears as a generic part |
 | Revisions on a project opened with no connectors: add a bracket, assume, choose, hide, make unplaced, then change to a pin. Repeat with the section plane on | **Zero shader links** on each measured revision. Turning on the section plane is measured separately. Removing any connector primer makes the test fail |
@@ -1079,7 +1245,7 @@ types and test data, and C the app against a model with fixed sample records, al
 | Agent | After step 0, owns | Depends on | Done when |
 |---|---|---|---|
 | **A: core and CLI** | New: `src/core/derive/{connectors,connector-index,convex}.ts`, their tests and `connectors-cost.test.ts`. Existing: `src/core/derive/{hardware,fastenings,attach,derive,types,output,cover,on-piece,patterns}.ts`; `src/core/project/schema.ts`; `src/core/commands/{rewrite,refs,geometry,mirror}.ts`; `src/core/revision/revision.ts`; `src/core/testing.ts`, `src/core/golden-gen.test.ts`, `src/cli/{edit,revision}.test.ts`; `skills/alukit/**`; `tests/fixtures/catalogs/test-bc/**` and G52–G57 | step 0 | §2 and G52–G57 work, including all edits and CLI/undo; before/after and timing checks pass; `hardware.ts` gives data to placement and contains no placement rule |
-| **B: geometry, export and catalogs** | `src/mesh/{connectors,model,display,style}.ts` and their tests; `src/export/{model,glb}.ts` and `glb.test.ts`; `src/catalog/schema/items.ts`, `src/catalog/check.ts` and their tests; `catalogs/forseti/families/connectors.json`, the affected tests and the catalog source notes | step 0; A's records for the final GLB test, but not for shape tests | §4, the GLB and the six reviewed CT38 boxes work. Estimated shapes have an uncertainty and an independent second reading. The viewer and catalog-picture adapter can use the generator. No fastener sets, cuts, orders or `bbox()` change |
+| **B: geometry, export and catalogs** | `src/mesh/{connectors,model,display,style}.ts` and their tests; `src/export/{model,glb}.ts` and `glb.test.ts`; `src/catalog/schema/items.ts`, `src/catalog/check.ts` and their tests; `catalogs/forseti/families/connectors.json`, the affected tests and the catalog source notes | step 0; A's records for the final GLB test, but not for shape tests | §4 and the GLB work. No CT38 box is in this version. Estimated shapes have an uncertainty and an independent second reading. The viewer and catalog-picture adapter can use the generator. No fastener sets, cuts, orders or `bbox()` change |
 | **C: app** | `src/viewer/{scene,look,theme,pick}.ts` and affected tests, new `src/viewer/connectors.test.ts`; `src/ui/theme/tokens.ts` and tests; `src/ui/viewport/{viewer,Viewport,ViewControls,words}.ts(x)` and tests; `src/ui/inspector/{OtherFields,connection}.ts(x)`, new `ConnectorRows.tsx` and tests; `src/ui/icons/Icons.tsx`, `icons.test.ts`, and affected `src/ui/styles/**`; `tests/e2e/connectors.spec.ts`, `helpers.ts` if needed, and app timing | step 0 and sample data; final e2e needs A and B | §5, the keyboard, both themes, the app's edit path, draw/pick/hide/clip and every state, with its program primer, work. The browser has no placement or shape rules |
 
 **Ownership.** Step 0's owner may edit B's and C's files only for the named contract stubs. After
@@ -1099,7 +1265,8 @@ owner; don't have both edit it.
    generator, not its sample. Check each interface's owner and code path again.
 2. Run the independent hand scripts, all before/after comparisons, mutation checks, existing
    goldens, CLI and app equivalence, and generated files twice. Get a second reading for each added
-   dimension. Check the CT38's use on a butt and the CT100-286 conflict with a second source.
+   dimension. Check the CT100-286 conflict with a second source and, if a CT38 is added, its use
+   on a butt.
 3. Run the full gate **in the order in `CLAUDE.md`**, then the exact timing tests alone and against
    the previous `main` under the same load. Run the GLB in a standard viewer. Never loosen a gate
    to get a result. Measure the 50 ms target and rendering while idle, with the method and raw
@@ -1128,14 +1295,15 @@ owner; don't have both edit it.
 | §6, §7.3 | the field's command, references, mirror/reverse/split/copy rules and `derive --json --select connectors` |
 | §8 | all of §5, the updated performance numbers and the items removed from "left for later" |
 | §9 | placed connector nodes, levels and that `bbox()` leaves them out |
-| §14 | calls 150–159 (below), as open calls |
+| §14 | calls 159–169 (below), as open calls |
 
 Use these calls unless `main` has already used a number, in which case stop and get a new range:
-**150** the geometry-based rule (bc 1–3); **151** pads, box and members (bc 4); **152** rounds and
-assumed places (bc 5–6); **153** `connector_sides` and its edit rules (bc 7); **154** pin seats
-and squareness (bc 8); **155** display only, the `bbox()` exception and its effects; **156** the
-always-written derived key and old revisions (bc 10); **157** sourced shapes and their levels;
-**158** the GLB only including placed connectors; **159** screws, T-nuts and sleeves not drawn. The
+**159** the geometry-based rule (bc 1–3); **160** pads, box and members (bc 4); **161** rounds and
+assumed places (bc 5–6); **162** `connector_sides` and its edit rules (bc 7); **163** pin seats
+and squareness (bc 8); **164** display only, the `bbox()` exception and its effects; **165** the
+always-written derived key and old revisions (bc 10); **166** sourced shapes and their levels;
+**167** the GLB only including placed connectors; **168** screws, T-nuts and sleeves not drawn;
+**169**, added in the build: Select picks connectors, and the other tools pass through them. The
 unnumbered ones, such as shader primers and instance choice, go in the build note.
 
 The decisions and what was ruled out are in §2.9.
@@ -1174,10 +1342,12 @@ a new fastener set or changes an existing order.
    inspector explains.* If yes, existing projects get new diagnostics. First decide the severity
    for each reason, which gates they affect, and whether missing data is a project problem. This
    doesn't change the errors a wrong `connector_sides` gives.
-4. **Should the six CT38 brackets be added now?** *Default: yes, after an independent check of each
-   source, their intended use and that no order line changes, with a visible box first.* Existing
-   projects get them only after a lock update. If no, the same work can ship with 5 items. The
-   other 9 placement candidates need a reviewed source or measurement, and aren't included.
+4. **Should p. 33's six CT38 brackets be added now?** *Default: yes, after an independent check of
+   each source, their intended use and that no order line changes, with a visible box first.*
+   Existing projects get them only after a lock update. If no, the same work can ship with 5
+   items. The other 9 placement candidates need a reviewed source or measurement, and aren't
+   included. *This version has the 5 items and no CT38. Five of p. 33's six are candidates.
+   CT38-10 isn't: the bracketed part of its catalog name gives only table tops (§1.2).*
 5. **Fix the machining and fit problems in §3.3 next?** *Default: yes, as separate work after the
    drawing feature, starting with the angled quick connector and the reverse case.* They may change
    errors, machining and goldens, so they must not be added to this feature. If they wait, the
@@ -1191,8 +1361,8 @@ a new fastener set or changes an existing order.
 - **Groove and hole centres don't fully prove a fit.** Slots can adjust some holes, and a bracket
   could be turned across a bar. This version says it has no place rather than inventing a travel
   or direction. CT75's hole count, the other catalog candidates and CT100-286's hole size need
-  checking against a source. Those reviews can change the total of 20, but not the five placed
-  today.
+  checking against a source. Those reviews can change the total of 19 (the five placed today, the
+  five CT38 candidates, and the 7 and 2 in §1.2), but not the five placed today.
 - **The geometry can't prove that a bracket clears everything.** A member touching either pad always
   blocks, and the box marks a possible collision. A false note can happen where the box is empty,
   and parts without boxes, hardware and some bodies aren't included. Check important clearances in
