@@ -502,6 +502,28 @@ describe("picking", () => {
     expect(hit(l, 10, 5)).toEqual({ id: "c1", connector: "c1.k1" });
   });
 
+  it("gives nothing for a hidden connection's instance, even when no ray finds it", () => {
+    // Two connections' connectors in one mesh, so only the instance says whose each is.
+    const l = layerOf([
+      placed("c1.k1", "t:known", [0, 0, 0]),
+      placed("c2.k1", "t:known", [100, 0, 0]),
+    ]);
+    const c1 = bodyOf(l, "c1.k1");
+    const c2 = bodyOf(l, "c2.k1");
+    expect(c2.mesh).toBe(c1.mesh);
+    expect(c2.i).not.toBe(c1.i);
+    const own = () => [l.at(c1.mesh, c1.i), l.at(c2.mesh, c2.i)];
+    const both = [
+      { id: "c1", connector: "c1.k1" },
+      { id: "c2", connector: "c2.k1" },
+    ];
+    expect(own()).toEqual(both);
+    l.setHidden(new Set(["c1"]));
+    expect(own()).toEqual([undefined, both[1]]);
+    l.setHidden(new Set());
+    expect(own()).toEqual(both);
+  });
+
   it("gives nothing while connectors are off, whatever object it is asked of", () => {
     const l = two();
     const { mesh, i } = bodyOf(l, "c1.k1");

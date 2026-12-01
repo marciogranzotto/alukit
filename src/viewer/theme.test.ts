@@ -85,6 +85,9 @@ describe("the view's theme", () => {
     };
     const ratio = (a: RGB, b: RGB) =>
       (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+    /** The least contrast a line of this ink has with what it is drawn over. */
+    const least = (ink: number, under: readonly RGB[]) =>
+      Math.min(...under.map((u) => ratio(over(u, rgb(ink), CONNECTOR_EDGE_ALPHA), u)));
 
     for (const t of ["dark", "light"] as const) {
       const v = viewTheme(t);
@@ -96,9 +99,6 @@ describe("the view's theme", () => {
               return [one, over(one, rgb(painted), v.translucent)];
             })
           : [rgb(painted)];
-      /** The least contrast a line of this ink has with what it is drawn over. */
-      const least = (ink: number, under: readonly RGB[]) =>
-        Math.min(...under.map((u) => ratio(over(u, rgb(ink), CONNECTOR_EDGE_ALPHA), u)));
 
       it(`${t}: has a colour for the body, the solid edge, the dashed one and its other ink`, () => {
         for (const c of [v.body.connector, v.edge.connector, v.edge.assumed, v.edge.otherInk]) {
@@ -145,6 +145,23 @@ describe("the view's theme", () => {
         }
       });
     }
+
+    it("counts a translucent body as one layer and as two, where only two change the ink", () => {
+      // A synthetic body colour, nearly white: no theme paints one. Today's colours give the same
+      // ink with one layer as with both, so none of them can show that both are counted.
+      const body = 0xf0f0f0;
+      const v = viewTheme("dark");
+      const { connector: pale, otherInk: dark } = v.edge;
+      const one = v.background.map((bg) => over(rgb(bg), rgb(body), v.translucent));
+      const two = one.map((under) => over(under, rgb(body), v.translucent));
+      // Its own pale edges show on every one-layer body, but not on every two-layer one.
+      expect(least(pale, one)).toBeGreaterThanOrEqual(3);
+      expect(least(pale, two)).toBeLessThan(3);
+      // The other ink shows on them all, so it is the one to draw with.
+      expect(least(dark, one)).toBeGreaterThanOrEqual(3);
+      expect(least(dark, two)).toBeGreaterThanOrEqual(3);
+      expect(connectorInk(v, [pale], body, true)).toBe(dark);
+    });
   });
 
   it("leaves the export's palette as it was (D-UX-24)", () => {
