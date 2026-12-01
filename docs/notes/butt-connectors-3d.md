@@ -347,6 +347,14 @@ builds the edit (**read from code**).
   on this fix before its commit).
 - **What this doesn't show.** That page isn't a browser's. It tries both ways in which a browser
   might treat the focus of a disabled field, but it can't show which one a browser uses.
+- **Known limits: the extension's focus after a refused clear** (**read from code**). If the field
+  had the focus when the clear was sent, it tries to take it back once, as the refusal is drawn. It
+  does that only if nothing has been typed in it since and nothing else has the focus.
+  - **It may take the focus when it shouldn't.** If someone clicks an empty part of the page after
+    Enter and before the refusal, nothing has the focus, so the field may take it back. The next key
+    would then be typed there instead of being a shortcut (**inferred**).
+  - **It may not get the focus back.** If it's still off when the refusal is drawn, for example
+    because the project is read-only by then, it can't take the focus, and it doesn't try again.
 
 ### Changing an end's plane to another kind
 
@@ -610,6 +618,22 @@ None of these is fixed here.
   the command shows how the totals move. It shows changed fields and cut lengths, but no totals.
   This hasn't been settled, and neither the code nor §4.13 was changed here. Deciding which is right
   is separate work.
+- **A camera drag that ends off the view** (**read from code** unless it says otherwise; the browser
+  tests for it haven't been run).
+  - A left press that starts a camera drag sets `down` in `scene.ts`, but doesn't capture the
+    pointer, and neither does camera-controls 3.1.2. The drags of a box, the grab and the gizmo do.
+    The view's own `pointerup` listener is only on its canvas. So when a camera drag is let go
+    anywhere else, `down` should stay set (**inferred**). After that, it's cleared only when a button
+    other than the right one comes up on the view, or when the gizmo or the grab takes a press. Any
+    other left press replaces it.
+  - While `down` is set, the view makes no hover pick, for a move or for a revision, and doesn't send
+    the armed tool its moves (`tool.move`). So hovering, and previews such as Connect's, should stop
+    until the next press and release on the view (**inferred**). Move and Rotate can also get moves
+    through the grab, which doesn't depend on `down`.
+  - On `main` (`1fd6794`), the canvas has the same four listeners: `pointerdown`, `pointermove`,
+    `pointerup` and `pointerleave`. `main` also sets and clears `down` in the same cases, captures
+    the pointer for the same three drags, and calls `tool.move` only while `down` isn't set. Its
+    frame loop wasn't read, so **this doesn't show that `main` has the problem**.
 
 ### A default connector's spacer
 
@@ -689,9 +713,26 @@ has been checked in a browser.** Still to check:
 - **The spec:** run all of it, with no limit loosened, and check its time on CI. It leaves out
   exploding, editing a saved side through a pattern, variants that leave out a post, other cascades,
   copies, context joints, and how long derive and JSON each take.
+  - **Corrected or added after a review:** selecting a joint whose group in the outline is closed;
+    the link tests' states, waits and totals; Draw's snap and start; a new page for each pass with
+    connectors shown, hidden or absent; the marker's point; and the section plane's pixels. The
+    section plane's test must also be seen to fail without `connectors.setClipping(planes)` in
+    `scene.ts`.
+  - **Two tests measure time,** so they wait for the timings above. They're tagged `@timing`, so that
+    a run can leave them out.
+- **The 11 other specs that use `selectByIds`:** `connections-edit`, `copy`, `edit`, `editing`,
+  `menu`, `move`, `pattern-edit`, `recheck-fixes`, `review-fixes`, `select` and `transform`. It now
+  opens closed groups under Joints, and if the row still doesn't come, it soon fails. It doesn't open
+  the Nodes group, which starts closed too (**read from code**). The lattice test in `move.spec.ts`
+  also measures time, so it waits for the timings too.
 - **The look,** in both themes:
   - every status and fidelity, the real contrast of edges and text, fog, thin lines and the
     outlines' thickness
+  - an edge's contrast along its whole length. The tests check only the best of 60 points (**read
+    from code**), so they can miss a weak stretch. A stricter check is proposed, with WCAG 1.4.11's
+    3:1. On a solid edge, which has no gaps, every point must reach it. On a dashed one, no stretch
+    below it may be longer than a drawn gap plus a pixel at each end, for antialiasing. That waits
+    until someone has seen real pixels, and no limit may be chosen just because the result passes it
   - a pin's ring beside its closed end, the hatching, **Colour by item**, and the new icon and
     button
   - a connector behind the x-ray, cut by the section plane or inside its post
@@ -702,7 +743,21 @@ has been checked in a browser.** Still to check:
   - the hover after a revision, with the pointer at rest: the spec's cases, and also after an end
     handle's drag, with an end pick armed, with a panel or dialog open over the pointer, and with a
     chip focused. Also clicks and right-clicks made before the revision's first frame
+  - hovering and Connect's preview after a camera drag that ends off the view (see "Separate
+    findings"). Each has a test
   - where the focus goes after each edit, refusal and clear
+- **Focus to reproduce before changing any code.** Each case below has tests that expect the focus
+  to be where it should. **They haven't been run**, and they may fail. If a browser shows a real
+  problem, one shared fix should cover the connector rows and the extension's field.
+  - **An end's group, or the line "No sides are saved now."** Either can have the focus. But after a
+    revision that isn't the rows' own edit, they give it back only if it was on one of their
+    drop-down lists or buttons (**read from code**). So when such a revision takes away the group or
+    the line, the focus may be lost (**inferred**). One test presses Ctrl+Z on the line, and the
+    other takes away a missing bar's group.
+  - **Clear, when another request turns it off** until it's answered. A browser may take the focus
+    from it, and nothing may give it back (**inferred**). The test presses Ctrl+Z on it.
+  - **The extension's two limits,** under "An end's edits on an older page". The first one's test
+    also checks whether the next key is still a shortcut.
 - **Layout:** narrow windows and enlarged text, with long reasons, notes, choices and hovers.
 - **Labels by the pointer:** at every edge of the view, while zoomed, with enlarged text, and after
   the panels are resized. They don't show on touch, and don't come back after the pointer leaves the
