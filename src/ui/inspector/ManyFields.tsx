@@ -3,10 +3,10 @@ import { AnchorDots } from "../common/AnchorDots.tsx";
 import { ROLL_WORDS } from "../edit/roll.ts";
 import type { Model } from "../model.ts";
 import { optionFields } from "../options.ts";
-import { busy } from "../store.ts";
+import { busy, readOnly } from "../store.ts";
 import { typedNumber } from "../tools/typed.ts";
-import { anchorWords, useCard } from "./BarFields.tsx";
-import { CommitInput, Row, RowErrors, readOnly, useSend } from "./Fields.tsx";
+import { useCard } from "./BarFields.tsx";
+import { CommitInput, Row, RowErrors, useSend } from "./Fields.tsx";
 import {
   anchorBatch,
   labelBatch,
@@ -19,7 +19,7 @@ import {
   tagsOf,
 } from "./many.ts";
 import { chosenOption } from "./replace.ts";
-import { isObject, written } from "./words.ts";
+import { anchorWords, isObject, written } from "./words.ts";
 
 /**
  * Fields for several selected (docs/ux/editing-audit.md E4.5, E-UX-15): for bars, their options

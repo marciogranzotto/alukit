@@ -1,10 +1,9 @@
 import { signal } from "@preact/signals";
 import { useEffect } from "preact/hooks";
 import { type Action, type ActionContext, registerAction } from "../actions/registry.ts";
-import { busy, problems, sendCommands } from "../store.ts";
+import { busy, problems, readOnly, sendCommands } from "../store.ts";
 import { activeTool } from "../tools/state.ts";
 import { startDelete } from "./Delete.tsx";
-import { readOnly } from "./Fields.tsx";
 import { joinVerdict } from "./joints.ts";
 import { endWords } from "./words.ts";
 

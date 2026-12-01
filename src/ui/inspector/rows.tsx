@@ -1,8 +1,8 @@
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { Errors } from "../Feedback.tsx";
-import { busy, type CommandOutcome, sendCommands } from "../store.ts";
-import { CommitInput, Row, readOnly } from "./Fields.tsx";
+import { busy, type CommandOutcome, readOnly, sendCommands } from "../store.ts";
+import { CommitInput, Row } from "./Fields.tsx";
 import type { Command } from "./remove.ts";
 
 /**

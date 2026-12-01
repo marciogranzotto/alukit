@@ -3,7 +3,7 @@ import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { Errors } from "../Feedback.tsx";
 import { shown } from "../focus.ts";
 import type { Model } from "../model.ts";
-import { busy, type CommandOutcome, sendCommands, summary } from "../store.ts";
+import { busy, type CommandOutcome, readOnly, sendCommands } from "../store.ts";
 import { resolveTargets } from "../targets.ts";
 import type { Command } from "./remove.ts";
 import { valueWords } from "./words.ts";
@@ -14,8 +14,6 @@ import { valueWords } from "./words.ts";
  * happened). A row names the document fields it shows, so a problem's Show can point at it
  * (`focus.shown.field`, as `opt.finish`). Owner: S5.
  */
-
-export const readOnly = () => summary.value?.status.readOnly === true;
 
 /** Whether a field the problem points at is one of a row's: the same, or inside one of them. */
 export function pointsAt(field: string | undefined, fields: readonly string[]): boolean {

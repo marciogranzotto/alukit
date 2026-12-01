@@ -4,8 +4,7 @@ import { type Action, type ActionContext, registerAction } from "../actions/regi
 import { cornerKey, cornersOf } from "../corners.ts";
 import { select } from "../focus.ts";
 import type { Model } from "../model.ts";
-import { busy, type CommandOutcome, sendCommands } from "../store.ts";
-import { readOnly } from "./Fields.tsx";
+import { busy, type CommandOutcome, readOnly, sendCommands } from "../store.ts";
 import { type BarJoint, barJoints } from "./joints.ts";
 import { explodeEdit } from "./pattern.ts";
 import type { Edit } from "./rows.tsx";

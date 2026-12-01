@@ -1,10 +1,10 @@
 import { useState } from "preact/hooks";
 import { EntityChips } from "../common/EntityChip.tsx";
 import type { Model } from "../model.ts";
-import { busy } from "../store.ts";
+import { busy, readOnly } from "../store.ts";
 import { typedNumber } from "../tools/typed.ts";
 import { LabelRows } from "./BarFields.tsx";
-import { CommitInput, Row, RowErrors, readOnly, useSend } from "./Fields.tsx";
+import { CommitInput, Row, RowErrors, useSend } from "./Fields.tsx";
 import { moveNodeAt, moveNodeOn, nodePlace, nodeUsers } from "./node.ts";
 import { isObject, listWords, pointWords } from "./words.ts";
 

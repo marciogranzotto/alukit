@@ -12,19 +12,19 @@ import { mm, plural } from "../format.ts";
 import type { Model } from "../model.ts";
 import { optionFields } from "../options.ts";
 import { pointParam } from "../records/Params.tsx";
-import { busy } from "../store.ts";
+import { busy, readOnly } from "../store.ts";
 import { typedNumber } from "../tools/typed.ts";
 import { ActionRow } from "./ActionRow.tsx";
 import { useReplaceAsked } from "./actions.ts";
 import { runOf, splitAsked } from "./barActions.ts";
 import { contextBatch, contextOf } from "./context.ts";
 import { EndRows } from "./Ends.tsx";
-import { CommitInput, Row, RowErrors, readOnly, useSend, WordsRow } from "./Fields.tsx";
+import { CommitInput, Row, RowErrors, useSend, WordsRow } from "./Fields.tsx";
 import { HoleRows } from "./Holes.tsx";
 import { JointRows } from "./Joints.tsx";
 import { type LengthEnd, lengthMode, lengthPatch } from "./length.ts";
 import { barsLike, chosenOption, replaceBatch } from "./replace.ts";
-import { isObject, worldAxis, written } from "./words.ts";
+import { anchorWords, isObject, worldAxis, written } from "./words.ts";
 
 /**
  * A bar's fields, edited in place (docs/ux/plan.md S5.3, F5, U3): its length (or what drives
@@ -426,14 +426,6 @@ function OptionRows({ m, id }: { m: Model; id: string }) {
       <RowErrors outcome={outcome} />
     </>
   );
-}
-
-/** An anchor in words: the section's centre, a face's middle, a corner, or a datum by name. */
-export function anchorWords(a: string): string {
-  if (a === "c") return "centre";
-  if (/^[+-][xy]$/.test(a)) return `middle of face ${a}`;
-  if (/^[+-][xy][+-][xy]$/.test(a)) return `corner ${a.slice(0, 2)} ${a.slice(2)}`;
-  return a;
 }
 
 /**
