@@ -110,9 +110,9 @@ type Pos = readonly [number, number] | undefined;
 /**
  * A connector in the joint, as its machining and its own head are placed (after the round-3
  * acceptance, X7): the butt's own connector, whose positions are read as written in the butting
- * bar's section (v1 does not place a connector), or a connector in a mount's fastener set, at one
- * of that mount's holes, every position of it moved by the hole's x and y (one with none at the
- * hole).
+ * bar's section, or a connector in a mount's fastener set, at one of that mount's holes, every
+ * position of it moved by the hole's x and y (one with none at the hole). Any pose a connector has
+ * is only for display (bc), and neither its machining nor its head's seat uses it.
  */
 interface Placed {
   id: string;
@@ -716,9 +716,9 @@ class ConnectorGen {
     for (const c of nested) this.requires(c);
     this.checkHoleFaces(found.id);
     if (item.splice) this.splice(item, home);
-    // A headed connector counted by qty (X8): a butt's connector is counted, not placed, so every
-    // one of them would stand at the end's centre, one head in one place; its machining is made
-    // once per end, as any connector's is. Placing them is a recipe's work.
+    // A headed connector counted by qty (X8): its head is seated at the end's centre, so every one
+    // of them would stand there, one head in one place; its machining is made once per end, as any
+    // connector's is. Placing them is a recipe's work: any pose is only for display (bc).
     const perEnd = this.spec.type === "butt" ? this.roles.units / this.spec.ends.length : 1;
     const crowded = ownHead(item) && perEnd > 1;
     if (crowded) {

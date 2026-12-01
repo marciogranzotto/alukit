@@ -654,6 +654,60 @@ describe("an end that has no face to bear on (bc 7)", () => {
     // The chosen side takes its place, so the second bracket has only the other.
     expect(stands(d)).toEqual(["b2.a placed chosen -x 0", "b2.a placed fit +x 0"]);
   });
+
+  it("refuses a stack with a connector's own spacer, once, and says why (X2)", () => {
+    // This spacer is made up. The committed items that have one have no rule to place them.
+    const id = "test-bc:B38-SCREW";
+    const spaced = changed(id, (item) => {
+      item.spacer_mm = 5;
+    });
+    // Two posts, so that the same refusal at each end could be said twice. One stack bar lies
+    // along the rail, under both.
+    const posts = [{ bars: other }, c1({ ends: ["b2.a", "b4.a"], connector: id })];
+    const stack = [{ bars: { b3: bar("Q40", [0, 0, 40], [600, 0, 40]) } }, c1({ stack: ["b3"] })];
+    const feet = (d: Derived, z: number, cut: number) => {
+      for (const post of ["b2", "b4"]) {
+        expect(d.bars.get(post)?.ends.a.point[2]).toBeCloseTo(z, 6);
+        expect(d.bars.get(post)?.lengths.cut).toBeCloseTo(cut, 6);
+      }
+    };
+
+    // By hand: each post is drawn from z = 0 to 520, and the rail's top is at 40 / 2 = 20. Without
+    // its spacer, the same connector takes the stack, 40 deep: 20 + 40 = 60, and 520 - 60 = 460.
+    const control = derive(joint(...posts, ...stack), items);
+    expect(said(control)).toEqual([]);
+    feet(control, 60, 460);
+    expect(control.butts.get("c1")?.ends.map((e) => e.end)).toEqual(["b2.a", "b4.a"]);
+    expect(stands(control)).toEqual(["b2.a unplaced lifted", "b4.a unplaced lifted"]);
+    // Without the stack, its spacer lifts the ends: 20 + 5 = 25, and 520 - 25 = 495.
+    feet(derive(joint(...posts), spaced), 25, 495);
+
+    // With both, neither does: each end stays on its default plane, at its design point.
+    const d = derive(joint(...posts, ...stack), spaced);
+    const errors = d.diagnostics.filter((x) => x.severity === "error");
+    expect(errors.map(({ message: _, ...rest }) => rest)).toEqual([
+      { severity: "error", code: "connection", entity: "c1", field: "stack", refs: [] },
+    ]);
+    feet(d, 0, 520);
+    expect(d.butts.has("c1")).toBe(false);
+    expect(d.connectors).toEqual(
+      ["b2", "b4"].map((post, i) =>
+        expect.objectContaining({
+          id: `c1.k${i + 1}`,
+          item: id,
+          end: `${post}.a`,
+          status: "unplaced",
+          reason: "unresolved",
+          text: `${post}.a has no face to bear on, and Problems says why`,
+          refs: [post],
+        }),
+      ),
+    );
+    // Its words are last, so that a wrong one can't hide what is checked above.
+    expect(errors.map((x) => x.message)).toEqual([
+      `stack: the connector ${id} has a spacer_mm of its own, and nothing says whether its spacer or the stack lies nearer the face`,
+    ]);
+  });
 });
 
 describe("an error of one entry (bc 7)", () => {

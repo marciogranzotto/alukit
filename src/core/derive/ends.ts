@@ -602,7 +602,7 @@ class Ends {
       } else if (spec.connector !== undefined) {
         const found = ctx.items.item(spec.connector);
         if (found.ok && found.item.kind === "connector" && found.item.spacer_mm !== undefined) {
-          why = `the connector ${found.id} has a spacer_mm of its own, and v1 places no connector, so it cannot say whether its spacer or the stack lies nearer the face`;
+          why = `the connector ${found.id} has a spacer_mm of its own, and nothing says whether its spacer or the stack lies nearer the face`;
         }
       }
       if (why) fail(why, []);
