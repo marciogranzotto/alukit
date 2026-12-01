@@ -87,6 +87,11 @@ export function connectorDrawing(item: ConnectorItem): ConnectorDrawing | undefi
 /** Plane normals, plane offsets and limits that must agree exactly, but for rounding. */
 const EXACT = 1e-9;
 
+const ARC_HALVINGS = 3;
+
+/** Chords in each arc, a tip's or a dome's: 11.25° each in a tip, so it draws smooth. */
+export const ARC_CHORDS = 2 ** ARC_HALVINGS;
+
 /**
  * The size that gives a connector a head, and so makes it a pin (§2.5), whole or not, when its
  * mounts make it a corner too. Undefined for any other connector.
@@ -155,7 +160,7 @@ function pinDrawing(item: ConnectorItem): ConnectorDrawing | undefined {
 
 /**
  * Half of a pin's head, as `[radius, z]` points from its bearing face's edge, at z = 0, to the
- * middle of its top: what every renderer turns about the axis. A dome is an arc of 8 chords.
+ * middle of its top: what every renderer turns about the axis. A dome is its last `ARC_CHORDS` steps.
  */
 export function pinHead({ head_d, head_h, dome_r }: PinShape): P2[] {
   const R = head_d / 2;
@@ -476,10 +481,10 @@ function angleProfile(c: Corner, L: Lengths): { ring: P2[]; holes: P2[][] } {
 }
 
 /**
- * The arc from `p` to `q` about `c`, both included, in 8 chords. Halving it three times takes
+ * The arc from `p` to `q` about `c`, both included, in `ARC_CHORDS` chords. Halving it takes
  * square roots alone, which are the same on every machine, unlike sines.
  */
-function arc(c: P2, p: P2, q: P2, halvings = 3): P2[] {
+function arc(c: P2, p: P2, q: P2, halvings = ARC_HALVINGS): P2[] {
   if (halvings === 0) return [p, q];
   const [mx, mz] = [(p[0] + q[0]) / 2 - c[0], (p[1] + q[1]) / 2 - c[1]];
   const r = Math.sqrt((p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2);

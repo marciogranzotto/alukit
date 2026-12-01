@@ -15,9 +15,9 @@ describe("a connector's bounds (bc)", () => {
       // Not at the origin, with a point of its own at each extreme.
       ring: [
         [10, -3],
-        [48, -2],
-        [15, 3],
-        [12, 35],
+        [71, -2],
+        [19, 8],
+        [12, 58],
       ],
       // An opening is inside the outline, so it never counts: this one isn't, to show it.
       holes: [
@@ -27,12 +27,12 @@ describe("a connector's bounds (bc)", () => {
           [900, 900],
         ],
       ],
-      y0: -14,
-      y1: 15,
+      y0: -13,
+      y1: 14,
     };
     expect(connectorBounds(shape)).toEqual([
-      [10, -14, -3],
-      [48, 15, 35],
+      [10, -13, -3],
+      [71, 14, 58],
     ]);
     // Only a pin has a neck.
     expect(connectorBounds(shape, 100)).toEqual(connectorBounds(shape));
@@ -42,8 +42,8 @@ describe("a connector's bounds (bc)", () => {
     const shape: ConnectorShape = {
       kind: "box",
       box: [
-        [0, -19, 1],
-        [100, 19, 101],
+        [0, -17, 1],
+        [113, 17, 114],
       ],
     };
     expect(connectorBounds(shape)).toEqual(shape.box);

@@ -33,6 +33,24 @@ const NO_PICTURE: Readonly<Record<string, string>> = {
   "std:anchor-M10-wedge": "its data gives its thread alone",
 };
 
+/**
+ * Forseti's connectors that can be drawn without a photo, and how. Worked out from the catalog's
+ * own files with a separate script, by the rules of docs/notes/butt-connectors-3d-plan.md (§4) and
+ * the contract in docs/ux/contracts.md, and not from what AluKit draws (bc):
+ *
+ * - CN40-01 is a pin: it gives its head's diameter and height, and its neck's diameter.
+ * - The four CT100s and PLU40-01 give a box, and no shape.
+ * - None of the other 94 gives a head, a shape or a box.
+ */
+const DRAWN_CONNECTORS: Readonly<Record<string, "partial" | "box">> = {
+  "forseti:CN40-01": "partial",
+  "forseti:CT100-286": "box",
+  "forseti:CT100-388": "box",
+  "forseti:CT100-788": "box",
+  "forseti:CT100-888": "box",
+  "forseti:PLU40-01": "box",
+};
+
 /** How many of each catalog's items of each kind their cards show in each way. */
 const WITH_PHOTOS = {
   forseti: {
@@ -53,7 +71,7 @@ const WITHOUT_PHOTOS = {
     accessory: { none: 151 },
     bar: { drawing: 31 },
     carriage: { drawing: 8 },
-    connector: { none: 100 },
+    connector: { drawing: 6, none: 94 },
     fastener: { drawing: 99, none: 136 },
     generic: { none: 497 },
     panel: { none: 12 },
@@ -136,14 +154,28 @@ describe("every built-in item is shown by something, without photos", () => {
       } else {
         expect(list, e.id).toEqual(card);
       }
-      // No connector has a shape yet, with a box or without (notes/catalog-pictures.md).
-      if (e.kind === "connector") expect(card.how, e.id).toBe("none");
+      // Each connector is drawn as the list above says, or not at all.
+      if (e.kind === "connector") {
+        const drawn =
+          card.how === "drawing" && card.figure.kind === "connector"
+            ? card.figure.drawing.fidelity
+            : card.how;
+        expect(drawn, e.id).toBe(DRAWN_CONNECTORS[e.id] ?? "none");
+      }
       if (card.how === "drawing") {
         expect(figureDrawing(card.figure).paths.length, e.id).toBeGreaterThan(0);
       }
       const text = caption(pictured, card);
       expect(text, e.id).toMatch(card.how === "none" ? /^No picture/ : /^Drawing/);
     }
+  });
+
+  it("has every connector listed as drawn, and 100 connectors to check", () => {
+    const connectors = IDS.flatMap(of).filter((s) => s.e.kind === "connector");
+    expect(connectors).toHaveLength(100);
+    expect(connectors.map((s) => s.e.id)).toEqual(
+      expect.arrayContaining(Object.keys(DRAWN_CONNECTORS)),
+    );
   });
 
   it("draws every std and ref-hiwin item but those listed, with a reason each", () => {

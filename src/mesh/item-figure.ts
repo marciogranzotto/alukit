@@ -1,5 +1,6 @@
 import { isValuedObject } from "#catalog/schema/common.ts";
 import type { FastenerItem, Item } from "#catalog/schema/items.ts";
+import { connectorDrawing } from "#core/connector-shape.ts";
 import type { ResolvedProjectItem } from "#core/project-items/resolve.ts";
 import { threadDiameter } from "#core/threads.ts";
 import { projectShape } from "./display.ts";
@@ -15,7 +16,8 @@ import type { V3 } from "./model.ts";
  *   give it: `dk`, `k` and `s` are a cylinder head's and a button head's alike. A washer's inside
  *   and outside diameters make it a ring whatever its standard.
  * - **Any other part with a box** (a carriage) is its box.
- * - **A connector has none**, with a box or without: connector shapes are designed on their own.
+ * - **A connector** is what `connectorDrawing` gives, as in the 3D view and the GLB, its box
+ *   included, or it has none: never its `bbox_mm` on its own ("bc").
  * - **A bar** is drawn from its section, which the catalog sends already (`barFigure`); a panel
  *   has a thickness and no shape.
  */
@@ -123,6 +125,10 @@ export function itemFigure(item: Item): Figure | undefined {
     case "accessory":
     case "generic":
       return boxFigure(item.bbox_mm);
+    case "connector": {
+      const drawing = connectorDrawing(item);
+      return drawing && { kind: "connector", drawing };
+    }
     default:
       return undefined;
   }

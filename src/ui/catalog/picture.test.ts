@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { ConnectorDrawing } from "#core/connector-shape.ts";
 import type { Figure } from "../../mesh/figure.ts";
 import { PhotoLoader } from "./photos.ts";
 import { altText, caption, cardPicture, listPicture, listWord, type Pictured } from "./picture.ts";
@@ -125,6 +126,126 @@ describe("what its label says", () => {
     }
     expect(words(item({ figure: box })).list).toBe("drawn as its box");
     expect(words(item({ figure: turned })).list).toBe("drawing");
+  });
+
+  /** A synthetic connector's drawing. Its words come from its level and estimates alone. */
+  const drawn = (
+    fidelity: ConnectorDrawing["fidelity"],
+    shape: ConnectorDrawing["shape"],
+    ...fields: string[]
+  ): Figure => ({
+    kind: "connector",
+    drawing: { fidelity, shape, estimated: fields.map((field) => ({ field, value: 5 })) },
+  });
+  const pin = { kind: "pin", head_d: 21, head_h: 6.3, neck_d: 9 } as const;
+  const corner = {
+    kind: "angle",
+    ring: [
+      [0, 0],
+      [40, 0],
+      [40, 5],
+      [6, 5],
+      [6, 30],
+      [0, 30],
+    ],
+    holes: [],
+    y0: 0,
+    y1: 20,
+  } satisfies ConnectorDrawing["shape"];
+
+  const LEVELS: [string, Figure, ReturnType<typeof words>][] = [
+    [
+      "parametric",
+      drawn("parametric", corner),
+      {
+        caption: "Drawing from the sizes its data gives: its real shape may have more detail.",
+        alt: "Drawing of Thing from the sizes its data gives: its real shape may have more detail",
+        list: "drawn from its sizes",
+      },
+    ],
+    [
+      "estimated",
+      drawn("estimated", corner, "shape/stand_mm"),
+      {
+        caption:
+          "Drawing from its sizes, some of them estimated (standing leg thickness): its real shape may differ.",
+        alt: "Drawing of Thing from its sizes, some of them estimated (standing leg thickness): its real shape may differ",
+        list: "drawn with some sizes estimated",
+      },
+    ],
+    [
+      "partial",
+      drawn("partial", pin),
+      {
+        caption: "Drawing of its head only: the rest of it is not drawn.",
+        alt: "Drawing of the head only of Thing: the rest of it is not drawn",
+        list: "only its head is drawn",
+      },
+    ],
+    [
+      "partial, with estimates",
+      drawn("partial", { ...pin, dome_r: 14 }, "dims/k_mm", "dims/rf_mm"),
+      {
+        caption:
+          "Drawing of its head only, some of its sizes estimated (head height and dome radius): the rest of it is not drawn.",
+        alt: "Drawing of the head only of Thing, some of its sizes estimated (head height and dome radius): the rest of it is not drawn",
+        list: "only its head is drawn, some sizes estimated",
+      },
+    ],
+    [
+      "box",
+      drawn("box", {
+        kind: "box",
+        box: [
+          [0, 0, 0],
+          [10, 20, 30],
+        ],
+      }),
+      // Main's own words for a box, whatever the item's kind.
+      {
+        caption: "Drawing of its bounding box only: its real shape is not known.",
+        alt: "Drawing of the bounding box of Thing",
+        list: "drawn as its box",
+      },
+    ],
+  ];
+  it.each(LEVELS)("says how much of a connector's drawing is known: %s", (_, figure, want) => {
+    const connector = item({ kind: "connector", figure });
+    expect(words(connector)).toEqual(want);
+    // Each is a drawing, and none is called exact, or a photo.
+    expect(want.caption).toMatch(/^Drawing/);
+    expect(want.alt).toMatch(/^Drawing of .*Thing/);
+    for (const text of Object.values(want)) expect(text).not.toMatch(/exact|photo/i);
+    // A photo comes first, in the list and on the card, with its own words.
+    const photographed = { ...connector, photo: own };
+    for (const show of [listPicture, cardPicture]) {
+      expect(show(photographed, false)).toEqual({ how: "photo", photo: own });
+      expect(show(photographed, true)).toEqual({ how: "drawing", figure });
+    }
+    expect(words(photographed)).toEqual(words(item({ photo: own })));
+  });
+
+  it("gives each level of a connector's drawing words of its own", () => {
+    for (const say of ["caption", "alt", "list"] as const) {
+      const said = LEVELS.map(([, figure]) => words(item({ figure }))[say]);
+      expect(new Set(said).size, say).toBe(LEVELS.length);
+    }
+  });
+
+  it("names every estimated size a connector is drawn from, and none that isn't drawn", () => {
+    const said = (figure: Figure) => words(item({ figure })).caption;
+    const strut = ["shape/strut/base_at_mm", "shape/strut/stand_at_mm", "shape/strut/t_mm"];
+    const all = ["shape/base_mm", "shape/stand_mm", "shape/tip_r_mm", ...strut];
+    expect(said(drawn("estimated", corner, ...all))).toContain(
+      "(base leg thickness, standing leg thickness, tip radius, strut position on the base leg, strut position on the standing leg and strut thickness)",
+    );
+    for (const size of ["dims/dw_mm", "dims/dk_mm"]) {
+      expect(said(drawn("partial", pin, size))).toContain("(head diameter)");
+    }
+    // A pin's neck isn't drawn, so nothing in the picture is estimated.
+    expect(said(drawn("partial", pin, "dims/d_mm"))).toBe(said(drawn("partial", pin)));
+    // A size without a name is called by its field, so that no estimate is left out.
+    expect(said(drawn("estimated", corner, "shape/new_mm"))).toContain("(shape/new_mm)");
   });
 
   it("says there is no picture when there is none", () => {

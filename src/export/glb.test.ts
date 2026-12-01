@@ -5,20 +5,29 @@ import { join } from "node:path";
 import { Box3, Matrix4, type Mesh, type Object3D, Vector3 } from "three";
 import { type GLTF, GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { beforeAll, describe, expect, it } from "vitest";
-import { derive } from "#core/derive/derive.ts";
-import { derivedJson } from "#core/derive/output.ts";
+import { type ConnectorItem, Item } from "#catalog/schema/items.ts";
+import { type ConnectorShape, connectorDrawing } from "#core/connector-shape.ts";
+import { type Derived, derive } from "#core/derive/derive.ts";
+import { connectorJson, derivedJson } from "#core/derive/output.ts";
+import type { ConnectorInstance } from "#core/derive/types.ts";
+import type { ItemSource } from "#core/items.ts";
 import { LockFile } from "#core/lock/schema.ts";
 import { lockItems } from "#core/lock/source.ts";
 import { openProject } from "#core/project/open.ts";
+import { deriveOutputs, type Outputs } from "#core/revision/outputs.ts";
 import { FIXTURES, readJson } from "#core/testing.ts";
 import { capture } from "../cli/testing.ts";
 import { barCorners } from "../mesh/bars.ts";
+import { connectorMesh } from "../mesh/connectors.ts";
+import { applyMatrix, type Mat4 } from "../mesh/data.ts";
 import { meshDisplay } from "../mesh/display.ts";
-import { type Extent, extentOf, modelBodies } from "../mesh/extent.ts";
+import { type Extent, extentOf, modelBodies, modelExtent } from "../mesh/extent.ts";
 import type { BarJson, MeshInput, PartJson, ViewSection } from "../mesh/model.ts";
 import { partShape } from "../mesh/place.ts";
 import { boxMesh, rodMesh } from "../mesh/solids.ts";
-import { writeGlb } from "./glb.ts";
+import { COLOURS, TRANSLUCENT_OPACITY } from "../mesh/style.ts";
+import { type GltfMesh, type GltfNode, type GltfScene, writeGlb } from "./glb.ts";
+import { glbScene } from "./model.ts";
 import { projectGlb } from "./project.ts";
 
 /**
@@ -255,7 +264,8 @@ describe("the GLB writer (§9)", () => {
     const inGlb = new Map<string, { min: number[]; max: number[] }>();
     for (const i of scene.nodes[0]?.children ?? []) {
       const n = scene.nodes[i];
-      if (n?.mesh === undefined) continue;
+      // A placed connector is drawn and exported, but bbox() leaves it out (bc).
+      if (n?.mesh === undefined || n.extras?.kind === "connector") continue;
       const pos = scene.meshes[n.mesh]?.data.positions as Float32Array;
       const box = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
       for (let k = 0; k < pos.length; k += 3) {
@@ -267,7 +277,7 @@ describe("the GLB writer (§9)", () => {
     }
     const { bodies, noBox } = modelBodies(derived, items);
     expect(noBox).toEqual([]);
-    // Every node is a body and every body a node: bars, parts and fasteners alike.
+    // But for connectors, every node is a body and every body a node: bars, parts and fasteners.
     expect(bodies.map((b) => b.id).sort()).toEqual([...inGlb.keys()].sort());
     const kinds = new Set(bodies.map((b) => b.kind));
     expect([...kinds].sort()).toEqual(["bar", "fastener", "part"]);
@@ -337,5 +347,412 @@ describe("solids (§8)", () => {
     });
     const g = await load(bytes);
     expect(g.scene.children[0]?.userData.name).toBe("root");
+  });
+});
+
+describe("the butts' connectors in the GLB (bc, §9)", () => {
+  const src = (v: number) => ({ v, src: "src" });
+  const est = (v: number) => ({ v, src: "est", low: v - 0.1, high: v + 0.1, note: "synthetic" });
+  const common = { kind: "connector", fits: ["s"], prov: { src: "src" } };
+  const bbox_mm = [
+    [0, -11, 0],
+    [47, 11, 53],
+  ];
+  const corner = {
+    ...common,
+    subtype: "bracket",
+    bbox_mm,
+    mounts: [
+      {
+        plane: { point_mm: [0, 0, 0], normal: [0, 0, -1] },
+        holes: [{ at_mm: [31, 0, 0], d_mm: 8 }],
+      },
+      {
+        plane: { point_mm: [0, 0, 0], normal: [-1, 0, 0] },
+        holes: [{ at_mm: [0, 0, 37], d_mm: 8 }],
+      },
+    ],
+  };
+  const dims = { dk_mm: 18, d_mm: 7.8, k_mm: 4.48, rf_mm: 17.5 };
+  /** Synthetic items, one for each way a connector is drawn, and one with no drawing. */
+  const OWN: Record<string, unknown> = {
+    "x:KNOWN": {
+      ...corner,
+      name: "every length printed",
+      shape: { kind: "angle", base_mm: src(11), stand_mm: src(9) },
+    },
+    "x:GUESS": {
+      ...corner,
+      name: "an estimated length",
+      shape: { kind: "angle", base_mm: src(11), stand_mm: est(9) },
+    },
+    "x:BOX": { ...corner, name: "a box" },
+    "x:PIN": { ...common, subtype: "end-connector", name: "a pin", dims },
+    "x:NONE": { ...common, subtype: "end-connector", name: "nothing to draw" },
+  };
+  for (const [id, item] of Object.entries(OWN)) OWN[id] = Item.parse(item);
+
+  /** A quarter turn about z, so a wrong row or column shows. */
+  const POSE = {
+    origin: [10, 20, 30],
+    x: [0, 1, 0],
+    y: [-1, 0, 0],
+    z: [0, 0, 1],
+  } as const;
+  type Placed = Extract<ConnectorInstance, { status: "placed" }>;
+  type Posed = Omit<Placed, "status" | "by" | "choices">;
+  const posed = (id: string, item: string, more: Partial<Posed> = {}): Posed => ({
+    id,
+    connection: id.slice(0, id.lastIndexOf(".")),
+    item,
+    end: "b2.a",
+    fidelity: "box",
+    pose: POSE,
+    ...more,
+  });
+  const placed = (id: string, item: string, more: Partial<Placed> = {}): Placed => ({
+    ...posed(id, item, more),
+    status: "placed",
+    by: "fit",
+    ...more,
+  });
+
+  interface Sample {
+    records: readonly ConnectorInstance[];
+    /** The item's SKUs in the order. */
+    skus?: Readonly<Record<string, string>>;
+    project?: string;
+  }
+
+  /** A fixture's export, with these records in place of derive's, as JSON and all. */
+  function exported({ records, skus = {}, project = "golden-gen/G47" }: Sample) {
+    const raw = readJson(join(FIXTURES, project, "alukit.json"));
+    const lock = LockFile.parse(readJson(join(FIXTURES, project, "alukit.lock.json")));
+    const locked = lockItems(lock);
+    const items: ItemSource = {
+      ...locked,
+      item: (ref) =>
+        OWN[ref]
+          ? ({ ok: true, id: ref, item: OWN[ref] } as ReturnType<ItemSource["item"]>)
+          : locked.item(ref),
+    };
+    const out = deriveOutputs({ raw, items, lock, asOf: "2026-11-26" });
+    const derived: Derived = { ...out.derived, connectors: records };
+    const lines = Object.entries(skus).map(([item, sku]) => ({ item, opt: {}, sku }));
+    const outputs = {
+      ...out.outputs,
+      derived: {
+        ...out.outputs.derived,
+        connectors: JSON.parse(JSON.stringify(records.map(connectorJson))),
+      },
+      order: {
+        ...out.outputs.order,
+        suppliers: [...(out.outputs.order.suppliers ?? []), { lines }],
+      },
+    } as unknown as Outputs;
+    const scene = glbScene({
+      derived,
+      items,
+      outputs,
+      stamp: {},
+      generator: "test",
+      name: project,
+    });
+    return { scene, derived, items };
+  }
+
+  const connectorNodes = (scene: GltfScene) =>
+    scene.nodes.filter((n) => n.extras?.kind === "connector");
+  const materialOf = (scene: GltfScene, n: GltfNode | undefined) =>
+    scene.materials[scene.meshes[n?.mesh as number]?.material as number];
+
+  it("have one node each, after everything else, by connection and then by number", () => {
+    // Written out of order. By text alone, c10 would come before c2 and k10 before k2.
+    const ids = ["c10.k1", "c2.k10", "c2.k2", "c1@2.k1", "c2.k1", "c1.k1"];
+    const { scene } = exported({
+      records: ids.map((id) => placed(id, "x:BOX")),
+      project: "cart",
+    });
+    const top = (scene.nodes[0]?.children ?? []).map((i) => scene.nodes[i]);
+    const kinds = top.map((n) => n?.extras?.kind);
+    expect(kinds.slice(0, -6)).not.toContain("connector");
+    expect(new Set(kinds.slice(0, -6))).toEqual(new Set(["bar", "part", "fastener"]));
+    expect(top.slice(-6).map((n) => n?.name)).toEqual([
+      "c1.k1 x:BOX",
+      "c1@2.k1 x:BOX",
+      "c2.k1 x:BOX",
+      "c2.k2 x:BOX",
+      "c2.k10 x:BOX",
+      "c10.k1 x:BOX",
+    ]);
+    // They are top-level nodes, with none of their own below them.
+    expect(connectorNodes(scene)).toHaveLength(6);
+    for (const n of connectorNodes(scene)) expect(n.children).toBeUndefined();
+  });
+
+  it("are only the placed ones that have a drawing: none assumed, for any reason, or unplaced", () => {
+    const why = ["sides", "clearance", "conflict"] as const;
+    const { scene } = exported({
+      records: [
+        placed("c1.k1", "x:BOX", { by: "fit" }),
+        placed("c1.k2", "x:BOX", {
+          by: "chosen",
+          side: { face: "+x", across: 0 },
+          choices: [{ face: "+x", across: 0 }],
+          reaches: ["b7"],
+        }),
+        placed("c1.k3", "x:PIN", { by: "seat", neck: 3.79, fidelity: "partial" }),
+        placed("c1.k4", "x:NONE", { fidelity: "none" }),
+        placed("c1.k5", "x:NO-SUCH", { fidelity: "none" }),
+        ...why.map(
+          (w, i): ConnectorInstance => ({
+            ...posed(`c2.k${i + 1}`, "x:BOX"),
+            status: "assumed",
+            why: w,
+            choices: [{ face: "+x", across: 0 }],
+          }),
+        ),
+        {
+          id: "c3.k1",
+          connection: "c3",
+          item: "x:BOX",
+          end: "b2.a",
+          fidelity: "box",
+          status: "unplaced",
+          reason: "angled",
+          text: "a sample",
+        },
+      ],
+    });
+    expect(connectorNodes(scene).map((n) => n.extras?.id)).toEqual(["c1.k1", "c1.k2", "c1.k3"]);
+  });
+
+  it("say in extras what each is, how sure its shape is, how it was placed, and what to order", () => {
+    const { scene } = exported({
+      records: [
+        placed("c1.k1", "x:KNOWN", { by: "fit", fidelity: "parametric" }),
+        placed("c1.k2", "x:GUESS", { by: "chosen", fidelity: "estimated" }),
+        placed("c1.k3", "x:BOX", { context: true }),
+        // A pin whose neck is known only as far as the rail's face.
+        placed("c1.k4", "x:PIN", { by: "seat", neck: 3.79, fidelity: "partial" }),
+        placed("c1.k5", "x:PIN", { by: "seat", neck: 3.79, fidelity: "partial", context: true }),
+      ],
+      skus: { "x:GUESS": "GUESS-1", "x:BOX": "BOX-1", "x:PIN": "PIN-1" },
+    });
+    const of = (id: string) => connectorNodes(scene).find((n) => n.extras?.id === id)?.extras;
+    const base = { kind: "connector", connection: "c1" };
+    expect(of("c1.k1")).toEqual({
+      ...base,
+      id: "c1.k1",
+      item: "x:KNOWN",
+      fidelity: "parametric",
+      placed_by: "fit",
+    });
+    expect(of("c1.k2")).toEqual({
+      ...base,
+      id: "c1.k2",
+      item: "x:GUESS",
+      fidelity: "estimated",
+      placed_by: "chosen",
+      sku: "GUESS-1",
+    });
+    // Context is not bought, so it has no SKU, though the order has one for its item.
+    expect(of("c1.k3")).toEqual({
+      ...base,
+      id: "c1.k3",
+      item: "x:BOX",
+      fidelity: "box",
+      placed_by: "fit",
+      context: true,
+    });
+    expect(of("c1.k4")).toEqual({
+      ...base,
+      id: "c1.k4",
+      item: "x:PIN",
+      fidelity: "partial",
+      placed_by: "seat",
+      sku: "PIN-1",
+    });
+    expect(of("c1.k5")).toEqual({
+      ...base,
+      id: "c1.k5",
+      item: "x:PIN",
+      fidelity: "partial",
+      placed_by: "seat",
+      context: true,
+    });
+  });
+
+  it("stand where their records put them, in their item's own frame", () => {
+    const { scene } = exported({
+      records: [
+        placed("c1.k1", "x:KNOWN", { fidelity: "parametric" }),
+        placed("c1.k2", "x:PIN", { by: "seat", neck: 3.79, fidelity: "partial" }),
+      ],
+    });
+    // The columns are x, y, z and the origin, and no zero is negative.
+    const [bracket, pin] = connectorNodes(scene);
+    for (const n of [bracket, pin]) {
+      expect(n?.matrix).toEqual([0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 10, 20, 30, 1]);
+    }
+    const bounds = (n: GltfNode) => {
+      const { positions } = (scene.meshes[n.mesh as number] as GltfMesh).data;
+      const points = Array.from({ length: positions.length / 3 }, (_, i) =>
+        applyMatrix(n.matrix as Mat4, [
+          positions[3 * i] as number,
+          positions[3 * i + 1] as number,
+          positions[3 * i + 2] as number,
+        ]),
+      );
+      return extentOf(points);
+    };
+    // A point (x, y, z) goes to (10 − y, 20 + x, 30 + z).
+    expect(bounds(bracket as GltfNode)).toEqual({ min: [-1, 20, 30], max: [21, 67, 83] });
+    const got = bounds(pin as GltfNode) as Extent;
+    const want = { min: [1, 11, 30 - 4.48], max: [19, 29, 30 + 3.79] };
+    for (const k of [0, 1, 2]) {
+      expect(got.min[k]).toBeCloseTo(want.min[k] as number, 5);
+      expect(got.max[k]).toBeCloseTo(want.max[k] as number, 5);
+    }
+  });
+
+  it("share one mesh for each item, neck and material, from the generator the viewer uses", () => {
+    const { scene } = exported({
+      records: [
+        placed("c1.k1", "x:BOX"),
+        placed("c2.k1", "x:BOX", { pose: { ...POSE, origin: [0, 0, 0] } }),
+        placed("c3.k1", "x:BOX", { context: true }),
+        placed("c4.k1", "x:KNOWN", { fidelity: "parametric" }),
+        placed("c5.k1", "x:GUESS", { fidelity: "estimated" }),
+        placed("c6.k1", "x:PIN", { neck: 3.79, fidelity: "partial" }),
+        placed("c7.k1", "x:PIN", { neck: 3.79, fidelity: "partial" }),
+        placed("c8.k1", "x:PIN", { neck: 5, fidelity: "partial" }),
+        placed("c9.k1", "x:PIN", { fidelity: "partial" }),
+      ],
+    });
+    const meshes = connectorNodes(scene).map((n) => n.mesh as number);
+    const [a, b, context, known, guess, p1, p2, longer, none] = meshes as number[];
+    expect(b).toBe(a);
+    expect(p2).toBe(p1);
+    const different = [a, context, known, guess, p1, longer, none];
+    expect(new Set(different).size).toBe(different.length);
+    // Each one's triangles are connectorMesh's, from its item's drawing.
+    const data = (i: number | undefined) => (scene.meshes[i as number] as GltfMesh).data;
+    const shape = (id: string) =>
+      connectorDrawing(OWN[id] as ConnectorItem)?.shape as ConnectorShape;
+    expect(data(a)).toEqual(connectorMesh(shape("x:BOX")));
+    expect(data(guess)).toEqual(connectorMesh(shape("x:GUESS")));
+    expect(data(p1)).toEqual(connectorMesh(shape("x:PIN"), 3.79));
+    expect(data(longer)).toEqual(connectorMesh(shape("x:PIN"), 5));
+    expect(data(none)).toEqual(connectorMesh(shape("x:PIN")));
+    // No other mesh was made for them.
+    const others = exported({ records: [] }).scene.meshes.length;
+    expect(scene.meshes).toHaveLength(others + different.length);
+  });
+
+  it("use the export's own colours: solid, translucent for a box, and context's for context", () => {
+    const { scene } = exported({
+      records: [
+        placed("c1.k1", "x:KNOWN", { fidelity: "parametric" }),
+        placed("c1.k2", "x:GUESS", { fidelity: "estimated" }),
+        placed("c1.k3", "x:PIN", { neck: 3.79, fidelity: "partial" }),
+        placed("c1.k4", "x:BOX"),
+        placed("c1.k5", "x:KNOWN", { fidelity: "parametric", context: true }),
+        placed("c1.k6", "x:BOX", { context: true }),
+      ],
+      project: "golden-gen/G51",
+    });
+    const node = (id: string) => scene.nodes.find((n) => n.extras?.id === id);
+    const solid = materialOf(scene, node("c1.k1"));
+    // #4f9d98, as linear colour: it does not follow the app's theme.
+    expect(COLOURS.connector).toBe(0x4f9d98);
+    expect(solid).toMatchObject({
+      name: "connector",
+      color: [0.078187, 0.337164, 0.313989, 1],
+    });
+    expect(solid).not.toHaveProperty("translucent");
+    expect(materialOf(scene, node("c1.k2"))).toBe(solid);
+    expect(materialOf(scene, node("c1.k3"))).toBe(solid);
+    expect(materialOf(scene, node("c1.k4"))).toMatchObject({
+      name: "connector, translucent",
+      color: [0.078187, 0.337164, 0.313989, TRANSLUCENT_OPACITY],
+      translucent: true,
+    });
+    // Context has the material its bars already have.
+    const context = materialOf(scene, node("b3"));
+    expect(context?.name).toBe("context, translucent");
+    expect(materialOf(scene, node("c1.k5"))).toBe(context);
+    expect(materialOf(scene, node("c1.k6"))).toBe(context);
+    const names = scene.materials.map((m) => m.name);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it.each(["cart", "golden-gen/G47", "golden-gen/G51"])(
+    "leave every other node, mesh and material exactly as it was: %s",
+    (project) => {
+      const before = exported({ records: [], project });
+      const after = exported({
+        records: [
+          placed("c1.k1", "x:KNOWN", { fidelity: "parametric" }),
+          // Far outside the model, so it would move any box that counted it.
+          placed("c1.k2", "x:BOX", { pose: { ...POSE, origin: [9e4, 9e4, 9e4] } }),
+          placed("c1.k3", "x:PIN", { neck: 3.79, fidelity: "partial", context: true }),
+        ],
+        project,
+      });
+      const [root, ...nodes] = before.scene.nodes;
+      const [rootAfter, ...nodesAfter] = after.scene.nodes;
+      const count = nodes.length;
+      expect(nodesAfter).toHaveLength(count + 3);
+      expect(nodesAfter.slice(0, count)).toEqual(nodes);
+      expect(rootAfter).toEqual({
+        ...root,
+        children: [...(root?.children ?? []), count + 1, count + 2, count + 3],
+      });
+      for (const key of ["meshes", "materials"] as const) {
+        const was = before.scene[key];
+        expect(after.scene[key].slice(0, was.length)).toEqual(was);
+      }
+    },
+  );
+
+  it.each(["cart", "golden-gen/G47", "golden-gen/G51"])(
+    "are no bodies, so bbox() and the size checks on it stay as they were: %s",
+    (project) => {
+      const before = exported({ records: [], project });
+      const after = exported({
+        records: [
+          // Inside the model, and far outside it, where it would move any box that counted it.
+          placed("c1.k1", "x:BOX"),
+          placed("c1.k2", "x:BOX", { pose: { ...POSE, origin: [9e4, 9e4, 9e4] } }),
+          placed("c1.k3", "x:PIN", { neck: 3.79, fidelity: "partial" }),
+        ],
+        project,
+      });
+      const bodies = modelBodies(after.derived, after.items);
+      expect(bodies.bodies.length).toBeGreaterThan(0);
+      expect(bodies).toEqual(modelBodies(before.derived, before.items));
+      expect(modelExtent(after.derived, after.items)).toEqual(
+        modelExtent(before.derived, before.items),
+      );
+    },
+  );
+
+  it("reach another program with their pose, and what is known of a pin's shape", async () => {
+    const { scene } = exported({
+      records: [placed("c1.k1", "x:PIN", { by: "seat", neck: 3.79, fidelity: "partial" })],
+    });
+    const bytes = writeGlb(scene);
+    expect(Buffer.from(bytes).equals(Buffer.from(writeGlb(scene)))).toBe(true);
+    const g = await load(bytes);
+    g.scene.updateMatrixWorld(true);
+    const node = g.scene.children[0]?.children.find((c) => c.userData.id === "c1.k1") as Mesh;
+    expect(node.userData).toMatchObject({ name: "c1.k1 x:PIN", fidelity: "partial" });
+    // Y up and in metres: the pin's axis is now +y, from −4.48 to 3.79 about z = 30.
+    const box = new Box3().setFromObject(node, true);
+    expect(box.min.y).toBeCloseTo((30 - 4.48) / 1000, 6);
+    expect(box.max.y).toBeCloseTo((30 + 3.79) / 1000, 6);
+    expect((box.min.x + box.max.x) / 2).toBeCloseTo(10 / 1000, 6);
+    expect((box.min.z + box.max.z) / 2).toBeCloseTo(-20 / 1000, 6);
   });
 });
