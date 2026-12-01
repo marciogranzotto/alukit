@@ -8,7 +8,7 @@ import { FIXTURES, mergePatch, readJson, withOutline } from "../testing.ts";
 import { BoxIndex } from "./connector-index.ts";
 import { barPrisms, barWorldBox, boxPrism, goesInto, type Prism } from "./convex.ts";
 import { type Derived, type DerivedBar, derive } from "./derive.ts";
-import { connectorJson } from "./output.ts";
+import { connectorJson, derivedJson } from "./output.ts";
 
 /**
  * Where the connectors that butts count stand (bc; docs/notes/butt-connectors-3d-plan.md §2).
@@ -519,6 +519,38 @@ describe("pins that stand in one place (bc, §2.5)", () => {
         `test-bc:QC40-PLAIN (0, 0) ${text}`,
       ]);
     }
+  });
+});
+
+describe("a pin that has a box, but no shape of its own (bc, §2.5)", () => {
+  it("stands at its seat, with nothing to draw, and its box changes nothing", () => {
+    // The box is made up, and only here. The pin has no head height, which its body needs and a
+    // seat on the far face doesn't.
+    const id = "test-bc:QC40-FAR-NOK";
+    const bbox_mm: ConnectorItem["bbox_mm"] = [
+      [-9, -9, -5],
+      [9, 9, 60],
+    ];
+    const boxed = changed({ [id]: (from) => ({ ...connectorOf(from, id), bbox_mm }) });
+    const d = derive(joint("QC40-FAR-NOK"), boxed);
+
+    // By hand: the post's axis leaves the rail, 40 high about z = 0, at (300, 0, -20), and its near
+    // face is 40 above that. z is that face's normal. With no cross hole, x is the post's own +x,
+    // which is +X as it isn't rolled, and y = z × x.
+    expect(d.connectors).toHaveLength(1);
+    const record = connectorJson(d.connectors[0] as (typeof d.connectors)[number]);
+    expect(record).toMatchObject({
+      id: "c1.k1",
+      item: id,
+      end: "b2.a",
+      status: "placed",
+      by: "seat",
+      pose: { origin: [300, 0, -20], x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] },
+      neck_mm: 40,
+    });
+    expect(record.fidelity).toBe("none");
+    // Nothing else derive gives differs either, from the same joint with no box on its pin.
+    expect(derivedJson(d)).toEqual(derivedJson(derive(joint("QC40-FAR-NOK"), items)));
   });
 });
 

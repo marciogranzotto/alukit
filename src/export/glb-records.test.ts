@@ -172,6 +172,44 @@ describe("real connector records in the display model and the GLB (bc)", () => {
   );
 });
 
+describe("a pin that has a box, but no shape of its own (bc, §2.5)", () => {
+  const id = "test-bc:QC40-FAR-NOK";
+  const name = "G55, a head on the far face, its height not given";
+  let items: ItemSource;
+  let ex: Exported;
+  beforeAll(async () => {
+    const found = CASES.find((c) => c.name === name);
+    if (!found) throw new Error(`there is no case "${name}"`);
+    const project = await openProject(found.dir);
+    expect(project.diagnostics).toEqual([]);
+    // The box is made up, and only here: the case's pin has none.
+    const bbox_mm = [
+      [-9, -9, -5],
+      [9, 9, 60],
+    ];
+    items = {
+      ...project.items,
+      item: (ref) => {
+        const its = project.items.item(ref);
+        if (ref !== id || !its.ok) return its;
+        return { ...its, item: { ...its.item, bbox_mm } } as typeof its;
+      },
+    };
+    ex = exported(mergePatch(project.raw, found.patch), items);
+    // It is placed, so only its drawing can keep it out of what follows.
+    expect(ex.derived.connectors).toMatchObject([{ item: id, status: "placed", by: "seat" }]);
+  });
+
+  it("has no drawing in the display model", () => {
+    expect(meshDisplay(ex.derived, items).connectors).toEqual({});
+  });
+
+  it("has no node in the GLB", () => {
+    expect(connectorNodes(ex.after)).toEqual([]);
+    expectOnlyAdded(ex, items);
+  });
+});
+
 /**
  * A 2400 rail with four posts on it, and a context rail with a context post. A CT100-388's far
  * hole is 90 from its heel, so on a post 100 from the rail's end it can only stand on the other

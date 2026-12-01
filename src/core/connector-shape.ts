@@ -6,9 +6,10 @@ import type { V3 } from "./vec.ts";
 
 /**
  * What a connector is drawn from (docs/notes/butt-connectors-3d-plan.md §4, "bc"): its shape in
- * its own frame (§3.2), from its item's sourced data alone. Derive reads its fidelity, the catalog
- * check its validity, the view model and the GLB its shape, and the catalog's pictures the same
- * shape, so no two of them can disagree. `src/mesh/connectors.ts` makes its triangles and edges.
+ * its own frame (`ConnectorShape`), from its item's sourced data alone. Derive reads its fidelity,
+ * the catalog check its validity, the view model and the GLB its shape, and the catalog's pictures
+ * the same shape, so no two of them can disagree. `src/mesh/connectors.ts` makes its triangles and
+ * edges.
  *
  * The core and the catalog import this file, so it imports nothing from `src/mesh/` or `src/ui/`
  * and no three.js (§10). It reads an item, never a joint, a derived model or a bar.
@@ -24,7 +25,8 @@ import type { V3 } from "./vec.ts";
  * - `partial`: a pin's head, and its neck as far as its joint says;
  * - `parametric`: a valid `shape` with no estimated value;
  * - `estimated`: a valid `shape` with at least one;
- * - `box`: a `bbox_mm`, and no valid `shape`;
+ * - `box`: a `bbox_mm`, and no valid `shape`. A pin has this only if it is a corner too, and then
+ *   it never has a pose (`connectorDrawing`);
  * - `none`: nothing to draw.
  *
  * It describes the item, never its pose: how sure a pose is, is its record's `status` (bc 13).
@@ -32,7 +34,8 @@ import type { V3 } from "./vec.ts";
 export type ConnectorFidelity = "parametric" | "estimated" | "partial" | "box" | "none";
 
 /**
- * A connector's shape in its item's frame, as JSON: what every renderer reads.
+ * A connector's shape, as JSON: what every renderer reads. An angle and a box are in their item's
+ * frame (§3.2), and a pin is in its pose's, from the middle of its head's bearing face.
  *
  * - `angle`: a profile in the x–z plane, swept along y from `y0` to `y1`. Each point is `[x, z]`.
  *   `ring` is its outline and `holes` its openings, such as the one a strut closes off: none is
@@ -44,7 +47,7 @@ export type ConnectorFidelity = "parametric" | "estimated" | "partial" | "box" |
  * - `pin`: a head `head_d` across, from z = 0 to −`head_h`, flat unless `dome_r` gives its top's
  *   radius, and a neck `neck_d` across from z = 0 toward +z. How much of the neck is known is its
  *   joint's to say, so the neck's length is given to whoever draws it.
- * - `box`: the item's bounding box, and no more.
+ * - `box`: the item's bounding box, and no more. A pin has one only if it is a corner too.
  */
 export type ConnectorShape =
   | { kind: "angle"; ring: P2[]; holes: P2[][]; y0: number; y1: number }
@@ -74,12 +77,22 @@ export interface ConnectorDrawing {
 
 /**
  * A connector item's drawable shape, or undefined when it has none (its fidelity is then `none`).
- * Pure, so it can be cached per item. An item that is a pin and a corner at once contradicts
- * itself, so it is drawn as neither.
+ * Pure, so it can be cached per item.
+ *
+ * **A pin is drawn from its own sizes or not at all, even when it has a `bbox_mm`** (the plan's
+ * §2.5). Its pose starts at the middle of its head's bearing face, with z toward the butting bar.
+ * That pose isn't built from the item frame (§3.2), which the box is in: the pose's x comes from
+ * the butting bar, while §3.2's runs along the bar the item mounts on. So the box could be in the
+ * wrong place or face the wrong way, and yet look placed.
+ *
+ * An item that is a pin and a corner at once contradicts itself, so it is drawn as neither, only as
+ * its box. It never has a pose (`no-rule`), so that box never stands at a joint.
  */
 export function connectorDrawing(item: ConnectorItem): ConnectorDrawing | undefined {
-  const drawing = cornerHead(item) ? undefined : (pinDrawing(item) ?? angleDrawing(item));
-  if (drawing) return drawing;
+  if (headOf(item) && !cornerPlanes(item)) return pinDrawing(item);
+  // One that has a head too is refused its shape (`connectorShapeProblems`).
+  const angle = angleDrawing(item);
+  if (angle) return angle;
   const box = boxOf(item);
   return box && { fidelity: "box", shape: { kind: "box", box }, estimated: [] };
 }
@@ -92,12 +105,16 @@ const ARC_HALVINGS = 3;
 /** Chords in each arc, a tip's or a dome's: 11.25° each in a tip, so it draws smooth. */
 export const ARC_CHORDS = 2 ** ARC_HALVINGS;
 
+/** The size that gives a connector a head, and so makes it a pin (§2.5), whole or not. */
+function headOf(item: ConnectorItem): "dw_mm" | "dk_mm" | undefined {
+  return (["dw_mm", "dk_mm"] as const).find((k) => item.dims?.[k] !== undefined);
+}
+
 /**
- * The size that gives a connector a head, and so makes it a pin (§2.5), whole or not, when its
- * mounts make it a corner too. Undefined for any other connector.
+ * That size, when the connector's mounts make it a corner too. Undefined for any other connector.
  */
 function cornerHead(item: ConnectorItem): string | undefined {
-  const field = ["dw_mm", "dk_mm"].find((k) => item.dims?.[k] !== undefined);
+  const field = headOf(item);
   return field && cornerPlanes(item) ? `dims/${field}` : undefined;
 }
 

@@ -705,12 +705,17 @@ describe("a pin (bc, §4)", () => {
   it.each([
     ["no height", { dk_mm: 18, d_mm: 7.8 }],
     ["no neck", { dk_mm: 18, k_mm: 4.48 }],
-    ["no head diameter", { d_mm: 7.8, k_mm: 4.48 }],
     ["a height of 0", { ...PIN_DIMS, k_mm: 0 }],
     ["a negative neck", { ...PIN_DIMS, d_mm: -7.8 }],
     ["a neck as wide as its head", { ...PIN_DIMS, d_mm: 18 }],
     ["a dw_mm of 0 beside a good dk_mm", { ...PIN_DIMS, dw_mm: 0 }],
-  ])("is not one with %s: its box, or nothing", (_, dims) => {
+  ])("has no drawing with %s, even when it has a box (§2.5)", (_, dims) => {
+    expect(pin(dims)).toBeUndefined();
+    expect(pin(dims, { bbox_mm: PLAIN_FIELDS.bbox_mm })).toBeUndefined();
+  });
+
+  it("is not one with no head diameter: its box, or nothing", () => {
+    const dims = { d_mm: 7.8, k_mm: 4.48 };
     expect(pin(dims)).toBeUndefined();
     const bbox_mm = PLAIN_FIELDS.bbox_mm;
     expect(pin(dims, { bbox_mm })).toEqual({
