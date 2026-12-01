@@ -122,18 +122,18 @@ describe.each(Object.keys(PAIR) as (keyof typeof PAIR)[])("one overlap with %s",
 
 describe("the probes", () => {
   it("leave the derive and the overlap test that a file imports as they are", () => {
-    const { doc, overlaps } = MODELS["duct, 12-point rings"](catalogs)[0];
+    const [{ doc, overlaps }, items] = MODELS["beams, 12-point rings"](catalogs);
     expect(overlaps.past).toBeGreaterThan(0);
     expect(counting.derive).not.toBe(derive);
     expect(counting.real).not.toBe(goesInto);
-    const other = counting.count(() => derive(doc, catalogs.test));
+    const other = counting.count(() => derive(doc, items));
     expect(other.overlaps).toEqual({ calls: 0, past: 0, axes: 0, points: 0 });
   });
 
   // The clock here only counts how often it is read: from a derive's start to its end, and twice
   // in each call of the part. A part's own time is then 1 for each of its calls.
   it.each([
-    ["duct, 12-point rings", 24],
+    ["beams, 12-point rings", 24],
     ["plain lattice", 0],
   ] as const)(
     "time the placing once in a derive, and each overlap past the box check: %s",

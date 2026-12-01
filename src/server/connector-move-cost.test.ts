@@ -24,7 +24,7 @@ import { type RunningServer, startServer } from "./server.ts";
  * Each is timed only with `ALUKIT_TIMES=1`, on an idle machine, after the same model has been
  * checked: what it is made of, and what it makes the overlap test do, before a Move, after it, and
  * after one back. The requests here come from this process, not from a browser: `move.spec` does
- * that. The frame with 12-point rings isn't here, because no catalog has such a bar.
+ * that. The frame and the beams with 12-point rings aren't here, because no catalog has such a bar.
  */
 
 const IDLE = process.env.ALUKIT_TIMES === "1";
@@ -37,8 +37,7 @@ const all = (model: Model) => Object.keys(model.doc.bars as object);
 const CASES: [ModelName, (model: Model) => string[]][] = [
   ["bracket lattice", () => Array.from({ length: 12 }, (_, i) => `b${i + 13}`)],
   ["frame, 724-point rings", all],
-  ["duct, 12-point rings", all],
-  ["duct, 724-point rings", all],
+  ["beams, 724-point rings", all],
 ];
 
 let catalogs: Catalogs;

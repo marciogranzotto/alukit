@@ -34,10 +34,10 @@ import { connectorJson } from "./output.ts";
  * - the bracket lattice's whole derive: under 50 ms;
  * - everything else is only reported, because no limit in the plan fits it: the time to write the
  *   records' JSON (its size has a limit, 400 KB, in `connector-models.test.ts`); clashing places;
- *   the far bars, the frame, the duct and the stress case, each with rings of 12 and 724 points;
+ *   the far bars, the frame, the beams and the stress case, with rings of 12 and 724 points;
  *   one overlap on its own; and the rule's choice of the most places on faces of many grooves.
  *
- * A Move of the bracket lattice, the frame and the duct has a limit of 500 ms an answer, in
+ * A Move of the bracket lattice, the frame and the beams has a limit of 500 ms an answer, in
  * `src/server/connector-move-cost.test.ts`. The stress case alone is no reason for a change.
  *
  * Absolute times mean little without others to compare them with. `main`'s `c662f04` can't place
@@ -50,7 +50,7 @@ const IDLE = process.env.ALUKIT_TIMES === "1";
 /** Stops a test that hangs. It's no limit on what anything costs. */
 const HANG = 120_000;
 const LIMITED = ["plain lattice", "bracket lattice", "dense", "chain"] as const;
-const RINGS = ["far bars", "frame", "duct", "stress"] as const;
+const RINGS = ["far bars", "frame", "beams", "stress"] as const;
 const GROOVED = [
   { lines: 64, sides: 4, ring: false },
   { lines: 64, sides: 4, ring: true },

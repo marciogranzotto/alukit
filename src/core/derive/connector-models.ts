@@ -145,6 +145,34 @@ export function withFarBars(model: Model, item: string): Model {
   return { ...model, doc, size: { ...model.size, bars: 2 * model.size.bars } };
 }
 
+/** Parallel rails of `item` along X, `gap` apart, each with a post and its connector at each x. */
+function rows(r: {
+  rails: number;
+  gap: number;
+  length: number;
+  xs: number[];
+  height: number;
+  item: string;
+  connector: string;
+}) {
+  const bars: Record<string, object> = {};
+  const connections: Record<string, object> = {};
+  let n = 0;
+  const add = (item: string, a: number[], b: number[]) => {
+    bars[`b${++n}`] = { item, a, b };
+    return `b${n}`;
+  };
+  for (let j = 0; j < r.rails; j++) {
+    const y = j * r.gap;
+    const rail = add(r.item, [0, y, 0], [r.length, y, 0]);
+    for (const [k, x] of r.xs.entries()) {
+      const post = add(r.item, [x, y, 0], [x, y, r.height]);
+      connections[`c${j * r.xs.length + k + 1}`] = butt(rail, [`${post}.a`], r.connector);
+    }
+  }
+  return { bars, connections, add };
+}
+
 /**
  * Parallel rails along X, `gap` apart, each with a row of posts 140 apart and B38 beside each: two
  * places each, which none of the others meets. Bars of `across` run over all the rails, one beside
@@ -156,26 +184,12 @@ export function crossed(
   { rails, posts, gap, after }: { rails: number; posts: number; gap: number; after: number },
   across: keyof typeof PAIR,
 ): Model {
-  const x = (k: number) => 100 + 140 * k;
-  const bars: Record<string, object> = {};
-  const connections: Record<string, object> = {};
-  let n = 0;
-  const add = (item: string, a: number[], b: number[]) => {
-    bars[`b${++n}`] = { item, a, b };
-    return `b${n}`;
-  };
-  for (let j = 0; j < rails; j++) {
-    const y = j * gap;
-    const rail = add("test-bc:Q40", [0, y, 0], [x(posts - 1) + after, y, 0]);
-    for (let k = 0; k < posts; k++) {
-      const post = add("test-bc:Q40", [x(k), y, 0], [x(k), y, 300]);
-      const id = `c${j * posts + k + 1}`;
-      connections[id] = butt(rail, [`${post}.a`], "test-bc:B38");
-    }
-  }
-  for (let k = 0; k < posts; k++) {
-    add(across, [x(k) + 45, -50, 45], [x(k) + 45, (rails - 1) * gap + 50, 45]);
-  }
+  const xs = Array.from({ length: posts }, (_, k) => 100 + 140 * k);
+  const length = (xs.at(-1) as number) + after;
+  const item = "test-bc:Q40";
+  const made = rows({ rails, gap, length, xs, height: 300, item, connector: "test-bc:B38" });
+  const { bars, connections, add } = made;
+  for (const x of xs) add(across, [x + 45, -50, 45], [x + 45, (rails - 1) * gap + 50, 45]);
   const brackets = rails * posts;
   return {
     doc: project("crossed", bars, connections),
@@ -213,15 +227,6 @@ export function pair(items: ItemSource, across: keyof typeof PAIR): () => [Prism
 
 /** Close members: 1,344 brackets, each with a bar in its empty corner on one side. */
 export const DENSE = { rails: 28, posts: 48, gap: 100, after: 100 };
-
-/**
- * A duct (a 40 x 40 tube) laid over 24 parallel rails 600 apart, close to a post on each, in the
- * brackets' empty corners. Someone might run cables or an air line so, along a conveyor or a row
- * of racks, where it is out of the way and can be clipped to every rail. No such project was
- * looked at. std's two RHS are 200 x 100, far too big for B38's 38 mm legs, so its tube is the
- * test catalog's, and so are its bars and brackets.
- */
-export const DUCT = { rails: 24, posts: 1, gap: 600, after: 1000 };
 
 /**
  * A stress case, not one that someone would build: 12 tubes side by side over four rails, each in
@@ -347,6 +352,52 @@ export function frame(rhs: string): Model {
   };
 }
 
+/** One overlap of CT100-388's body with one of `beams`' beams, whose ring this is. */
+const BEAM = {
+  /** 3 directions of the box's faces, 363 of the beam's, and 1,086 of two edges; 1,448 + 8 points. */
+  [RHS]: { axes: 1452, points: 2_114_112 },
+  /** 3, 7 and 18, for a ring whose four corners are cut twice; 24 + 8 points. */
+  [SMALL_RHS]: { axes: 28, points: 896 },
+};
+
+/**
+ * The worst case that seems realistic, of catalog parts alone (Forseti's and std's). Six PF40-01
+ * rails, 600 apart, each have four posts with a CT100-388. Beside each row of posts, an RHS beam
+ * lies across the rails, upright, on 5 mm pads that aren't in the model, and 5 off the posts: in
+ * the empty corner of each of the six brackets there. Someone might carry a machine so, on beams
+ * that its frame's posts keep in place. No such project was looked at.
+ *
+ * On that side, each bracket's body goes into the beam, and its two pads are clear of it. Its
+ * other side is clear, so each bracket is assumed there.
+ */
+export function beams(rhs: keyof typeof BEAM): Model {
+  const xs = [500, 1500, 2500, 3500];
+  const [rails, gap] = [6, 600];
+  const { bars, connections, add } = rows({
+    rails,
+    gap,
+    length: 4000,
+    xs,
+    height: 700,
+    item: "forseti:PF40-01",
+    connector: "forseti:CT100-388",
+  });
+  // Half a post, the gap and half the beam across; half a rail, the pad and half the beam up.
+  const [across, up] = [20 + 5 + 50, 20 + 5 + 100];
+  for (const x of xs) add(rhs, [x + across, -100, up], [x + across, (rails - 1) * gap + 100, up]);
+  const brackets = rails * xs.length;
+  return {
+    doc: project("beams", bars, connections, ["forseti", "std"]),
+    size: {
+      bars: rails + brackets + xs.length,
+      butts: brackets,
+      records: { "assumed sides": brackets },
+      errors: 0,
+    },
+    overlaps: overlaps(brackets, BEAM[rhs], 2 * brackets),
+  };
+}
+
 /** The same items, and `SMALL_RHS`: `RHS` with a ring of 12 points, three at each corner. */
 export function smallRings(items: ItemSource): ItemSource {
   const [w, h, r] = [50, 100, 10];
@@ -399,8 +450,8 @@ export const MODELS = {
   ],
   "frame, 12-point rings": (c) => [frame(SMALL_RHS), smallRings(c.builtin)],
   "frame, 724-point rings": (c) => [frame(RHS), c.builtin],
-  "duct, 12-point rings": (c) => [crossed(DUCT, "test-bc:Q40"), c.test],
-  "duct, 724-point rings": (c) => [crossed(DUCT, "test-bc:RHS40"), c.test],
+  "beams, 12-point rings": (c) => [beams(SMALL_RHS), smallRings(c.builtin)],
+  "beams, 724-point rings": (c) => [beams(RHS), c.builtin],
   "stress, 12-point rings": (c) => [crossed(STRESS, "test-bc:Q40"), c.test],
   "stress, 724-point rings": (c) => [crossed(STRESS, "test-bc:RHS40"), c.test],
 } as const satisfies Record<string, (c: Catalogs) => [Model, ItemSource]>;
