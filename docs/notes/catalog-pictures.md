@@ -937,3 +937,61 @@ measures, margins and rule. If any case is then real or not settled, the work st
 
 Real traces may not be spread like this made-up data. A cause that the rule names can still be
 wrong, and phase A run again is the only test of a fix.
+
+#### The load beside the traced tests
+
+Written 2026-11-30 at 21:07 (UTC−3), after both tests had ended and before any result was opened.
+Each test ran once, and neither was restarted. All 26 blocks on SwiftShader (20:08:49 to 20:33:36)
+and all 132 on the GPU (20:33:36 to 21:06:01) finished, and none failed. The hashes of the test
+scripts and of the rule, saved before the first test, still matched after both. At a block's start,
+the load average was 11.5 to 29.4 on SwiftShader (median 17.7) and 6.6 to 36.4 on the GPU (median
+10.5). So the two were not measured under the same load.
+
+Blocks are numbered from 0 on each renderer. Only each block's number, order, start load and start
+time were read to find the blocks below: all of them come before its first frame. A block is taken
+to last until the next one starts, so each range may be too wide.
+
+These ran one process at a time under `nice -n 15`, in the first of the other tasks:
+
+| Load | When (local) | Blocks it could have overlapped |
+|---|---|---|
+| old and new checks, 2,000 layouts | 20:11:19.601 to 20:11:21.804 | SwiftShader 2 |
+| old and new checks, 20,000 layouts | 20:11:28.704 to 20:11:48.777 | SwiftShader 2 |
+| before and after, 20,000 layouts | 20:12:56.648 to 20:12:57.088 | SwiftShader 4 |
+| five deliberate breaks | 20:13:24.087 to 20:13:26.509 | SwiftShader 4 |
+| six more deliberate breaks | 20:13:46.359 to 20:13:50.979 | SwiftShader 5 |
+| a CT100 derive run | 20:17:42.641 to 20:17:42.946 | SwiftShader 9 |
+| a sweep of 20,000 layouts | 20:18:43.120 to 20:18:54.496 | SwiftShader 10 |
+| a sweep of 8,000 layouts, with shuffles | 20:18:55.245 to 20:19:02.282 | SwiftShader 10 |
+
+**With no recorded times.** These could have overlapped any block of either test, which does not
+mean that they ran all that time:
+
+- the first task's three short catalog scripts (one run twice), golden cases' hand scripts, single
+  unit test files, type checks and Biome;
+- the task on the app's single unit test files, type checks, lint and privacy check, still going on
+  when this was reported;
+- short git and search commands that coordinate the work, and two short Python scripts that compared
+  or read JSON. One of the two ran without `nice` at some point between about 20:23 and 20:25, which
+  could have overlapped SwiftShader 14 to 18, but its exact times are not known. This work went on
+  after it was reported, so it counts for both tests.
+
+**This task's own commands** during the tests, from its own log: 21, none of them under `nice`, and
+none over 0.7 s. They read and searched text (drafts, its scripts and the tests' log), changed two
+counts in a draft, and gave the time. The rest of its work was edits to text.
+
+| Commands | When (local) | Blocks they could have overlapped |
+|---|---|---|
+| one read of the tests' log | 20:08:53.161 to 20:08:53.550 | none (block 0 had not started) |
+| reading drafts, and changing two counts in one (four) | 20:09:19.180 to 20:09:26.522 | SwiftShader 0 |
+| reading and searching its scripts, and one read of the log (eleven) | 20:10:23.366 to 20:11:23.465 | SwiftShader 1 to 2 |
+| the time, and one more search (two) | 20:11:44.353 to 20:11:46.957 | SwiftShader 2 |
+| reading a script, the time, and one read of the log (three) | 20:14:44.091 to 20:14:57.534 | SwiftShader 6 |
+
+A sweep of 20,000 layouts, two runs of a checker and a probe, all reported after they ended, had
+ended before the first test. The probe's start is not known. Its last output, at 19:59:54, came
+during the SwiftShader trial block, which is not in the results.
+
+This load is a limitation. No block is dropped, repeated or added for it, versions are compared only
+within a block, and the load does not explain a result away. Any times that arrive after the results
+are read will be added separately, with when they arrived.
