@@ -1,7 +1,7 @@
 {
   "schema": "alukit.lock/1",
   "catalogs": {
-    "test-bc": { "hash": "sha256:065cfb1b2f6b6c52a941a4e93ced9c02077cfed22ba72982bb891c16504e4939", "name": "Butt connector placement test catalog (synthetic)", "vendor": "test-bc-vendor", "currency": "BRL" }
+    "test-bc": { "hash": "sha256:3c0f9550769f73686da28f5ff23aee08fa879760b63533cdb12816c9e8520be1", "name": "Butt connector placement test catalog (synthetic)", "vendor": "test-bc-vendor", "currency": "BRL" }
   },
   "items": {
     "test-bc:B100": { "hash": "sha256:e143e7c6d257ad05a0557bca5dd7f01131153835f1684b8c079b4576c97edb15", "item": { "kind": "connector", "name": "Corner bracket, legs 100, 38 wide, two Ø9 holes in one row on each leg (synthetic)", "prov": { "src": "est", "note": "synthetic test data for placing a butt's connectors in 3D; the sections, groove, material, system and quick connector are copies of test-qc's, and no bracket, plate or pin here is a vendor's item" }, "subtype": "bracket", "fits": ["s40q"], "mass_kg": 0.2, "bbox_mm": [[0, -19, 0], [100, 19, 100]], "mounts": [{ "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] }, "holes": [{ "at_mm": [35, 0, 0], "d_mm": 9 }, { "at_mm": [90, 0, 0], "d_mm": 9 }] }, { "plane": { "point_mm": [0, 0, 0], "normal": [-1, 0, 0] }, "holes": [{ "at_mm": [0, 0, 35], "d_mm": 9 }, { "at_mm": [0, 0, 90], "d_mm": 9 }] }] } },
