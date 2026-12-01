@@ -198,6 +198,133 @@ describe("choosing a bracket's side with the CLI (bc 7)", () => {
   });
 });
 
+describe("a side that can't be used, with the CLI (bc 7)", () => {
+  const error = (path: string, text: string, ...refs: string[]) => ({
+    severity: "error",
+    code: "connection",
+    entity: "c1",
+    field: `connector_sides${path}`,
+    message: `connector_sides: ${text}`,
+    ...(refs.length > 0 ? { refs } : {}),
+  });
+  type Found = { severity: string; message: string };
+  const errorsOf = (list: Found[]) => list.filter((d) => d.severity === "error");
+  /** The lines of a command's text that start so, without that start. */
+  const lines = (text: string, start: string) =>
+    text.split("\n").flatMap((l) => (l.startsWith(start) ? [l.slice(start.length)] : []));
+
+  /** What check and derive say, from the files: these errors and no others. How each stands. */
+  async function saidOf(dir: string, want: readonly Json[]): Promise<string[]> {
+    const code = want.length > 0 ? 1 : 0;
+    const check = await capture(["check", dir, "--json"]);
+    expect(check.code, check.err).toBe(code);
+    expect(errorsOf(JSON.parse(check.out).diagnostics)).toEqual(want);
+    const plain = await capture(["check", dir]);
+    expect(plain.code).toBe(code);
+    expect(lines(plain.out, "error ")).toEqual(want.map((e) => `connection c1: ${e.message}`));
+    const select = "connectors,diagnostics";
+    const r = await capture(["derive", dir, "--json", "--select", select]);
+    expect(r.code, r.err).toBe(code);
+    const { connectors, diagnostics } = JSON.parse(r.out);
+    expect(errorsOf(diagnostics)).toEqual(want);
+    return (connectors as Json[]).map((c) => `${c.end} ${c.status} ${c.by ?? c.why ?? c.reason}`);
+  }
+
+  /** A dry run's answer, in JSON and as text. It writes nothing. */
+  async function dry(dir: string, command: string) {
+    const was = await read(dir);
+    const { diagnostics } = JSON.parse(await ok("do", dir, command, "--dry-run", "--json"));
+    const shown = await ok("do", dir, command, "--dry-run");
+    expect(await read(dir)).toBe(was);
+    return { ...(diagnostics as { new: Found[]; resolved: Found[] }), shown };
+  }
+
+  // One of each: the whole field, an end of the joint's, one that isn't, and entries of two ends.
+  it.each<[string, object, Json, Json[], string[]]>([
+    [
+      "the whole field",
+      doc(["b2.a"], { connector: "test-bc:QC40" }),
+      { "b2.a": ["+x"], "b2.b": ["+x"] },
+      [
+        error(
+          "",
+          "test-bc:QC40 is a pin, which stands where its head is seated and takes no side, so the sides named for it are not used",
+        ),
+      ],
+      ["b2.a placed seat"],
+    ],
+    [
+      "an end whose brackets take no side",
+      doc(["b2.a"], { spacer_mm: 5 }),
+      { "b2.a": ["+x", "-x"] },
+      [
+        error(
+          "/b2.a",
+          "a spacer lies between b1 and b2.a, and nothing says which of them the bracket bears on, so b2.a's sides are not used",
+          "b2",
+          "b1",
+        ),
+      ],
+      ["b2.a unplaced lifted"],
+    ],
+    [
+      "entries of two ends, and an end that isn't the joint's",
+      doc(["b2.a", "b3.a"]),
+      { "b2.a": ["+y", "-x"], "b2.b": ["+x"], "b3.a": ["+x", "-x"] },
+      [
+        error("/b2.a/0", "b2's side +y does not face along b1, so it is not used", "b2", "b1"),
+        error("/b2.a/1", "b2.a has 1 bracket, so -x is not used", "b2"),
+        error("/b2.b", "b2.b is not one of c1's ends, so its sides are not used", "b2"),
+        error("/b3.a/1", "b3.a has 1 bracket, so -x is not used", "b3"),
+      ],
+      ["b2.a assumed sides", "b3.a placed chosen"],
+    ],
+  ])(
+    "is said alike by a dry run, do, check and derive, and goes with its side: %s",
+    async (...row) => {
+      const [, document, sides, errors, stands] = row;
+      const text = errors.map((e) => `connection c1: ${e.message}`);
+      const texts: string[] = [];
+      for (const server of [false, true]) {
+        const dir = await project(document);
+        const before = await read(dir);
+        const none = await saidOf(dir, []);
+        const host = server ? (await serve(dir)).host : undefined;
+
+        const adds = await dry(dir, set(sides));
+        expect(errorsOf(adds.new)).toEqual(errors);
+        expect(lines(adds.shown, "would add error ")).toEqual(text);
+        if (host) expect(host.rev).toBe(0);
+        expect(lines(await ok("do", dir, set(sides)), "new error ")).toEqual(text);
+        expect(await saidOf(dir, errors)).toEqual(stands);
+        texts.push(await read(dir));
+
+        const clears = await dry(dir, set(null));
+        expect(errorsOf(clears.new)).toEqual([]);
+        expect(errorsOf(clears.resolved)).toEqual(errors);
+        expect(lines(clears.shown, "would resolve error ")).toEqual(text);
+        if (host) expect(host.rev).toBe(1);
+        expect(lines(await ok("do", dir, set(null)), "resolved error ")).toEqual(text);
+        expect(await read(dir)).toBe(before);
+        expect(await saidOf(dir, [])).toEqual(none);
+
+        if (!host) continue;
+        // Undone, the clear brings each error back, and the sides take it away. Redone, they add it.
+        for (const [step, want] of [
+          ["undo", errors],
+          ["undo", []],
+          ["redo", errors],
+        ] as const) {
+          await ok(step, dir);
+          expect(await read(dir)).toBe(want.length > 0 ? texts[0] : before);
+          expect(await saidOf(dir, want)).toEqual(want.length > 0 ? stands : none);
+        }
+      }
+      expect(texts[1]).toBe(texts[0]);
+    },
+  );
+});
+
 describe("removing a post with the CLI (bc 7)", () => {
   const X0 = [{ face: "+x", across_mm: 0 }];
   const TWO = ["b2.a", "b3.a"];
