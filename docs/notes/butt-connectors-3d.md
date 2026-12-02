@@ -1209,3 +1209,18 @@ Each fix below has a test that failed before it, against `9c02e38`'s build or it
     failed), and the list form's test failed before it existed (73 passed, 1 failed). The other
     tests that quote side words were updated to the new words, each checked against its bars'
     frames.
+- **The side's list kept its size at large text (finding 7, the list only).** With the text
+  tokens doubled, the list stayed at 13.3 px and 73 px wide, and its words broke mid-word in a
+  value column about 70 px wide (the review, **measured**).
+  - **What changed.** Every list in the inspector (`.insp-select`) is in the inspector's text,
+    `font: inherit`, as its inputs and buttons already were, so it grows with the text tokens.
+    Design call 173.
+  - **At 1×.** A list drew in the browser's own font, 13.33 px in the tests' Chromium; it now
+    draws in the body's, 13 px IBM Plex Sans, at the same 24 px height. That is a small change of
+    look, which a browser test holds: each list at 1× in the body's font and 24 px tall.
+  - **Not done.** The value column itself still goes under its label at large text, and the
+    panel past the window at 200 % zoom (see "Separate findings"): that is the whole inspector's
+    layout, not the list's.
+  - **Tests.** A browser test doubles the text tokens and wants each of the connection's lists
+    twice its size. On the build before, the side's list stayed at 13.33 px, and its width went
+    from 188 to 88 px as the label column grew (**measured**).

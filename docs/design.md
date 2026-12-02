@@ -1152,6 +1152,8 @@ fixed"). Nothing was a blocker. Each fix below has a test that failed first.
 - §8 The side words: **a side leads with its world direction**, "world +X face of b2 (+x), 20 mm
   toward −Y", with the minus sign; the side's list says "-X face of b2 (-x)", which typing "-"
   still takes. Call 172.
+- §8 Large text: **every list in the inspector is in its text**, so it grows with the text
+  tokens. Call 173.
 
 ### Startup size
 
@@ -3798,7 +3800,8 @@ As built (*2.3*):
 - **The look** (s4): design tokens for a dark and a light theme, the light one when the system
   asks unless chosen (snapshots dark; D-UX-21); IBM Plex bundled as files under the CSP
   (D-UX-22); numbers in the CLI's digits, thousands grouped with a narrow space, units in the
-  column head.
+  column head. *2.3* The inspector's lists are in its text, as its inputs and buttons are, so they
+  grow with the text tokens (call 173).
 - **Read-only** lists every error with its entity and field, and a did-you-mean for a field the
   format does not know; restore asks first and names the copy it keeps (D-UX-15; s2 23, 24).
 - **Code loading** (int 1–12, 28–32; *2.3*): until a frame has drawn the model, the page loads the
@@ -5561,6 +5564,12 @@ and the designer review.
      one step, as it did before. The sentences that list places ("+x or −x fits", "its box reaches
      b4 at +x") keep the bar's own faces, with the minus sign: they have no model to read world
      directions from, and the side the hover names is said in full beside them (§8).
+173. *New in 2.3, butt connectors in 3D, after the designer review, open.* Every list in the
+     inspector is in the inspector's text, as its inputs and buttons are, so it grows with the
+     text tokens. A browser draws a list in its own font otherwise (13.33 px in the tests'
+     Chromium), which stayed put when the text doubled. At 1× a list now draws in the body's 13 px
+     font, at the same 24 px height: a small change of look, which the rest of the inspector
+     already had (§8).
 
 ## 15. Review 1 resolution
 

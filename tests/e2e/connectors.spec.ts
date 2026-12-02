@@ -3568,3 +3568,52 @@ test("a hover asks for no choice while the project can't be changed, as the side
   await writeFile(join(s.dir, "alukit.json"), good);
   await expect.poll(readOnly).toBe(false);
 });
+
+// The designer review's finding 7: with the text twice as large, the side's list stayed at 13.3 px
+// in the browser's own font, and its words broke mid-word in the narrow value column.
+test("the inspector's lists are in its text, and grow with it as the rest of it does", async ({
+  page,
+}) => {
+  const s = await project("G52", T);
+  await openTab(page, s);
+  await selectByIds(page, ["c1"]);
+  await expect(page.getByTestId("choose-b2.a-0")).toBeVisible();
+  // The connection's lists: its connector and its side.
+  const lists = page.getByTestId("properties").locator("select.insp-select");
+  const looks = () =>
+    lists.evaluateAll((els) =>
+      els.map((el) => {
+        const css = getComputedStyle(el);
+        const { width, height } = el.getBoundingClientRect();
+        const id = el.getAttribute("data-testid");
+        return { id, size: Number.parseFloat(css.fontSize), family: css.fontFamily, width, height };
+      }),
+    );
+  const bodyFont = () =>
+    page.evaluate(() => {
+      const css = getComputedStyle(document.body);
+      return { size: Number.parseFloat(css.fontSize), family: css.fontFamily };
+    });
+  const at1 = await looks();
+  test.info().annotations.push({ type: "the lists at 1×", description: JSON.stringify(at1) });
+  expect(at1.map((l) => l.id)).toContain("choose-b2.a-0");
+  expect(at1.length).toBeGreaterThan(1);
+  // At 1× each is in the inspector's text, as its fields and buttons are, and as tall as it was.
+  const body = await bodyFont();
+  for (const l of at1) {
+    expect(l, JSON.stringify(at1)).toMatchObject({ ...body, height: 24 });
+  }
+  // Every text size token doubled on the page's root, as the review enlarged the text.
+  await page.evaluate(() => {
+    const root = document.documentElement;
+    const css = getComputedStyle(root);
+    for (const t of ["display", "title", "figure", "body", "small", "tiny", "mono"]) {
+      const name = `--fs-${t}`;
+      root.style.setProperty(name, `${Number.parseFloat(css.getPropertyValue(name)) * 2}px`);
+    }
+  });
+  expect((await bodyFont()).size).toBe(body.size * 2);
+  const at2 = await looks();
+  test.info().annotations.push({ type: "the lists at 2×", description: JSON.stringify(at2) });
+  expect(at2.map((l) => l.size)).toEqual(at1.map((l) => l.size * 2));
+});

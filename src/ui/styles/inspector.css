@@ -94,6 +94,9 @@ table.kv.fields td {
   max-width: 0;
 }
 
+/* A list is in the inspector's text, as its inputs are, so it grows with the text tokens: a
+   browser draws one in its own font and size otherwise, which stayed put when the text grew and
+   broke its words mid-word (the designer review's finding 7) */
 .insp-select {
   max-width: 100%;
   min-height: 24px;
@@ -101,6 +104,7 @@ table.kv.fields td {
   color: var(--text-1);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-control);
+  font: inherit;
 }
 
 .insp-input {
