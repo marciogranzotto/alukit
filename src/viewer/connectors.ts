@@ -280,7 +280,7 @@ export class ConnectorLayer {
   /**
    * Draws these connectors in place of the last ones, what was hidden still hidden. Their world
    * matrices are worked out as for any new object: by a frame, or by whoever casts a ray at them
-   * before one (the scene, `freshMatrices`).
+   * before one (the scene, through `staleMatrices`).
    */
   set(m: ConnectorInput): void {
     this.clear();

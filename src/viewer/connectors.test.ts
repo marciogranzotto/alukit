@@ -3,12 +3,14 @@ import { join } from "node:path";
 import {
   BackSide,
   Box3,
+  BoxGeometry,
   type BufferAttribute,
   type BufferGeometry,
   Color,
   DoubleSide,
   Fog,
   FrontSide,
+  Group,
   InstancedMesh,
   LineSegments,
   type Material,
@@ -38,6 +40,7 @@ import { viewOf } from "../ui/testing.ts";
 import { viewTheme } from "../ui/theme/tokens.ts";
 import { ConnectorLayer, type ConnectorPaint } from "./connectors.ts";
 import { connectorInk, GHOST_EDGES, mix } from "./look.ts";
+import { staleMatrices } from "./stale-matrices.ts";
 import type { Hex } from "./theme.ts";
 
 /**
@@ -508,6 +511,81 @@ describe("picking", () => {
     expect(hit(l, 110, 5)).toEqual({ id: "c1", connector: "c1.k2" });
     expect(hit(l, 210, 5)).toEqual({ id: "c2", connector: "c2.k1" });
     expect(hit(l, 60, 5)).toBeUndefined();
+  });
+
+  describe("before the first frame after a build, as the scene's picks see it (staleMatrices)", () => {
+    /**
+     * The scene's tree: its world turned Z up to three's Y up, and in it the model's group and the
+     * connectors' beside it, each with its world matrix worked out at the start, as the scene's.
+     */
+    function sceneLike() {
+      const world = new Group();
+      world.rotation.x = -Math.PI / 2;
+      const content = new Group();
+      const layer = new ConnectorLayer(DARK, () => 1);
+      world.add(content, layer.group);
+      world.updateMatrixWorld(true);
+      return { content, layer, matrices: staleMatrices([content, layer.group]) };
+    }
+    type SceneLike = ReturnType<typeof sceneLike>;
+    /** A part's body at x 300, its frame set by hand and flagged, as the scene's build sets one. */
+    function handSetPart(): Mesh {
+      const part = new Mesh(new BoxGeometry(20, 20, 20));
+      part.name = "p1";
+      part.matrixAutoUpdate = false;
+      part.matrix.makeTranslation(300, 0, 0);
+      part.matrixWorldNeedsUpdate = true;
+      return part;
+    }
+    /** What a ray straight down at x and y (Z up) meets first: the part, or a connector's record. */
+    const under = (s: SceneLike, x: number, y: number) => {
+      const ray = new Raycaster(new Vector3(x, 500, -y), new Vector3(0, -1, 0));
+      const [first] = ray.intersectObjects([...s.content.children, ...s.layer.pickable()], false);
+      if (!first) return undefined;
+      return first.object.name === "p1"
+        ? "p1"
+        : s.layer.at(first.object, first.instanceId)?.connector;
+    };
+    /** A pick, as the scene's `pickFor` makes one: the marked matrices first, then the ray. */
+    const pick = (s: SceneLike, x: number, y: number) => {
+      s.matrices.fresh();
+      return under(s, x, y);
+    };
+    const set = (s: SceneLike, ...connectors: ConnectorJson[]) =>
+      s.layer.set({ connectors, display: { connectors: DRAWINGS } });
+
+    it("finds a part set by hand and a connector right after a build, and after the next", () => {
+      const s = sceneLike();
+      s.content.add(handSetPart());
+      // The connectors are away from the origin, where the part's body is until its world matrix
+      // is worked out.
+      set(s, placed("c1.k1", "t:known", [-200, 0, 0]));
+      s.matrices.built();
+      // A ray alone finds neither: three hasn't worked out where they are.
+      expect([under(s, 300, 0), under(s, -190, 5)]).toEqual([undefined, undefined]);
+      expect([pick(s, 300, 0), pick(s, -190, 5), pick(s, -90, 5)]).toEqual([
+        "p1",
+        "c1.k1",
+        undefined,
+      ]);
+      // The next build moves the connector, and makes another where it was.
+      set(s, placed("c1.k1", "t:known", [-100, 0, 0]), placed("c1.k2", "t:known", [-200, 0, 0]));
+      s.matrices.built();
+      expect([pick(s, -190, 5), pick(s, -90, 5)]).toEqual(["c1.k2", "c1.k1"]);
+    });
+
+    it("works them out once a build: not again at the next pick, nor after a frame", () => {
+      const s = sceneLike();
+      const update = vi.spyOn(s.content, "updateMatrixWorld");
+      s.matrices.built();
+      s.matrices.fresh();
+      s.matrices.fresh();
+      expect(update).toHaveBeenCalledTimes(1);
+      s.matrices.built();
+      s.matrices.drawn();
+      s.matrices.fresh();
+      expect(update).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("goes through an angle's opening, as it looks", () => {

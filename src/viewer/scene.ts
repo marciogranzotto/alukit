@@ -78,6 +78,7 @@ import {
 import { Overlay, type OverlayState } from "./overlay.ts";
 import { boxTakes, hitOn, type Pickable, reach, type ScreenRect } from "./pick.ts";
 import type { P2, Ray } from "./snap.ts";
+import { staleMatrices } from "./stale-matrices.ts";
 import type { Hex, ViewTheme } from "./theme.ts";
 import { type DocView, fromThree, isStandard, viewFrom } from "./views.ts";
 
@@ -882,21 +883,11 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
   }
 
   /**
-   * Whether the world matrices of the model's bodies and of the connectors may be out of date.
-   * `build` makes new objects, and three.js works out an object's world matrix only when asked: as
-   * a frame is drawn, which brings every one up to date, or by `updateMatrixWorld`. A ray reads
-   * them without asking (three's Raycaster), and a click, a right-click, a tool's pick or a
-   * revision's hover can come before the frame that draws a new model. So `build` marks them, and
-   * the first pick after it, or the frame, brings them up to date once and clears the mark.
+   * The world matrices of the model's bodies and of the connectors, which a build leaves out of
+   * date until a pick or a frame (src/viewer/stale-matrices.ts): `build` marks them, `pickFor`
+   * brings them up to date before its ray, and a frame clears the mark.
    */
-  let matricesStale = false;
-  /** Brings the marked world matrices up to date (`matricesStale`), before a ray is cast. */
-  function freshMatrices(): void {
-    if (!matricesStale) return;
-    content.updateMatrixWorld();
-    connectors.group.updateMatrixWorld();
-    matricesStale = false;
-  }
+  const matrices = staleMatrices([content, connectors.group]);
 
   function build(m: MeshInput): void {
     clear();
@@ -1110,7 +1101,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     // The butts' connectors (bc), in their own group; they keep their own buffers and materials.
     connectors.set(m);
     // Every body and connector is new: their world matrices wait for the first pick or frame.
-    matricesStale = true;
+    matrices.built();
 
     clipMaterials();
     const segs = (b: EdgeBuffer | undefined) =>
@@ -1612,7 +1603,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     clientY: number,
     skip?: ReadonlySet<string>,
   ): Hit | undefined {
-    freshMatrices();
+    matrices.fresh();
     castFrom(clientX, clientY);
     const found = reach(raycaster, { bodies, connectors }, by, {
       clipped: hiddenThree,
@@ -2144,7 +2135,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     const t0 = performance.now();
     renderer.render(scene, camera);
     // The render brought every world matrix up to date (three's `scene.updateMatrixWorld`).
-    matricesStale = false;
+    matrices.drawn();
     stats.renderMs += performance.now() - t0;
     stats.frames++;
     // The model drawn has taken its programs; the generation it replaced can go.
@@ -2184,7 +2175,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       } else {
         const t0 = performance.now();
         // Before the frame that draws a revision's new bodies: the pick brings their world
-        // matrices up to date first (`freshMatrices`).
+        // matrices up to date first (`matrices.fresh`).
         const on = pick(hoverAt.x, hoverAt.y);
         stats.hoverMs += performance.now() - t0;
         stats.hovers++;

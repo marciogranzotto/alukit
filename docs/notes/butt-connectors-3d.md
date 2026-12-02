@@ -436,11 +436,21 @@ Unless it says otherwise, what follows is **read from code**:
     measurement to bring the model's bodies up to date, and on the connector layer's own update
     (both **read from code**, by the review). Now `build` marks those world matrices as out of
     date, and the first pick of any kind, or the frame, brings them up to date once and clears the
-    mark (`freshMatrices` in `scene.ts`, **read from code**). That replaces the revision's own
-    update and the connector layer's, which nothing else needs: the layer's meshes are beside the
-    model, not in it, and only the scene casts a ray at them (**read from code**). The layer's
-    unit test of its own update failed without it (**measured**) and was taken out; a pick before
-    the frame is the scene's, which needs a browser. No test makes a click before the first frame.
+    mark. The mark and the update are a small helper, `staleMatrices`
+    (`src/viewer/stale-matrices.ts`), which `build`, `pickFor` and the frame call (**read from
+    code**). That replaces the revision's own update and the connector layer's, which nothing else
+    needs: the layer's meshes are beside the model, not in it, and only the scene casts a ray at
+    them (**read from code**). The layer's unit test of its own update failed without it
+    (**measured**) and was taken out. Its coverage is back one level up, in `connectors.test.ts`,
+    with plain three objects arranged as the scene's are: a world turned Z up, and in it the
+    model's group and the connectors' side by side. Right after a build, a pick made as `pickFor`
+    makes one (the helper, then the ray) finds a part whose frame is set by hand, and a connector,
+    before any frame, and again after the next build; and the helper works them out once a build.
+    With the mark never set, both tests failed: the pick found neither, and nothing was worked out
+    (**measured**). The first version of the first test failed earlier, at its check that a ray
+    alone finds nothing: the part, not yet placed, was at the origin, where the connector was
+    looked for. So the connectors were moved away from it. That `pickFor` calls the helper is
+    **read from code**; no browser test clicks before the first frame.
 - **Shader programs.** Picking and tinting make no material, so neither should link a program. No
   browser has checked that.
 - **Limits.** After a tool, an end's pick, or a drag of the grab or the gizmo, nothing hovers until
