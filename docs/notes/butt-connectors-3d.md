@@ -479,6 +479,13 @@ Unless it says otherwise, what follows is **read from code**:
     allowed, and both pass. The ring's test has only that check now, from a tilted view, on the
     parts of the ring clear of anything else drawn (see "The pin's ring, looked at along its
     axis").
+  - **Where the gap check's limits came from.** The two pixels over a gap's length are this note's,
+    written before any run; the two under mirror them. The runs so far left about a pixel of
+    margin (**measured**), so on another renderer, CI's say, they may need watching. The rule that
+    an undrawn run under a pixel long is part of its dash came after a probe saw such runs of 0.4
+    to 0.6 pixels inside dashes (**measured**), whose cause wasn't found. It can't let a bad line
+    pass: a real gap joined to its dashes makes a dash longer than the check allows, and a solid
+    line has too few gaps for the count (**read from code**).
   - **Five tests of where the focus goes:** see "Focus after a revision, or a control turned off"
     below. They pass.
 
@@ -764,9 +771,10 @@ None of these is fixed here, unless it says so.
     drag without turning the camera on or letting go of the pointer, and the release after it
     finds no drag to end. So the camera would stay off until a box's drag, or another drag of the
     gizmo or the grab, ends (**read from code**, not tested, older than this branch).
-  - **On `main` (`dd66346`)** the press is recorded and the pointer held the same way, and the hover
-    and `tool.move` also wait until `down` is cleared (**read from code**). So `main` likely has the
-    same problem (**inferred**).
+  - **On `main` (`dd66346`)** the press is recorded the same way, and the pointer is held as this
+    branch held it before the fix: for a box, the grab and the gizmo only, not for a camera drag.
+    The hover and `tool.move` also wait until `down` is cleared (**read from code**). So `main`
+    likely has the same problem (**inferred**).
 - **Follow-up: deterministic after-paint flushing in the rows' tests.** In
   `src/ui/inspector/ConnectorRows.test.ts`, three checks of the focus after a refusal wait with
   `vi.waitFor`, which passes at the first look that finds the focus where it should be. An effect

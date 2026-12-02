@@ -329,8 +329,8 @@ below is a median of runs interleaved with its comparison, and the absolute valu
       has the focus. Tab then goes to the shell's Leave out button, which is before the fields'
       place and no part of them. A copy that has connector records shows them under a
       "Connectors" `h3` since the butt connectors' merge (decision 33), so that heading has the
-      focus, as a part's first heading does, and Tab goes on from there (**read**, from the rule;
-      no test covers it). The test of this case uses the cart, whose copies name no connector
+      focus, as a part's first heading does, and Tab goes on from there (**inferred** from the
+      rule; no test covers it). The test of this case uses the cart, whose copies name no connector
       (**read**).
     - **A modal dialog is the exception.** Settings takes the focus whenever it opens, even from
       where it has gone meanwhile, to its own choice of field, and gives it back when it closes.
@@ -436,8 +436,8 @@ below is a median of runs interleaved with its comparison, and the absolute valu
       where each is used:
       - **52.3% is what the first draw needs, at most:** the connector layer, its meshes, the
         scene's, the picker's and the materials' part. The scene makes the layer at startup and
-        gives it each model (`scene.ts:503`, `:1081`), and the layer primes its shader programs
-        even with no connectors (`viewer/connectors.ts:256`). The share is by whole modules:
+        gives it each model (`scene.ts:503`, `:1105`), and the layer primes its shader programs
+        even with no connectors (`viewer/connectors.ts:267`). The share is by whole modules:
         what `scene.ts`, `pick.ts` and `connector-shape.ts` gained is counted whole, so it
         overstates what the first draw needs.
       - **12.8% is the pointer label** (`viewport/pointer-label.ts`, 6,170 characters), a new

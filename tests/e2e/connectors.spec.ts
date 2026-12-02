@@ -460,8 +460,11 @@ interface Run {
  * millimetres times its own pixels a millimetre, which a line seen aslant, as a tilted ring,
  * changes along it. As drawn: runs of points that stand out (`lineLook`) and of points that don't.
  * A run of undrawn points under a pixel long is part of its dash, as a gap that short can't show on
- * the screen. The first and the last run may be cut short by where the points start and end, so
- * they are left out of `gaps` and `dashes`, though `count` counts every gap.
+ * the screen. That rule came after a probe saw such runs of 0.4 to 0.6 pixels inside dashes, whose
+ * cause wasn't found. It can't let a bad line pass: a real gap joined to its dashes makes a dash
+ * longer than `expectDashed` allows, and a solid line has too few gaps for its count. The first and
+ * the last run may be cut short by where the points start and end, so they are left out of `gaps`
+ * and `dashes`, though `count` counts every gap.
  */
 async function dashesOf(
   page: Page,
@@ -516,6 +519,8 @@ async function dashesOf(
  * The check on a dashed line's gaps: each gap within the gap it should have, a pixel's
  * antialiasing at each end either way; each dash no longer than its own and those two pixels; and
  * as many gaps as the line's length holds periods, but for the one that a start or an end can cut.
+ * The two pixels over are the note's, written before any run; the two under mirror them. The runs
+ * so far left about a pixel of margin, so another renderer, CI's say, may need watching.
  */
 function expectDashed(d: Awaited<ReturnType<typeof dashesOf>>, label: string): void {
   const tenths = (x: number) => Math.round(x * 10) / 10;
