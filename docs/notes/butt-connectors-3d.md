@@ -710,6 +710,31 @@ machine:
   must pass on the final commit.
 - **The GLB** in a standard viewer.
 
+## Hovered edges below 3:1: a known limit
+
+**Not fixed. Both edges are WCAG 1.4.11 gaps to check.** With **Colour by item** on, a connector's
+own colour is its item's, and hovering mixes the hover colour into it (**read from code**,
+`scene.ts`). In the dark theme, a connector hovered on a translucent body in the item colour
+0xd8cf72 (0xead084 once hovered) has edges that stand off it by:
+
+| Edge | `connectorInk`'s count, which rounds each blend to a colour (**read from code and calculated**) | Unrounded blends (**calculated**) |
+|---|---|---|
+| Dashed | 2.9601:1 | 2.9466:1 |
+| Solid | 3.0006:1 | 2.9869:1 |
+
+- **Neither is a measurement of pixels.** Which count the screen shows is for the browser check of
+  an edge's contrast along its whole length (under "The look", below), which still waits for real
+  pixels. Either way the dashed edge is under 3:1, and the solid one is at the line.
+- **Each takes the best ink the app has:** its own. The other ink, `edge.otherInk`, stands 2.8726:1
+  off this body (`connectorInk`'s count, **calculated**). So no ink of today's lifts the dashed edge
+  to 3:1, and a fix would change a colour or the hover's mix, which is the designer's call.
+- **The only case:** by `connectorInk`'s count, this dashed edge is the only one under 3:1 of the 48
+  hovered dark-theme states that `theme.test.ts` walks: the connector's own colour, context, no
+  swatch and the nine item colours, opaque and translucent, solid and dashed. The same 48 in the
+  light theme have none (both **calculated**). The test checks that each takes the best ink, not
+  that it reaches 3:1. Not counted: a pulse, which mixes in more of the hover colour for a moment
+  (**read from code**).
+
 ## Browser, accessibility and designer review
 
 **Not done yet.** **The browser spec, `tests/e2e/connectors.spec.ts`, has never been run, and nothing
@@ -737,7 +762,8 @@ has been checked in a browser.** Still to check:
     from code**), so they can miss a weak stretch. A stricter check is proposed, with WCAG 1.4.11's
     3:1. On a solid edge, which has no gaps, every point must reach it. On a dashed one, no stretch
     below it may be longer than a drawn gap plus a pixel at each end, for antialiasing. That waits
-    until someone has seen real pixels, and no limit may be chosen just because the result passes it
+    until someone has seen real pixels, and no limit may be chosen just because the result passes it.
+    It also decides where the hovered edges in "Hovered edges below 3:1" stand against 3:1
   - a pin's ring beside its closed end, the hatching, **Colour by item**, and the new icon and
     button
   - a connector behind the x-ray, cut by the section plane or inside its post
@@ -818,5 +844,9 @@ has been checked in a browser.** Still to check:
     the note that a choice also clears later sides before they choose it?
   - Are the **Missing bars** row's label, note and position clear?
   - Do CN40-01's 590 paths, the outlines' thickness or the 1,801 unlined edges look wrong?
+  - In the dark theme, a connector hovered on a translucent body in the item colour 0xd8cf72 has
+    a dashed edge under 3:1, which no ink of today's lifts, and a solid one at the line (see
+    "Hovered edges below 3:1"). Both are WCAG 1.4.11 gaps to check. Should a colour or the hover's
+    mix change, and which?
 
 The rest of the designer review is in plan §8, step 4.
