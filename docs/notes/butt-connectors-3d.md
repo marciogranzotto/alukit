@@ -612,9 +612,17 @@ None of these is fixed here, unless it says so.
     circle of the same size, 3.79 mm lower. In that view, both are drawn on one circle of the
     screen, 77.19 pixels in radius, about one centre. So that edge shows where the ring's gaps are
     (**inferred**).
-  - **Open.** Whether the test should look where the two circles part, in perspective or a little
-    off the axis, or what is drawn there should change, is a decision. Until then, the ring's test
-    fails.
+  - **A person sees it so too.** In that view the ring reads as solid. Whether something should
+    change is a question for the designer review (see "Questions for the designer review").
+  - **Tilting the view.** A little off the axis isn't enough: two circles of one radius, one above
+    the other, cross on the screen at every tilt up to about 64° (**computed**). What parts them is
+    the neck's opaque body, which hides the half of the lower circle away from the camera: from
+    about 28°, the ring stands 9.5 pixels from what shows of it, and from the head's rims, at the
+    test's zoom (**computed**). A check of the ring from such a tilt found its gaps where the dash
+    settings put them, but for one stretch by its side, drawn whole over about two gaps
+    (**measured**, the same in two runs). Seen from there, the neck's side is edge on beside the
+    ring, and on its unlit side it may show in the gaps (**inferred**). That check isn't in the
+    spec, and until something is decided, the ring's test fails.
 
 - **Outlines past their declared box.** `catalog check` says nothing when a traced or exact outline
   differs from its declared box by up to 0.1 mm, and gives only a warning above that. Derive still
@@ -965,5 +973,9 @@ Still to check:
     a dashed edge under 3:1, which no ink of today's lifts, and a solid one at the line (see
     "Hovered edges below 3:1"). Both are WCAG 1.4.11 gaps to check. Should a colour or the hover's
     mix change, and which?
+  - In a view along a pin's axis, its dashed ring, where its known neck ends, lies exactly over the
+    solid circle where the neck meets the head: the same radius, so one circle on the screen, and
+    the ring reads as solid there (see "The pin's ring, looked at along its axis"). Should
+    something change, and what?
 
 The rest of the designer review is in plan §8, step 4.
