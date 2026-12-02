@@ -583,6 +583,14 @@ describe("a connector's words, from what derive places (bc)", () => {
       "c1.k2",
       `B50 · b2, side -x, -20 mm across (world -X) · side assumed: its choices are 4 places on +x and -x; choose it in the inspector · ${TOGETHER} · ${BOX}`,
     ],
+    // Its chosen neighbour lists places too, but a chosen side's words list none of them.
+    [
+      "the chosen one of two brackets at an end, which lists places too",
+      "G56",
+      sharing({ face: "+x", across_mm: -20 }),
+      "c1.k1",
+      `B50 · b2, side +x, -20 mm across (world +X) · placed, side chosen · ${BOX}`,
+    ],
     ["the only place", "G56", {}, "c1.k1", `B100 · b2, side +x (world +X) · placed · ${BOX}`],
     [
       "two sides that fit",

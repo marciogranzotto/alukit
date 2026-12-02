@@ -160,13 +160,13 @@ describe("a connector's line", () => {
   });
 
   it("says that a side is assumed, why, and each place it could take", async () => {
-    expect(connectorLines(await golden("G56", ROOM), "c1", "b2.a", "below")).toEqual([
+    expect(connectorLines(await golden("G56", ROOM), "c1", "b2.a")).toEqual([
       {
         id: "c1.k1",
         item: "B100",
         status: "warn",
         word: "side assumed",
-        why: "+x or -x fits; choose it below",
+        why: "+x or -x fits",
         side: "+x (world +X)",
         choices: ["+x (world +X)", "-x (world -X)"],
         shape: BOX,
@@ -194,16 +194,17 @@ describe("a connector's line", () => {
       ["a place beside a clash, after round 1", "c3", "b2.b"],
     ] as const;
     for (const [name, id, end] of cases) {
-      const [line] = connectorLines(await golden("G56", name), id, end, "below");
+      const [line] = connectorLines(await golden("G56", name), id, end);
       expect(line, name).toMatchObject({ status: "warn", word: "side assumed" });
       expect(line?.choices.length, name).toBe(1);
       expect(line?.why?.replace("don't all fit", ""), name).not.toMatch(/\bfits?\b/);
-      expect(line?.why, name).toContain("; confirm it below");
+      // The row's own select is the choice, so its words ask for none.
+      expect(line?.why, name).not.toMatch(/(choose|confirm) it/);
     }
     // A bracket beside a conflicting saved side is never guessed into its place.
     const conflicting = await golden("G56", "a conflicting choice beside its own place");
     expect(
-      connectorLines(conflicting, "c1", "b2.a", "below").map((l) => [l.word, l.why, l.choices]),
+      connectorLines(conflicting, "c1", "b2.a").map((l) => [l.word, l.why, l.choices]),
     ).toEqual([
       ["not placed", "+x at -20.00 meets c2's at b3.a, which is chosen too", []],
       [
@@ -217,7 +218,7 @@ describe("a connector's line", () => {
   });
 
   it("never says a conflict's places fit, or that one is the only one, where it lists three", async () => {
-    const [chosen, guess] = connectorLines(await golden("G56", GUESSED), "c2", "b3.a", "below");
+    const [chosen, guess] = connectorLines(await golden("G56", GUESSED), "c2", "b3.a");
     const choices = [
       "+x, -20 mm across (world +X)",
       "+x, 20 mm across (world +X)",
@@ -231,7 +232,7 @@ describe("a connector's line", () => {
       choices,
     });
     expect(guess?.why).toBe(
-      "the connectors near it don't all fit; its choices are +x (-20 mm across), +x (20 mm across) and -x (20 mm across); choose it below",
+      "the connectors near it don't all fit; its choices are +x (-20 mm across), +x (20 mm across) and -x (20 mm across)",
     );
     expect(guess?.why).not.toContain("only side left");
   });
@@ -255,13 +256,13 @@ describe("a connector's line", () => {
 
   it("says that a side was chosen, and still gives the other places", async () => {
     const m = await golden("G56", ROOM, sides("c1", { "b2.a": ["-x"] }));
-    expect(connectorLines(m, "c1", "b2.a", "below")[0]).toMatchObject({
+    expect(connectorLines(m, "c1", "b2.a")[0]).toMatchObject({
       status: "ready",
       word: "placed, side chosen",
       side: "-x (world -X)",
       choices: ["+x (world +X)", "-x (world -X)"],
     });
-    expect(connectorLines(m, "c1", "b2.a", "below")[0]).not.toHaveProperty("why");
+    expect(connectorLines(m, "c1", "b2.a")[0]).not.toHaveProperty("why");
   });
 
   it("gives why one isn't placed in derive's own words, all of them, with or without a problem", async () => {
@@ -280,7 +281,7 @@ describe("a connector's line", () => {
         c2: { ends: ["b3.b"], connector: "test-bc:B38", held_by: "c1" },
       },
     });
-    const [line] = connectorLines(fit, "c2", "b3.b", "below");
+    const [line] = connectorLines(fit, "c2", "b3.b");
     expect(line).toMatchObject({ status: "info", word: "not placed" });
     expect(line?.why).toBe(
       "test-bc:B38 fits test-bc:s40q, and each leg is fixed in its own bar's grooves: b1 is a test-bc:s40o",
@@ -292,7 +293,7 @@ describe("a connector's line", () => {
   });
 
   it("only explains a pin's seat, and how much of it is known", async () => {
-    expect(connectorLines(await golden("G55"), "c1", "b2.a", "below")).toEqual([
+    expect(connectorLines(await golden("G55"), "c1", "b2.a")).toEqual([
       {
         id: "c1.k1",
         item: "QC40",
@@ -1495,9 +1496,10 @@ describe("the rows", () => {
       const now = await view();
       expect([now.rev, now.doc]).toEqual([theirs.rev, theirs.doc]);
       expect(get("row-side-b2.a-0-errors").text).toContain("the project changed meanwhile");
-      // It shows what is saved, not what was refused, and has the focus.
+      // It shows what is saved, not what was refused, and has the focus: waited for, as the rows
+      // give it back in an effect once the answer is drawn.
       expect(select.value).toBe(place("+x"));
-      expect(focused()).toBe("choose-b2.a-0");
+      await vi.waitFor(() => expect(focused()).toBe("choose-b2.a-0"));
 
       // On the new revision it's done, with the other's side as they left it.
       await draw("c1");
@@ -1860,13 +1862,14 @@ describe("the rows", () => {
             find(at)?.text.includes("the project changed meanwhile"),
           );
         expect(refusals()).toEqual(["row-missing-errors"]);
-        expect(focused()).toBe("clear-missing");
+        // Waited for, as the rows give the focus back in an effect once the answer is drawn.
+        await vi.waitFor(() => expect(focused()).toBe("clear-missing"));
 
         // Drawn again, the refusal is still by the button, or after the rows once that has gone.
         await draw("c1");
         expect(buttons().includes("clear-missing")).toBe(stays);
         expect(refusals()).toEqual([stays ? "row-missing-errors" : "row-sides-errors"]);
-        expect(focused()).toBe(stays ? "clear-missing" : "connectors-b2.a");
+        await vi.waitFor(() => expect(focused()).toBe(stays ? "clear-missing" : "connectors-b2.a"));
         if (!stays) return;
         const after = await click("clear-missing", "c1");
         expect(sent[1]).toEqual(clearing("c1", { "b9.a": null }));

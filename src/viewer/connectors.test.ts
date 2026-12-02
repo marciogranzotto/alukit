@@ -468,13 +468,13 @@ describe("what is drawn", () => {
 
   it("keeps its dashes about the same size on the screen, and never longer than 8 mm", () => {
     const l = layerOf([assumed("c1.k1", "t:known", [0, 0, 0])]);
-    const m = lines(l, "connector edges (dashed)").material as Material & {
-      scale: number;
-      dashSize: number;
-      gapSize: number;
-    };
+    type Dashed = Material & { scale: number; dashSize: number; gapSize: number };
+    const m = lines(l, "connector edges (dashed)").material as Dashed;
+    // The x-ray's dashes are the same: its dash, its gap and their scale.
+    const xray = l.xray.material as Dashed;
     for (const pxPerMm of [0.05, 0.5, 1, 1.5, 3, 12]) {
       l.setDashScale(pxPerMm);
+      expect([xray.scale, xray.dashSize, xray.gapSize]).toEqual([m.scale, m.dashSize, m.gapSize]);
       const mm = (m.dashSize + m.gapSize) / m.scale;
       expect(mm).toBeLessThanOrEqual(8);
       if (pxPerMm >= 1) {
@@ -646,10 +646,18 @@ describe("hiding", () => {
     l.paint(REST);
     const shown = () => l.list().map((d) => d.shown);
     expect(shown()).toEqual([false, true]);
+    // Its body is not drawn either: the revision's own buffers start hidden. Both are instances of
+    // one body, and a hidden one can't be picked, so it is the instance that isn't c2.k1's.
+    const kept = bodyOf(l, "c2.k1");
+    expect(kept.mesh.count).toBe(2);
+    const gone = { mesh: kept.mesh, i: 1 - kept.i };
+    expect(matrix(gone)).toEqual(zero);
+    expect(matrix(kept)).not.toEqual(zero);
     l.setShown(false);
     expect([l.group.visible, ...shown()]).toEqual([false, false, false]);
     l.setShown(true);
     expect([l.group.visible, ...shown()]).toEqual([true, false, true]);
+    expect(matrix(gone)).toEqual(zero);
     const first = alphas(lines(l, "connector edges")).slice(0, edgeCount("t:known").edges * 2);
     expect(new Set(first)).toEqual(new Set([0]));
   });
@@ -742,6 +750,46 @@ describe("painting", () => {
       const { mesh, i } = bodyOf(l, "c1.k1");
       expect(first(values(mesh, "hatchInk").slice(i * 4)), state).toBe(solid);
     }
+  });
+
+  it("takes a new theme's edge inks, x-ray and translucency on the records it has, either way", () => {
+    // The app's two themes share their translucency and their x-ray's opacity (tokens.ts), so a
+    // theme with others of its own shows that each is taken. The bodies keep an item's colour, so
+    // only the theme moves their edges' ink.
+    const LIGHT = viewTheme("light");
+    const OTHER = { ...LIGHT, translucent: 0.6, edge: { ...LIGHT.edge, xray: 0.7 } };
+    const ITEM = 0x86aee0;
+    const l = layerOf([
+      placed("c1.k1", "t:known", [0, 0, 0]),
+      assumed("c2.k1", "t:box", [50, 0, 0]),
+    ]);
+    const paint = { ...REST, own: () => ITEM };
+    l.paint(paint);
+    const first = (a: number[]) =>
+      new Color(a[0] as number, a[1] as number, a[2] as number).getHex();
+    const xray = l.xray.material as Material & { color: Color };
+    for (const t of [OTHER, DARK]) {
+      l.setTheme(t);
+      l.paint(paint);
+      expect(first(values(lines(l, "connector edges"), "color"))).toBe(
+        connectorInk(t, [t.edge.connector], ITEM, false),
+      );
+      expect(first(values(lines(l, "connector edges (dashed)"), "color"))).toBe(
+        connectorInk(t, [t.edge.assumed], ITEM, true),
+      );
+      expect([xray.color.getHex(), xray.opacity]).toEqual([t.selection, t.edge.xray]);
+      expect((bodyOf(l, "c2.k1").mesh.material as Material).opacity).toBe(t.translucent);
+    }
+    // Each value differs between the two, so each is seen to move.
+    expect(connectorInk(OTHER, [OTHER.edge.connector], ITEM, false)).not.toBe(
+      connectorInk(DARK, [DARK.edge.connector], ITEM, false),
+    );
+    expect(connectorInk(OTHER, [OTHER.edge.assumed], ITEM, true)).not.toBe(
+      connectorInk(DARK, [DARK.edge.assumed], ITEM, true),
+    );
+    expect(OTHER.selection).not.toBe(DARK.selection);
+    expect(OTHER.edge.xray).not.toBe(DARK.edge.xray);
+    expect(OTHER.translucent).not.toBe(DARK.translucent);
   });
 
   it("draws a placed pin's open ring in its own edges' colour, not an assumed one's", () => {

@@ -77,19 +77,17 @@ const recordsOf = (m: Model, connection: string): readonly ConnectorJson[] =>
  */
 const ONLY = "no other place is left for it, so there is nothing to choose";
 
-/** The connectors at one of a connection's ends, in their records' order. */
-export function connectorLines(
-  m: Model,
-  connection: string,
-  end: string,
-  ask?: string,
-): ConnectorLine[] {
+/**
+ * The connectors at one of a connection's ends, in their records' order. Their words ask for no
+ * choice: the row's own controls are the choice.
+ */
+export function connectorLines(m: Model, connection: string, end: string): ConnectorLine[] {
   const among = placesAt(m, connection, end);
   return recordsOf(m, connection)
     .filter((r) => r.end === end)
     .map((r) => {
       const fit = r.status === "placed" && r.by === "fit";
-      const why = fit ? ONLY : statusWhy(r, ask, sharesEnd(m, r));
+      const why = fit ? ONLY : statusWhy(r, undefined, sharesEnd(m, r));
       const reaches = reachWords(r);
       const side = ownSideWords(m, r);
       const own = r.status === "unplaced" ? [] : (r.choices ?? []);
