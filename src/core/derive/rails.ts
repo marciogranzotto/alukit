@@ -1,5 +1,5 @@
-import { num } from "#catalog/schema/common.ts";
 import type { BarItem } from "#catalog/schema/items.ts";
+import { num } from "#catalog/schema/valued.ts";
 import type { OfferInfo } from "../items.ts";
 import type { RailHolesSel } from "../project/schema.ts";
 import { snapFloor } from "../quantum.ts";

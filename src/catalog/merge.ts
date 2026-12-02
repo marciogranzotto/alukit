@@ -1,4 +1,5 @@
-import { isValuedObject, type Prov } from "./schema/common.ts";
+import type { Prov } from "./schema/common.ts";
+import { isValuedObject } from "./schema/valued.ts";
 
 /**
  * The field-by-field merge of design §3.1. A *field* is a path of object keys down to a leaf. A

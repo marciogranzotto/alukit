@@ -1,4 +1,5 @@
 import { defineConfig } from "vitest/config";
+import { chunkLimit } from "./src/build/chunk-limit.ts";
 import { alukitDev } from "./src/server/dev.ts";
 
 // The app is built to dist/ and served by `alukit serve` (src/server). Vite itself runs only
@@ -13,12 +14,21 @@ import { alukitDev } from "./src/server/dev.ts";
 //
 // The chunks (docs/ux/integration-decisions.md): three.js and camera-controls, the viewer's
 // libraries, in two chunks of their own, `three-core` and `three`, which the page preloads beside
-// the app's; and the parts only some flows need (a sheet other than the cut list, project
-// settings, the corner inspector, the start card's example, the schema behind did-you-mean) in
-// chunks that load when the flow opens (`src/ui/lazy.tsx`, `import()`). Every chunk stays under Vite's default size
-// advice (500 kB), so the build sets no `chunkSizeWarningLimit`: a warning means a chunk to split.
+// the app's; the inspector's fields, in a chunk that loads once a frame has drawn the model; and
+// the parts only some flows need (a sheet other than the cut list, project settings, the corner
+// inspector, the start card's example, the schema behind did-you-mean) in chunks that load when
+// the flow opens (`src/ui/lazy.tsx`, `import()`). What the page loads at startup must reach neither
+// Zod nor a field: src/core/conventions.test.ts follows its imports.
+//
+// A build fails if one of its JavaScript files is over 500,000 bytes (`chunkLimit`). Vite's own
+// advice starts at the same size, but it is only a warning, and only for a minified build: an
+// entry chunk of 612,305 bytes was merged with it showing. It stays at its default (there is no
+// `chunkSizeWarningLimit`). Either one means a chunk to split.
 export default defineConfig({
-  plugins: [alukitDev({ project: process.env.ALUKIT_PROJECT, cwd: process.env.INIT_CWD })],
+  plugins: [
+    alukitDev({ project: process.env.ALUKIT_PROJECT, cwd: process.env.INIT_CWD }),
+    chunkLimit(),
+  ],
   build: {
     outDir: "dist",
     emptyOutDir: true,

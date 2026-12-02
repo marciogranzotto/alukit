@@ -1,5 +1,5 @@
-import { taggedWords } from "#core/commands/copies.ts";
 import { negate, plus } from "#core/commands/numbers.ts";
+import { taggedWords } from "#core/commands/words.ts";
 import type { Expr } from "#core/project/schema.ts";
 import type { V3 } from "../../mesh/model.ts";
 import type { DryRun } from "../client/dryrun.ts";

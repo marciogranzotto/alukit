@@ -38,19 +38,11 @@ export {
 export type { Source } from "./merge.ts";
 export { RATINGS, type RatingDef, ratingKeys, ratingsSchema } from "./ratings.ts";
 export { reportJson, reportText } from "./report.ts";
-export {
-  isValuedObject,
-  KINDS,
-  type Kind,
-  num,
-  type Prov,
-  SRC,
-  type Src,
-  type Valued,
-} from "./schema/common.ts";
+export { KINDS, type Kind, type Prov, SRC, type Src, type Valued } from "./schema/common.ts";
 export type { GrooveType, Material, System } from "./schema/files.ts";
 export { BAR_SHAPES, Item } from "./schema/items.ts";
 export { Offer } from "./schema/offers.ts";
 export { SectionFile } from "./schema/section.ts";
+export { isValuedObject, num } from "./schema/valued.ts";
 export { type ClosedForm, combine } from "./sections/closed-form.ts";
 export { GENERATORS } from "./sections/generators/index.ts";

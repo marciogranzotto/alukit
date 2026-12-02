@@ -952,6 +952,69 @@ Each adds to an interface above; the owner stays the stream that made it. S2 own
   `prepare`, as `serve` does. `FORSETI_PICTURES` names another photos folder, or a missing one
   to show the catalog without them.
 
+## Startup size
+
+*What the page loads at startup, 2026-12-01
+([integration-decisions.md](integration-decisions.md) 28–32). Each adds to an interface above,
+except those marked **moved**; the owner stays the stream that made it.*
+
+- **Moved: what startup needs of larger modules.** `taggedWords` is `core/commands/words.ts`'s
+  (it was `copies.ts`'s, which loads the schema), `anchorWords` is `inspector/words.ts`'s (it
+  was `BarFields.tsx`'s), and `readOnly` is `store.ts`'s (it was `inspector/Fields.tsx`'s). None
+  is exported from its old module.
+- **`lazy(load)`** (`src/ui/lazy.tsx`): a part that does not load now offers **Try again**, beside
+  the advice to reload the page. `.preload()` that fails shows nothing, and the part asks again
+  when it is shown. `.loading` is a signal, true until the part has loaded or its failure shows,
+  for the region around it to set `aria-busy`. The part itself still renders nothing until it
+  loads. Once it loads after Try again, if the button still has the focus, it goes to the part's
+  first heading that shows, or, if Tab would stop at a control in the part before that or there
+  is no heading, to what holds the part and takes up room. It never goes to a control, which
+  Enter would act on, unless the part takes the focus itself as it mounts, as a dialog does. A
+  control that the part asks to focus as it comes goes through `focusOnArrival` instead. Tab
+  goes on from there, so a part that does not start with a heading needs to be in something that
+  holds no control before it, and that outlives what the part draws first, as a sheet's panel
+  does. `ShownFrom`, a context, tells a `Dialog` in the part what to give the focus back to when
+  it closes, as Try again has gone by the time the dialog opens.
+- **`isTabStop(el)`** (`src/ui/tab-stop.ts`): whether an element is a control that Tab stops at,
+  read from the page with nothing focused. Its comment has what it does not cover, such as a
+  scrollable area with nothing focusable in it. It uses nothing outside itself, so that
+  `tab-stop.spec.ts` can run it in the browser.
+- **`LazyStatus`** (`src/ui/lazy.tsx`, rendered by `shell/StatusBar.tsx`): the live region that
+  says what came of a request that a Try again press asked for, or joined, in every part, and
+  nothing else. It is apart from the toasts' region. Each failure a person sees is said once: one
+  that no press asked for (a part's first showing, or its own request as it mounts again) is an
+  alert where the part would be, and not said here; a failure already shown when the part mounts
+  again is not said again; a load that no press asked for says nothing.
+- **`modelDrawn`** (`viewport/viewer.ts`): false until a frame has drawn a model, then true. What
+  must not delay the first draw waits for it.
+- **The inspector in two parts.** `Inspector.tsx` is the shell, in the app's chunk: what is
+  selected, its actions, its problems, Delete's dialog and the project panel. The fields, the
+  derived values and the item are in a chunk of their own, whose one entry is
+  `SelectedFields.tsx`. A new field or body goes there, and a body starts with an `h3`. Nothing
+  loaded at startup imports any of them: what startup needs too goes in a module outside them. An
+  action is registered by the shell, never by a field.
+- **`focusAsked(el)`** (`inspector/Fields.tsx`): what an action opens in the fields takes the focus
+  through it, once, as it opens, so fields that load late take it from no one typing elsewhere,
+  and after Try again `focusOnArrival` places it instead. `useAsked` (`edit-actions.ts`) runs as a
+  layout effect, so what it opens asks before the fields' own place could take the focus. The
+  shell drops what `asked` and `replaceAsked` hold for a selection when it changes; `splitAsked`
+  and `holeAsked` still last until their form closes.
+- **`focusOnArrival(control)`** (`src/ui/lazy.tsx`): for a control that a part asks to focus as it
+  comes where its failure was, after a Try again press or with Try again still focused (from the
+  part's first render until its own effects have run, or it unmounts). It answers whether it took
+  the ask; it never focuses the control. If Try again had the focus, the focus goes to the last
+  heading before the control with no Tab stop between them, else to the nearest element around the
+  control, within what held Try again, that takes up room, is no control and holds no Tab stop
+  before it (with the inner ring, only while it has the focus), else to the part's own place. One
+  Tab then goes on to the control. If the focus had gone on from Try again, it stays where it is.
+  A part that focuses a control of its own as it comes goes through it, as `focusAsked` does.
+- **`chunkLimit()`** (`src/build/chunk-limit.ts`): the Vite plugin that fails a build with a
+  JavaScript file over 500,000 bytes.
+- **Moved, 2026-12-02 (butt connectors' merge of the above): `num` and `isValuedObject`** are
+  `catalog/schema/valued.ts`'s, which imports types alone (they were `catalog/schema/common.ts`'s,
+  which loads Zod). `common.ts` no longer exports them; `catalog/index.ts` still does
+  ([integration-decisions.md](integration-decisions.md) 33, which has the merge's sizes too).
+
 ## Butt connectors: the shared contract
 
 *Drawing a butt's connectors in 3D ([the plan](../notes/butt-connectors-3d-plan.md), "bc"). The
@@ -981,7 +1044,7 @@ only by adding, and only its owner changes it.*
 | The app's state: `showConnectors`; `ViewPointer`, `viewPointer`, `viewHover(id, connector?)` | `src/ui/viewport/viewer.ts` | C | `showConnectors` is the **Connectors** button in the Show group: on when the page loads, and as it was set until the page reloads |
 | The label by the pointer: `PointerLabel`, `PointerCheck`, `trackPointer`, `checkPointer`, `usePointerLabel`, `watchBox`, `pointerLabelAt`, `labelWidth`, `POINTER_GAP_PX` | `src/ui/viewport/pointer-label.ts` | C | What a click would do, said by the pointer, and kept inside the view |
 | The words: `hoverWords`, `statusWord`, `statusWhy`, `connectorStatus`, `connectorShapeWords`, `connectorEstimates`, `estimateWords`, `reachWords`, `sideWords`, `placeWords`, `ownSideWords`, `placesAt`, `samePlace`, `sharesEnd`, `togetherWords` | `src/ui/viewport/words.ts` | C | Shared by the hover and the inspector |
-| The inspector: `ConnectorRows`, `CopyConnectors` and their rows' models (`connectorModel`, `connectorLines`, `estimatesOf`, `sideKeys`, `sideProblems`, `problemsAt`); the edits (`savedSides`, `sideOf`, `listedAs`, `placeKey`, `chooseSideEdit`, `clearSideEdit`, `clearSidesFromEdit`, `isMissing`, `missingEnds`, `clearMissingEdit`) | `src/ui/inspector/ConnectorRows.tsx`, `connection.ts` | C | Each change is one `setConnection`. A copy's rows are read-only. `faceDirection(m, bar, face)` (`src/ui/inspector/words.ts`) gives a face's world direction, when it is along an axis |
+| The inspector: `ConnectorRows`, `CopyConnectors` and their rows' models (`connectorModel`, `connectorLines`, `estimatesOf`, `sideKeys`, `sideProblems`, `problemsAt`); the edits (`savedSides`, `sideOf`, `listedAs`, `placeKey`, `chooseSideEdit`, `clearSideEdit`, `clearSidesFromEdit`, `isMissing`, `missingEnds`, `clearMissingEdit`) | `src/ui/inspector/ConnectorRows.tsx`, `connection.ts` | C | Each change is one `setConnection`. A copy's rows are read-only. Both are fields, in the chunk whose entry is `SelectedFields.tsx` ("Startup size", above), which shows `CopyConnectors` for a pattern's copy. `faceDirection(m, bar, face)` (`src/ui/inspector/words.ts`) gives a face's world direction, when it is along an axis |
 | **Strict edits**: `sendCommands(…, { strict?, inline?, baseRev? })`, `useSend().send(…, { strict?, baseRev? })`, `EndEdit` | `src/ui/store.ts`, `src/ui/inspector/Fields.tsx`, `endEdits.ts` | C (additions) | Edits of saved sides, every edit of an end's plane (the end pick's too, `wire/ends.ts`) and Free are `strict`, from the revision their model has. So is clearing an end's cut or extension where that removes the whole end, or all of the bar's `ends`. Each could undo a step in between, or remove what it added. Such an edit is refused with "the project changed meanwhile; try again on the new revision". A cut or extension that only changes its own field isn't strict |
 | **Going back after a refusal**: `CommitInput`'s `onCommit(text, back)` | `src/ui/inspector/Fields.tsx` | C (additions) | A refused text stays as typed unless `onCommit` calls `back`, which does nothing if something has been typed since. Otherwise the field goes back to the value as written by then, and has the focus again if it had it when it committed and nothing else has it. Only an end's extension calls `back`, when a clear is refused |
 

@@ -72,21 +72,6 @@ export const MinorObject = z
 export const Minor = z.union([MinorInt, MinorObject]);
 export type Minor = z.infer<typeof Minor>;
 
-/** The number of a valued field. */
-export function num(x: Valued): number {
-  return typeof x === "number" ? x : x.v;
-}
-
-/** True for the object form of a valued field: a plain object with a numeric `v`. */
-export function isValuedObject(x: unknown): x is z.infer<typeof ValuedObject> {
-  return (
-    typeof x === "object" &&
-    x !== null &&
-    !Array.isArray(x) &&
-    typeof (x as { v?: unknown }).v === "number"
-  );
-}
-
 /**
  * A catalog id (design §3.1): lower case, digits and hyphens. `project` is reserved for a
  * project's own items (§4.8).

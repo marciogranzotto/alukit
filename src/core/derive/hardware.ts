@@ -1,6 +1,6 @@
-import { num } from "#catalog/schema/common.ts";
 import type { GrooveDim } from "#catalog/schema/groove.ts";
 import type { ConnectorItem, FastenerItem } from "#catalog/schema/items.ts";
+import { num } from "#catalog/schema/valued.ts";
 import type { DiagnosticCode } from "../diagnostics.ts";
 import { compareIds } from "../ids.ts";
 import { type BarItemInfo, fullRef } from "../items.ts";

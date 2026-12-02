@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
 import { EntityChips } from "../common/EntityChip.tsx";
 import type { Model } from "../model.ts";
-import { busy, problems } from "../store.ts";
+import { busy, problems, readOnly } from "../store.ts";
 import { typedNumber } from "../tools/typed.ts";
 import { endPick } from "../tools/wire/ends.ts";
 import {
@@ -16,7 +16,7 @@ import {
   planeBatch,
   planeKind,
 } from "./endEdits.ts";
-import { CommitInput, Row, RowErrors, readOnly, useSend } from "./Fields.tsx";
+import { CommitInput, Row, RowErrors, useSend } from "./Fields.tsx";
 import { joinVerdict } from "./joints.ts";
 import { endWords } from "./words.ts";
 

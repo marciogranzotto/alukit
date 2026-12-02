@@ -1,5 +1,5 @@
-import { isValuedObject } from "#catalog/schema/common.ts";
 import type { FastenerItem, Item } from "#catalog/schema/items.ts";
+import { isValuedObject } from "#catalog/schema/valued.ts";
 import { connectorDrawing } from "#core/connector-shape.ts";
 import type { ResolvedProjectItem } from "#core/project-items/resolve.ts";
 import { threadDiameter } from "#core/threads.ts";

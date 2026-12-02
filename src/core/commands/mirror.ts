@@ -9,7 +9,7 @@ import type { Expr, Face } from "../project/schema.ts";
 import { TOL } from "../tolerances.ts";
 import { atan2Deg } from "../trig.ts";
 import { cross, dist, dot, norm, sub, type V3 } from "../vec.ts";
-import { asCopy, taggedWords, tagsOf } from "./copies.ts";
+import { asCopy, tagsOf } from "./copies.ts";
 import {
   getEntity,
   isObject,
@@ -42,7 +42,7 @@ import {
   done,
   type Outcome,
 } from "./types.ts";
-import { idList } from "./words.ts";
+import { idList, taggedWords } from "./words.ts";
 
 /**
  * `mirror` (design §4.7, §6, call 21): copies entities as their mirror image in a plane square to

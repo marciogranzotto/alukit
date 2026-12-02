@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { num, Valued } from "./common.ts";
+import { Valued } from "./common.ts";
+import { num } from "./valued.ts";
 
 /**
  * A section's own groove geometry (design §3.3, §3.5; after the round-4 acceptance, F9). A groove

@@ -1,5 +1,6 @@
-import { isValuedObject, num, type Valued } from "#catalog/schema/common.ts";
+import type { Valued } from "#catalog/schema/common.ts";
 import type { ConnectorItem } from "#catalog/schema/items.ts";
+import { isValuedObject, num } from "#catalog/schema/valued.ts";
 import { area2, distanceToEdges, inPolygon, type P2 } from "./derive/polygon.ts";
 import { TOL } from "./tolerances.ts";
 import type { V3 } from "./vec.ts";

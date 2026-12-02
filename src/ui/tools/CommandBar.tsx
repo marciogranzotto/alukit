@@ -3,7 +3,7 @@ import type { CornerRule } from "#core/project/schema.ts";
 import { GROUND } from "../../viewer/workplane.ts";
 import { AnchorDots, AnchorGlyph } from "../common/AnchorDots.tsx";
 import { Icon } from "../icons/Icons.tsx";
-import { anchorWords } from "../inspector/BarFields.tsx";
+import { anchorWords } from "../inspector/words.ts";
 import { optionsText } from "../options.ts";
 import type { PaletteItem } from "../palette.ts";
 import { palette } from "../palette.ts";

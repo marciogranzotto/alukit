@@ -188,6 +188,222 @@ below is a median of runs interleaved with its comparison, and the absolute valu
     builds the tools on a stand-in viewer with the model already set, for Select, Draw and the box
     frame: it fails with the old order on exactly that error, and passes.
 
+## Startup size, 2026-12-01
+
+*Decisions 1 to 27 stay as the record of the pass that made them. These replace what 6, 7, 10 and
+12 say of the limit, what loads later, `lazy()` and the chunks' test. Sizes are bytes on disk,
+**measured** in builds of `main` (`1fd6794`) and of this change.*
+
+28. **`main` had passed the limit of decision 6, and nothing failed.** Its entry chunk was 612,305
+    bytes. The build gave two warnings, its advice on the size and an
+    `INEFFECTIVE_DYNAMIC_IMPORT` for the project's schema, but a warning stops neither the gate nor
+    CI. The cause is of 2026-11-28 (`78d7f97`; **read** in the history, that commit was not built):
+    `tools/moves.ts` and `tools/wire/mirror.ts` took `taggedWords`, which only joins words, from
+    `core/commands/copies.ts`. That module loads `doc.ts`, and with it the schema and Zod, so the
+    page loaded them at startup, and the `import()` behind did-you-mean made no chunk of its own.
+29. **Zod stays out of what the page loads at startup.** `taggedWords` is now in
+    `core/commands/words.ts`, which imports nothing. The schema is a chunk of its own again
+    (114,187 bytes), with no warning. That alone left the entry chunk 3 kB under the limit, so
+    decision 31 followed: the build of that step printed 496.81 kB, and its exact size, 496,814
+    bytes, is from a separate trial build of the same change. **`conventions.test.ts` walks what
+    the page loads at startup**, with Vite's own parser: from `index.html`'s module script, every
+    import, bare import and re-export that is not of types alone, through the app's `.ts` and
+    `.tsx`. It fails, with the import path, if one of those modules imports Zod itself, if one is
+    also what an `import()` of theirs names (a module that is to load later), or if one is a `.tsx`
+    component of `src/ui/inspector/` or a folder in it, other than the shell's `Inspector.tsx` and
+    `Delete.tsx`. It does not see Zod brought in by another package (it names the packages and
+    does not walk them), what `new URL(…, import.meta.url)` or `import.meta.glob` would bring in,
+    or an `import()` inside a module that loads later; nor does it check the fields' `.ts`
+    modules. Each form an import takes has a control, and a real build agrees with each: under
+    `verbatimModuleSyntax`, `import { type A } from` loads its module, and
+    `export { type A } from` does not.
+30. **A build fails if a JavaScript file is over 500,000 bytes**, naming each one and its size
+    (`src/build/chunk-limit.ts`, a Vite plugin in `vite.config.ts`). So `pnpm build` fails locally,
+    in the gate and in both of CI's jobs. Exactly 500,000 passes. It reads the size of each file
+    on the disk in a `writeBundle` hook ordered `post`, so it counts bytes, after minifying and
+    after what the hooks that run before it change, a plugin's that writes after an `await` too.
+    Rolldown 1.3.3 runs the plugins' `writeBundle` hooks one at a time and waits for each: its
+    types say that hooks "always work as `sequential: true`", an option it keeps only for Rollup's
+    sake (**read**), and a test whose plugin, listed after the limit with a hook of no order,
+    appends a byte after an `await` shows the limit counting it, and starting after it
+    (**measured**). A `post` hook of a plugin listed after the limit would run after it: hooks go
+    `pre`, then those of no order, then `post`, each in the plugins' order, as Vite's own sorting
+    does (**read**; that Rolldown's native code sorts the same is **inferred**). Vite lists its own
+    build plugins after the user's `post` ones (**read**). None of its JavaScript plugins has a
+    `writeBundle` hook (**read**); its native ones (the manifest, the size report, import analysis
+    and the load fallback) cannot be read here, and that none of them writes a file there is
+    **inferred**. Nothing turns it off: it goes by Vite's command, so it is on for a build in any
+    mode, and an unminified build, or one with its source maps inline, is held to the same limit.
+    The dev server and Vitest do not have it, since neither writes a bundle. **Vite's own advice
+    stays**, at its default. It starts at the same size, 500,001 bytes, and counts bytes too, but
+    it is a warning, and an unminified file of 600,000 bytes gets none (all measured). With the old
+    import put back, `index` was 546,949 bytes and `pnpm build` failed (measured). It fails after
+    writing `dist/`, so what is there is the build that failed.
+31. **The inspector is in two parts, and its fields load after the first draw.** The shell
+    (`Inspector.tsx`) stays in the entry chunk: what is selected, its actions (and so their keys,
+    menu entries and help), its problems, Delete's dialog and the project panel. A lazy inspector
+    would leave those actions, and Delete's key, missing until it loaded. The fields, the derived
+    values and the item are one chunk, whose one entry is `SelectedFields.tsx`. The two helpers
+    the startup code took from them moved out (`readOnly`, `anchorWords`). All else they share
+    with the app was already in the entry chunk, so theirs imports only that one, and needs no
+    shared chunk.
+    - **Sizes.** The entry chunk is 432,677 bytes (it was 612,305) and the fields 67,866. The page
+      loads 1,054,199 bytes of JavaScript at startup (it was 1,233,827), by the built `index.html`
+      and the chunks' static imports. All the JavaScript is 1,337,285 bytes (it was 1,334,761).
+    - **When.** The chunk is asked for once a frame has drawn the model (`modelDrawn`, from the
+      viewer's `modelFrame`), and not before, unless something is selected first and needs it.
+      `chunks.spec.ts` holds every animation frame. It checks that only `index`, `three` and
+      `three-core` were asked for with the model there and not drawn, then, with the frames let
+      go, that exactly the fields' chunk joined them. Asked for when the inspector mounts, or when
+      the model arrives, it fails (measured).
+    - **Until it arrives**, the fields' place is empty and has `aria-busy`. It keeps its position
+      as they arrive: it has the top margin of the `h3` that each body starts with, and the two
+      collapse into one. The right column keeps room for its scrollbar, where one takes any
+      (`scrollbar-gutter: stable`). The rule is the column's alone (`.main > .right`): a table's
+      right-aligned heads have the class `right` too, and under scrollbars 15 px wide the room
+      moved them up to 15 px off their numbers (**measured**; 0 now). Nothing above the fields
+      moves or is made again, so neither the focus nor a press on it is lost.
+    - **An action asked for meanwhile** opens its field or form when the fields arrive, but takes
+      the focus from nobody who is typing elsewhere by then (`focusAsked`); after Try again,
+      decision 32 says where the focus goes. A form takes the focus as it opens, and only then.
+      Split's took it on every render, as it does on `main` (**read**), so a revision took it from
+      another field being typed in (**measured** on this branch before the fix). Edit, Change
+      connector, Replace and a bar's joints are dropped if the selection has changed by then, so
+      they cannot open later. Split and Add a hole stay open on their bar until they are closed, as
+      before.
+32. **A part that does not load offers Try again** (`lazy()`), beside the advice to reload the
+    page, both off the edge of what holds them, so that the button's focus ring shows whole. A part
+    still shows nothing on its first load. A request made ahead (`preload()`) that fails shows
+    nothing, and the part asks again when it is shown.
+    - **The button** says that it is trying, and keeps the focus through a retry and another
+      failure. It is never `disabled`, which would drop the focus. Both its labels are laid out, so
+      it keeps its size and nothing beside it moves.
+    - **The focus never goes to a control** of a part that does not take it itself, since Enter,
+      still held down or pressed again, would act on it. An earlier version, never merged, focused
+      the part's first control: Enter held on Try again opened and submitted a bar's Split form
+      (the form refused it), and in the corner inspector it selected a bar (**measured**). Once
+      the part loads, if the button still has the focus, it goes to the part's first heading that
+      shows, if no control that Tab stops at comes before it in the part. Otherwise it goes to the
+      nearest element around the part that takes up room. Either can have the focus only while it
+      does. If the focus has gone elsewhere meanwhile, it stays there.
+    - **What an action asked for while the part did not load** (Split, Add a hole, a bar's joints,
+      Edit or Change connector) opens when the part comes, but after Try again its control does not
+      take the focus. Before this, Enter held on Try again submitted Split's and a hole's forms
+      nine times each, clicked a joint's chip (`c1`), and moved the focus into a connection's field
+      (**measured**). If Try again still has the focus, the focus goes by
+      the rule above, counted back from that control: to the last heading before it, if no Tab stop
+      comes between them; otherwise to the nearest element around it, within what held Try again,
+      that takes up room, is no control, and holds no Tab stop before it, with the inner ring and
+      only while it has the focus. One Tab then reaches the control. It is one rule, in
+      `focusAsked` (`focusOnArrival`, `lazy.tsx`), with no case for any action. Where nothing
+      qualifies, the part's own place is used; none of these needs it (**read**). Split's field
+      and a hole's distance are each in a `<label>`, which so has the focus: Enter held on it, and
+      Enter and Space pressed on it after, neither click it, move the focus into its field, nor
+      submit (**measured**, Chromium 159.0.8154.6). A joint's first chip is in its list of chips,
+      and a connection's first field in its cell. If the focus had
+      gone on from Try again by the time the part came, nothing the part opens takes it, and it
+      stays where it is. A late load that no press asked for keeps decision 31's rule. A part that
+      came and went before its own effects ran (the fields, as the selection changed at once)
+      stayed coming for the rest of the session, so Split, Add a hole, Edit, Change connector and
+      a bar's joints took the focus no more until a reload or another such load (**read**;
+      **measured** for Split). It now stops coming as it unmounts too, in a layout effect's
+      cleanup: Preact runs that as it unmounts, and runs no passive effect of a part that has
+      unmounted (**read**).
+    - **Which controls Tab stops at** is read from the page (`isTabStop`, `src/ui/tab-stop.ts`),
+      and nothing is focused to find out. `tab-stop.spec.ts` compares it with where Chromium's Tab
+      really goes, for 25 kinds of element. Radio buttons are each taken alone. A known gap: Tab
+      also stops at a scrollable area with nothing focusable in it, whose `tabIndex` is -1
+      (**measured**, 159.0.8154.6); no part measured had one (the cart, 1280 × 800). Editable
+      content and media with controls were not checked; no part that loads later has either
+      (**read**).
+    - **Tab then goes to the part's first control** (**measured** for every part but Settings). The
+      fields, the corner inspector and Records start with a heading, which has the focus. BOM,
+      Machining, Order & costs and Problems have a control, Selection only, before their first
+      heading, so their panel has it. Machining and Order & costs have no control or heading
+      until their numbers come, and then replace all they show: their panel outlives that. Until
+      then, Tab leaves the page; after, if the panel still has the focus, Tab goes to Selection
+      only. A part with nothing to show, such as the fields of a pattern's copy of a connection,
+      has no control and takes up no room, so the inspector's panel has the focus. Tab then goes
+      to the shell's Leave out button, which is before the fields' place and no part of them.
+    - **A modal dialog is the exception.** Settings takes the focus whenever it opens, even from
+      where it has gone meanwhile, to its own choice of field, and gives it back when it closes.
+      After Try again, which has gone by the time the dialog opens, that is to what had the focus
+      when the part was first shown (`ShownFrom`). Before that, closing Settings after a retry
+      left the focus nowhere, and the next Tab did not bring it back to the page (measured).
+    - **Left as found: Enter held on Settings' own button** opens and closes it in turn. In the
+      name, which has the focus as it opens, Enter saves the form, which nothing has changed, so
+      it closes; the button then has the focus, and the next Enter opens it again. **Measured** on
+      `main` (`1fd6794`, Chromium 159.0.8154.6; a fresh press, then repeats, two frames apart),
+      for a first opening and for one opened before: nothing was sent, and the project did not
+      change. After Try again, the same goes on from the open dialog. Its test allows those steps
+      alone, in that order, with nothing sent and no change to the project.
+    - **Left for `main`: Enter and Space reach the active tool from all but a field** (`routeKey`,
+      `src/ui/keys.ts`, **read**), so in Draw, with something selected, Enter held after a Try
+      again load reaches the tool from the heading, label, cell or holder that has the focus, as it
+      does from any focused button on `main` and from Try again itself; it is an older matter, to
+      be fixed on `main` apart. The tests of Try again run in Select, the tool the app starts in
+      (**read**).
+    - **What is announced: each failure a person sees, once.** One that nobody pressed Try again
+      for is an alert where the part would be, as before: on the part's first showing, or when the
+      part mounts again (the fields, as the selection changes) and asks again on its own. What
+      comes of a request that a Try again press asked for, or joined while it was on its way, is
+      said only in a live region with no visible space that is on the page from the start
+      (`LazyStatus`, beside the status bar's): that the part still did not load, or that it has
+      loaded. A failure already shown when the part mounts again is not said again; it shows on,
+      with "Trying again…" while the part asks, and a request the part makes on its own that loads
+      says nothing. An earlier version of this branch said that failure again as an alert, its own
+      new failure in the status as well, and "has loaded" for a load nobody pressed for
+      (**measured**). The live region is not the toasts', where a toast on show would keep these
+      words out, or be said again after them. A first version had a line before the part take the
+      focus and say so; while it had the focus it covered the part's first heading and buttons.
+    - **Chromium fetches a module again after its `import()` failed, from the same address**, with
+      no query added to it (measured, 159.0.8154.6: a refused request, a 503, a failed
+      `modulepreload`, and a chunk that another imports). **No other browser was checked**, nor any
+      screen reader; the advice to reload is for a browser that keeps the failure.
+      `tests/e2e/lazy.spec.ts` holds, fails and answers the requests for each chunk, and covers
+      every lazy part, by keyboard. For the fields, Settings and the corner inspector it also
+      checks, at the usual size, with the text doubled and in a narrow window, that nothing is
+      moved or covered.
+33. **The butt connectors' merge of this change (2026-12-02) keeps its size, and splits
+    nothing.** Sizes are bytes on disk, **measured** in builds of `main`'s final tree (that of
+    `dd66346`) and of the merge, on the same day.
+    - **Sizes.** The entry chunk is 465,381 bytes (433,651 on `main`), so 34,619 under decision
+      30's limit. `three` is 397,361 (397,337) and `three-core` 224,188 (224,185). The page loads
+      1,086,930 bytes of JavaScript at startup (1,055,173), and all the JavaScript is 1,381,614
+      bytes in 14 files (1,338,313, also 14). The fields' chunk is 80,607 bytes (67,920). It now
+      holds a butt's connector rows (`ConnectorRows.tsx`) and a pattern copy's
+      (`CopyConnectors`). The latter were in the shell on the branch, and moved into
+      `SelectedFields.tsx` for decision 31: first in a copy's fields, after the shell's own body
+      as before, and starting with an `h3`.
+    - **No Zod.** `num` and `isValuedObject`, which only read a valued field, moved from
+      `catalog/schema/common.ts`, which loads Zod, to `catalog/schema/valued.ts`, which imports
+      types alone. Every import follows, and none is copied. With the old import put back, the
+      walk of decision 29 fails, naming `CatalogOverlay.tsx → catalog/picture.ts → mesh/figure.ts
+      → core/connector-shape.ts → catalog/schema/common.ts → zod` (**measured**).
+    - **Where the 31,730 bytes come from.** Measured with Rolldown's `renderedLength` for each
+      module of the entry chunk, which a separate build config read in a `generateBundle` hook. It
+      counts the characters of a module's code before minifying (**read** in Rolldown 1.3.3's
+      types, "`code.length`"; **measured**: `scene.ts` alone has 1,754 lines there, and the whole
+      chunk 14), so it gives shares, not bytes. Its sum grew by 47,871 characters. The 22 modules
+      that are new or grew by more than 200 add 50,834, and the other 164 lost 2,963. Of those
+      50,834, by reading where each is used:
+      - **49.5% is what the first draw needs:** the connector layer, its meshes, the scene's,
+        the picker's and the materials' part. The scene makes the layer at startup and gives it
+        each model (`scene.ts:503`, `:1081`), and the layer primes its shader programs even with no
+        connectors (`viewer/connectors.ts:256`).
+      - **0.6% is the view's Connectors toggle.**
+      - **49.9% is reached only later:** the hover words and the pointer label, the tools (Move,
+        Rotate, Draw, an end's pick and its edits), the catalog overlay's pictures, and fitting to
+        a selection.
+    - **Why nothing was split.** That later half is the connector part of modules that `main`
+      itself loads at startup. Loading them later would change `main`'s own code, outside
+      connectors, and would raise the question decision 31 answered for the inspector: actions
+      and keys are registered at startup. That is a change of its own, for `main`. All of it
+      stays under decision 30's limit.
+    - **Left for `main`.** The first to look at for loading later are the catalog overlay, which
+      renders nothing while it is closed (`CatalogOverlay.tsx:262`, **read**), and the tools.
+      What loading either later would save has not been measured as a whole.
+
 ## Left as found
 
 - **S4's stopgaps for BE-3** (`problems/source.ts`'s `fromCheck`, `OrderCosts.tsx`'s `fixesFor`):

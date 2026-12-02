@@ -178,6 +178,14 @@ export function faceWords(m: Model, bar: string, face: string): string {
   return `face ${face}${w ? ` (world ${w})` : ""}`;
 }
 
+/** An anchor in words: the section's centre, a face's middle, a corner, or a datum by name. */
+export function anchorWords(a: string): string {
+  if (a === "c") return "centre";
+  if (/^[+-][xy]$/.test(a)) return `middle of face ${a}`;
+  if (/^[+-][xy][+-][xy]$/.test(a)) return `corner ${a.slice(0, 2)} ${a.slice(2)}`;
+  return a;
+}
+
 /** What a bar is by the way it runs: a post stands, a rail lies along X or Y, any other a bar. */
 export function barRole(m: Model, id: string): "post" | "rail along X" | "rail along Y" | "bar" {
   const a = axisOf(barDir(m, id));

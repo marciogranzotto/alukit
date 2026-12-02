@@ -2,8 +2,8 @@ import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { getAt, type Tree } from "#catalog/merge.ts";
 import { BUILTIN_DIR, openCatalog } from "#catalog/open.ts";
-import { isValuedObject } from "#catalog/schema/common.ts";
 import { ConnectorItem } from "#catalog/schema/items.ts";
+import { isValuedObject } from "#catalog/schema/valued.ts";
 import {
   type ConnectorDrawing,
   connectorDrawing,

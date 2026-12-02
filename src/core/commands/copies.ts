@@ -1,6 +1,5 @@
 import { isObject, MAP_KINDS } from "./doc.ts";
 import type { RawDoc } from "./types.ts";
-import { idList } from "./words.ts";
 
 /**
  * What a copy carries (design §6, *2.3*; the editing review's m2;
@@ -53,15 +52,4 @@ export function asCopy(doc: RawDoc, value: unknown): unknown {
 export function tagsOf(value: unknown): string[] {
   if (!isObject(value) || !Array.isArray(value.tags)) return [];
   return value.tags.filter((t): t is string => typeof t === "string");
-}
-
-/**
- * The tags the copies of a step carry, in words: "tagged top", "tagged top and post"; empty when
- * they carry none. `tagged` is a command's answer field: each copy's tags, by its id.
- */
-export function taggedWords(
-  tagged: Readonly<Record<string, readonly string[]>> | undefined,
-): string {
-  const tags = [...new Set(Object.values(tagged ?? {}).flat())];
-  return tags.length > 0 ? `tagged ${idList(tags)}` : "";
 }

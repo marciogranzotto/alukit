@@ -33,6 +33,7 @@ import {
   drawnCorners,
   ghostsRest,
   jointMarkers,
+  modelDrawn,
   showConnectors,
   showJoints,
   showProblems,
@@ -146,6 +147,13 @@ export function Viewport({
     const v = createViewer(host.current, viewTheme(theme.peek()));
     viewer.value = v;
     const offs: (() => void)[] = [];
+    // Called after each frame: the first that drew a model says so, once.
+    const offDrawn = v.onRender(() => {
+      if (v.renderStats().modelFrame === 0) return;
+      offDrawn();
+      modelDrawn.value = true;
+    });
+    offs.push(offDrawn);
     // The scene follows the signals without re-rendering the component.
     offs.push(
       model.subscribe((m) => {

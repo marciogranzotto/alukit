@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect } from "preact/hooks";
 import { compareIds } from "#core/ids.ts";
 import type { Problem } from "#core/problems/types.ts";
 import { ActionButtons } from "../actions/ActionButtons.tsx";
@@ -13,19 +13,11 @@ import { problemList } from "../problems/source.ts";
 import { ProjectPanel } from "../shell/ProjectPanel.tsx";
 import { model } from "../store.ts";
 import { resolveTargets } from "../targets.ts";
-import { drawnCorners } from "../viewport/viewer.ts";
-import { inspectorActions, useReplaceAsked } from "./actions.ts";
-import { BarFields, ReplaceForm } from "./BarFields.tsx";
+import { drawnCorners, modelDrawn } from "../viewport/viewer.ts";
+import { inspectorActions, replaceAsked, replaceKey } from "./actions.ts";
 import { barActions } from "./barActions.ts";
-import { CopyConnectors } from "./ConnectorRows.tsx";
 import { DeleteFlow } from "./Delete.tsx";
-import { BarDerived, Item, OtherDerived, ProjectItem } from "./Derived.tsx";
-import { editActions } from "./edit-actions.ts";
-import { PointedField, pointedFor } from "./Fields.tsx";
-import { ManyFields } from "./ManyFields.tsx";
-import { NodeFields } from "./NodeFields.tsx";
-import { ButtConnector, ConnectionFields, PartFields, PlainFields } from "./OtherFields.tsx";
-import { PatternFields } from "./PatternFields.tsx";
+import { asked, editActions } from "./edit-actions.ts";
 import { copyMembers } from "./remove.ts";
 import { copyOf, entityName, labelOf, NOUN, patternOf, type RefKind, refKind } from "./words.ts";
 
@@ -36,6 +28,10 @@ import { copyOf, entityName, labelOf, NOUN, patternOf, type RefKind, refKind } f
  * provenance; then its catalog item. A corner gets the corner inspector, a pattern copy says what
  * makes it, an item ref is an item (never "a pattern copy", U12). With nothing selected it shows
  * the project panel (D-UX-4). Delete is here too, with its key and its dialog. Owner: S5.
+ *
+ * This module is the shell, which the page loads at startup: what is selected, its actions (and
+ * so their keys, menu entries and help), its problems, Delete's dialog and the project panel. The
+ * fields, the derived values and the item are SelectedFields.tsx's, a chunk loaded later.
  */
 
 /** The problems about the selection: those whose targets are, or stand for, what is selected. */
@@ -107,7 +103,7 @@ function CopyBody({ m, id }: { m: Model; id: string }) {
 }
 
 /** An item named in the selection (a problem's chip, a BOM row): what it is and what uses it. */
-function ItemBody({ m, id }: { m: Model; id: string }) {
+function ItemUses({ m, id }: { m: Model; id: string }) {
   const users = [
     ...Object.entries(m.derived.bars)
       .filter(([, b]) => b.item === id)
@@ -117,22 +113,47 @@ function ItemBody({ m, id }: { m: Model; id: string }) {
       .map(([p]) => p),
   ].sort(compareIds);
   return (
-    <>
-      <section>
-        <p data-testid="item-of">
-          {users.length > 0 ? (
-            <>
-              An item, used by {plural(users.length, "entity", "entities")}:{" "}
-              <EntityChips ids={users} max={8} />
-            </>
-          ) : (
-            "An item the project does not use."
-          )}
-        </p>
-      </section>
-      <Item m={m} id={id} />
-      {id.startsWith("project:") && <ProjectItem m={m} id={id} />}
-    </>
+    <section>
+      <p data-testid="item-of">
+        {users.length > 0 ? (
+          <>
+            An item, used by {plural(users.length, "entity", "entities")}:{" "}
+            <EntityChips ids={users} max={8} />
+          </>
+        ) : (
+          "An item the project does not use."
+        )}
+      </p>
+    </section>
+  );
+}
+
+/**
+ * The fields of what is selected (SelectedFields.tsx): a chunk of its own, fetched once a frame
+ * has drawn the model, or sooner if something is selected first (lazy.tsx).
+ */
+const SelectedFields = lazy(() => import("./SelectedFields.tsx").then((m) => m.SelectedFields));
+
+/**
+ * Where the fields go: one region, the last, that stays as they arrive, so nothing above it moves
+ * or is made again; it is marked as busy until then.
+ */
+function FieldsArea({ m, ids }: { m: Model; ids: readonly string[] }) {
+  const key = replaceKey(ids);
+  // What an action asked the fields of this selection to open goes with the selection. They take
+  // it as soon as they are there; still on their way, they would take it whenever these were
+  // selected again.
+  useEffect(
+    () => () => {
+      if (replaceAsked.peek() === key) replaceAsked.value = undefined;
+      if (ids.length === 1 && asked.peek()?.id === ids[0]) asked.value = undefined;
+    },
+    [key],
+  );
+  return (
+    <div class="insp-fields" data-testid="insp-fields" aria-busy={SelectedFields.loading.value}>
+      <SelectedFields m={m} ids={ids} />
+    </div>
   );
 }
 
@@ -164,41 +185,12 @@ function One({ m, id }: { m: Model; id: string }) {
   }
   const kind = refKind(m, id);
   const end = kind === "end" ? (id.split(".")[0] as string) : undefined;
-  const barItem = m.derived.bars[id]?.item ?? m.derived.parts[id]?.item;
-  return (
-    <PointedField.Provider value={pointedFor(m, id)}>
-      <EntityBody m={m} id={id} kind={kind} end={end} barItem={barItem} />
-    </PointedField.Provider>
-  );
-}
-
-/** One entity, ref or copy: its heading, problems, fields, derived values and item. */
-function EntityBody({
-  m,
-  id,
-  kind,
-  end,
-  barItem,
-}: {
-  m: Model;
-  id: string;
-  kind: RefKind;
-  end: string | undefined;
-  barItem: string | undefined;
-}) {
   return (
     <div class="props" data-testid="properties" data-kind={kind}>
       <Head m={m} id={id} kind={kind} />
       <SelectionProblems m={m} ids={[id]} />
-      {kind === "bar" && <BarFields m={m} id={id} />}
-      {kind === "part" && <PartFields m={m} id={id} />}
-      {kind === "connection" && <ConnectionFields m={m} id={id} />}
-      {kind === "node" && <NodeFields m={m} id={id} />}
-      {kind === "run" && <PlainFields m={m} id={id} title="Run" />}
-      {kind === "pattern" && <PatternFields m={m} id={id} />}
       {kind === "copy" && <CopyBody m={m} id={id} />}
-      {kind === "copy" && <CopyConnectors m={m} id={id} />}
-      {kind === "item" && <ItemBody m={m} id={id} />}
+      {kind === "item" && <ItemUses m={m} id={id} />}
       {end && (
         <p>
           An end of{" "}
@@ -209,33 +201,18 @@ function EntityBody({
         </p>
       )}
       {OTHER_WORDS[kind] && <p class="sub">{OTHER_WORDS[kind]}</p>}
-      {m.derived.bars[id] ? (
-        <BarDerived m={m} id={id} ends={kind !== "bar"} />
-      ) : (
-        <OtherDerived m={m} id={id} />
-      )}
-      {kind !== "item" && barItem && <Item m={m} id={barItem} />}
-      {kind !== "item" && barItem?.startsWith("project:") && (
-        <ProjectItem m={m} id={barItem} part={id} />
-      )}
+      <FieldsArea m={m} ids={[id]} />
     </div>
   );
 }
 
-/** Several selected: how many of what, their problems, Delete, and Replace when all are bars. */
+/** Several selected: how many of what, their actions and problems, then the fields they share. */
 function Many({ m, ids }: { m: Model; ids: string[] }) {
   const kinds = new Map<RefKind, number>();
   for (const id of ids) {
     const k = refKind(m, id);
     kinds.set(k, (kinds.get(k) ?? 0) + 1);
   }
-  const bars = ids.filter((id) => refKind(m, id) === "bar");
-  const item = bars.length === ids.length ? m.derived.bars[bars[0] as string]?.item : undefined;
-  // Several butts share one Connector field, one step for all (review B1).
-  const conns = (m.doc.connections ?? {}) as Record<string, { type?: unknown }>;
-  const butts = ids.every((id) => refKind(m, id) === "connection" && conns[id]?.type === "butt")
-    ? ids
-    : [];
   return (
     <div class="props" data-testid="properties">
       <div class="insp-head">
@@ -251,43 +228,8 @@ function Many({ m, ids }: { m: Model; ids: string[] }) {
         <EntityChips ids={ids} max={12} />
       </p>
       <SelectionProblems m={m} ids={ids} />
-      {item && <ReplaceMany m={m} bars={bars} item={item} />}
-      <ManyFields m={m} ids={ids} />
-      {butts.length > 0 && (
-        <section>
-          <h3>Butts</h3>
-          <table class="kv fields" data-testid="fields">
-            <tbody>
-              <ButtConnector m={m} butts={butts} />
-            </tbody>
-          </table>
-        </section>
-      )}
+      <FieldsArea m={m} ids={ids} />
     </div>
-  );
-}
-
-/** Replace for several bars of one item: the form opens on demand (it asks the catalog). */
-function ReplaceMany({ m, bars, item }: { m: Model; bars: string[]; item: string }) {
-  const [open, setOpen] = useState(false);
-  useReplaceAsked(bars, () => setOpen(true));
-  return (
-    <section>
-      <h3>Profile</h3>
-      <p>
-        <code>{item}</code>{" "}
-        <button
-          type="button"
-          class="btn"
-          data-testid="replace-open"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-        >
-          Replace…
-        </button>
-      </p>
-      {open && <ReplaceForm m={m} ids={bars} item={item} onDone={() => setOpen(false)} />}
-    </section>
   );
 }
 
@@ -300,6 +242,15 @@ export function Inspector() {
   useEffect(() => barActions(), []);
   // E5's: Edit and Change connector on a connection, Explode a pattern, Replace a part.
   useEffect(() => editActions(), []);
+  // The fields' chunk, once the model is drawn: the first draw does not wait for it, and the first
+  // selection mostly finds it there.
+  useEffect(
+    () =>
+      modelDrawn.subscribe((drawn) => {
+        if (drawn) void SelectedFields.preload();
+      }),
+    [],
+  );
   return (
     <>
       <DeleteFlow />

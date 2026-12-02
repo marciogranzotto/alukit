@@ -6,7 +6,6 @@ import {
   Face,
   ItemQty,
   type Kind,
-  num,
   OptionName,
   OptionValue,
   Prov,
@@ -18,6 +17,7 @@ import {
   Vec2,
   Vec3,
 } from "./common.ts";
+import { num } from "./valued.ts";
 
 /**
  * Items (design §3.2, §3.4): the physical part, whatever sells it. This is the shape of an item

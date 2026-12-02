@@ -1,5 +1,5 @@
-import { num } from "#catalog/schema/common.ts";
 import type { ConnectorItem } from "#catalog/schema/items.ts";
+import { num } from "#catalog/schema/valued.ts";
 import { type ConnectorFidelity, connectorDrawing, cornerPlanes } from "../connector-shape.ts";
 import { compareIds } from "../ids.ts";
 import type { ButtConn, ConnectorSide, Face } from "../project/schema.ts";

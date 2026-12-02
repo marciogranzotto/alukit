@@ -11,6 +11,7 @@ import {
   scratchProject,
   selectByIds,
   serve,
+  sideOf,
   waitDrawn,
 } from "./helpers.ts";
 
@@ -432,50 +433,6 @@ test("several selected: four legs set to finish black in one step, which one Und
   await waitDrawn(page, 2);
   expect(await bomLines(served.dir)).toEqual(was);
 });
-
-type V3 = [number, number, number];
-
-/**
- * A point in the middle of one of a bar's side faces, `at` along it, that the view shows on top
- * (found by hovering each, as menu.spec does).
- */
-async function sideOf(page: Page, dir: string, id: string, at: number): Promise<V3> {
-  const r = await cli(["derive", dir, "--json"]);
-  const b = (
-    JSON.parse(r.out) as {
-      bars: Record<
-        string,
-        { a: V3; frame: { x: V3; y: V3; z: V3 }; box_mm: [[number, number], [number, number]] }
-      >;
-    }
-  ).bars[id];
-  if (!b) throw new Error(`no ${id}`);
-  const [[x0, y0], [x1, y1]] = b.box_mm;
-  const point = (lx: number, ly: number): V3 =>
-    [0, 1, 2].map(
-      (i) =>
-        (b.a[i] as number) +
-        (b.frame.x[i] as number) * lx +
-        (b.frame.y[i] as number) * ly +
-        (b.frame.z[i] as number) * at,
-    ) as V3;
-  const cx = (x0 + x1) / 2;
-  const cy = (y0 + y1) / 2;
-  for (const p of [point(x1, cy), point(x0, cy), point(cx, y1), point(cx, y0)]) {
-    const s = await page.evaluate((q) => window.__alukit?.screen(q), p);
-    if (!s) continue;
-    await page.mouse.move(s[0], s[1]);
-    const shown = await expect
-      .poll(() => page.evaluate(() => window.__alukit?.hovered()), { timeout: 1_000 })
-      .toEqual([id])
-      .then(
-        () => true,
-        () => false,
-      );
-    if (shown) return p;
-  }
-  throw new Error(`no side of ${id} is on top in this view`);
-}
 
 /** `alukit machining` as Markdown: the sheet a shop reads, one line per bar's holes. */
 async function machining(dir: string): Promise<string> {

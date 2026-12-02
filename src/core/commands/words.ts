@@ -49,6 +49,18 @@ export function idList(ids: readonly string[], most = 4): string {
   return `${ids.slice(0, -1).join(", ")} and ${ids.at(-1)}`;
 }
 
+/**
+ * The tags the copies of a step carry, in words: "tagged top", "tagged top and post"; empty when
+ * they carry none. `tagged` is a command's answer field: each copy's tags, by its id (copies.ts).
+ * The app's previews say it too, so it is here, where nothing loads the schema.
+ */
+export function taggedWords(
+  tagged: Readonly<Record<string, readonly string[]>> | undefined,
+): string {
+  const tags = [...new Set(Object.values(tagged ?? {}).flat())];
+  return tags.length > 0 ? `tagged ${idList(tags)}` : "";
+}
+
 /** A phrase over the ids a command created, removed or named. */
 export function over(verb: string, one: string, ids: readonly string[], many = `${one}s`): Phrase {
   return { verb, one, many, ids };

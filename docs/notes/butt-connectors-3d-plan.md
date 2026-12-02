@@ -785,7 +785,8 @@ with no diagnostic, and seats a quick connector's head as if the joint were squa
   it is still found. Write both tests first.
 - **`golden-gen.test.ts:493`** names G52 to G57 and compares their `connectors`. Adding
   `connector_sides` changes the generated skill reference. Adding `shape` to the item schema
-  changes `alukit catalog schema item`. A chunk near Vite's 500 kB advice could pass it (§7.4).
+  changes `alukit catalog schema item`. A chunk near 500,000 bytes could pass it (§7.4); since
+  `main`'s startup fix, that fails the build (`../ux/integration-decisions.md` 30).
 - **Catalog data.** No CT38 was added. Adding one changes its catalog entry and hash. An existing
   lock keeps its copy, so its project shows the bracket only after `alukit lock update`. The new
   `mounts` and holes must have **no `fasteners`**. In a test on the worked project, its 10 CT100
@@ -1213,9 +1214,11 @@ drawn model, and for the page's own answers, not for time:
 | Move on the 1,008-bar lattice with a bracket on all butts | Its preview and step each take under **500 ms** at the server. Record the total and the split between derive, JSON and network; the existing lattice test still passes |
 
 Run `view.spec`, `live.spec`, `move.spec` and `draw.spec` unchanged except for any additions the
-integration pass lists, then the full suite. The app's chunks must stay below Vite's 500 kB
-advice; if one passes it, split its code as the rest of the app does, rather than raising the
-limit.
+integration pass lists, then the full suite. No JavaScript file may be over 500,000 bytes, and
+since `main`'s startup fix a build fails if one is (`../ux/integration-decisions.md` 28–32). If
+one passes it, split its code as the rest of the app does, rather than raising the limit. The
+page's startup code may reach no Zod and no field of the inspector; `conventions.test.ts` walks
+it.
 
 ## 8. The build
 

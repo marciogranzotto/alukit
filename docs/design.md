@@ -24,7 +24,7 @@ and calls 31–34; after the second acceptance run, 36–38; after the third, 39
 40–44; call 6 has since been decided, under "UX redesign, S1" below; the later groups add theirs,
 up to 63–64 after the decided frame's ninth run, 65–67 for the traced sections, 68–71 for the end
 handles and the Move tool, 72–77 in "3D editing, E1", 78–79 in "3D editing, E0", 80–84 in "Gap X11", 85–89 in "3D editing, E2", 90–94 in "3D editing, E3", 95–99 in "3D editing, E4", 100–104 in "3D editing, E5", 105–107 in "3D editing, integration", 108 in "An end a failing joint claims", 109–114 in "Editing polish, core", 115–119 in "Editing polish, app", 120–124 in "Review fixes, joins", 125–129 in "Review fixes, machining and speed", 130–134 in "Review fixes, app", 135–137 in "Re-check fixes, core", 138–140 in "Re-check fixes, app", 141–143 in "The review's last items", 144–146 in "CI on Linux", 147–150 in "A price not given", 151–158 in "Catalog pictures" and 159–169 in "Butt connectors in 3D"). Changed text is marked *2.3*. The build was not changed for this draft, except as the
-groups below record, from "After acceptance run 2" to "Butt connectors in 3D". Notes are cited by
+groups below record, from "After acceptance run 2" to "Startup size". Notes are cited by
 name and decision number ("m4a 13" is decision 13 of
 [`notes/m4a-decisions.md`](notes/m4a-decisions.md)).
 
@@ -1124,6 +1124,28 @@ designer review.
 - On a butt, its through body, its connector plates, and the screws, nuts, washers, T-nuts and
   sleeves of its connectors' fastener sets still aren't drawn (§4.5). A face connection's fasteners
   and the project's own plates are drawn, as before. Call 168.
+
+### Startup size
+
+The app's entry chunk had passed the 500 kB that no chunk was to pass, and the build only warned,
+2026-12-01: on `main` it was 612,305 bytes, as two of the tools had loaded Zod with it since
+2026-11-28 ([`ux/integration-decisions.md`](ux/integration-decisions.md) 28–32, cited as "int").
+Sizes are measured. No schema field, command or CLI path changes, and no call is added. In the
+core, one function moved to another module, unchanged, and every golden case passes. Each rule has
+a test that failed first, or that was shown to fail.
+
+- §8 Code loading: **the page loads no Zod at startup**. A function that only joins words is now in
+  a module that imports nothing, and the schema behind did-you-mean is its own chunk again. A test
+  follows every import from the page's entry and fails, with the import path, if it reaches Zod, a
+  module that is to load later, or a field of the inspector (int 28, 29).
+- §8 Code loading: **the inspector's fields load after the first draw**, in one chunk of 67,866
+  bytes. The shell stays at startup: what is selected, its actions and its problems. The entry
+  chunk is 432,677 bytes, and the page loads 1,054,199 bytes of JavaScript at startup, not
+  1,233,827 (int 31).
+- §8 Code loading: **a part that does not load offers Try again**, by keyboard too. It was tested
+  in Chromium, and in no other browser (int 32).
+- §10: **a build fails if a JavaScript file is over 500,000 bytes**, naming it and its size, with
+  nothing to turn that off. Vite's warning stays (int 30).
 
 ## Draft 2.2 — what changed (2026-11-26)
 
@@ -3742,10 +3764,15 @@ As built (*2.3*):
   column head.
 - **Read-only** lists every error with its entity and field, and a did-you-mean for a field the
   format does not know; restore asks first and names the copy it keeps (D-UX-15; s2 23, 24).
-- **Code loading** (int 1–12): the page loads the app and three.js, in three chunks; each sheet
-  but the cut list, project settings, the corner inspector and the example load the first time
-  they open, from the server's origin under its `default-src 'self'`. No chunk passes Vite's
-  500 kB advice.
+- **Code loading** (int 1–12, 28–32; *2.3*): until a frame has drawn the model, the page loads the
+  app and three.js, in three chunks, with no Zod in them. It then loads the inspector's fields, in
+  one more, which something selected before that draw asks for sooner. The app's own chunk has
+  the inspector's shell: what is selected, its actions and its problems show at once, and the
+  fields then fill their place below, marked as busy until they do. Each sheet but the cut list,
+  project settings, the corner inspector, the example and the schema behind did-you-mean load
+  when they are first needed. Every chunk comes from the server's origin under its
+  `default-src 'self'`. A part that does not load says so, with **Try again** beside the advice
+  to reload the page. A build fails if one of its JavaScript files is over 500,000 bytes.
 - **v1 limits**: what the editing round left for later is listed at the end of this section
   (*2.3*). Draft 2.3's earlier limits, that the inspector edits no face or pivot connection and
   that no bar end or node can be moved, are lifted: every connection's fields edit (below, The
@@ -4391,6 +4418,7 @@ src/viewer/    three.js scene sync, tools, snapping, picking
 src/ui/        Preact panels
 src/server/    node:http, the event stream, the watcher, security checks (also mounted in the Vite dev server)
 src/cli/       the alukit CLI
+src/build/     the app's build: the limit on each JavaScript file, a Vite plugin (2.3)
 catalogs/      forseti/ (2.3: with its photos), std/, ref-hiwin/
 importers/     forseti/ (Python + PyMuPDF; the PDF vector extraction proven in the survey)
 skills/alukit/ SKILL.md (command reference generated)

@@ -6,7 +6,7 @@ import type { Corner } from "../corners.ts";
 import { Errors } from "../Feedback.tsx";
 import { mm, plural } from "../format.ts";
 import type { Model } from "../model.ts";
-import { busy, type CommandOutcome, sendCommands } from "../store.ts";
+import { busy, type CommandOutcome, readOnly, sendCommands } from "../store.ts";
 import { drawnCorners } from "../viewport/viewer.ts";
 import {
   type Arrangement,
@@ -21,7 +21,6 @@ import {
   matchingCorners,
   nextArrangement,
 } from "./arrangements.ts";
-import { readOnly } from "./Fields.tsx";
 import { barRole, connectionType, isObject, labelOf, listWords, pointWords } from "./words.ts";
 
 /**

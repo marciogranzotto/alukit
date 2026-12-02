@@ -6,10 +6,11 @@ import {
   generatorContext,
 } from "#catalog/link.ts";
 import { type LoadedSection, splitRef } from "#catalog/load.ts";
-import { type Face, isValuedObject, type Minor, num, type Src } from "#catalog/schema/common.ts";
+import type { Face, Minor, Src } from "#catalog/schema/common.ts";
 import { type GrooveDim, mergeGroove } from "#catalog/schema/groove.ts";
 import type { BarItem, Item } from "#catalog/schema/items.ts";
 import type { Offer } from "#catalog/schema/offers.ts";
+import { isValuedObject, num } from "#catalog/schema/valued.ts";
 import { GENERATORS } from "#catalog/sections/generators/index.ts";
 import { sectionProperties } from "./section-properties.ts";
 import type { V3 } from "./vec.ts";

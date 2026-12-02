@@ -22,7 +22,7 @@ import {
 } from "./connection.ts";
 import { replaceable, useAsked } from "./edit-actions.ts";
 import { FaceEdit } from "./FaceEdit.tsx";
-import { CommitInput, Row, RowErrors, useSend, WordsRow } from "./Fields.tsx";
+import { CommitInput, focusAsked, Row, RowErrors, useSend, WordsRow } from "./Fields.tsx";
 import { pointRefWords } from "./length.ts";
 import { PartReplaceForm } from "./PartReplace.tsx";
 import { EditErrors, editOff, SelectRow, TextRow, useEdit } from "./rows.tsx";
@@ -695,7 +695,7 @@ const TYPE_WORDS: Readonly<Record<string, string>> = {
 function focusIn(host: HTMLElement | null, selector: string): void {
   const el = host?.querySelector<HTMLElement>(selector);
   el?.scrollIntoView({ block: "nearest" });
-  el?.focus();
+  focusAsked(el);
 }
 
 export function ConnectionFields({ m, id }: { m: Model; id: string }) {

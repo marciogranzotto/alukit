@@ -694,8 +694,13 @@ machine:
   - the plan's seven records, and every GLB matching exactly what plan §3.2 predicts, G47's, G49's
     and G50's included. In the base fixtures, only those three GLBs may change
   - the message above, as the only change to an existing diagnostic
-- **Built files:** their sizes, that no chunk passes Vite's 500 kB advice, and that the app's main
-  code gains neither three.js nor derive.
+- **Built files:** their sizes, and that the app's main code gains neither three.js nor derive.
+  Since the merge of `main`'s startup fix, a build with a JavaScript file over 500,000 bytes fails,
+  and the page's startup code may reach no Zod and no field of the inspector
+  ([`../ux/integration-decisions.md`](../ux/integration-decisions.md) 28–33). The merge's own
+  build is recorded there, in 33: the entry chunk is 465,381 bytes, 34,619 under the limit, and
+  about half of what connectors add to it is needed by the first draw. Nothing was split. This
+  item is about the final code.
 - **The gate and CI:** the whole gate, in the order that plan §8, step 3, sets, including the full
   unit suite (with `pictures-importer.test.ts`) and the end-to-end tests. Then CI, with the same
   bytes on macOS and Linux.

@@ -49,6 +49,13 @@
   font-size: var(--fs-small);
 }
 
+/* Where the fields go when they arrive. They start with an h3, whose top margin would move this
+   place down with it; the same margin here collapses with it, so the place stays where it was and
+   the space above the fields is the h3's. */
+.insp-fields {
+  margin-top: var(--sp-5);
+}
+
 .ids {
   word-break: break-all;
 }

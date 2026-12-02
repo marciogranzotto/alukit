@@ -1,6 +1,7 @@
 import { signal } from "@preact/signals";
 import { useEffect } from "preact/hooks";
 import { hidden, hiddenCount, isolated, selection, showAll, shown } from "../focus.ts";
+import { LazyStatus } from "../lazy.tsx";
 import { problemList } from "../problems/source.ts";
 import { ago, who, whoWhat } from "../steps.ts";
 import { connection, heardAt, log, model, notice, summary } from "../store.ts";
@@ -16,7 +17,8 @@ import { presence, stepToasts } from "./presence.ts";
  * editing, and the units. The order's state is the top bar's pill, not repeated here. Owner: S2.
  *
  * The live region beside it announces what the toasts say (a refusal, an export, another
- * source's step), politely, so a screen reader hears outcomes (WCAG 4.1.3, U54).
+ * source's step), politely, so a screen reader hears outcomes (WCAG 4.1.3, U54). `LazyStatus`,
+ * beside it, says what came of Try again, where a part of the app did not load (lazy.tsx).
  */
 
 /** Now, ticking every few seconds, for "40 s ago". */
@@ -124,6 +126,7 @@ export function StatusBar() {
         mm
       </span>
       <LiveRegion />
+      <LazyStatus />
     </div>
   );
 }

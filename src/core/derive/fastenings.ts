@@ -1,5 +1,5 @@
-import { num } from "#catalog/schema/common.ts";
 import type { FastenerItem, Item } from "#catalog/schema/items.ts";
+import { num } from "#catalog/schema/valued.ts";
 import type { DiagnosticCode } from "../diagnostics.ts";
 import { type ExprScope, evalNumber } from "../expr.ts";
 import { compareIds } from "../ids.ts";

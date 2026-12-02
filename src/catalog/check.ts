@@ -6,8 +6,9 @@ import { type Diagnostic, sortDiagnostics } from "./diagnostics.ts";
 import { type BuiltSection, buildSection, type CatalogSet } from "./link.ts";
 import { type LoadedCatalog, type LoadedItem, splitRef } from "./load.ts";
 import { CENTRED_NOTE } from "./rails.ts";
-import { isValuedObject, num, type Valued } from "./schema/common.ts";
+import type { Valued } from "./schema/common.ts";
 import type { BarItem, Item } from "./schema/items.ts";
+import { isValuedObject, num } from "./schema/valued.ts";
 
 /**
  * `alukit catalog check` (design §3.6): computed against published for every bar with a
