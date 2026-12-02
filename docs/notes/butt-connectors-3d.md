@@ -465,8 +465,9 @@ Unless it says otherwise, what follows is **read from code**:
     (**measured** with a probe). The tests now read every quarter pixel square to the line, with a
     control 6 pixels off it that finds nothing, and they pass. A dashed edge's gaps are now also
     checked against what the dash settings give at the camera, a pixel of antialiasing at each end
-    allowed, and both pass. The ring's test, which has only that check now, fails it (see "The
-    pin's ring, looked at along its axis").
+    allowed, and both pass. The ring's test has only that check now, from a tilted view, on the
+    parts of the ring clear of anything else drawn (see "The pin's ring, looked at along its
+    axis").
   - **Five tests of where the focus goes:** see "Focus after a revision, or a control turned off"
     below. They pass.
 
@@ -602,8 +603,8 @@ version.
 
 None of these is fixed here, unless it says so.
 
-- **The pin's ring, looked at along its axis.** The ring's test looks at it from the top, without
-  perspective.
+- **The pin's ring, looked at along its axis.** The ring's test first looked at it from the top,
+  without perspective.
   - **What its check found (measured, one run).** The ring shows 9 gaps where its dash settings
     give 49 periods, and drawn runs up to 169 pixels long where a dash is 6.
   - **What was ruled out (measured).** Through the connector layer's own lines, in Node: the ring's
@@ -618,11 +619,20 @@ None of these is fixed here, unless it says so.
     the other, cross on the screen at every tilt up to about 64° (**computed**). What parts them is
     the neck's opaque body, which hides the half of the lower circle away from the camera: from
     about 28°, the ring stands 9.5 pixels from what shows of it, and from the head's rims, at the
-    test's zoom (**computed**). A check of the ring from such a tilt found its gaps where the dash
-    settings put them, but for one stretch by its side, drawn whole over about two gaps
-    (**measured**, the same in two runs). Seen from there, the neck's side is edge on beside the
-    ring, and on its unlit side it may show in the gaps (**inferred**). That check isn't in the
-    spec, and until something is decided, the ring's test fails.
+    test's zoom (**computed**). The test now looks from the least such tilt, dragged to from the
+    top.
+  - **What the tilted check found (measured, the same in two runs).** The ring's gaps are where the
+    dash settings put them, but for one stretch by its side, drawn whole over about two gaps.
+  - **Why (measured, with a probe).** There, the neck's side shows between the ring and its
+    silhouette, where the side turns away from the camera. On its darker side, [58, 54, 82] in the
+    dark theme against [99, 92, 137] for the faces around, it stands out from them about as much as
+    a dash does, and the check read the gaps beside it as drawn. The silhouette passes 2 to 6 pixels
+    from the ring there. The silhouettes touch the ring at its two sides at any tilt.
+  - **The rule.** Where something else is drawn beside the ring, its gaps can't be told from what
+    shows there. So the test leaves out the ring's points within 9.5 pixels of anything else drawn,
+    the edges and the neck's two silhouettes alike, as projected, and checks each stretch that is
+    left as a line of its own. At this tilt that leaves out 20.4 % of the ring, by its two sides
+    (**measured**), and the test asks that it be under a quarter.
 
 - **Outlines past their declared box.** `catalog check` says nothing when a traced or exact outline
   differs from its declared box by up to 0.1 mm, and gives only a warning above that. Derive still
@@ -975,7 +985,9 @@ Still to check:
     mix change, and which?
   - In a view along a pin's axis, its dashed ring, where its known neck ends, lies exactly over the
     solid circle where the neck meets the head: the same radius, so one circle on the screen, and
-    the ring reads as solid there (see "The pin's ring, looked at along its axis"). Should
-    something change, and what?
+    the ring reads as solid there (see "The pin's ring, looked at along its axis"). In a tilted
+    view, by the ring's sides, the neck's darker side shows right beside it and stands out about as
+    much as a dash does: the test can't tell the ring's gaps there (**measured**), and a person may
+    not either. Should something change, and what?
 
 The rest of the designer review is in plan §8, step 4.

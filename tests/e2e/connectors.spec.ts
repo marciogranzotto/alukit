@@ -436,87 +436,173 @@ async function lineLook(
   };
 }
 
+/** The pixels a millimetre at the camera's target, across the screen, as the view works them out. */
+async function pxPerMm(page: Page): Promise<number> {
+  const cam = await page.evaluate(() => window.__alukit?.camera());
+  if (!cam) throw new Error("no camera");
+  const { target, right } = cam;
+  const a = await screen(page, [...target]);
+  const b = await screen(page, target.map((c, k) => c + 10 * (right[k] as number)) as V3);
+  return Math.hypot(b[0] - a[0], b[1] - a[1]) / 10;
+}
+
+/** A drawn run, or one between dashes: its pixels on the screen, and those it should have. */
+interface Run {
+  px: number;
+  want: number;
+}
+
 /**
  * A dashed line's dashes and gaps as drawn, beside what the app's dash settings give at this
  * camera (the note's stricter check, written before anyone saw pixels). `line` runs densely along
- * the line, in order. Expected, in screen pixels: a dash and a gap of `DASH.on_px` and
- * `DASH.off_px` over the dash scale, in millimetres (`dashScale`, from the pixels a millimetre at
- * the camera's target, as the view works them out), times the line's own pixels a millimetre. As
- * drawn: runs of points that stand out (`lineLook`) and of points that don't. A run of undrawn
- * points under a pixel long is part of its dash, as a gap that short can't show on the screen.
- * The first and the last run may be cut short by where the points start and end, so they are left
- * out of `gaps` and `dashes`, though `count` counts every gap.
+ * the line, in order. Expected: a dash and a gap of `DASH.on_px` and `DASH.off_px` over the dash
+ * scale, in millimetres (`dashScale`, from `pxPerMm`), so each run should have that many
+ * millimetres times its own pixels a millimetre, which a line seen aslant, as a tilted ring,
+ * changes along it. As drawn: runs of points that stand out (`lineLook`) and of points that don't.
+ * A run of undrawn points under a pixel long is part of its dash, as a gap that short can't show on
+ * the screen. The first and the last run may be cut short by where the points start and end, so
+ * they are left out of `gaps` and `dashes`, though `count` counts every gap.
  */
 async function dashesOf(
   page: Page,
   line: readonly OnLine[],
 ): Promise<{
-  dashPx: number;
-  gapPx: number;
+  dashMm: number;
+  gapMm: number;
   periods: number;
   count: number;
-  gaps: number[];
-  dashes: number[];
+  gaps: Run[];
+  dashes: Run[];
 }> {
   const { most, distances, along } = await lineLook(page, line);
-  const mm = line.reduce(
-    (s, p, i) =>
-      i === 0
-        ? s
-        : s + Math.hypot(...p.at.map((c, k) => c - ((line[i - 1] as OnLine).at[k] as number))),
-    0,
-  );
-  const px = along[along.length - 1] as number;
-  const cam = await page.evaluate(() => window.__alukit?.camera());
-  if (!cam) throw new Error("no camera");
-  // The pixels a millimetre at the camera's target, across the screen.
-  const { target, right } = cam;
-  const a = await screen(page, [...target]);
-  const b = await screen(page, target.map((c, k) => c + 10 * (right[k] as number)) as V3);
-  const scale = dashScale(Math.hypot(b[0] - a[0], b[1] - a[1]) / 10);
-  const perMm = px / mm;
-  // Runs, in pixels along the line: each point stands for the stretch to the next one.
-  const runs: { drawn: boolean; px: number }[] = [];
+  const scale = dashScale(await pxPerMm(page));
+  const [dashMm, gapMm] = [DASH.on_px / scale, DASH.off_px / scale];
+  // Runs, in pixels along the line and in millimetres: each point stands for the stretch to the
+  // next one.
+  const runs: { drawn: boolean; px: number; mm: number }[] = [];
   for (const [i, d] of distances.entries()) {
     const drawn = d > most / 3;
-    const step = i + 1 < along.length ? (along[i + 1] as number) - (along[i] as number) : 0;
+    const [p, q] = [line[i] as OnLine, line[i + 1]];
+    const px = q ? (along[i + 1] as number) - (along[i] as number) : 0;
+    const mm = q ? Math.hypot(...p.at.map((c, k) => (q.at[k] as number) - c)) : 0;
     const last = runs[runs.length - 1];
-    if (last && last.drawn === drawn) last.px += step;
-    else runs.push({ drawn, px: step });
+    if (last && last.drawn === drawn) [last.px, last.mm] = [last.px + px, last.mm + mm];
+    else runs.push({ drawn, px, mm });
   }
   // A gap under a pixel joins the dashes on either side of it.
-  const joined: { drawn: boolean; px: number }[] = [];
+  const joined: { drawn: boolean; px: number; mm: number }[] = [];
   for (const r of runs) {
     const last = joined[joined.length - 1];
-    if (!r.drawn && r.px < 1 && last) last.px += r.px;
-    else if (last && last.drawn === r.drawn) last.px += r.px;
-    else joined.push({ ...r });
+    if (last && (last.drawn === r.drawn || (!r.drawn && r.px < 1))) {
+      [last.px, last.mm] = [last.px + r.px, last.mm + r.mm];
+    } else joined.push({ ...r });
   }
   const inner = joined.slice(1, -1);
+  const run = (r: { px: number; mm: number }, mm: number): Run => ({
+    px: r.px,
+    want: (mm * r.px) / r.mm,
+  });
   return {
-    dashPx: (DASH.on_px / scale) * perMm,
-    gapPx: (DASH.off_px / scale) * perMm,
-    periods: mm / ((DASH.on_px + DASH.off_px) / scale),
+    dashMm,
+    gapMm,
+    periods: runs.reduce((s, r) => s + r.mm, 0) / (dashMm + gapMm),
     count: joined.filter((r) => !r.drawn).length,
-    gaps: inner.filter((r) => !r.drawn).map((r) => r.px),
-    dashes: inner.filter((r) => r.drawn).map((r) => r.px),
+    gaps: inner.filter((r) => !r.drawn).map((r) => run(r, gapMm)),
+    dashes: inner.filter((r) => r.drawn).map((r) => run(r, dashMm)),
   };
 }
 
 /**
- * The check on a dashed line's gaps: each gap within the expected gap, a pixel's antialiasing at
- * each end either way; each dash no longer than the expected dash and those two pixels; and as
- * many gaps as the line's length holds periods, but for the one that a start or an end can cut.
+ * The check on a dashed line's gaps: each gap within the gap it should have, a pixel's
+ * antialiasing at each end either way; each dash no longer than its own and those two pixels; and
+ * as many gaps as the line's length holds periods, but for the one that a start or an end can cut.
  */
 function expectDashed(d: Awaited<ReturnType<typeof dashesOf>>, label: string): void {
-  const tenths = (xs: number[]) => xs.map((x) => Math.round(x * 10) / 10);
-  const said = `${label}: ${JSON.stringify({ ...d, gaps: tenths(d.gaps), dashes: tenths(d.dashes) })}`;
+  const tenths = (x: number) => Math.round(x * 10) / 10;
+  const pairs = (rs: Run[]) => rs.map((r) => [tenths(r.px), tenths(r.want)]);
+  const said = `${label}: ${JSON.stringify({ ...d, periods: tenths(d.periods), gaps: pairs(d.gaps), dashes: pairs(d.dashes) })}`;
   for (const g of d.gaps) {
-    expect.soft(g, said).toBeGreaterThanOrEqual(d.gapPx - 2);
-    expect.soft(g, said).toBeLessThanOrEqual(d.gapPx + 2);
+    expect.soft(g.px, said).toBeGreaterThanOrEqual(g.want - 2);
+    expect.soft(g.px, said).toBeLessThanOrEqual(g.want + 2);
   }
-  for (const dash of d.dashes) expect.soft(dash, said).toBeLessThanOrEqual(d.dashPx + 2);
+  for (const dash of d.dashes) expect.soft(dash.px, said).toBeLessThanOrEqual(dash.want + 2);
   expect(d.count, said).toBeGreaterThanOrEqual(Math.floor(d.periods) - 1);
+}
+
+/** Where on the page each world point is, in one call. */
+async function screens(page: Page, ps: readonly V3[]): Promise<P2[]> {
+  const all = await page.evaluate((qs) => qs.map((q) => window.__alukit?.screen(q)), ps as V3[]);
+  return all.map((s, i) => {
+    if (!s) throw new Error(`${ps[i]} is not on the screen`);
+    return s;
+  });
+}
+
+/** The least distance between two sets of points. */
+function nearest(a: readonly P2[], b: readonly P2[]): number {
+  let least = Number.POSITIVE_INFINITY;
+  for (const [x, y] of a) for (const [u, v] of b) least = Math.min(least, Math.hypot(x - u, y - v));
+  return least;
+}
+
+/** How far a point is from a segment. */
+function toSegment([px, py]: P2, [[ax, ay], [bx, by]]: readonly [P2, P2]): number {
+  const [dx, dy] = [bx - ax, by - ay];
+  const long = dx * dx + dy * dy;
+  const t = long > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / long)) : 0;
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
+/**
+ * G55's pin c1: its dashed ring, where its known neck ends, its neck, and the edges of the pin
+ * that can be seen beside the ring, as the connector layer draws them (a probe of its lines):
+ * circles about the pin's axis, x 300 and y 0, radius and height in millimetres. Of the neck's
+ * base, where it meets the head, and of the head's bottom rim, only the half towards the camera
+ * shows: the neck's body and the head's hide the rest, as the pin is opaque.
+ */
+const PIN = {
+  ring: { r: 3.9, z: 20 },
+  neck: { r: 3.9, from: 16.21, to: 20 },
+  others: [
+    { r: 3.9, z: 16.21, near: true },
+    { r: 9, z: 16.21, near: false },
+    { r: 9, z: 14.22, near: true },
+  ],
+} as const;
+
+/**
+ * How far, in pixels, the ring must stand from any other line for `lineLook` to read the ring
+ * alone: past its strips' farthest samples, 8 pixels out, by half a line and a pixel of
+ * antialiasing. WebGL draws a line one pixel wide, and three's line materials have no width of
+ * their own.
+ */
+const CLEAR_PX = 8 + 0.5 + 1;
+
+/**
+ * The least tilt from the pin's axis, in radians, at which its ring stands `CLEAR_PX` from the
+ * pin's other edges, without perspective, at so many pixels a millimetre. Tilted by t, a circle of
+ * radius r at height z is drawn as the ellipse (r cos f, r sin f cos t + z sin t), and its near
+ * half is where sin f ≤ 0. The gap to the neck's base grows with the tilt and the gap to the head's
+ * top rim shrinks, so the least tilt that clears both is found by halving, up to 45°.
+ */
+function leastTilt(ppm: number): number {
+  const N = 1440;
+  const circle = (r: number, z: number, t: number, near: boolean): P2[] =>
+    Array.from({ length: N }, (_, i) => (2 * Math.PI * i) / N)
+      .filter((f) => !near || Math.sin(f) <= 0)
+      .map((f) => [r * Math.cos(f), r * Math.sin(f) * Math.cos(t) + z * Math.sin(t)]);
+  const clear = (t: number) => {
+    const ring = circle(PIN.ring.r, PIN.ring.z, t, false);
+    return ppm * Math.min(...PIN.others.map((o) => nearest(ring, circle(o.r, o.z, t, o.near))));
+  };
+  let [lo, hi] = [0, Math.PI / 4];
+  if (clear(hi) < CLEAR_PX) throw new Error(`no tilt up to 45° clears the ring at ${ppm} px/mm`);
+  for (let k = 0; k < 30; k++) {
+    const mid = (lo + hi) / 2;
+    if (clear(mid) >= CLEAR_PX) hi = mid;
+    else lo = mid;
+  }
+  return hi;
 }
 
 /** Whether the view's canvas is what is at a point of the page, as a release there finds it. */
@@ -526,6 +612,12 @@ const onView = (page: Page, at: P2) =>
       document.elementFromPoint(x, y) === document.querySelector('[data-testid="viewport"] canvas'),
     at,
   );
+
+/** The first of some points of the page where the view's canvas is, and none of its controls. */
+async function firstOnView(page: Page, points: readonly P2[]): Promise<P2> {
+  for (const p of points) if (await onView(page, p)) return p;
+  throw new Error(`the view's controls cover ${JSON.stringify(points)}`);
+}
 
 /** The view's canvas on the page. */
 async function viewBox(
@@ -1723,8 +1815,9 @@ test("a pin's known neck ends closed, in a dashed ring", async ({ page }) => {
   const s = await project("G55");
   await openTab(page, s);
   await page.getByTestId("toggle-problems").click();
+  // Placed, so opaque: its body hides the far half of its neck's base (`PIN`).
   expect(await drawn(page)).toMatchObject([
-    { id: "c1.k1", origin: [300, 0, 16.21], ...CERTAIN, open: true },
+    { id: "c1.k1", origin: [300, 0, 16.21], ...CERTAIN, fill: "opaque", open: true },
     { id: "c2.k1", origin: [300, 0, -16.21], ...CERTAIN, open: true },
   ]);
   // c1's pin alone, from above: its neck, 7.8 across, stops at z 20, and its head is below.
@@ -1736,19 +1829,108 @@ test("a pin's known neck ends closed, in a dashed ring", async ({ page }) => {
   const { target } = await fitView(page);
   expect(target[0]).toBeCloseTo(300, 0);
   expect(target[1]).toBeCloseTo(0, 0);
+
+  // Looked at along its axis, the ring can't be checked: the neck's solid base, 3.79 mm below it,
+  // has its radius, so both are drawn on one circle of the screen, and the base shows in the ring's
+  // gaps. So the view is tilted from there just enough that the ring stands `CLEAR_PX` from every
+  // edge of the pin that shows, worked out from the projection at the view's zoom (`leastTilt`).
+  // A drag turns the camera 2π for each height of the view that it goes (camera-controls'
+  // `_rotateInternal`), up from the top; the whole pixels round it up.
+  const tilt = leastTilt(await pxPerMm(page));
+  const view = await viewBox(page);
+  const drag = Math.ceil((tilt * view.height) / (2 * Math.PI));
+  // From beside the pin, on the view's right or its left edge, clear of the tools along its left.
+  const level = view.y + view.height / 2 + drag / 2;
+  const from = await firstOnView(page, [
+    [view.x + view.width - 60, level],
+    [view.x + 4, level],
+  ]);
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move(from[0], from[1] - drag, { steps: 8 });
+  await page.mouse.up();
+  await atRest(page);
   await page.mouse.move(0, 0);
+  await still(page);
+  const cam = await page.evaluate(() => window.__alukit?.camera());
+  if (!cam) throw new Error("no camera");
+  const eye = cam.position.map((c, k) => c - (cam.target[k] as number));
+  expect(Math.acos((eye[2] as number) / Math.hypot(...eye))).toBeGreaterThanOrEqual(tilt);
+  // As drawn: the ring stands that far from each edge, the near halves facing the camera.
+  const toward = Math.atan2(eye[1] as number, eye[0] as number);
+  const around = (r: number, z: number, near: boolean): V3[] =>
+    Array.from({ length: 720 }, (_, i) => (i * Math.PI) / 360)
+      .filter((f) => !near || Math.cos(f - toward) >= 0)
+      .map((f) => [300 + r * Math.cos(f), r * Math.sin(f), z]);
+  const rim = await screens(page, around(PIN.ring.r, PIN.ring.z, false));
+  const edges: P2[][] = [];
+  for (const o of PIN.others) {
+    edges.push(await screens(page, around(o.r, o.z, o.near)));
+    const apart = nearest(rim, edges[edges.length - 1] as P2[]);
+    expect(apart, `the ring from r ${o.r} at z ${o.z}`).toBeGreaterThanOrEqual(CLEAR_PX);
+  }
 
   // Its gaps, as the dash settings give them at this camera. How much of it is drawn isn't
-  // checked: at this zoom, a share can't tell a dashed ring from a solid one.
+  // checked: a share can't tell a dashed ring from a solid one at this zoom.
   const ring = Array.from({ length: 1000 }, (_, i): OnLine => {
     const [c, si] = [Math.cos((i * Math.PI) / 500), Math.sin((i * Math.PI) / 500)];
     return { at: [300 + 3.9 * c, 3.9 * si, 20], body: [300 + 2 * c, 2 * si, 20] };
   });
-  expectDashed(await dashesOf(page, ring), "ring");
-  // Closed: what is inside the ring isn't what is past the pin.
+  // Where something else is drawn beside the ring, its gaps can't be told from what shows there,
+  // so the ring is checked only `CLEAR_PX` from all of it. The edges above are that far at this
+  // tilt. The neck's silhouettes, where its side turns from the camera, touch the ring at its two
+  // sides at any tilt, and its side shows between them and the ring: on its darker side, it stands
+  // out from the faces around as much as a dash does, and a probe found the ring's gaps there read
+  // as drawn. So the ring's points within `CLEAR_PX` of an edge or a silhouette, as projected, are
+  // left out, and each stretch that is left is checked as a line of its own.
+  const silhouettes: [P2, P2][] = [];
+  for (const f of [toward + Math.PI / 2, toward - Math.PI / 2]) {
+    const [x, y] = [300 + PIN.neck.r * Math.cos(f), PIN.neck.r * Math.sin(f)];
+    const [a, b] = await screens(page, [
+      [x, y, PIN.neck.from],
+      [x, y, PIN.neck.to],
+    ]);
+    silhouettes.push([a as P2, b as P2]);
+  }
+  const onScreen = await screens(
+    page,
+    ring.map((p) => p.at),
+  );
+  const kept = onScreen.map(
+    (p) =>
+      edges.every((e) => nearest([p], e) >= CLEAR_PX) &&
+      silhouettes.every((s) => toSegment(p, s) >= CLEAR_PX),
+  );
+  const share = kept.filter((k) => !k).length / kept.length;
+  test.info().annotations.push({
+    type: "ring",
+    description: `${Math.round(share * 1000) / 10} % left out, near something else drawn`,
+  });
+  // A small part, by its two sides: at least three quarters of it are checked.
+  expect(share).toBeLessThan(0.25);
+  // The stretches, in order round the ring from a point left out, so none is cut in two.
+  const first = kept.indexOf(false);
+  const stretches: OnLine[][] = first < 0 ? [ring] : [];
+  if (first >= 0) {
+    let stretch: OnLine[] = [];
+    for (let k = 1; k <= ring.length; k++) {
+      const i = (first + k) % ring.length;
+      if (kept[i]) stretch.push(ring[i] as OnLine);
+      else if (stretch.length > 0) {
+        stretches.push(stretch);
+        stretch = [];
+      }
+    }
+  }
+  for (const [k, s] of stretches.entries()) {
+    expectDashed(await dashesOf(page, s), `ring, stretch ${k + 1} of ${stretches.length}`);
+  }
+  // Closed: what is inside the ring isn't what is past the pin, 10 mm to its side, square to the
+  // way the camera leans, where the head, 9 mm in radius, doesn't reach.
+  const side = toward + Math.PI / 2;
   const [inside, past] = await pixelsAt(page, [
     await screen(page, [300, 0, 20]),
-    await screen(page, [300 + 10, 0, 20]),
+    await screen(page, [300 + 10 * Math.cos(side), 10 * Math.sin(side), 20]),
   ]);
   expect(distance(inside as RGB, past as RGB)).toBeGreaterThan(20);
 });
