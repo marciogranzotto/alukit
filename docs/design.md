@@ -1138,9 +1138,9 @@ a test that failed first, or that was shown to fail.
   a module that imports nothing, and the schema behind did-you-mean is its own chunk again. A test
   follows every import from the page's entry and fails, with the import path, if it reaches Zod, a
   module that is to load later, or a field of the inspector (int 28, 29).
-- §8 Code loading: **the inspector's fields load after the first draw**, in one chunk of 67,866
+- §8 Code loading: **the inspector's fields load after the first draw**, in one chunk of 67,920
   bytes. The shell stays at startup: what is selected, its actions and its problems. The entry
-  chunk is 432,677 bytes, and the page loads 1,054,199 bytes of JavaScript at startup, not
+  chunk is 433,651 bytes, and the page loads 1,055,173 bytes of JavaScript at startup, not
   1,233,827 (int 31).
 - §8 Code loading: **a part that does not load offers Try again**, by keyboard too. It was tested
   in Chromium, and in no other browser (int 32).

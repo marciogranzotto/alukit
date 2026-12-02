@@ -247,9 +247,11 @@ below is a median of runs interleaved with its comparison, and the absolute valu
     the startup code took from them moved out (`readOnly`, `anchorWords`). All else they share
     with the app was already in the entry chunk, so theirs imports only that one, and needs no
     shared chunk.
-    - **Sizes.** The entry chunk is 432,677 bytes (it was 612,305) and the fields 67,866. The page
-      loads 1,054,199 bytes of JavaScript at startup (it was 1,233,827), by the built `index.html`
-      and the chunks' static imports. All the JavaScript is 1,337,285 bytes (it was 1,334,761).
+    - **Sizes.** The entry chunk is 433,651 bytes (it was 612,305) and the fields 67,920. The page
+      loads 1,055,173 bytes of JavaScript at startup (it was 1,233,827), by the built `index.html`
+      and the chunks' static imports. All the JavaScript is 1,338,313 bytes (it was 1,334,761).
+      These are of `main`'s final tree (that of `dd66346`), measured on 2026-12-02. The sizes
+      first given here came from a build before this change's last two rounds.
     - **When.** The chunk is asked for once a frame has drawn the model (`modelDrawn`, from the
       viewer's `modelFrame`), and not before, unless something is selected first and needs it.
       `chunks.spec.ts` holds every animation frame. It checks that only `index`, `three` and
