@@ -3480,3 +3480,37 @@ test("a long hover stays clear of the bracket it names, and wraps at about 45 ch
   });
   soft(box.width, `${box.width} px wide, at most ${most}`).toBeLessThanOrEqual(most + 0.5);
 });
+
+test("Fit on a pin's connection frames its joint: the pin, the post's end and the rail there", async ({
+  page,
+}) => {
+  const s = await project("G55");
+  await openTab(page, s);
+  await selectByIds(page, ["c1"]);
+  await fitView(page);
+  // c1's pin at x 300 and y 0, its neck up to the post's end at z 20; the post's end face round
+  // it, x 280 to 320; and the rail's section under it, y and z -20 to 20.
+  const points: V3[] = [
+    [300, 0, 17],
+    ...[-20, 20].flatMap((y): V3[] => [
+      [280, y, 20],
+      [320, y, 20],
+      [300, y, -20],
+      [300, y, 20],
+    ]),
+  ];
+  const seen = await page.evaluate(
+    (ps) => ps.map((p) => window.__alukit?.screen(p) ?? null),
+    points as V3[],
+  );
+  const view = await page.getByTestId("viewport").boundingBox();
+  if (!view) throw new Error("no view");
+  const soft = expect.configure({ soft: true });
+  seen.forEach((p, i) => {
+    const what = `(${points[i]?.join(", ")}) at ${JSON.stringify(p)}, view ${JSON.stringify(view)}`;
+    soft(p, `${what}: in front of the camera`).not.toBeNull();
+    if (!p) return;
+    soft(p[0] >= view.x && p[0] <= view.x + view.width, `${what}: in the view`).toBe(true);
+    soft(p[1] >= view.y && p[1] <= view.y + view.height, `${what}: in the view`).toBe(true);
+  });
+});

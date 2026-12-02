@@ -1139,6 +1139,9 @@ fixed"). Nothing was a blocker. Each fix below has a test that failed first.
   list. For a sourced shape, the words say that its drawing is exact and to check it there, not
   that its real shape may clear what its box reaches. Nothing checks the shape itself against a
   member. Call 170.
+- §8 Fit: **a selected joint's shown pin brings its joint**, the butting end's face and the
+  through bar's section there, so Fit no longer frames the pin from inside its bars. A bracket is
+  framed as before. Call 171.
 
 ### Startup size
 
@@ -4334,7 +4337,9 @@ selection; fitting keeps the view's direction, since `fitToBox` turns it to the 
   - **Fit** (call 164). With nothing selected or hidden, it frames the model's box, which leaves
     connectors out. If something is hidden, it frames the bars and parts that still show; if none
     do, the connectors that show; and if none of those do, the model's box. A selection's box
-    includes its joints' shown connectors. If that box is empty, Fit does what it does with nothing
+    includes its joints' shown connectors. *2.3* A joint's shown pin brings its joint too: the
+    butting end's face and the through bar's section where that end's design point is, since the
+    pin stands inside them (call 171). If that box is empty, Fit does what it does with nothing
     selected. The standard views frame the same as Fit with nothing selected, and the document's
     named views keep their saved camera. `Show` frames what it's asked to show, and a joint's box
     includes its connectors that are shown. The ground and the section plane's range leave connectors
@@ -5512,6 +5517,11 @@ and the designer review.
      lists no bracket, since which stand near it depends on what is chosen. Nothing checks a
      sourced shape against what its box reaches, so for one the words say that the drawing is exact
      and to check it there; for any other, that its real shape may clear it (§4.5, §8).
+171. *New in 2.3, butt connectors in 3D, after the designer review, open.* Fit on a joint frames a
+     shown pin with its joint: the butting end's face and the through bar's section at that end's
+     design point, whose through bar is the joint marker's. A pin stands inside those bars, so
+     framed alone it filled the view from inside them. A bracket stands outside its bars and is
+     still framed alone, as close as it fits. The pin isn't shown through the bars (§8).
 
 ## 15. Review 1 resolution
 

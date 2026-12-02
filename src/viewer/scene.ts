@@ -30,10 +30,12 @@ import {
   Vector4,
   WebGLRenderer,
 } from "three";
+import { TOL } from "#core/tolerances.ts";
 import {
   angledGeometry,
   appendEdges,
   barCorners,
+  jointCorners,
   sectionEdgeSets,
   sectionGeometry,
   squareEnds,
@@ -1369,8 +1371,36 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
   }
 
   /**
+   * The joint of each of a connection's pins that is shown (the designer review's finding 4): the
+   * butting end's face and the through bar's section there (`jointCorners`). A pin is a posed
+   * connector with no side, and stands inside those bars. The through bar is the one the joint
+   * marker at that end names.
+   */
+  function pinJoints(id: string): V3[] {
+    if (!model) return [];
+    const out: V3[] = [];
+    for (const r of model.connectors) {
+      if (r.connection !== id || r.status === "unplaced" || r.side !== undefined) continue;
+      if (!connectors.cornersOf(r.id)) continue;
+      const bar = r.end.slice(0, r.end.lastIndexOf("."));
+      const ends = model.bars[bar];
+      const point = ends && (r.end.endsWith(".a") ? ends.a : ends.b);
+      const marker =
+        point &&
+        corners.find(
+          (c) =>
+            c.through !== undefined &&
+            c.bars?.includes(bar) &&
+            Math.hypot(c.at[0] - point[0], c.at[1] - point[1], c.at[2] - point[2]) <= TOL.len,
+        );
+      out.push(...jointCorners(model, r.end, marker ? marker.through : undefined));
+    }
+    return out;
+  }
+
+  /**
    * The box of some entities in three's frame: bars by their corners, parts by their meshes, and
-   * a connection by its connectors, where they are shown.
+   * a connection by its connectors, where they are shown, with a shown pin's joint (`pinJoints`).
    */
   function boxOf(ids: ReadonlySet<string>): Box3 {
     const box = new Box3();
@@ -1385,6 +1415,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
           box.expandByPoint(new Vector3(...c).applyMatrix4(toThree));
       }
       for (const s of single) if (s.id === id && model.parts[id]) box.expandByObject(s.mesh);
+      for (const p of pinJoints(id)) box.expandByPoint(new Vector3(...p).applyMatrix4(toThree));
     }
     return box.union(connectors.box(ids).applyMatrix4(toThree));
   }

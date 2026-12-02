@@ -443,7 +443,8 @@ then `Alt+H`. While anything is hidden the status bar says "n hidden · Show all
 a hidden entity's outline row has **Show**, which draws it again. Hiding changes
 only what you see, like the section plane: it is not a step, and clicks and snaps pass over what
 is hidden. Hiding a joint hides its bars, its fasteners and its brackets and pins. Hiding only a bar
-leaves the brackets and pins of its joints, so you can hide a post to see the pin inside it.
+leaves the brackets and pins of its joints, so you can hide a post to see the pin inside it. With a
+pin's joint selected, **Fit** frames the joint around the pin: the post's end and the rail there.
 
 ### Moving and turning
 

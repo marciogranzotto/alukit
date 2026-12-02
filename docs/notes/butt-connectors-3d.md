@@ -1132,3 +1132,18 @@ Each fix below has a test that failed before it, against `9c02e38`'s build or it
     the places and the side's list failed; B38-SHAPE's hover still said "its real shape may clear
     it". G52's and G56's hand calculations failed against the old `expected.json` in those six
     cases.
+- **Fit framed a pin from inside its post (finding 4).** With a pin's joint selected, Fit framed
+  the pin alone, 18 mm long, from inside the bars, and nothing on the screen could be told (the
+  review, **measured**).
+  - **What changed.** A selected joint's shown pin brings its joint into the box Fit frames: the
+    butting end's face and the through bar's section where the end's design point is
+    (`jointCorners`). The through bar is the joint marker's at that end. A bracket stands outside
+    its bars, and is framed alone as before, so `frameOn` in the browser tests still frames one
+    as close as it fits. Design call 171.
+  - **Not done.** The pin isn't shown through its bars when its joint is selected (the review's
+    x-ray or ghosting): it is still hidden until the bars are.
+  - **Tests.** A browser test on G55 selects c1, presses Fit, and checks that the pin, the post's
+    end face and the rail's section under it are in the view. Against `9c02e38`'s build, four of
+    those points were out of it (**measured**: the post's corner at (280, -20, 20) at x = 222 with
+    the view from 278; (320, -20, 20) below the view). Two unit tests of the joint's box failed
+    against the code before, which had no such function (**measured**).

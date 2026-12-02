@@ -10,6 +10,8 @@ import {
   angledGeometry,
   barCorners,
   barMapper,
+  barSectionAt,
+  jointCorners,
   sectionEdgeSets,
   sectionEdges,
   sectionGeometry,
@@ -41,7 +43,7 @@ let root: string;
 const models: Record<string, MeshInput> = {};
 beforeAll(async () => {
   root = await scratchFixtures();
-  for (const p of ["cart", "golden-ends/G27"]) {
+  for (const p of ["cart", "golden-ends/G27", "golden-gen/G55"]) {
     const h = await ProjectHost.open({ dir: join(root, p), watch: false });
     const m = viewModel(h.snapshot());
     const d = m.derived as unknown as Pick<MeshInput, "bars" | "parts" | "connectors">;
@@ -225,6 +227,53 @@ describe("bar meshes (§8)", () => {
       (c) => c[2],
     );
     expect(Math.max(...zs)).toBeCloseTo(20 + 75, 1);
+  });
+
+  /** The box round some points, each bound to 0.01: [lowest, highest] along X, Y and Z. */
+  const boxOf = (ps: readonly (readonly number[])[]) =>
+    [0, 1, 2].map((k) => {
+      const v = ps.map((p) => p[k] as number);
+      return [Math.min(...v), Math.max(...v)].map((x) => Math.round(x * 100) / 100 + 0);
+    });
+
+  it("give a bar's section where a plane square to its axis cuts it, past its ends too", () => {
+    const m = models["golden-gen/G55"] as MeshInput;
+    const bar = m.bars.b1 as BarJson;
+    const view = m.display.bars.b1;
+    if (!view) throw new Error("b1");
+    const section = m.display.sections[view.section] as ViewSection;
+    // G55's rail runs along X from 0 to 600, 40 x 40 on its line.
+    expect(boxOf(barSectionAt(bar, section, view, [300, 7, -3]))).toEqual([
+      [300, 300],
+      [-20, 20],
+      [-20, 20],
+    ]);
+    expect(barSectionAt(bar, section, view, [700, 0, 0])).toHaveLength(4);
+    expect(boxOf(barSectionAt(bar, section, view, [700, 0, 0]))[0]).toEqual([700, 700]);
+  });
+
+  // The designer review's finding 4: a pin inside its post, which Fit framed from inside the bars.
+  it("box a joint by its butting end's face and the through bar's section there", () => {
+    const m = models["golden-gen/G55"] as MeshInput;
+    // The post above the rail, cut on its top, and the one below, cut on its underside.
+    expect(boxOf(jointCorners(m, "b2.a", "b1"))).toEqual([
+      [280, 320],
+      [-20, 20],
+      [-20, 20],
+    ]);
+    expect(boxOf(jointCorners(m, "b3.b", "b1"))).toEqual([
+      [280, 320],
+      [-20, 20],
+      [-20, 20],
+    ]);
+    // With no through bar known, the end's face alone; nothing for a bar that isn't drawn.
+    expect(boxOf(jointCorners(m, "b2.a"))).toEqual([
+      [280, 320],
+      [-20, 20],
+      [20, 20],
+    ]);
+    expect(jointCorners(m, "b9.a", "b1")).toEqual([]);
+    expect(boxOf(jointCorners(m, "b2.a", "b9"))).toEqual(boxOf(jointCorners(m, "b2.a")));
   });
 });
 
