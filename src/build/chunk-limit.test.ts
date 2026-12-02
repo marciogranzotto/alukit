@@ -22,7 +22,11 @@ afterEach(() => {
 });
 
 /** Builds a small app in a folder of its own, as `pnpm build` does, and measures its entry. */
-async function buildApp(source: string, ...plugins: Plugin[]) {
+const buildApp = (source: string, ...plugins: Plugin[]) =>
+  buildWith(chunkLimit(), source, ...plugins);
+
+/** `buildApp`, with the limit's plugin given. */
+async function buildWith(limit: Plugin, source: string, ...plugins: Plugin[]) {
   const root = mkdtempSync(join(tmpdir(), "alukit-chunk-limit-"));
   made.push(root);
   writeFileSync(join(root, "main.js"), source);
@@ -32,7 +36,7 @@ async function buildApp(source: string, ...plugins: Plugin[]) {
     configFile: false,
     logLevel: "silent",
     // First, so that the order it runs in is its own doing, not its place in this list.
-    plugins: [chunkLimit(), ...plugins],
+    plugins: [limit, ...plugins],
     build: { rolldownOptions: { output: { entryFileNames: "assets/[name].js" } } },
   });
   const file = readFileSync(join(root, "dist/assets/index.js"));
@@ -110,6 +114,40 @@ describe("the build's chunk limit (docs/ux/integration-decisions.md 30)", () => 
     expect(app.bytes).toBe(500_000);
     const over = buildApp(APP, fill(CHUNK_LIMIT - 1, "x"), late(2));
     await expect(over).rejects.toThrow(tooLarge("500,001"));
+  });
+
+  it("counts what a plugin writes after an await: Rolldown runs one writeBundle at a time", async () => {
+    const steps: string[] = [];
+    const late: Plugin = {
+      name: "late, after an await",
+      enforce: "post",
+      async writeBundle({ dir }) {
+        steps.push("the other plugin starts");
+        await new Promise((done) => setTimeout(done, 20));
+        appendFileSync(join(dir as string, "assets/index.js"), " ");
+        steps.push("the other plugin has written");
+      },
+    };
+    // The limit, saying when it starts to read the sizes.
+    const limit = chunkLimit();
+    const hook = limit.writeBundle as Extract<Plugin["writeBundle"], { handler: unknown }>;
+    const said: Plugin = {
+      ...limit,
+      writeBundle: {
+        ...hook,
+        async handler(options, bundle) {
+          steps.push("the limit starts");
+          await hook.handler.call(this, options, bundle);
+        },
+      },
+    };
+    const over = buildWith(said, APP, fill(CHUNK_LIMIT, "x"), late);
+    await expect(over).rejects.toThrow(tooLarge("500,001"));
+    expect(steps).toEqual([
+      "the other plugin starts",
+      "the other plugin has written",
+      "the limit starts",
+    ]);
   });
 
   it("names each file that is too large, and none that is not", async () => {

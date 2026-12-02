@@ -214,7 +214,11 @@ below is a median of runs interleaved with its comparison, and the absolute valu
 30. **A build fails if a JavaScript file is over 500,000 bytes**, naming each one and its size
     (`src/build/chunk-limit.ts`, a Vite plugin in `vite.config.ts`). So `pnpm build` fails locally,
     in the gate and in both of CI's jobs. Exactly 500,000 passes. It reads the size of each file
-    on the disk once all are written, so it counts bytes, after minifying and every later change.
+    on the disk once all are written, so it counts bytes, after minifying and every later change,
+    a plugin's that writes after an `await` too. Rolldown 1.3.3 runs the plugins' `writeBundle`
+    hooks one at a time and waits for each: its types say that hooks "always work as `sequential:
+    true`", an option it keeps only for Rollup's sake (**read**), and a test whose plugin appends a
+    byte after an `await` shows the limit counting it, and starting after it (**measured**).
     Nothing turns it off: it goes by Vite's command, so it is on for a build in any mode, and an
     unminified build, or one with its source maps inline, is held to the same limit. The dev server
     and Vitest do not have it, since neither writes a bundle. **Vite's own advice stays**, at its

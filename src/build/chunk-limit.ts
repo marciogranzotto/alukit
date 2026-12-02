@@ -29,7 +29,10 @@ export function chunkLimit(): Plugin {
     apply: "build",
     enforce: "post",
     writeBundle: {
-      // After the other plugins' hooks, Vite's report of the sizes and its advice included.
+      // After the other plugins' hooks, Vite's report of the sizes and its advice included. Rolldown
+      // (1.3.3) runs them one at a time and waits for each: its types say hooks "always work as
+      // `sequential: true`", which it keeps only for Rollup's sake. So what a plugin writes after
+      // an `await` is on the disk before this reads it, as chunk-limit.test.ts measures.
       order: "post",
       async handler({ dir }, bundle) {
         if (dir === undefined) this.error("the chunk limit needs the build's output folder");
