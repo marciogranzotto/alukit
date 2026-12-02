@@ -426,12 +426,15 @@ Unless it says otherwise, what follows is **read from code**:
     ran and found nothing, while a pick after a move of the pointer found the part. The first view
     left out a part 2,000 mm along: it looked at (300, −10, 250), and Fit then at (1010, 0, 250).
   - **The fix.** The part's mesh and edges set the flag with their frame, as the overlay's
-    previews already do. Its test, of the first view, failed first.
+    previews already do. Its test, of the first view, failed first. And a revision's pick no
+    longer counts on the box having asked first: once a revision, before it casts, it brings the
+    world matrices of the model and of the connectors up to date itself (**read from code**).
   - **Older than connectors.** On `main` (`dd66346`), parts take their frame the same way
     (**read from code**).
   - **The connector layer's own update is still needed.** Its meshes are beside the model, not in
-    it, so the box's update never reaches them, and a ray doesn't update what it is cast at
-    (**read from code**).
+    it, so the box's update never reaches them, and a ray doesn't update what it is cast at. The
+    revision's pick now covers its own case, but a click, a right-click or a tool's pick made
+    before the frame doesn't update anything first (**read from code**).
 - **Shader programs.** Picking and tinting make no material, so neither should link a program. No
   browser has checked that.
 - **Limits.** After a tool, an end's pick, or a drag of the grab or the gizmo, nothing hovers until

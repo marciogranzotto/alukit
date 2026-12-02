@@ -982,10 +982,10 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       const mesh = new Mesh(geometry, material);
       mesh.name = id;
       // Its frame, set by hand. For an object that doesn't update its own matrix, three.js works
-      // out the world matrix again only when `matrixWorldNeedsUpdate` says so, or when a frame
-      // forces it. The model's box, measured below before any frame (`modelBox`), asks for that
-      // update: with the flag, it and a pick made before the frame (a revision's hover) find the
-      // part where it is; without it, at the scene's origin, as if it had no frame.
+      // out the world matrix again only when `matrixWorldNeedsUpdate` says so, or when an update
+      // above it is forced (`Object3D.updateWorldMatrix`). The flag says so: whatever asks this
+      // body alone for its world matrix before a frame, as a box does, finds it where it is, not
+      // at the scene's origin.
       mesh.matrixAutoUpdate = false;
       mesh.matrix.fromArray(frame);
       mesh.matrixWorldNeedsUpdate = true;
@@ -2091,13 +2091,21 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     } else if (hoverDue && hoverAt && !tool && !down && model) {
       // A box's drag can end off the canvas, whose pointer it holds. Only a revision asks, as only
       // it picks where the pointer was some time ago.
-      const off = hoverDue === "revision" && document.elementFromPoint(hoverAt.x, hoverAt.y) !== el;
+      const revision = hoverDue === "revision";
+      const off = revision && document.elementFromPoint(hoverAt.x, hoverAt.y) !== el;
       hoverDue = undefined;
       if (off) {
         hoverAt = undefined;
         reportHover(undefined);
       } else {
         const t0 = performance.now();
+        // A revision's pick comes before the frame that draws its new bodies and connectors, and
+        // three's Raycaster reads the world matrices without updating them: bring those it casts
+        // at up to date first. Once a revision, not on every hover.
+        if (revision) {
+          content.updateMatrixWorld();
+          connectors.group.updateMatrixWorld();
+        }
         const on = pick(hoverAt.x, hoverAt.y);
         stats.hoverMs += performance.now() - t0;
         stats.hovers++;
