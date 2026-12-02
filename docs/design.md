@@ -23,7 +23,7 @@ with the version that takes it up. Calls left for the owner's review are marked 
 and calls 31–34; after the second acceptance run, 36–38; after the third, 39; after the fourth,
 40–44; call 6 has since been decided, under "UX redesign, S1" below; the later groups add theirs,
 up to 63–64 after the decided frame's ninth run, 65–67 for the traced sections, 68–71 for the end
-handles and the Move tool, 72–77 in "3D editing, E1", 78–79 in "3D editing, E0", 80–84 in "Gap X11", 85–89 in "3D editing, E2", 90–94 in "3D editing, E3", 95–99 in "3D editing, E4", 100–104 in "3D editing, E5", 105–107 in "3D editing, integration", 108 in "An end a failing joint claims", 109–114 in "Editing polish, core", 115–119 in "Editing polish, app", 120–124 in "Review fixes, joins", 125–129 in "Review fixes, machining and speed", 130–134 in "Review fixes, app", 135–137 in "Re-check fixes, core", 138–140 in "Re-check fixes, app", 141–143 in "The review's last items", 144–146 in "CI on Linux", 147–150 in "A price not given", 151–158 in "Catalog pictures" and 159–169 in "Butt connectors in 3D"). Changed text is marked *2.3*. The build was not changed for this draft, except as the
+handles and the Move tool, 72–77 in "3D editing, E1", 78–79 in "3D editing, E0", 80–84 in "Gap X11", 85–89 in "3D editing, E2", 90–94 in "3D editing, E3", 95–99 in "3D editing, E4", 100–104 in "3D editing, E5", 105–107 in "3D editing, integration", 108 in "An end a failing joint claims", 109–114 in "Editing polish, core", 115–119 in "Editing polish, app", 120–124 in "Review fixes, joins", 125–129 in "Review fixes, machining and speed", 130–134 in "Review fixes, app", 135–137 in "Re-check fixes, core", 138–140 in "Re-check fixes, app", 141–143 in "The review's last items", 144–146 in "CI on Linux", 147–150 in "A price not given", 151–158 in "Catalog pictures", 159–169 in "Butt connectors in 3D" and 170–173 in "Butt connectors in 3D: the designer review"). Changed text is marked *2.3*. The build was not changed for this draft, except as the
 groups below record, from "After acceptance run 2" to "Startup size". Notes are cited by
 name and decision number ("m4a 13" is decision 13 of
 [`notes/m4a-decisions.md`](notes/m4a-decisions.md)).
@@ -1080,8 +1080,8 @@ decision; [`notes/butt-connectors-3d.md`](notes/butt-connectors-3d.md) says what
 it was checked). This is **for display only**: no count, cut, order, machining, head seat or check
 uses where they stand. It adds one optional project field, `connector_sides`, one optional catalog
 field, `shape`, and one catalog check, and no command. **Still to do:** the full gate, the timings,
-the final comparison with the version before, the browser and accessibility checks, and the
-designer review.
+the final comparison with the version before, and the rest of the browser and accessibility
+checks. The designer review is done, and its fixes follow below.
 
 - §3.2, §3.4: **a connector's `shape`** is how it's drawn and nothing else. Each item has a level,
   from `parametric` down to `none`, and a pin is drawn from its own sizes or not at all. `catalog
@@ -1127,10 +1127,15 @@ designer review.
 
 ### Butt connectors in 3D: the designer review (2026-12-02)
 
-A person who didn't build the connectors tried each task and state in the built app
-([`notes/butt-connectors-3d.md`](notes/butt-connectors-3d.md), "The designer review: what was
-fixed"). Nothing was a blocker. Each fix below has a test that failed first.
+The designer review drove each task and state in the app built at `9c02e38`, through Playwright
+in headless Chromium ([`notes/butt-connectors-3d.md`](notes/butt-connectors-3d.md), "The designer
+review's results" and "The designer review: what was fixed"). Nothing was a blocker. Each fix
+below has a test that failed first.
 
+- §8 Hover: **a connector's hover is three lines that keep off what they name**: the item and its
+  status, then the connection and its side, then the rest, each wrapped at about 45 characters.
+  The label keeps clear of the connector's box on the view, as the selection's label keeps clear
+  of the gizmo.
 - §4.5, §4.6: **each of a bracket's `choices` lists the members its box would reach there**
   (`reaches`), never a bracket. Six golden cases of G52 and G56 gain it, and nothing else in them
   moves. Call 170.
@@ -4340,17 +4345,20 @@ selection; fitting keeps the view's direction, since `fitToBox` turns it to the 
     connectors, so a click gives a tool the same target whether they're shown or not. Joint markers
     still come first. No connector is a snap target, and none changes how its joint is marked.
   - **Hover.** Select's hover names the connector, its side, how certain its place is and how exact
-    its drawing is. *2.3* Its side is said as the inspector's line says it, "world +X face of b2
-    (+x)"; the places in its sentences are the bar's own faces, with the minus sign. For an
-    assumed place, it says why. With `sides`, it gives just the place when one is listed, and says
-    "no places are listed for it" when none is. Otherwise, it says "its choices are …" when
-    brackets share the end, *2.3* or when its box or a listed place's reaches something, and which
-    places fit ("+x or −x fits") only when neither is so (call 170). Either gives a count when
-    there are more than three. With `clearance` and `conflict`, it says instead what's in doubt.
-    It adds "choose it in the inspector", or "confirm it" when one place is listed, only if a
-    place is listed and the joint isn't a pattern's copy, *2.3* and not while the project is
-    read-only, when the inspector's list is off. One with no pose says it isn't drawn, and nothing
-    of how it would be.
+    its drawing is. *2.3* It is three lines: the item and its status, short; the connection and
+    its side; then the rest, each line wrapped at about 45 characters (`45ch`). The label keeps
+    clear of the connector's box on the view (`Viewer.onView`), as the selection's label keeps
+    clear of the gizmo, and is placed again after each frame. Its side is said as the inspector's
+    line says it, "world +X face of b2 (+x)"; the places in its sentences are the bar's own faces,
+    with the minus sign. For an assumed place, it says why. With `sides`, it gives just the place
+    when one is listed, and says "no places are listed for it" when none is. Otherwise, it says
+    "its choices are …" when brackets share the end, *2.3* or when its box or a listed place's
+    reaches something, and which places fit ("+x or −x fits") only when neither is so (call 170).
+    Either gives a count when there are more than three. With `clearance` and `conflict`, it says
+    instead what's in doubt. It adds "choose it in the inspector", or "confirm it" when one place
+    is listed, only if a place is listed and the joint isn't a pattern's copy, *2.3* and not while
+    the project is read-only, when the inspector's list is off. One with no pose says it isn't
+    drawn, and nothing of how it would be.
     *2.3* Where it lists places, it says what each one's box reaches: "its box reaches b4 at +x and
     b5 at −x". At its own place that is what its box reaches now, brackets too; at another, the
     members its box would reach there. Places that reach nothing are named after the others, or
@@ -4812,9 +4820,10 @@ identical, every cross hole's cover and warning included. The order stays blocke
 reasons. Marking the room is the run's own change, in its project.
 
 **Butt connectors in 3D, 2026-12-01** (*2.3*, bc; G52–G57). This is not an acceptance run.
-[The note](notes/butt-connectors-3d.md) says what has been checked. Still to do are the full gate,
-the timings, the final comparison with the version before, the browser and accessibility checks,
-and the designer review.
+[The note](notes/butt-connectors-3d.md) says what has been checked. *2.3* The designer review has
+been done on the build at `9c02e38`, and its important findings are fixed (calls 170–173); the
+designer is to check those cases again. Still to do are the full gate, the timings, the final
+comparison with the version before, and the rest of the browser and accessibility checks.
 
 ## 14. Calls made without asking (veto any)
 

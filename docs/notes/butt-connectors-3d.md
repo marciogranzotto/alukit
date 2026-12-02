@@ -5,7 +5,8 @@ there, **for display only**. This note says what was built from [the
 plan](butt-connectors-3d-plan.md), what changed from it, how it was checked and what hasn't been.
 The plan's decisions keep their numbers (**bc 1** to **bc 13**), and "plan §2.4" is a section of the
 plan. Any other section, such as §4.5, is the design's. Its new text is marked *2.3* and listed in
-its changelog under "Butt connectors in 3D", and its calls are 159–169, all open.*
+its changelog under "Butt connectors in 3D", and its calls are 159–173 (170–173 after the designer
+review), all open.*
 
 *Labels: **measured** (run, with the commit or the code it ran on), **read from code** (not run),
 **worked out** (by hand, not run) and **inferred**. "A separate script" isn't in the repository.
@@ -13,9 +14,11 @@ Every commit named here is on `main` or on this work's branch.*
 
 ## Where this stands
 
-**This work isn't finished.** The full gate, CI, the timings, the final comparison with `c662f04`,
-the browser and accessibility checks and the designer review are still to do. The last two
-sections list what they must check. Nothing here says that any of them has passed.
+**This work isn't finished.** The full gate, CI, the timings, the final comparison with `c662f04`
+and most of the browser and accessibility checks are still to do. The designer review has been
+done, on the built app at `9c02e38`; its important findings are fixed, and the designer is to
+check those cases again (see "Browser, accessibility and designer review" and "The designer
+review: what was fixed"). Nothing here says that the gate, CI or the timings have passed.
 
 - **Why the documents came first.** They were written before those checks so that each statement
   could be checked against the code and reviewed with it. The old limit ("counted, not placed") is
@@ -24,6 +27,14 @@ sections list what they must check. Nothing here says that any of them has passe
 - **Older versions.** An AluKit without this work can't open a document that has `connector_sides`
   for editing, because its strict schema refuses the field (plan §7.3; not run). The release note
   must say so.
+- **Plan §8 step 5's documents.** Each design section it names (§3.2, §3.4, §4.5, §4.6, §4.13,
+  §5.1, §5.5, §6, §7.3, §8, §9, §12, §13, §14) has this work's text in paragraphs marked *2.3*
+  (**measured** with a separate script that finds the lines naming connectors, sides, G52 to G57
+  or calls 159 to 173 in each section; it shows that the text is there, not that it is complete).
+  The guide has "Where connectors stand", the notes' index lists the plan and this note, and the
+  contracts have "Butt connectors: the shared contract". **Not done:** §8's performance numbers
+  for connectors, which wait for the timings (step 3); and the feature isn't marked done, nor the
+  limit lifted on `main`, before the final gate.
 
 ## What was built
 
@@ -819,6 +830,63 @@ None of these is fixed here, unless it says so.
   `options.requestAnimationFrame` and run them before looking again. That changes the timing of
   every test in the block, so it is left for now.
 
+### Left from the designer review
+
+Not fixed here: each is a follow-up, or a question for the owner. The measurements are the
+review's, on `9c02e38`'s build, with its labels.
+
+- **Edges over bars of the same lightness: a known WCAG 1.4.11 limit.** An edge's ink is chosen
+  against the connector's body and the background (`connectorInk`), not against the bars it runs
+  along. Against the bars' finishes it stands (**calculated** from the tokens; lighting changes
+  the shades drawn):
+
+  | Edge ink | Bar | Contrast |
+  |---|---|---|
+  | dark theme, dashed, `#FFECF9` | anodised `#C4CBD2` | 1.45:1 |
+  | dark theme, solid, `#F4F1FF` | anodised `#C4CBD2` | 1.47:1 |
+  | light theme, dashed, `#4A0F45` | black `#2E333A` | 1.14:1 |
+  | light theme, solid, `#1D1838` | black `#2E333A` | 1.33:1 |
+
+  Light edges fade over anodised bars in the dark theme, and dark ones vanish over black bars in
+  the light theme (**measured**, by eye in screenshots); its pixel samples missed the edges, so
+  there are no pixel numbers. A casing (a lighter or darker line under each edge), or an ink
+  chosen against the finishes too, is a rendering change of its own. For "Hovered edges below
+  3:1" the review proposes the same casing for light ink, and no longer mixing the hover tint
+  into translucent connector bodies.
+- **A placed box and an assumed box differ only by a 1 px edge, solid or dashed.** Both bodies
+  are translucent, 1.49:1 (dark) and 1.60:1 (light) against the background, so the edges carry
+  it all, and the four Forseti brackets that are drawn are all boxes (**measured**). *For the
+  owner:* add a second cue that isn't colour for "assumed", such as a lower fill or a small mark
+  at the heel?
+- **The inspector at large text.** With the text tokens doubled, the value column is about 70 px
+  and words break mid-word ("assu/med", "(worl/d", "sourc/ed"); at 200 % zoom the properties
+  panel's right edge is at 737 px in a 640 px window, so the inspector is cut off (**measured**).
+  The review would put the value under its label when the column is narrow. That changes the
+  whole inspector's layout; the list itself now grows with the text (fixed above).
+- **The item palette under deuteranopia.** Under the browser's simulation, the legend's swatches
+  for Q80 and B50 differ by 8 RGB units (dark) and 3 (light), and Q40 and B38 by 22 and 13
+  (**measured**). The palette is the existing one, but connectors now take slots in it.
+- **The phone.** At 390 × 844 the page is 501 px wide, so the view and the inspector need
+  sideways scrolling, and touch has no hover (**measured**). A tap on the bracket selected `c1`,
+  the side's list chose −x, and a tap on the Connectors toggle turned it off (**measured**).
+- **Handles while a pick is armed** (the note's question). Not tested. The review's opinion: hide
+  or turn off the handles while a pick is armed, and bring them back on Esc.
+- **Deleting a post and its saved sides** (the note's question). The review says yes, clear them,
+  as otherwise the joint is stuck in the Missing bars state, and the step's words should say that
+  it clears the side too. The first part is what the code does already: the app's Delete sends
+  `removeEntity` with `cascade` (`src/ui/inspector/remove.ts`), which drops a `connector_sides`
+  entry with its bar's end (`src/core/commands/structure.ts`; plan §2.6), so the Missing bars row
+  is for keys that name a bar the document doesn't have, as a hand or CLI edit leaves them (both
+  **read from code**; not run in a browser by this note). Whether the delete dialog's words say
+  that a side goes, and not only that the joint changes, wasn't checked. *For the owner:* should
+  they?
+- **The pin's ring along its axis.** From the Top view the ring reads as an almost solid circle;
+  tilted, it reads well (**measured**; see "The pin's ring, looked at along its axis" above). A
+  dash already means "side assumed" on brackets, so the review would mark the unsourced neck
+  differently, such as a short, fading, translucent continuation of the neck. *For the owner.*
+- **The estimated hatch** is louder than a sourced shape (**measured**, by eye). *For the owner:*
+  quieten it?
+
 ### A default connector's spacer
 
 This is **read from code, not measured**. When a butt names no connector, `ends.ts` uses no spacer,
@@ -922,9 +990,16 @@ own colour is its item's, and hovering mixes the hover colour into it (**read fr
 
 ## Browser, accessibility and designer review
 
-**Not done yet.** The browser spec, `tests/e2e/connectors.spec.ts`, has run (see "The spec's two
-runs" under "The hover after a revision"), but **no person has looked at the app in a browser**.
-Still to check:
+**The designer review is done; most of this list isn't.** The browser spec,
+`tests/e2e/connectors.spec.ts`, has run (see "The spec's two runs" under "The hover after a
+revision"). On 2026-12-02 the designer review drove the built app at `9c02e38` in headless
+Chromium on SwiftShader, through Playwright's mouse, keyboard and touch input: both themes at
+1280 × 800, a phone at 390 × 844, the keyboard alone, the text tokens doubled and 200 % zoom,
+simulated colour vision, steel, anodised and black bars, the 1,008-bar lattice, and every status
+and fidelity. It had no real GPU, no high-density screen, no other browser and no screen reader,
+and it ran none of the project's suites. What it found is under "The designer review's results"
+below, what was fixed under "The designer review: what was fixed", and what is left under
+"Separate findings". Still to check, beyond what the review covered:
 
 - **The spec:** run all of it, with no limit loosened, and check its time on CI. It leaves out
   exploding, editing a saved side through a pattern, variants that leave out a post, other cascades,
@@ -1082,7 +1157,55 @@ Still to check:
     much as a dash does: the test can't tell the ring's gaps there (**measured**), and a person may
     not either. Should something change, and what?
 
-The rest of the designer review is in plan §8, step 4.
+### The designer review's results
+
+Plan §8 step 4 asked for every task and state to be rated, with what was really tested. The
+review's own labels are kept: what it ran is **measured** by it, and its contrast numbers are
+**calculated** from the tokens. Nothing in it was a blocker.
+
+- **Good:** the keyboard alone (every step, with a visible 2 px focus ring, both themes; typing
+  "-" in the side's list sent one step and kept the focus; Clear by Enter; Shift+F10; ArrowDown
+  twice on a closed list sent no step on macOS); steel bars; a small bracket (B38-SHAPE) up close;
+  placed and chosen; a connector over a joint marker, which stays on top and wins the pick.
+- **Acceptable:** both themes at 1280 × 800; colour-vision simulation (statuses survive by glyph,
+  word and dash, item colours don't); anodised bars in the light theme and black ones in the dark;
+  the small bracket at the first view (legs about 11 px); the 1,008-bar lattice (1,344 placed
+  brackets, 112,896 connector triangles, its first draw 2.9 s on a shared machine, which the
+  review says is no benchmark; at the whole frame its 1,008 problem badges cover everything);
+  box, estimated, a pin when it can be seen, unplaced and assumed (subtle at fit zoom); the
+  section plane (a clean cut, the cut face left open, a pin cut along its axis loses its body);
+  the x-ray (a selected bracket behind its post shows in amber, but tiny at fit zoom).
+- **Problems:** the phone; enlarged text; edges over anodised bars in the dark theme and over
+  black ones in the light theme; `reaches`; a side hard to see; a pin inside its post; and, a
+  minor one, the read-only hover.
+- **Answers to the questions above.**
+  - *"+x or -x fits"* claimed too much, and *"its real shape may clear it"* was wrong for a
+    sourced shape: both fixed (finding 2, below).
+  - *Read-only and busy hovers:* the read-only one wasn't clear enough, and is fixed (finding 11).
+    The hover of a choice for a missing bar, and of a second bracket that waits, weren't
+    reproduced: with two brackets mid-span, both were placed.
+  - *A handle while a pick is armed:* not tested; a follow-up (below, "Separate findings").
+  - *Deleting a post:* see "Separate findings".
+  - *Very wide lines:* in the hover, no (110 to 125 characters on one line, over its target),
+    fixed (finding 1); in the inspector they wrap and read well at 1×.
+  - *Twice the text size:* put the value under its label (a follow-up); the list now grows with
+    the text (finding 7).
+  - *The side's words:* "a guess" is clear but the closed list cut it off, and "settled" reads
+    better than "not a guess": both fixed (finding 6). "AluKit will choose, and clear side 2" is
+    clear, and its note is the list's description, so a screen reader would read it with the list.
+  - *The Missing bars row:* clear, but not the raw field path above it, which is fixed.
+  - *CN40-01's paths and the outlines:* not judged, as CN40-01's catalog card shows the shop's
+    photo, not its drawing. 3D edges are 1 px; at a device scale of 2 they would be half as thick
+    (**inferred** by the review).
+  - *The hovered item colour 0xd8cf72:* not reproduced; in the review's scene the bracket's item
+    colour was green and its hovered dashed edge showed. See "Separate findings" for its proposal.
+  - *The pin's ring along its axis:* confirmed; see "Separate findings".
+- **What it couldn't test:** a real GPU, a high-density screen, other browsers, other systems'
+  arrow keys on a closed list, and a screen reader; a handle pressed while a pick is armed; the
+  "Choose side 1 first" hover; smoothness and frame rate on the lattice, the whole lattice with
+  Problems off and in the light theme; and the contrast of edges over bars in pixels, as its
+  samples missed the edges. Colour vision and large text were simulated, by the browser's vision
+  emulation and by doubling the text tokens or zooming to 200 %.
 
 ## The designer review: what was fixed
 
@@ -1093,8 +1216,8 @@ Each fix below has a test that failed before it, against `9c02e38`'s build or it
   line of 110 to 125 characters, too wide to stand beside the pointer, so it was moved into the
   view and landed on the bracket, its joint and the bar it named (the review, **measured**).
   - **What changed.** Its first line is short: the item and its status. The second is the
-    connection, with the bar and side. The rest follows, and each line wraps at about 45
-    characters (`45ch`).
+    connection and its side, which names its bar (the side words, below). The rest follows, and
+    each line wraps at about 45 characters (`45ch`).
   - **Clear of what it names.** The label keeps clear of the box of what it names on the view
     (`Viewer.onView`). It uses the selection label's way of keeping clear of the gizmo
     (`clearOf`), not a second one. That box holds the pointer, so the label stays off the pointer
@@ -1203,8 +1326,8 @@ Each fix below has a test that failed before it, against `9c02e38`'s build or it
     the hover names its own side in full beside them. Saying them by world direction is a
     follow-up. Derive's own messages ("+x at -20.00 meets c2's …") are its CLI words and keep
     their hyphens.
-  - **Also.** Item 6's commit missed one browser test that quoted the inspector's old reason ("6
-    places on +x or -x fit"); it is corrected here.
+  - **Also.** The wording fix above missed one browser test that quoted the inspector's old reason
+    ("6 places on +x or -x fit"); it is corrected here.
   - **Tests.** Four new word tests failed against the code before (**measured**: 69 passed, 4
     failed), and the list form's test failed before it existed (73 passed, 1 failed). The other
     tests that quote side words were updated to the new words, each checked against its bars'
