@@ -26,7 +26,7 @@ The rules (docs/notes/butt-connectors-3d-plan.md, section 2.4, as its build chan
 - A joint's choices are the places that meet no other joint's chosen or settled place, drawn or
   conflicting: each can be saved as its joint's only choice. One whose side has another place says
   `several`, even when that other is not a choice: a saved side needs its across_mm wherever the
-  bracket could stand in two places on the side.
+  bracket could stand in two places on the side. It names the members its own box reaches there.
 - A bracket left over is `clash` when one of its joint's places clashed, or when it could have
   stood but for another joint's guess (a held or picked place) or conflicting choice. Otherwise it
   is `no-side`: there is no room for it while its own joint's choices stay as they are.
@@ -154,8 +154,14 @@ def records(joints, members, outcome, meets=(), conflict=(), refused=()):
                 assert k in listed, f"{k} is drawn, and isn't one of its joint's choices"
         # Counted over all of the joint's places, the ones that are no choice included.
         faces = [p["side"]["face"] for p in places.values()]
+        # Each names the members its own box reaches there, not the brackets: which of those stand
+        # near it depends on what is chosen.
         choices = [
-            {**flat[k]["side"], **({"several": True} if faces.count(flat[k]["side"]["face"]) > 1 else {})}
+            {
+                **flat[k]["side"],
+                **({"several": True} if faces.count(flat[k]["side"]["face"]) > 1 else {}),
+                **({"reaches": flat[k]["reaches"]} if flat[k]["reaches"] else {}),
+            }
             for k in listed
         ]
         here = sorted((k for k in keys if k in state), key=lambda k: ORDER.index(state[k]))

@@ -589,8 +589,12 @@ leaves the brackets and pins of its joints, so you can hide a post to see the pi
   - **Several brackets:** choose them in order. Two chosen sides can still meet. Neither bracket is
     then drawn, and each side gets an error. Clear either one, then choose another if AluKit lists
     any.
-  - **Room:** a listed place isn't always clear of what's around it. The hover and the inspector say
-    what the bracket's box reaches, so check its real shape there.
+  - **Room:** a listed place isn't always clear of what's around it, and AluKit then says that none
+    "fits". The hover says what the bracket's box reaches at each listed place, and the inspector
+    says it beside each place, in the side's list too: "+x (world +X), its box reaches b4". A box
+    is bigger than the bracket, so check the bracket itself there. A bracket whose shape is sourced
+    is drawn as it is, so its drawing shows whether it clears; a box, or an estimated shape, may
+    clear what its box reaches.
   - **If it's refused:** each choice or Clear is one step, and it's refused if the project has
     changed since the revision your page shows. Try it again on the new one.
   - **Missing bars:** a change to a joint is refused if it would leave a side saved for a bar that

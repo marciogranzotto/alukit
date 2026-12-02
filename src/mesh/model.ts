@@ -80,6 +80,8 @@ export interface ConnectorChoiceJson extends ConnectorSideJson {
    * itself is never saved.
    */
   several?: true;
+  /** The members its box goes into there: the box, not proof of a collision. Never brackets. */
+  reaches?: readonly string[];
 }
 
 interface ConnectorRecordJson {

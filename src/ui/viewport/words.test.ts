@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ProblemsAnswer } from "#core/problems/types.ts";
 import { mergePatch, readJson, scratchFixtures } from "#core/testing.ts";
-import type { ConnectorJson, ConnectorSideJson } from "../../mesh/model.ts";
+import type { ConnectorChoiceJson, ConnectorJson, ConnectorSideJson } from "../../mesh/model.ts";
 import { cornersOf } from "../corners.ts";
 import type { Model } from "../model.ts";
 import { fromCheck } from "../problems/source.ts";
@@ -12,6 +12,7 @@ import { viewOf } from "../testing.ts";
 import {
   badgesOf,
   barWords,
+  choiceWords,
   connectorShapeWords,
   connectorStatus,
   estimateWords,
@@ -95,7 +96,7 @@ describe("a connector's words (bc)", () => {
     side: at("+x"),
     ...more,
   });
-  const assumed = (why: Assumed["why"], choices: ConnectorSideJson[]): Assumed => ({
+  const assumed = (why: Assumed["why"], choices: ConnectorChoiceJson[]): Assumed => ({
     ...base,
     fidelity: "box",
     status: "assumed",
@@ -396,6 +397,92 @@ describe("a connector's words (bc)", () => {
     expect(reachWords(unplaced("clash", "it meets c7.k1"))).toBeUndefined();
   });
 
+  it("says that a sourced shape is drawn as it is, so the drawing shows whether it clears", () => {
+    expect(reachWords(placed({ fidelity: "parametric", reaches: ["b4"] }))).toBe(
+      "its box reaches b4; its drawn shape is exact, so check the drawing",
+    );
+    for (const fidelity of ["estimated", "partial", "box"] as const) {
+      expect(reachWords(placed({ fidelity, reaches: ["b4"] })), fidelity).toBe(
+        "its box reaches b4; its real shape may clear it",
+      );
+    }
+  });
+
+  /** A listed place, and the members its box would reach there. */
+  const reaching = (place: ConnectorSideJson, ...reaches: string[]): ConnectorChoiceJson => ({
+    ...place,
+    ...(reaches.length > 0 ? { reaches } : {}),
+  });
+
+  // The designer review's finding 2: "+x or -x fits" beside "its box reaches b4", and nothing of
+  // what -x's box reaches.
+  it("never says that places fit where a box reaches something, and says what each one reaches", () => {
+    const choose = "side assumed: its choices are +x and -x; choose it here";
+    const both = {
+      ...assumed("sides", [reaching(at("+x"), "b4"), reaching(at("-x"), "b5")]),
+      reaches: ["b4"],
+    };
+    expect(connectorStatus(both, "here")).toBe(choose);
+    expect(reachWords(both, true)).toBe(
+      "its box reaches b4 at +x and b5 at -x; its real shape may clear them",
+    );
+    // Said for itself alone, as the inspector's line says it beside each place.
+    expect(reachWords(both)).toBe("its box reaches b4; its real shape may clear it");
+    // Only another place's box reaches something, and still no place fits.
+    const other = assumed("sides", [reaching(at("+x")), reaching(at("-x"), "b5")]);
+    expect(connectorStatus(other, "here")).toBe(choose);
+    expect(reachWords(other, true)).toBe(
+      "its box reaches b5 at -x, nothing at +x; its real shape may clear it",
+    );
+    expect(reachWords(other)).toBeUndefined();
+    // At its own place, what its box reaches now, another bracket too; elsewhere, the members.
+    const bracket = {
+      ...assumed("sides", [reaching(at("+x")), reaching(at("-x"))]),
+      reaches: ["c2.k1"],
+    };
+    expect(connectorStatus(bracket, "here")).toBe(choose);
+    expect(reachWords(bracket, true)).toBe(
+      "its box reaches c2.k1 at +x, nothing at -x; its real shape may clear it",
+    );
+    // More places than a sentence lists: those whose boxes reach something, then how many don't.
+    const many = assumed("sides", [
+      reaching(at("+x", -40), "b4", "b6"),
+      reaching(at("+x")),
+      reaching(at("+x", 40)),
+      reaching(at("-x"), "b5"),
+    ]);
+    expect(connectorStatus(many, "here")).toBe(
+      "side assumed: its choices are 4 places on +x and -x; choose it here",
+    );
+    expect(reachWords({ ...many, reaches: ["b4", "b6"] }, true)).toBe(
+      "its box reaches b4 and b6 at +x (-40 mm across) and b5 at -x, nothing at the other 2; its real shape may clear them",
+    );
+    // Where no box reaches anything, places fit, and nothing is said of them.
+    const clear = assumed("sides", [reaching(at("+x")), reaching(at("-x"))]);
+    expect(connectorStatus(clear, "here")).toBe("side assumed: +x or -x fits; choose it here");
+    expect(reachWords(clear, true)).toBeUndefined();
+    // A sourced shape's own words, at each place too.
+    expect(reachWords({ ...both, fidelity: "parametric" }, true)).toBe(
+      "its box reaches b4 at +x and b5 at -x; its drawn shape is exact, so check the drawing",
+    );
+  });
+
+  it("says in the hover what each place's box reaches, and in a place's words what its own does", () => {
+    const r = {
+      ...assumed("sides", [reaching(at("+x"), "b4"), reaching(at("-x"), "b5")]),
+      reaches: ["b4"],
+    };
+    expect(hoverWords(withRecords([r]), "c1", [], "c1.k1")[2]).toBe(
+      "its choices are +x and -x; choose it in the inspector · box only, its shape isn't sourced · its box reaches b4 at +x and b5 at -x; its real shape may clear them",
+    );
+    const m = withRecords([r]);
+    expect(r.choices.map((p) => choiceWords(m, "b2.a", p, r.choices))).toEqual([
+      "+x (world +Y), its box reaches b4",
+      "-x (world -Y), its box reaches b5",
+    ]);
+    expect(choiceWords(m, "b2.a", at("+x"), [])).toBe("+x (world +Y)");
+  });
+
   it("says an estimated value, its range, and its note as written and in full", () => {
     expect(estimateWords(estimate)).toEqual({
       name: "standing leg's thickness",
@@ -509,6 +596,16 @@ describe("a connector's words, from what derive places (bc)", () => {
       c2: null,
     },
   });
+
+  /**
+   * G52's post mid-span, with a bar along Y through each place's box, 50 above the rail and clear
+   * of its pads: b4 through +x's (x 320 to 420), b5 through -x's (180 to 280). The designer
+   * review's case for its finding 2.
+   */
+  const through = (x: number) => ({ item: "test-bc:Q40", a: [x, -100, 70], b: [x, 100, 70] });
+  const reached = {
+    bars: { b2: { a: [300, 0, 0], b: [300, 0, 520] }, b4: through(370), b5: through(230) },
+  };
 
   /** c2's saved bracket is in the way of c1's +x at -20, so c1 lists one place on +x. */
   const blocked = {
@@ -688,6 +785,17 @@ describe("a connector's words, from what derive places (bc)", () => {
         "B50 · not placed",
         joint("c1", "b2"),
         `+x at -20.00 meets c2's at b3.a, which is chosen too · ${BOX}`,
+      ],
+    ],
+    [
+      "two places whose boxes each reach a bar",
+      "G52",
+      reached,
+      "c1.k1",
+      [
+        "B100 · side assumed",
+        joint("c1", "b2, side +x (world +X)"),
+        `its choices are +x and -x; choose it in the inspector · ${BOX} · its box reaches b4 at +x and b5 at -x; its real shape may clear them`,
       ],
     ],
     [

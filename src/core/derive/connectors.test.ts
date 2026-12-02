@@ -667,6 +667,41 @@ describe("a bar that lies off its design line, in a bracket's way (bc 4)", () =>
   });
 });
 
+describe("what each listed place's box would reach (the designer review's finding 2)", () => {
+  // A bar along Y at z = 70, 50 above the rail: through the empty corner of the bracket's box on
+  // +x (x 320 to 420) at x = 370, or on -x (180 to 280) at x = 230, and clear of both pads.
+  const through = (x: number): Json => ({ item: "test-bc:Q40", a: [x, -100, 70], b: [x, 100, 70] });
+
+  it("lists, for each place, the members its box goes into there, as its record would", () => {
+    const d = derive(joint("B100", { bars: { b4: through(370), b5: through(230) } }), items);
+    expect(errors(d)).toEqual([]);
+    expect(outcomes(d)).toEqual(["c1.k1 assumed sides"]);
+    expect(d.connectors.map(connectorJson)).toMatchObject([
+      {
+        side: { face: "+x", across_mm: 0 },
+        reaches: ["b4"],
+        choices: [
+          { face: "+x", across_mm: 0, reaches: ["b4"] },
+          { face: "-x", across_mm: 0, reaches: ["b5"] },
+        ],
+      },
+    ]);
+  });
+
+  it("lists nothing for a place whose box reaches nothing, where the guess goes", () => {
+    const d = derive(joint("B100", { bars: { b4: through(370) } }), items);
+    expect(errors(d)).toEqual([]);
+    expect(outcomes(d)).toEqual(["c1.k1 assumed sides"]);
+    const [r] = d.connectors.map(connectorJson);
+    expect(r).toMatchObject({ side: { face: "-x" } });
+    expect(r).not.toHaveProperty("reaches");
+    expect(r?.status === "assumed" && r.choices).toEqual([
+      { face: "+x", across_mm: 0, reaches: ["b4"] },
+      { face: "-x", across_mm: 0 },
+    ]);
+  });
+});
+
 describe("a bar whose outline goes past its declared box, beside a bracket (bc 4)", () => {
   // A 40 x 40 block whose outline goes 0.09 past its declared box on -x: under the 0.1 that the
   // catalog check allows. Along +X its x is +Y, so that side faces the brackets, which end at

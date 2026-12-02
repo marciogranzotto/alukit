@@ -176,6 +176,32 @@ describe("a connector's line", () => {
     ]);
   });
 
+  // The designer review's finding 2: G52's post mid-span, with a bar through each place's box.
+  it("says what each place's box reaches, in its line and in the side's list, and none fits", async () => {
+    const through = (x: number): O => ({ item: "test-bc:Q40", a: [x, -100, 70], b: [x, 100, 70] });
+    const m = await golden("G52", "the post mid-span", {
+      bars: { b4: through(370), b5: through(230) },
+    });
+    const places = ["+x (world +X), its box reaches b4", "-x (world -X), its box reaches b5"];
+    expect(connectorLines(m, "c1", "b2.a")).toEqual([
+      {
+        id: "c1.k1",
+        item: "B100",
+        status: "warn",
+        word: "side assumed",
+        why: "its choices are +x and -x",
+        side: "+x (world +X)",
+        choices: places,
+        shape: BOX,
+        reaches: "its box reaches b4; its real shape may clear it",
+        context: false,
+      },
+    ]);
+    const w = (m.doc.connections as Record<string, O>).c1 ?? {};
+    const [end] = connectorModel(m, "c1", w).ends;
+    expect(end?.rows[0]?.choice?.places.map((p) => p.words)).toEqual(places);
+  });
+
   it("gives every place in full where the reason only counts them", async () => {
     const [line] = connectorLines(await golden("G56", "a guess takes the room"), "c1", "b2.a");
     expect(line?.why).toBe("6 places on +x or -x fit");

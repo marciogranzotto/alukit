@@ -107,6 +107,21 @@ export function placeWords(
 }
 
 /**
+ * A listed place in words (`placeWords`), with the members its box would reach there (the
+ * designer review's finding 2), which may not be clear of it: `+x (world +X), its box reaches b4`.
+ */
+export function choiceWords(
+  m: Model,
+  end: string,
+  place: ConnectorChoiceJson,
+  among: readonly ConnectorSideJson[],
+): string {
+  const words = placeWords(m, end, place, among);
+  const reaches = place.reaches ?? [];
+  return reaches.length > 0 ? `${words}, its box reaches ${listWords(reaches)}` : words;
+}
+
+/**
  * The side a connector stands on, in words. A record's own side doesn't say whether its face has
  * other places, so its entry in its own choices does. One with no choices (`fit`) says how far
  * across it is unless it is at the centre.
@@ -152,6 +167,10 @@ function joined(all: readonly string[], word: "or" | "and"): string {
   return all.length > 1 ? `${all.slice(0, -1).join(", ")} ${word} ${last}` : last;
 }
 
+/** A place in a sentence: its face, and how far across where its face alone doesn't say. */
+const shortPlace = (p: ConnectorChoiceJson, among: readonly ConnectorChoiceJson[]) =>
+  needsAcross(p, among) ? `${p.face} (${num(p.across_mm)} mm across)` : p.face;
+
 /**
  * Places in a sentence: `+x or -x`, `+x (-20 mm across) or +x (20 mm across)`, and how many there
  * are on which faces when they are more than a sentence can list: `6 places on +x or -x`.
@@ -161,10 +180,10 @@ function listPlaces(places: readonly ConnectorChoiceJson[], word: "or" | "and"):
     const faces = FACE_ORDER.filter((f) => places.some((p) => p.face === f));
     return `${places.length} places on ${joined(faces, word)}`;
   }
-  const all = places.map((p) =>
-    needsAcross(p, places) ? `${p.face} (${num(p.across_mm)} mm across)` : p.face,
+  return joined(
+    places.map((p) => shortPlace(p, places)),
+    word,
   );
-  return joined(all, word);
 }
 
 type Assumed = Extract<ConnectorJson, { status: "assumed" }>;
@@ -195,11 +214,21 @@ export function togetherWords(m: Model, r: ConnectorJson): string | undefined {
 }
 
 /**
- * Why a connector's side is assumed. `sides` is a pick, where the rule proves no more. Only its
- * words say that places fit, and never for a bracket that shares its end (`sharesEnd`). Every
- * reason has its own: one added later fails the type check here.
+ * Whether a box of a connector reaches something: its own, or one at a place listed for it. Such a
+ * place may not be clear, so it doesn't fit for certain (the designer review's finding 2).
  */
-function assumedWords({ why, choices }: Assumed, shared: boolean): string {
+function reachesAny(r: Assumed): boolean {
+  return (r.reaches?.length ?? 0) > 0 || r.choices.some((c) => (c.reaches?.length ?? 0) > 0);
+}
+
+/**
+ * Why a connector's side is assumed. `sides` is a pick, where the rule proves no more. Only its
+ * words say that places fit: never for a bracket that shares its end (`sharesEnd`), nor where a
+ * box reaches something (`reachesAny`). Every reason has its own: one added later fails the type
+ * check here.
+ */
+function assumedWords(r: Assumed, shared: boolean): string {
+  const { why, choices } = r;
   const only = choices.length === 1 ? listPlaces(choices, "or") : undefined;
   const list =
     choices.length > 0
@@ -210,7 +239,7 @@ function assumedWords({ why, choices }: Assumed, shared: boolean): string {
   switch (why) {
     case "sides":
       if (only !== undefined) return only;
-      if (shared || choices.length === 0) return list;
+      if (shared || choices.length === 0 || reachesAny(r)) return list;
       return `${listPlaces(choices, "or")} ${choices.length > LISTED ? "fit" : "fits"}`;
     case "clearance":
       return because("it may not clear what's near it");
@@ -277,11 +306,48 @@ export function connectorEstimates(m: Model, r: ConnectorJson): readonly Connect
   return Object.hasOwn(all, r.item) ? (all[r.item]?.estimated ?? []) : [];
 }
 
-/** What a connector's box goes into: the box, which is no proof that the connector does. */
-export function reachWords(r: ConnectorJson): string | undefined {
-  const reaches = r.status === "unplaced" ? [] : (r.reaches ?? []);
-  if (reaches.length === 0) return undefined;
-  return `its box reaches ${listWords(reaches)}; its real shape may clear ${reaches.length === 1 ? "it" : "them"}`;
+/**
+ * What a box reaching something says of the connector itself: a sourced shape (`parametric`) is
+ * drawn as it is, so the drawing shows whether it clears (the designer review's finding 2); any
+ * other may clear what its box reaches.
+ */
+function clearsWords(r: ConnectorJson, n: number): string {
+  if (r.fidelity === "parametric") return "its drawn shape is exact, so check the drawing";
+  return `its real shape may clear ${n === 1 ? "it" : "them"}`;
+}
+
+/**
+ * What a connector's box goes into: the box, which is no proof that the connector does. With
+ * `places`, an assumed bracket that lists other places says it of each place (the designer
+ * review's finding 2): at its own, what its box reaches now, brackets too; at another, the members
+ * its box would reach there. Those that reach nothing are named after, or counted where there are
+ * more places than a sentence lists.
+ */
+export function reachWords(r: ConnectorJson, places = false): string | undefined {
+  if (r.status === "unplaced") return undefined;
+  const own = r.reaches ?? [];
+  if (places && r.status === "assumed" && r.choices.length > 1) {
+    const { side, choices } = r;
+    const at = choices.map((c) => ({
+      name: shortPlace(c, choices),
+      reaches: side !== undefined && samePlace(c, side) ? own : (c.reaches ?? []),
+    }));
+    const reaching = at.filter((p) => p.reaches.length > 0);
+    if (reaching.length === 0) return undefined;
+    const clear = at.filter((p) => p.reaches.length === 0).map((p) => p.name);
+    const none =
+      clear.length === 0
+        ? ""
+        : `, nothing at ${at.length > LISTED ? `the other ${clear.length}` : joined(clear, "or")}`;
+    const said = joined(
+      reaching.map((p) => `${listWords(p.reaches)} at ${p.name}`),
+      "and",
+    );
+    const all = new Set(reaching.flatMap((p) => p.reaches));
+    return `its box reaches ${said}${none}; ${clearsWords(r, all.size)}`;
+  }
+  if (own.length === 0) return undefined;
+  return `its box reaches ${listWords(own)}; ${clearsWords(r, own.length)}`;
 }
 
 /** What the shapes' values are called; any other is named as its item names it. */
@@ -338,7 +404,7 @@ function connectorHover(m: Model, r: ConnectorJson, joint: string): string[] {
       // A chosen side's words list no other place.
       r.status === "assumed" ? togetherWords(m, r) : undefined,
       connectorShapeWords(m, r, "details in the inspector"),
-      reachWords(r),
+      reachWords(r, true),
       r.context ? "context, not part of the build" : undefined,
     ]
       .filter((x) => x !== undefined)

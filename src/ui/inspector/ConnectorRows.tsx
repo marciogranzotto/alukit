@@ -6,13 +6,13 @@ import { plural } from "../format.ts";
 import type { Diagnostic, Model } from "../model.ts";
 import { type CommandOutcome, sendCommands } from "../store.ts";
 import {
+  choiceWords,
   connectorEstimates,
   connectorShapeWords,
   estimateWords,
   itemCode,
   ownSideWords,
   placesAt,
-  placeWords,
   reachWords,
   sharesEnd,
   sideWords,
@@ -55,7 +55,10 @@ export interface ConnectorLine {
   word: string;
   why?: string;
   side?: string;
-  /** Every place it could take, each in full, whatever a sentence shortens. */
+  /**
+   * Every place it could take, each in full, whatever a sentence shortens, with the members its
+   * box would reach there.
+   */
   choices: string[];
   shape: string;
   reaches?: string;
@@ -100,7 +103,7 @@ export function connectorLines(m: Model, connection: string, end: string): Conne
         word: statusWord(r),
         ...(why === undefined ? {} : { why }),
         ...(side === undefined ? {} : { side }),
-        choices: own.map((c) => placeWords(m, end, c, among)),
+        choices: own.map((c) => choiceWords(m, end, c, among)),
         shape: connectorShapeWords(m, r),
         ...(reaches === undefined ? {} : { reaches }),
         context: r.context === true,
@@ -274,7 +277,8 @@ function sideRows(
       ...(index > sides.length ? { waits: `Choose side ${sides.length + 1} first.` } : {}),
       places: places.map((place) => {
         const by = at.findIndex((x, i) => x === place && i !== index);
-        const words = placeWords(m, end, place, among);
+        // With what its box would reach there, as the line's places say it (finding 2).
+        const words = choiceWords(m, end, place, among);
         return {
           key: placeKey(place),
           words: by >= 0 ? `${words}, chosen for side ${by + 1}` : words,

@@ -439,6 +439,12 @@ export interface ConnectorChoice extends ConnectorSidePlace {
    * itself is never saved.
    */
   several?: true;
+  /**
+   * The members its box goes into there (the box, not proof of a collision), in id order, as a
+   * record standing there lists them; never other brackets, since which of those stand near it
+   * depends on what is chosen. Absent when it reaches none.
+   */
+  reaches?: readonly string[];
 }
 
 /** Why a connector has no pose: the first that applies. */

@@ -22,6 +22,7 @@ The rules (docs/notes/butt-connectors-3d-plan.md, section 2):
 - Sides are tried in the order +y, -y, +x, -x. With no more sides than brackets, each is placed
   ("fit"), or assumed ("clearance") when its box reaches a member; with more, the first is assumed
   ("sides"). A side the connection names is placed ("chosen").
+- Each listed choice names the members its own box reaches there (the designer review's finding 2).
 - Its level, `fidelity`, says what it can be drawn from: each bracket here gives a box and no shape,
   so `box`.
 """
@@ -109,9 +110,19 @@ def side(face, normals, post_x, post_y, members):
 
 
 def listed(places):
-    """The choices. One whose face has another place says `several`: naming it needs its across."""
+    """
+    The choices. One whose face has another place says `several`: naming it needs its across. Each
+    lists the members its box goes into there, as a record standing there would.
+    """
     faces = [p["side"]["face"] for p in places]
-    return [{**p["side"], **({"several": True} if faces.count(p["side"]["face"]) > 1 else {})} for p in places]
+    return [
+        {
+            **p["side"],
+            **({"several": True} if faces.count(p["side"]["face"]) > 1 else {}),
+            **({"reaches": p["reaches"]} if p["reaches"] else {}),
+        }
+        for p in places
+    ]
 
 
 def records(post_x=20.0, post_y=0.0, normals=UNROLLED, members=None, qty=1, chosen=()):

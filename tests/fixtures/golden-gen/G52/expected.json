@@ -410,7 +410,8 @@
             "choices": [
               {
                 "face": "+x",
-                "across_mm": 0
+                "across_mm": 0,
+                "reaches": ["b4"]
               }
             ]
           }
@@ -457,7 +458,8 @@
             "choices": [
               {
                 "face": "+x",
-                "across_mm": 0
+                "across_mm": 0,
+                "reaches": ["b4"]
               }
             ]
           }
@@ -504,7 +506,8 @@
             "choices": [
               {
                 "face": "+x",
-                "across_mm": 0
+                "across_mm": 0,
+                "reaches": ["b4"]
               }
             ]
           }

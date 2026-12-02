@@ -97,7 +97,7 @@ const RECORDS: Record<string, { in: ConnectorInstance; out: string }> = {
     in: {
       by: "chosen",
       choices: [
-        { several: true, across: -20.004, face: "+x" },
+        { reaches: ["b7"], several: true, across: -20.004, face: "+x" },
         { across: 20, face: "-x" },
       ],
       status: "placed",
@@ -110,7 +110,7 @@ const RECORDS: Record<string, { in: ConnectorInstance; out: string }> = {
       at: [-19.996, 20.004],
       ...record,
     },
-    out: '{"id":"c1.k1","connection":"c1","item":"test-bc:B100","end":"b2.a","at_mm":[-20,20],"fidelity":"partial","context":true,"pose":{"origin":[40,0,20],"x":[1,0,0],"y":[0,1,0],"z":[0,0,1]},"side":{"face":"+x","across_mm":-20},"neck_mm":3.79,"reaches":["b7","c2.k1"],"status":"placed","by":"chosen","choices":[{"face":"+x","across_mm":-20,"several":true},{"face":"-x","across_mm":20}]}',
+    out: '{"id":"c1.k1","connection":"c1","item":"test-bc:B100","end":"b2.a","at_mm":[-20,20],"fidelity":"partial","context":true,"pose":{"origin":[40,0,20],"x":[1,0,0],"y":[0,1,0],"z":[0,0,1]},"side":{"face":"+x","across_mm":-20},"neck_mm":3.79,"reaches":["b7","c2.k1"],"status":"placed","by":"chosen","choices":[{"face":"+x","across_mm":-20,"several":true,"reaches":["b7"]},{"face":"-x","across_mm":20}]}',
   },
   assumed: {
     in: {

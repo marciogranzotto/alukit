@@ -711,14 +711,15 @@ describe("another real joint's", () => {
   /**
    * An assumed bracket with a shape is as see-through and dashed as an assumed box, and hatched
    * if any of its sizes is estimated. On G52, b4 is at x 70 to 110 and z 50 to 90, and goes into
-   * the bracket's box alone.
+   * the bracket's box alone. A sourced shape is drawn as it is, so the drawing shows whether it
+   * clears b4 (the designer review's finding 2); an estimated one may clear it.
    */
   const shapes = (
     [
-      ["B38-SHAPE", SOURCED, false],
-      ["B38-EST", ESTIMATED, true],
+      ["B38-SHAPE", SOURCED, false, "its drawn shape is exact, so check the drawing"],
+      ["B38-EST", ESTIMATED, true, "its real shape may clear it"],
     ] as const
-  ).flatMap(([id, shape, hatched]): Row[] => {
+  ).flatMap(([id, shape, hatched, clears]): Row[] => {
     const assumed = { id: "c1.k1", ...guess, hatched };
     return [
       [
@@ -750,7 +751,7 @@ describe("another real joint's", () => {
             says: [
               `${id} · side assumed`,
               `b2, ${plusX}`,
-              `+x is the only side left, but it may not clear what's near it; confirm it in the inspector · ${shape} · its box reaches b4; its real shape may clear it`,
+              `+x is the only side left, but it may not clear what's near it; confirm it in the inspector · ${shape} · its box reaches b4; ${clears}`,
             ],
           },
         ],

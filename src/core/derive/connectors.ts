@@ -667,9 +667,14 @@ class Placement {
     if (g.turned) return this.repeat(u, { reason: "turned", ...g.turned });
     const is = (...are: PlaceState[]) =>
       g.places.filter((p) => are.includes(state[p] as PlaceState));
+    // Each with the members its box reaches there: a place to choose may not clear one either.
     const choices = (listed[number] as readonly number[]).map((p): ConnectorChoice => {
-      const { side } = this.places[p] as Place;
-      return several(g, side.face) ? { ...side, several: true } : side;
+      const { side, reaches } = this.places[p] as Place;
+      return {
+        ...side,
+        ...(several(g, side.face) ? { several: true as const } : {}),
+        ...(reaches.length > 0 ? { reaches } : {}),
+      };
     });
     const posed = (p: number) => {
       const { pose, side } = this.places[p] as Place;

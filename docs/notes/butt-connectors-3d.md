@@ -1106,3 +1106,29 @@ Each fix below has a test that failed before it, against `9c02e38`'s build or it
     (**measured**). Two unit tests of a label keeping clear of a box failed against the code before
     (**measured**). The hover's words are now checked line by line: the 21 checks of them failed
     against the old code, as they were rewritten for three lines (**measured**).
+- **The words claimed too much where a box reached something (finding 2, and the note's designer
+  question 1).** On G52's post mid-span with a bar through each place's box, the hover said "+x or
+  -x fits … its box reaches b4; its real shape may clear it", and nothing of -x's box reaching b5.
+  For B38-SHAPE, whose drawn legs clear b4, it still said "its real shape may clear it" (the
+  review, **measured**).
+  - **Derive.** Each of a bracket's `choices` lists the members its box would reach there
+    (`reaches`), from the same check that holds a place for its clearance (bc 4). It lists no
+    bracket: which brackets stand near a place depends on what is chosen. The record's own
+    `reaches` is as it was. Design call 170.
+  - **Words.** No place is said to fit while its record's box or a listed place's reaches
+    something: the words list the places instead. The hover then says what each place's box
+    reaches ("its box reaches b4 at +x and b5 at -x"): at its own place what it reaches now,
+    brackets too, and elsewhere the members. The inspector says it beside each place, in its line
+    and in each option of the side's list ("+x (world +X), its box reaches b4"). For a sourced
+    shape, the words say "its drawn shape is exact, so check the drawing". Nothing checks the
+    shape against the member: that would be a clash check of its own.
+  - **Goldens.** Six cases move, and only by the new field: G52's three with a bar through the
+    corner (b4), and G56's "a held bracket takes nothing" (p1) and both "three grooves" cases (p1
+    and p2 on the outer places). Their hand calculations work it out on their own, and agree
+    (**measured**). In "three grooves, one bracket" the guess's own place is clear but the two
+    others reach a box, so its words had said that places fit. G53, G54, G55 and G57 don't move.
+  - **Tests.** Against the code before (**measured**): derive's two tests failed for want of the
+    field; four words tests failed, among them the designer's case on G52; the inspector's test of
+    the places and the side's list failed; B38-SHAPE's hover still said "its real shape may clear
+    it". G52's and G56's hand calculations failed against the old `expected.json` in those six
+    cases.

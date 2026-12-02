@@ -231,6 +231,7 @@ const sideJson = (s: ConnectorSidePlace) => ({ face: s.face, across_mm: len(s.ac
 const choiceJson = (c: ConnectorChoice) => ({
   ...sideJson(c),
   ...(c.several ? { several: c.several } : {}),
+  ...(c.reaches ? { reaches: c.reaches } : {}),
 });
 
 /** The sides a connector could take. */
