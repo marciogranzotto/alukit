@@ -1146,6 +1146,13 @@ a test that failed first, or that was shown to fail.
   in Chromium, and in no other browser (int 32).
 - §10: **a build fails if a JavaScript file is over 500,000 bytes**, naming it and its size, with
   nothing to turn that off. Vite's warning stays (int 30).
+- §8 Code loading, after the butt connectors' merge, 2026-12-02: **the merge keeps its size and
+  splits nothing.** The entry chunk is 463,805 bytes, 36,195 under the limit, and the fields'
+  chunk 80,616 (int 33, with every chunk's size). Two moves, of code unchanged, keep startup to
+  what it needs: `num` and `isValuedObject` are in a module that imports types alone, so the
+  catalog overlay's pictures bring no Zod, and `clearSides` is in a module that imports nothing,
+  so the end edits no longer bring the corner batches to startup, which load with the corner
+  inspector again, as on `main` (int 33; [`ux/contracts.md`](ux/contracts.md), "Moved").
 
 ## Draft 2.2 — what changed (2026-11-26)
 

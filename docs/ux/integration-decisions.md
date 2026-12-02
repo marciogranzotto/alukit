@@ -324,9 +324,14 @@ below is a median of runs interleaved with its comparison, and the absolute valu
       heading, so their panel has it. Machining and Order & costs have no control or heading
       until their numbers come, and then replace all they show: their panel outlives that. Until
       then, Tab leaves the page; after, if the panel still has the focus, Tab goes to Selection
-      only. A part with nothing to show, such as the fields of a pattern's copy of a connection,
-      has no control and takes up no room, so the inspector's panel has the focus. Tab then goes
-      to the shell's Leave out button, which is before the fields' place and no part of them.
+      only. A part with nothing to show, such as the fields of a pattern's copy of a connection
+      with no connector records, has no control and takes up no room, so the inspector's panel
+      has the focus. Tab then goes to the shell's Leave out button, which is before the fields'
+      place and no part of them. A copy that has connector records shows them under a
+      "Connectors" `h3` since the butt connectors' merge (decision 33), so that heading has the
+      focus, as a part's first heading does, and Tab goes on from there (**read**, from the rule;
+      no test covers it). The test of this case uses the cart, whose copies name no connector
+      (**read**).
     - **A modal dialog is the exception.** Settings takes the focus whenever it opens, even from
       where it has gone meanwhile, to its own choice of field, and gives it back when it closes.
       After Try again, which has gone by the time the dialog opens, that is to what had the focus
@@ -368,40 +373,94 @@ below is a median of runs interleaved with its comparison, and the absolute valu
       moved or covered.
 33. **The butt connectors' merge of this change (2026-12-02) keeps its size, and splits
     nothing.** Sizes are bytes on disk, **measured** in builds of `main`'s final tree (that of
-    `dd66346`) and of the merge, on the same day.
-    - **Sizes.** The entry chunk is 465,381 bytes (433,651 on `main`), so 34,619 under decision
-      30's limit. `three` is 397,361 (397,337) and `three-core` 224,188 (224,185). The page loads
-      1,086,930 bytes of JavaScript at startup (1,055,173), and all the JavaScript is 1,381,614
-      bytes in 14 files (1,338,313, also 14). The fields' chunk is 80,607 bytes (67,920). It now
-      holds a butt's connector rows (`ConnectorRows.tsx`) and a pattern copy's
-      (`CopyConnectors`). The latter were in the shell on the branch, and moved into
-      `SelectedFields.tsx` for decision 31: first in a copy's fields, after the shell's own body
-      as before, and starting with an `h3`.
+    `dd66346`), of the merge, and of the branch after `clearSides` moved (below), on the same
+    day.
+    - **Sizes, after the move.** The entry chunk is 463,805 bytes (433,651 on `main`), so 36,195
+      under decision 30's limit. The page loads 1,085,354 bytes of JavaScript at startup
+      (1,055,173), and all the JavaScript is 1,381,584 bytes in 14 files (1,338,313, also 14).
+      The fields' chunk is 80,616 bytes (67,920). It now holds a butt's connector rows
+      (`ConnectorRows.tsx`) and a pattern copy's (`CopyConnectors`). The latter were in the
+      shell on the branch, and moved into `SelectedFields.tsx` for decision 31: first in a
+      copy's fields, after the shell's own body as before, and starting with an `h3`. Every
+      chunk:
+
+      | Chunk | `main` | The merge | After the move |
+      |---|---:|---:|---:|
+      | `index` (the entry) | 433,651 | 465,381 | 463,805 |
+      | `three` | 397,337 | 397,361 | 397,361 |
+      | `three-core` | 224,185 | 224,188 | 224,188 |
+      | `schema` | 114,187 | 114,585 | 114,585 |
+      | `SelectedFields` (the fields) | 67,920 | 80,607 | 80,616 |
+      | `SKILL` | 51,000 | 51,083 | 51,083 |
+      | `CornerInspector` | 12,546 | 10,921 | 12,458 |
+      | `OrderCosts` | 12,047 | 12,047 | 12,047 |
+      | `Settings` | 10,387 | 10,387 | 10,387 |
+      | `Machining` | 4,225 | 4,225 | 4,225 |
+      | `Records` | 3,611 | 3,611 | 3,611 |
+      | `OpenItems` | 2,767 | 2,767 | 2,767 |
+      | `ProblemsSheet` | 2,485 | 2,485 | 2,485 |
+      | `Bom` | 1,966 | 1,966 | 1,966 |
+      | At startup (`index`, `three`, `three-core`) | 1,055,173 | 1,086,930 | 1,085,354 |
+      | All | 1,338,313 | 1,381,614 | 1,381,584 |
+
+      `main`'s `three` and `three-core` are the sizes its measuring build recorded, which equal
+      the files on disk in the branch's builds. The last seven were the same size on `main` as in
+      the merge, but `main`'s total is one byte less than its rows add up to, 1,338,314; which
+      file that byte is in was not looked for. Against `main`, all the JavaScript grew by 43,271
+      bytes after the move: the entry chunk's 30,154, the fields' 12,696, `schema`'s 398,
+      `SKILL`'s 83, `three`'s 24 and `three-core`'s 3, less the corner inspector's 88. Those add
+      up to 43,270, the byte above.
+    - **`clearSides` moved, so the corner batches left startup again.** In the merge, the end
+      edits (`inspector/endEdits.ts`, which the page loads at startup through `tools/wiring.ts →
+      wire/ends.ts`) imported `clearSides` from `core/corners/batch.ts`. On `main`, only
+      `inspector/arrangements.ts` imports `batch.ts`, and it loads with the corner inspector. So
+      the merge brought `batch.ts` into the entry chunk and out of the corner inspector's, which
+      was 1,625 bytes smaller (**read** and **measured**). `clearSides`, with the two readers of a
+      written connection it needs (`isObject` and `endsOf`), is now `core/corners/sides.ts`'s,
+      which imports nothing; `batch.ts` and the end edits import them from there, and none is
+      copied ([contracts.md](contracts.md), "Moved"). After the move, `batch.ts` (3,452
+      characters, as counted below) is out of the entry chunk and `sides.ts` (698) is in it; the
+      entry chunk is 1,576 bytes smaller, and the corner inspector's is back to 12,458 bytes
+      (**measured**). That is 88 under `main`'s, as `isObject` and `endsOf` now come to it from
+      the entry chunk (**inferred**). The fields' chunk is 9 bytes larger than in the merge; why
+      was not looked at.
     - **No Zod.** `num` and `isValuedObject`, which only read a valued field, moved from
       `catalog/schema/common.ts`, which loads Zod, to `catalog/schema/valued.ts`, which imports
       types alone. Every import follows, and none is copied. With the old import put back, the
       walk of decision 29 fails, naming `CatalogOverlay.tsx → catalog/picture.ts → mesh/figure.ts
       → core/connector-shape.ts → catalog/schema/common.ts → zod` (**measured**).
-    - **Where the 31,730 bytes come from.** Measured with Rolldown's `renderedLength` for each
-      module of the entry chunk, which a separate build config read in a `generateBundle` hook. It
-      counts the characters of a module's code before minifying (**read** in Rolldown 1.3.3's
-      types, "`code.length`"; **measured**: `scene.ts` alone has 1,754 lines there, and the whole
-      chunk 14), so it gives shares, not bytes. Its sum grew by 47,871 characters. The 22 modules
-      that are new or grew by more than 200 add 50,834, and the other 164 lost 2,963. Of those
-      50,834, by reading where each is used:
-      - **49.5% is what the first draw needs:** the connector layer, its meshes, the scene's,
-        the picker's and the materials' part. The scene makes the layer at startup and gives it
-        each model (`scene.ts:503`, `:1081`), and the layer primes its shader programs even with no
-        connectors (`viewer/connectors.ts:256`).
-      - **0.6% is the view's Connectors toggle.**
-      - **49.9% is reached only later:** the hover words and the pointer label, the tools (Move,
-        Rotate, Draw, an end's pick and its edits), the catalog overlay's pictures, and fitting to
-        a selection.
-    - **Why nothing was split.** That later half is the connector part of modules that `main`
-      itself loads at startup. Loading them later would change `main`'s own code, outside
-      connectors, and would raise the question decision 31 answered for the inspector: actions
-      and keys are registered at startup. That is a change of its own, for `main`. All of it
-      stays under decision 30's limit.
+    - **Where the entry chunk's 30,154 bytes come from, after the move.** Measured with
+      Rolldown's `renderedLength` for each module of the entry chunk, which a separate build
+      config read in a `generateBundle` hook. It counts the characters of a module's code before
+      minifying (**read** in Rolldown 1.3.3's types, "`code.length`"; **measured** in the merge's
+      build: `scene.ts` alone has 1,754 newlines there, and the whole chunk 14), so it gives
+      shares, not bytes. Its sum grew by 45,113 characters. The 22 modules that are new or grew
+      by more than 200 add 48,080, and the other 164 lost 2,967. Of those 48,080, by reading
+      where each is used:
+      - **52.3% is what the first draw needs, at most:** the connector layer, its meshes, the
+        scene's, the picker's and the materials' part. The scene makes the layer at startup and
+        gives it each model (`scene.ts:503`, `:1081`), and the layer primes its shader programs
+        even with no connectors (`viewer/connectors.ts:256`). The share is by whole modules:
+        what `scene.ts`, `pick.ts` and `connector-shape.ts` gained is counted whole, so it
+        overstates what the first draw needs.
+      - **12.8% is the pointer label** (`viewport/pointer-label.ts`, 6,170 characters), a new
+        module, and startup code: its listener (`Viewport.tsx:188`) and its hooks
+        (`CommandBar.tsx:61`, `Overlays.tsx:89`) run from startup (**read**).
+      - **0.7% is the view's Connectors toggle.**
+      - **34.2% is reached only later:** the hover words, the tools (Move, Rotate, Draw, an end's
+        pick and its edits, with `corners/sides.ts`), the catalog overlay's pictures, and fitting
+        to a selection.
+      - In the merge, before the move, the shares were 49.5%, 0.6% and 49.9%, the pointer label
+        and `batch.ts` counted in the last. An earlier version of this decision said that last
+        half was all the connector part of modules that `main` itself loads at startup, and so
+        did the merge's commit message: neither `pointer-label.ts` nor `batch.ts` is (**read**).
+    - **Why nothing was split.** Of the part reached only later, all but `sides.ts` (698
+      characters, which holds only what the end edits need) is the connector part of modules
+      that `main` itself loads at startup. Loading them later would change `main`'s own code,
+      outside connectors, and would raise the question decision 31 answered for the inspector:
+      actions and keys are registered at startup. That is a change of its own, for `main`. The
+      pointer label stays at startup because it is the label by the pointer, for hovering and
+      for the tools, which has to answer at once. All of it stays under decision 30's limit.
     - **Left for `main`.** The first to look at for loading later are the catalog overlay, which
       renders nothing while it is closed (`CatalogOverlay.tsx:262`, **read**), and the tools.
       What loading either later would save has not been measured as a whole.

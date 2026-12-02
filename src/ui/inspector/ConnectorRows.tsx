@@ -79,7 +79,8 @@ const ONLY = "no other place is left for it, so there is nothing to choose";
 
 /**
  * The connectors at one of a connection's ends, in their records' order. Their words ask for no
- * choice: the row's own controls are the choice.
+ * choice: a butt's row makes it with its own controls, and a pattern copy's row has none, as its
+ * template's are the ones to change.
  */
 export function connectorLines(m: Model, connection: string, end: string): ConnectorLine[] {
   const among = placesAt(m, connection, end);
