@@ -286,7 +286,8 @@ function sideRows(
       places: places.map((place) => {
         const by = at.findIndex((x, i) => x === place && i !== index);
         // With what its box would reach there, as the line's places say it (finding 2), and its
-        // world direction's sign first, which typing it takes (call 172).
+        // world direction's sign first, which typing it takes (call 172); how far across first
+        // where places share its face (call 175).
         const words = choiceWords(m, end, place, among, true);
         return {
           key: placeKey(place),

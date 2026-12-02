@@ -1340,13 +1340,14 @@ describe("the rows", () => {
       await draw("c1");
       expect(selects()).toEqual(["choose-b2.a-0", "choose-b2.a-1"]);
       // Whether it's a guess comes first, so a closed list too narrow for the rest still shows it
-      // (the designer review's finding 6).
-      expect(says("choose-b2.a-0")).toBe(`Guessed by AluKit: ${LIST_PX}, 20 mm toward -Y`);
-      expect(says("choose-b2.a-1")).toBe(`Guessed by AluKit: ${LIST_MX}, 20 mm toward -Y`);
+      // (the designer review's finding 6); then how far across, as places share each face (the
+      // designer's re-check, 4c).
+      expect(says("choose-b2.a-0")).toBe(`Guessed by AluKit: 20 mm toward -Y on the ${LIST_PX}`);
+      expect(says("choose-b2.a-1")).toBe(`Guessed by AluKit: 20 mm toward -Y on the ${LIST_MX}`);
       // One is saved: what AluKit would choose in its place isn't known.
       await choose("choose-b2.a-0", place("+x", -20, true), "c1");
       expect(says("choose-b2.a-0")).toBe("AluKit will choose");
-      expect(says("choose-b2.a-1")).toBe(`Guessed by AluKit: ${LIST_MX}, 20 mm toward -Y`);
+      expect(says("choose-b2.a-1")).toBe(`Guessed by AluKit: 20 mm toward -Y on the ${LIST_MX}`);
       // One can't be used, so nothing says which record is whose.
       await close();
       await open(await project("G56", SHARED, sides("c1", { "b2.a": ["+x"] })));

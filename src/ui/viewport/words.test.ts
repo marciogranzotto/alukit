@@ -181,17 +181,20 @@ describe("a connector's words (bc)", () => {
 
   // A closed list takes the option that starts with what is typed, and an option never wraps: so
   // the side's list starts each option with its world direction's sign, as a keyboard types it.
+  // Where places share a face, the face doesn't tell them apart, and a closed list too narrow for
+  // the rest showed the same words for each: how far across comes first there (the designer's
+  // re-check, 4c).
   it("says a side in the side's list by its world direction's sign first, as typed", () => {
     const m = withRecords([]);
     expect(sideWords(m, "b2.a", "+x", undefined, true)).toBe("+Y face of b2 (+x)");
-    expect(sideWords(m, "b2.a", "-x", -20, true)).toBe("-Y face of b2 (-x), 20 mm toward +X");
-    expect(sideWords(m, "b2.a", "-x", 0, true)).toBe("-Y face of b2 (-x), at its middle");
-    expect(sideWords(m, "b3.a", "-x", -20, true)).toBe("-x face of b3, 20 mm toward its -y");
+    expect(sideWords(m, "b2.a", "-x", -20, true)).toBe("20 mm toward +X on the -Y face of b2 (-x)");
+    expect(sideWords(m, "b2.a", "-x", 0, true)).toBe("the middle of the -Y face of b2 (-x)");
+    expect(sideWords(m, "b3.a", "-x", -20, true)).toBe("20 mm toward its -y on the -x face of b3");
     const places = [at("+x"), at("-x", 20), at("-x", -20)];
     expect(places.map((p) => choiceWords(m, "b2.a", p, places, true))).toEqual([
       "+Y face of b2 (+x)",
-      "-Y face of b2 (-x), 20 mm toward -X",
-      "-Y face of b2 (-x), 20 mm toward +X",
+      "20 mm toward -X on the -Y face of b2 (-x)",
+      "20 mm toward +X on the -Y face of b2 (-x)",
     ]);
     expect(ownSideWords(m, assumed("sides", [at("-x"), at("+x")]), true)).toBe(
       "-Y face of b2 (-x)",

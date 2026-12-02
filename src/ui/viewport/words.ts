@@ -93,6 +93,10 @@ const FACE = /^[+-][xy]$/;
  * `list` says it as an option of the side's list (call 172): an option is one line, and a closed
  * list takes the option that starts with what is typed, so each starts with its world direction
  * and keeps the hyphen a keyboard types: `-X face of b2 (-x)`, which "-" takes, as it took `-x`.
+ * Where how far across is given, the face alone doesn't say which place it is, and places that
+ * share it differed only at their ends, which a closed list cuts off: there it comes first,
+ * `20 mm toward -Y on the +X face of b2 (+x)`, `the middle of the +X face of b2 (+x)` (the
+ * designer's re-check, 4c; call 175).
  */
 export function sideWords(
   m: Model,
@@ -108,7 +112,11 @@ export function sideWords(
   const named = w
     ? `${list ? "" : "world "}${sign(w)} face of ${bar} (${sign(face)})`
     : `${sign(face)} face of ${bar}`;
-  return across === undefined ? named : `${named}, ${offsetWords(m, bar, face, across, sign)}`;
+  if (across === undefined) return named;
+  if (!list) return `${named}, ${offsetWords(m, bar, face, across, sign)}`;
+  return num(across) === "0"
+    ? `the middle of the ${named}`
+    : `${offsetWords(m, bar, face, across, sign)} on the ${named}`;
 }
 
 /**

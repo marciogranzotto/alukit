@@ -1169,6 +1169,8 @@ regression and some smaller things ([`notes/butt-connectors-3d.md`](notes/butt-c
 - §8 The inspector: **a click on a connector scrolls the inspector's column alone**, its line
   first and its end's last list last. It scrolled every scrolling ancestor, so at a phone's width
   and at 200 % the whole app slid sideways under its header. Call 174.
+- §8 The side's list: **where places share a face, an option says how far across first**, "20 mm
+  toward -Y on the +X face of b2 (+x)", so a closed list shows what tells them apart. Call 175.
 
 ### Startup size
 
@@ -4222,18 +4224,21 @@ overwritten.
   or "Settled by AluKit: …", or that there's none because it can't be placed now, or just
   "AluKit will choose". Each place follows, *2.3* its world direction's sign first and with a
   hyphen, "-X face of b2 (-x)": an option is one line, and a closed list takes the option that
-  starts with what is typed, so typing "-" takes it (call 172). The first option says its side
-  the same way. *2.3* A click on a connector in the view brings its line and its end's sides into
-  the inspector's view, once for the selection it made: the inspector's column scrolls, and
-  nothing else on the page does, the line first and the end's last list last, so the list is in
-  view where both don't fit (call 174). Only a listed place can be chosen, and each only once.
-  Side N can be chosen only after the sides before it. **Clear** removes one side. The app saves
-  the face alone, or the face and its `across_mm` when the choice says `several`. Every saved side
-  has a row, including sides that aren't used, aren't listed, or are for an end that isn't the
-  butt's. Each error shows at its own row, or for the whole field. At a missing bar's end there is
-  no choice and no Clear for each side, only one button that clears every missing bar's sides at
-  once (§6). Each change is one strict `setConnection`, built from the revision shown and refused
-  if the project has changed since. A pin has no choice, and a pattern copy's lines are read-only.
+  starts with what is typed, so typing "-" takes it (call 172). Where places share a face, how
+  far across comes first, "20 mm toward -Y on the +X face of b2 (+x)", "the middle of the +X face
+  of b2 (+x)", as a closed list shows only an option's start (call 175). The first option says
+  its side the same way. *2.3* A click on a connector in the view brings its line and its end's
+  sides into the inspector's view, once for the selection it made: the inspector's column
+  scrolls, and nothing else on the page does, the line first and the end's last list last, so
+  the list is in view where both don't fit (call 174). Only a listed place can be chosen, and
+  each only once. Side N can be chosen only after the sides before it. **Clear** removes one
+  side. The app saves the face alone, or the face and its `across_mm` when the choice says
+  `several`. Every saved side has a row, including sides that aren't used, aren't listed, or are
+  for an end that isn't the butt's. Each error shows at its own row, or for the whole field. At a
+  missing bar's end there is no choice and no Clear for each side, only one button that clears
+  every missing bar's sides at once (§6). Each change is one strict `setConnection`, built from
+  the revision shown and refused if the project has changed since. A pin has no choice, and a
+  pattern copy's lines are read-only.
 - **A face joint** is edited in the Connect tool's own form, filled from the joint (E-UX-14): its
   fastening, fastener, stack and stations; **Apply** sends the difference between what the form
   wrote when filled and what it writes now, as one `setConnection`, so a field the form cannot
@@ -5597,6 +5602,12 @@ comparison with the version before, and the rest of the browser and accessibilit
      it moved the whole app sideways. The line comes first and the end's last list last, so the
      list is in view where both don't fit. At a phone's width the inspector's column is still past
      the window's edge, as the page's layout is the desktop's (a follow-up, §8).
+175. *New in 2.3, butt connectors in 3D, after the designer's re-check, open.* Where places share
+     a face, the side's list says how far across first, "20 mm toward -Y on the +X face of b2
+     (+x)", and "the middle of the +X face of b2 (+x)" at its middle: the face doesn't tell them
+     apart, and a closed list too narrow for the rest showed the same words for each. Typing a
+     sign then takes a side whose face has no other place (call 172); one that shares its face
+     starts with its distance. The sentences and the inspector's lines keep the face first (§8).
 
 ## 15. Review 1 resolution
 

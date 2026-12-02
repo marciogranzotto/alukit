@@ -589,8 +589,9 @@ pin's joint selected, **Fit** frames the joint around the pin: the post's end an
   chooses one, such as `-X face of b2 (-x)`. Each option starts with its world direction's sign,
   so typing `-` or `+` takes one, as with any list. A face with several places also says how far
   the place is from the middle of the face, and which way in the world: "world +X face of b2
-  (+x), 20 mm toward −Y". While the project is read-only, the lists are off, and the hover no
-  longer asks you to choose.
+  (+x), 20 mm toward −Y". In the list that comes first, so a closed list shows which place it
+  is: `20 mm toward -Y on the +X face of b2 (+x)`. While the project is read-only, the lists are
+  off, and the hover no longer asks you to choose.
   - **What AluKit does:** on a side you haven't saved, the first option says what AluKit does now,
     such as "Guessed by AluKit: +X face of b2 (+x)", or "Settled by AluKit: …" where its place
     isn't a guess. On a saved side, it's "AluKit will choose", which clears that side and any

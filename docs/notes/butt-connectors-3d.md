@@ -1377,3 +1377,13 @@ failed before it, against `30df97a`'s build or its code.
     the inspector's view. Against `30df97a`'s build the app scrolled to (350, 0) at the phone's
     width, and at 200 % the list never came into view (**measured**). Unit tests of the scroll's
     arithmetic failed first, as it didn't exist.
+- **Two places on one face looked the same in a closed list (4c).** Both read "+X face of b2
+  (+x), 20 mm tov…", as the list's options put the face first and how far across last (the
+  re-check, **measured**).
+  - **What changed.** Where how far across is given, which is where places share a face, the
+    list says it first: "20 mm toward -Y on the +X face of b2 (+x)", and "the middle of the +X
+    face of b2 (+x)" at its middle. An option whose face has one place still starts with its
+    sign, which typing takes. The sentences and the inspector's lines keep the face first. Design
+    call 175.
+  - **Tests.** A unit test wants the offset first in the list's words, and failed against the
+    words before (**measured**); the inspector's tests of "Guessed by AluKit: …" follow it.
