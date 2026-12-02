@@ -690,8 +690,12 @@ None of these is fixed here.
     (**measured**).
   - **Another failure in that run.** The box test in `select.spec.ts` failed: its box starts at
     (825, 63), and a probe found the press on the view's Joints toggle, not on the canvas
-    (**measured**). So it doesn't depend on this fix. This branch adds a Connectors toggle beside
-    that one, which may have moved it there (**inferred**, not checked).
+    (**measured**). So it doesn't depend on this fix. The view's toggles are a row along its top,
+    to its right. On `main`'s build, at the same window size, the row runs from x 834 to 940 and the
+    press is on the canvas; this branch's Connectors toggle makes it start at 798, with the Joints
+    toggle over the press (**measured**). What a box takes is its rectangle, and whether it was
+    drawn to the left (**read from code**), so the test now starts each box at a corner on its side
+    that no control covers, and it passes.
   - **On `main` (`dd66346`)** the press is recorded and the pointer held the same way, and the hover
     and `tool.move` also wait until `down` is cleared (**read from code**). So `main` likely has the
     same problem (**inferred**).
