@@ -733,6 +733,25 @@ for (const { what, id, on, away, back } of [
   });
 }
 
+// A part's frame is set by hand, and three.js applies such a frame to the world matrix only when
+// told to (scene.ts). The first view is fitted to the model's box before any frame is drawn, so it
+// shows whether the box had the part where it is.
+test("the first view frames a part away from the bars as Fit does", async ({ page }) => {
+  const s = await project("G52", undefined, {
+    parts: { p1: { item: "test-bc:BOX40", at: { pos: [2000, 0, 300] } } },
+  });
+  await openTab(page, s);
+  await atRest(page);
+  const first = await page.evaluate(() => window.__alukit?.camera());
+  const fitted = await fitView(page);
+  const near = (a: readonly number[] = [], b: readonly number[] = []) =>
+    a.length === 3 && a.every((x, i) => Math.abs(x - (b[i] as number)) < 0.5);
+  expect(near(first?.target, fitted.target), `${first?.target} and ${fitted.target}`).toBe(true);
+  expect(near(first?.position, fitted.position), `${first?.position} and ${fitted.position}`).toBe(
+    true,
+  );
+});
+
 for (const { what, leave } of [
   { what: "the pointer has left the view", leave: (page: Page) => page.mouse.move(0, 0) },
   {

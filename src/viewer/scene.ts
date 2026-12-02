@@ -981,8 +981,14 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       const frame = placed.matrix;
       const mesh = new Mesh(geometry, material);
       mesh.name = id;
+      // Its frame, set by hand. For an object that doesn't update its own matrix, three.js works
+      // out the world matrix again only when `matrixWorldNeedsUpdate` says so, or when a frame
+      // forces it. The model's box, measured below before any frame (`modelBox`), asks for that
+      // update: with the flag, it and a pick made before the frame (a revision's hover) find the
+      // part where it is; without it, at the scene's origin, as if it had no frame.
       mesh.matrixAutoUpdate = false;
       mesh.matrix.fromArray(frame);
+      mesh.matrixWorldNeedsUpdate = true;
       content.add(mesh);
       owned.push(geometry, material);
       // Colouring by item keeps context's tone: it is no item of the build.
@@ -999,6 +1005,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
         lines.name = `${id} edges`;
         lines.matrixAutoUpdate = false;
         lines.matrix.fromArray(frame);
+        lines.matrixWorldNeedsUpdate = true;
         lines.raycast = () => {};
         lines.userData.placeholder = !shape && !placed.context;
         content.add(lines);

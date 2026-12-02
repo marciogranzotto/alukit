@@ -415,6 +415,23 @@ Unless it says otherwise, what follows is **read from code**:
   works them out itself. Its new test failed first, as a connector that had just been set couldn't be
   hit (1 of 65, **measured** on `574053a`, with only the test added). A click or a right-click made
   before that frame finds them now too.
+- **New parts had the same gap,** which the browser spec found when it first ran.
+  - **Why (read from code).** A part's mesh and its edges take their frame by hand, with
+    `matrixAutoUpdate` off. three.js 0.187 works out such an object's world matrix again only
+    when its `matrixWorldNeedsUpdate` is set or a frame forces it (`Object3D.updateWorldMatrix`),
+    and setting the matrix doesn't set the flag. A bar's matrix updates itself, which sets it.
+    `build` measures the model's box before any frame, and that asks each body for the update. So
+    a new part was in the box, and in a revision's pick, at the scene's origin.
+  - **What it did (measured).** A part moved back under a resting pointer didn't hover: the pick
+    ran and found nothing, while a pick after a move of the pointer found the part. The first view
+    left out a part 2,000 mm along: it looked at (300, −10, 250), and Fit then at (1010, 0, 250).
+  - **The fix.** The part's mesh and edges set the flag with their frame, as the overlay's
+    previews already do. Its test, of the first view, failed first.
+  - **Older than connectors.** On `main` (`dd66346`), parts take their frame the same way
+    (**read from code**).
+  - **The connector layer's own update is still needed.** Its meshes are beside the model, not in
+    it, so the box's update never reaches them, and a ray doesn't update what it is cast at
+    (**read from code**).
 - **Shader programs.** Picking and tinting make no material, so neither should link a program. No
   browser has checked that.
 - **Limits.** After a tool, an end's pick, or a drag of the grab or the gizmo, nothing hovers until
