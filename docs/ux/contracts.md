@@ -1014,6 +1014,11 @@ except those marked **moved**; the owner stays the stream that made it.*
   `catalog/schema/valued.ts`'s, which imports types alone (they were `catalog/schema/common.ts`'s,
   which loads Zod). `common.ts` no longer exports them; `catalog/index.ts` still does
   ([integration-decisions.md](integration-decisions.md) 33, which has the merge's sizes too).
+- **Moved, 2026-12-02 (butt connectors): `clearSides`** is `core/corners/sides.ts`'s, which
+  imports nothing, with the two readers of a written connection it needs, `isObject` and
+  `endsOf`; `batch.ts` imports all three from there. It was `core/corners/batch.ts`'s, which loads
+  only with the corner inspector, and the end edits, which load at startup, need it. `batch.ts`
+  no longer exports it ([integration-decisions.md](integration-decisions.md) 33).
 
 ## Butt connectors: the shared contract
 

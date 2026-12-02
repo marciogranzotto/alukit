@@ -2,6 +2,7 @@ import type { Command, RawDoc } from "../commands/types.ts";
 import { compareIds } from "../ids.ts";
 import type { CornerRule } from "../project/schema.ts";
 import type { V3 } from "../vec.ts";
+import { clearSides, endsOf, isObject } from "./sides.ts";
 
 /**
  * The batch that arranges corners by a corner rule (D-UX-9, docs/ux/plan.md S5.5): take the
@@ -35,17 +36,10 @@ export interface CornerSpec {
 
 type O = Record<string, unknown>;
 
-const isObject = (x: unknown): x is O => typeof x === "object" && x !== null && !Array.isArray(x);
-
 /** The written connections, by id. */
 function connections(doc: RawDoc): Record<string, O> {
   const c = doc.connections;
   return (isObject(c) ? c : {}) as Record<string, O>;
-}
-
-/** A written connection's ends. */
-function endsOf(c: O): string[] {
-  return Array.isArray(c.ends) ? c.ends.filter((x): x is string => typeof x === "string") : [];
 }
 
 /** The written butts that claim one of these ends, in id order. */
@@ -67,26 +61,6 @@ export function jointsAt(doc: RawDoc, ends: readonly string[]): string[] {
     )
     .map(([id]) => id)
     .sort(compareIds);
-}
-
-/**
- * What a `setConnection` that takes ends out of a butt must also set, so that the sides chosen for
- * them (`connector_sides`, bc 7) go too: null for each one's entry, or for the whole field when no
- * entry would be left. Nothing when none of them has an entry. `gone` may name ends the butt does
- * not list, such as a corner's others: those don't leave it, so an entry for one stays. Detaching
- * moves drop the same entries (`withoutSides`, commands/move.ts).
- */
-export function clearSides(
-  conn: unknown,
-  gone: readonly string[],
-): { connector_sides?: Record<string, null> | null } {
-  if (!isObject(conn) || conn.type !== "butt" || !isObject(conn.connector_sides)) return {};
-  const leaving = new Set(endsOf(conn).filter((e) => gone.includes(e)));
-  const named = Object.keys(conn.connector_sides);
-  const out = named.filter((e) => leaving.has(e));
-  if (out.length === 0) return {};
-  if (out.length === named.length) return { connector_sides: null };
-  return { connector_sides: Object.fromEntries(out.map((e) => [e, null])) };
 }
 
 /**

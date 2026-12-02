@@ -1,4 +1,4 @@
-import { clearSides } from "#core/corners/batch.ts";
+import { clearSides } from "#core/corners/sides.ts";
 import { compareIds } from "#core/ids.ts";
 import { TOL } from "#core/tolerances.ts";
 import type { V3 } from "../../mesh/model.ts";

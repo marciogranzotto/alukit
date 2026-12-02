@@ -67,7 +67,7 @@ type Args = z.infer<typeof MoveEnd>;
 /**
  * A butt without the sides chosen for ends that leave it (`connector_sides`, bc 7), as a cascade
  * drops them: the field goes with its last entry. `gone` is read against the butt's ends before
- * they leave, so an entry for any other end stays. `clearSides` (corners/batch.ts) says the same
+ * they leave, so an entry for any other end stays. `clearSides` (corners/sides.ts) says the same
  * as a patch.
  */
 export function withoutSides(conn: O, gone: readonly string[]): O {
