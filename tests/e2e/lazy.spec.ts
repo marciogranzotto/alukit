@@ -1196,3 +1196,27 @@ test("an action asked while the fields load: they open it, take no typing, and f
   await expect(through(left.tab)).not.toBeFocused();
   await left.tab.close();
 });
+
+test("Split's field takes the focus as it opens, and not again: a revision leaves the focus in the field typed in", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  served = await serve("cart");
+  await openTab(page, served, 0);
+  await row(page, "b1").click();
+  await row(page, "b1").click({ button: "right" });
+  await page.getByTestId("context-menu").getByRole("menuitem", { name: "Split b1 at…" }).click();
+  await expect(page.getByTestId("split-at")).toBeFocused();
+  const tags = page.getByTestId("field-tags");
+  const had = await tags.inputValue();
+  await tags.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(", front");
+  // A revision from elsewhere draws the fields again.
+  const labelled = JSON.stringify({ cmd: "label", args: { id: "b2", label: "from the CLI" } });
+  expect((await cli(["do", served.dir, labelled])).code).toBe(0);
+  await waitDrawn(page, 1);
+  await settled(page);
+  await expect(tags).toBeFocused();
+  await expect(tags).toHaveValue(`${had}, front`);
+});

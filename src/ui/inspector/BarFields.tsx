@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ItemCard, ListedEntry } from "../../server/catalog.ts";
 import { OptionSelects, useOptions } from "../catalog/Card.tsx";
 import { cardOf } from "../catalog/state.ts";
@@ -671,6 +671,12 @@ function SplitForm({ m, id }: { m: Model; id: string }) {
   const [splice, setSplice] = useState(false);
   const [bad, setBad] = useState<string>();
   const { outcome, send } = useSend();
+  // Its distance takes the focus as the form opens, not as it is drawn again: a revision draws it
+  // again, and the focus is then where the person has put it.
+  const atField = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    focusAsked(atField.current);
+  }, []);
   const close = () => {
     splitAsked.value = undefined;
   };
@@ -704,9 +710,7 @@ function SplitForm({ m, id }: { m: Model; id: string }) {
           size={8}
           value={text}
           placeholder={mm(len / 2).replace(/\.00$/, "")}
-          ref={(el) => {
-            focusAsked(el);
-          }}
+          ref={atField}
           onInput={(e) => setText((e.currentTarget as HTMLInputElement).value)}
         />{" "}
         mm from end a

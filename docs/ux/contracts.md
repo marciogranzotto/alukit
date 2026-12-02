@@ -971,8 +971,8 @@ except those marked **moved**; the owner stays the stream that made it.*
   loaded at startup imports any of them: what startup needs too goes in a module outside them. An
   action is registered by the shell, never by a field.
 - **`focusAsked(el)`** (`inspector/Fields.tsx`): what an action opens in the fields takes the focus
-  through it, so fields that load late take it from no one typing elsewhere. The shell drops what
-  `asked` and `replaceAsked` hold for a selection when it changes; `splitAsked` and `holeAsked`
-  still last until their form closes.
+  through it, once, as it opens, so fields that load late take it from no one typing elsewhere.
+  The shell drops what `asked` and `replaceAsked` hold for a selection when it changes;
+  `splitAsked` and `holeAsked` still last until their form closes.
 - **`chunkLimit()`** (`src/build/chunk-limit.ts`): the Vite plugin that fails a build with a
   JavaScript file over 500,000 bytes.

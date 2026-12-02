@@ -257,9 +257,12 @@ below is a median of runs interleaved with its comparison, and the absolute valu
       moved them up to 15 px off their numbers (**measured**; 0 now). Nothing above the fields
       moves or is made again, so neither the focus nor a press on it is lost.
     - **An action asked for meanwhile** opens its field or form when the fields arrive, but takes
-      the focus from nobody who is typing elsewhere by then (`focusAsked`). Edit, Change connector,
-      Replace and a bar's joints are dropped if the selection has changed by then, so they cannot
-      open later. Split and Add a hole stay open on their bar until they are closed, as before.
+      the focus from nobody who is typing elsewhere by then (`focusAsked`). A form takes the focus
+      as it opens, and only then. Split's took it on every render, as it does on `main` (**read**),
+      so a revision took it from another field being typed in (**measured** on this branch before
+      the fix). Edit, Change connector, Replace and a bar's joints are dropped if the selection has
+      changed by then, so they cannot open later. Split and Add a hole stay open on their bar until
+      they are closed, as before.
 32. **A part that does not load offers Try again** (`lazy()`), beside the advice to reload the
     page, both off the edge of what holds them, so that the button's focus ring shows whole. A part
     still shows nothing on its first load. A request made ahead (`preload()`) that fails shows
