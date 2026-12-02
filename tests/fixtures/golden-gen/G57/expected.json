@@ -61,7 +61,7 @@
             "fidelity": "none",
             "status": "unplaced",
             "reason": "no-rule",
-            "text": "test-bc:B38-BARE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a bbox_mm, but it has no mounts; a pin has a head (dims.dk_mm or dims.dw_mm)"
+            "text": "test-bc:B38-BARE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a box, but it has no mounts; a pin has a head diameter"
           }
         ],
         "hardware": {
@@ -101,7 +101,7 @@
             "fidelity": "box",
             "status": "unplaced",
             "reason": "no-rule",
-            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a bbox_mm, but it has 1 mount; a pin has a head (dims.dk_mm or dims.dw_mm)"
+            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a box, but it has 1 mount; a pin has a head diameter"
           }
         ],
         "hardware": {
@@ -129,7 +129,7 @@
             "fidelity": "box",
             "status": "unplaced",
             "reason": "no-rule",
-            "text": "test-bc:B38-STRAY has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a bbox_mm, but a hole of mounts[0] is off its plane; a pin has a head (dims.dk_mm or dims.dw_mm)"
+            "text": "test-bc:B38-STRAY has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a box, but a hole of its first mount is off its plane; a pin has a head diameter"
           }
         ],
         "hardware": {
@@ -157,7 +157,7 @@
             "fidelity": "box",
             "status": "unplaced",
             "reason": "no-rule",
-            "text": "test-bc:B38-HEAD has a pin's head (dims.dw_mm) and a corner's two mounts, and it can't be both"
+            "text": "test-bc:B38-HEAD has a pin's head diameter and a corner's two mounts, and it can't be both"
           }
         ],
         "hardware": {
@@ -757,7 +757,7 @@
             "fidelity": "box",
             "status": "unplaced",
             "reason": "no-rule",
-            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a bbox_mm, but it has 1 mount; a pin has a head (dims.dk_mm or dims.dw_mm)"
+            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a box, but it has 1 mount; a pin has a head diameter"
           }
         ],
         "hardware": {
@@ -1026,7 +1026,7 @@
             "fidelity": "box",
             "status": "unplaced",
             "reason": "no-rule",
-            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a bbox_mm, but it has 1 mount; a pin has a head (dims.dk_mm or dims.dw_mm)"
+            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a box, but it has 1 mount; a pin has a head diameter"
           },
           {
             "id": "c1.k4",
@@ -1037,7 +1037,7 @@
             "fidelity": "box",
             "status": "unplaced",
             "reason": "no-rule",
-            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a bbox_mm, but it has 1 mount; a pin has a head (dims.dk_mm or dims.dw_mm)"
+            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a box, but it has 1 mount; a pin has a head diameter"
           },
           {
             "id": "c1.k5",
@@ -1048,7 +1048,7 @@
             "fidelity": "box",
             "status": "unplaced",
             "reason": "no-rule",
-            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a bbox_mm, but it has 1 mount; a pin has a head (dims.dk_mm or dims.dw_mm)"
+            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a box, but it has 1 mount; a pin has a head diameter"
           },
           {
             "id": "c1.k6",
@@ -1059,7 +1059,7 @@
             "fidelity": "box",
             "status": "unplaced",
             "reason": "no-rule",
-            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a bbox_mm, but it has 1 mount; a pin has a head (dims.dk_mm or dims.dw_mm)"
+            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a box, but it has 1 mount; a pin has a head diameter"
           },
           {
             "id": "c1.k7",
@@ -1283,7 +1283,7 @@
             "fidelity": "box",
             "status": "unplaced",
             "reason": "no-rule",
-            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a bbox_mm, but it has 1 mount; a pin has a head (dims.dk_mm or dims.dw_mm)"
+            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a box, but it has 1 mount; a pin has a head diameter"
           },
           {
             "id": "c1.k4",
@@ -1294,7 +1294,7 @@
             "fidelity": "box",
             "status": "unplaced",
             "reason": "no-rule",
-            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a bbox_mm, but it has 1 mount; a pin has a head (dims.dk_mm or dims.dw_mm)"
+            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a box, but it has 1 mount; a pin has a head diameter"
           },
           {
             "id": "c1.k5",
@@ -1305,7 +1305,7 @@
             "fidelity": "box",
             "status": "unplaced",
             "reason": "no-rule",
-            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a bbox_mm, but it has 1 mount; a pin has a head (dims.dk_mm or dims.dw_mm)"
+            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a box, but it has 1 mount; a pin has a head diameter"
           },
           {
             "id": "c1.k6",
@@ -1316,7 +1316,7 @@
             "fidelity": "box",
             "status": "unplaced",
             "reason": "no-rule",
-            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a bbox_mm, but it has 1 mount; a pin has a head (dims.dk_mm or dims.dw_mm)"
+            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a box, but it has 1 mount; a pin has a head diameter"
           },
           {
             "id": "c1.k7",

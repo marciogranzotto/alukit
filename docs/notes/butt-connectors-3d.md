@@ -1412,3 +1412,18 @@ failed before it, against `30df97a`'s build or its code.
     inspector's test of a line whose place reaches b4 failed on the code before, run on a copy of
     the committed tree, 133 passed and 1 failed (**measured**). The record tests, the inspector's
     other tests and three browser tests follow the new words.
+- **Raw field names in a reason (4).** B38-HEAD's reason said "a pin's head (dims.dw_mm)", and
+  every `no-rule` reason named `bbox_mm`, `dims.dk_mm or dims.dw_mm` and `mounts[N]` (the
+  re-check, **measured**; **read** from `kindOf` and `cornerLacks`).
+  - **What changed.** Derive says them in words: "a pin's head diameter", "a box", "its first
+    mount". These are bc's own words, new in this work, so this isn't the plan's rule against
+    changing existing messages (see "One message, changed on purpose"). Design call 177.
+  - **Kept.** A saved side's error, "needs an across_mm", names the document's own field, which a
+    side is written with. No other reason or error of derive's connectors names a field
+    (**read**: a search of `connectors.ts` for `_mm`, `dims.` and `mounts[`).
+  - **Goldens.** G57 moves, and only by these words: seven of its cases, in thirteen records
+    (**read** from its diff and the hand calculation's list). Its hand calculation says them on
+    its own, in its own code, and agrees (**measured**). Against the old `expected.json` it
+    disagreed on these words alone.
+  - **Tests.** The connector-errors tests failed first on the words alone (**measured**: 89
+    passed, 11 failed). Three browser tests quote the new words.

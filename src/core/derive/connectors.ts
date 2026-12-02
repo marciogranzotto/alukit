@@ -1012,12 +1012,16 @@ class Placement {
   }
 }
 
-/** What an item is placed as (§2.3, §2.5), or what its data lacks. */
+/**
+ * What an item is placed as (§2.3, §2.5), or what its data lacks, in words: the app shows these
+ * as a connector's reason, so they name no field (the designer's re-check). A pin's head is its
+ * `dk_mm` or `dw_mm`, its head diameter; a corner's box is its `bbox_mm`.
+ */
 function kindOf(id: string, item: ConnectorItem): Kind {
-  const head = ["dk_mm", "dw_mm"].find((k) => item.dims?.[k] !== undefined);
+  const head = ["dk_mm", "dw_mm"].some((k) => item.dims?.[k] !== undefined);
   const planes = cornerPlanes(item);
   if (head && planes) {
-    const text = `${id} has a pin's head (dims.${head}) and a corner's two mounts, and it can't be both`;
+    const text = `${id} has a pin's head diameter and a corner's two mounts, and it can't be both`;
     return { kind: "none", text };
   }
   if (head) return { kind: "pin" };
@@ -1026,8 +1030,8 @@ function kindOf(id: string, item: ConnectorItem): Kind {
   const lacks = planes ? cornerLacks(item, planes) : mountsLack(item);
   const text =
     `${id} has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and ` +
-    `(-1, 0, 0), each with its holes on its own plane, and a bbox_mm, but ${lacks}; ` +
-    "a pin has a head (dims.dk_mm or dims.dw_mm)";
+    `(-1, 0, 0), each with its holes on its own plane, and a box, but ${lacks}; ` +
+    "a pin has a head diameter";
   return { kind: "none", text };
 }
 
@@ -1064,10 +1068,12 @@ function cornerOf(item: ConnectorItem, planes: { x0: number; z0: number }): Corn
 }
 
 function cornerLacks(item: ConnectorItem, planes: { x0: number; z0: number }): string {
-  if (!item.bbox_mm) return "it has no bbox_mm";
-  if (!hasRoom(item)) return "its bbox_mm has no room in it";
+  if (!item.bbox_mm) return "it has no box";
+  if (!hasRoom(item)) return "its box has no room in it";
   const off = legs(item, planes).find((l) => !onPlane(l)) as ReturnType<typeof legs>[number];
-  return `a hole of mounts[${item.mounts?.indexOf(off.mount)}] is off its plane`;
+  // A corner has two mounts (`cornerPlanes`), so the one is its first or its second.
+  const which = item.mounts?.indexOf(off.mount) === 0 ? "first" : "second";
+  return `a hole of its ${which} mount is off its plane`;
 }
 
 function mountsLack(item: ConnectorItem): string {

@@ -1174,6 +1174,8 @@ regression and some smaller things ([`notes/butt-connectors-3d.md`](notes/butt-c
 - §8 The words: **the sentences that list places use world directions**, "+Y (20 mm toward +X)
   or +Y (20 mm toward −X) fits", with the minus sign; **a sourced shape says "check its legs
   against b4 in the view"**; and **the inspector's line says what its box reaches once**. Call 176.
+- §2.3 A connector's reasons: **`no-rule` names no item field**, "a pin's head diameter and a
+  corner's two mounts", not "(dims.dw_mm)". G57's expected words move with it. Call 177.
 
 ### Startup size
 
@@ -2106,6 +2108,10 @@ pins:
 | `no-side`, `clash` | no place is left for the bracket, or its saved side conflicts with another (below) |
 | `counted` | more than one pin in one place, of one item or several |
 | `no-seat` | derive seated no head for the pin, for the reason Problems gives |
+
+*2.3* A record's words, which the app shows as its reason, name no item field: `no-rule` says "a
+head diameter" for `dims.dk_mm` or `dims.dw_mm`, "a box" for `bbox_mm`, and "its first mount" for
+`mounts[0]` (call 177).
 
 **A corner bracket** has exactly two mounts, one facing (0, 0, −1) and one facing (−1, 0, 0), each
 with at least one hole and every hole on its plane, and a `bbox_mm` with room in it. Its places are
@@ -5626,6 +5632,13 @@ comparison with the version before, and the rest of the browser and accessibilit
      its words are any shape's, that its real shape may clear what its box would reach. The
      inspector's line doesn't say again what its box reaches where its own place, under Places,
      has said it (§8).
+177. *New in 2.3, butt connectors in 3D, after the designer's re-check, open.* A `no-rule`
+     record's words name no item field: "a pin's head diameter" for `dims.dk_mm` or `dims.dw_mm`,
+     "a box" for `bbox_mm`, "its first mount" or "its second" for `mounts[0]` or `mounts[1]`. The
+     app shows them as the connector's reason, where a field's name means nothing. The same words
+     are the CLI's, and so are the errors of `connector_sides` that quote them. A side's own error
+     still says "needs an across_mm": that names the document's own field, which a side is
+     written with (§2.3).
 
 ## 15. Review 1 resolution
 

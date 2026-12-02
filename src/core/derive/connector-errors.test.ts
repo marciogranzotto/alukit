@@ -86,8 +86,9 @@ function changed(id: string, change: (item: ConnectorItem) => void): ItemSource 
 }
 
 describe("an error of the whole field (bc 7)", () => {
+  // In words, with no field's name (the designer's re-check): the app shows them as a reason.
   const NO_RULE = (id: string, lacks: string) =>
-    `${id} has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a bbox_mm, but ${lacks}; a pin has a head (dims.dk_mm or dims.dw_mm)`;
+    `${id} has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a box, but ${lacks}; a pin has a head diameter`;
   // A wrong end beside it says nothing more: with no bracket, no end of the field is used.
   const sides = named({ "b2.a": ["+x"], "b2.b": ["+x"] });
   const whole = (text: string) => wrong("", "", `${text}, so the sides named for it are not used`);
@@ -106,12 +107,12 @@ describe("an error of the whole field (bc 7)", () => {
     [
       "a bracket with a stray hole",
       "B38-STRAY",
-      NO_RULE("test-bc:B38-STRAY", "a hole of mounts[0] is off its plane"),
+      NO_RULE("test-bc:B38-STRAY", "a hole of its first mount is off its plane"),
     ],
     [
       "one that has both a head and two mounts",
       "B38-HEAD",
-      "test-bc:B38-HEAD has a pin's head (dims.dw_mm) and a corner's two mounts, and it can't be both",
+      "test-bc:B38-HEAD has a pin's head diameter and a corner's two mounts, and it can't be both",
     ],
   ];
 
@@ -145,9 +146,9 @@ describe("an error of the whole field (bc 7)", () => {
   type Mounts = NonNullable<ConnectorItem["mounts"]>;
   const mounts = (item: ConnectorItem) => item.mounts as Mounts;
   it.each<[string, (item: ConnectorItem) => void]>([
-    ["it has no bbox_mm", (b) => delete (b as Partial<ConnectorItem>).bbox_mm],
+    ["it has no box", (b) => delete (b as Partial<ConnectorItem>).bbox_mm],
     [
-      "its bbox_mm has no room in it",
+      "its box has no room in it",
       (b) => {
         b.bbox_mm = [
           [0, -14, 0],
@@ -170,7 +171,7 @@ describe("an error of the whole field (bc 7)", () => {
       },
     ],
     [
-      "a hole of mounts[1] is off its plane",
+      "a hole of its second mount is off its plane",
       (b) => {
         mounts(b)[1]?.holes?.push({ at_mm: [2, 0, 10], d_mm: 5 });
       },

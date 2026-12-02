@@ -97,8 +97,9 @@ def two_mounts(item):
 def kind(item):
     """corner, pin, or why it is neither."""
     it, head = ITEMS[item], head_of(item)
+    # In words, with no field's name: a head is dk_mm or dw_mm, a box is bbox_mm.
     if head and two_mounts(item):
-        return f"{ref(item)} has a pin's head (dims.{head}) and a corner's two mounts, and it can't be both"
+        return f"{ref(item)} has a pin's head diameter and a corner's two mounts, and it can't be both"
     if head:
         return "pin"
     mounts = it.get("mounts", [])
@@ -108,15 +109,15 @@ def kind(item):
     else:
         assert two_mounts(item)
         if "box" not in it:
-            lacks = "it has no bbox_mm"
+            lacks = "it has no box"
         else:
             off = [i for i, (n, holes) in enumerate(mounts) if any(dot(n, h) != 0 for h in holes)]
             if not off:
                 return "corner"
-            lacks = f"a hole of mounts[{off[0]}] is off its plane"
+            lacks = f"a hole of its {('first', 'second')[off[0]]} mount is off its plane"
     return (f"{ref(item)} has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) "
-            f"and (-1, 0, 0), each with its holes on its own plane, and a bbox_mm, but {lacks}; "
-            "a pin has a head (dims.dk_mm or dims.dw_mm)")
+            f"and (-1, 0, 0), each with its holes on its own plane, and a box, but {lacks}; "
+            "a pin has a head diameter")
 
 
 def level(item):

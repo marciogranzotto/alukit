@@ -1775,7 +1775,7 @@ for (const { what, name, item, words } of [
     words: [
       "not placed",
       "test-bc:B38-BARE has no rule to place it: a corner bracket has two mounts",
-      "but it has no mounts; a pin has a head (dims.dk_mm or dims.dw_mm)",
+      "but it has no mounts; a pin has a head diameter",
       "not drawn, as it isn't placed",
     ],
   },
@@ -1786,7 +1786,7 @@ for (const { what, name, item, words } of [
     // Nothing is drawn, so its words say nothing of a box (the designer review's finding 10).
     words: [
       "not placed",
-      "a pin's head (dims.dw_mm) and a corner's two mounts",
+      "a pin's head diameter and a corner's two mounts",
       "not drawn, as it isn't placed",
     ],
   },
@@ -2172,7 +2172,7 @@ for (const theme of THEMES) {
       golden: "G52",
       name: undefined,
       more: { connections: { c1: { connector: "test-bc:B38-BARE" } } },
-      shows: { at: "connector-c1.k1", words: ["a pin has a head (dims.dk_mm or dims.dw_mm)"] },
+      shows: { at: "connector-c1.k1", words: ["a pin has a head diameter"] },
     },
     {
       what: "a long list of places",
