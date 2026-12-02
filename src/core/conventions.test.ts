@@ -294,6 +294,17 @@ describe("what the page loads at startup (design §8, Code loading)", () => {
     expect([...later].filter((file) => from.has(file)).map(chain)).toEqual([]);
   });
 
+  it("loads the inspector's shell, and none of its fields", () => {
+    const { from, later, chain } = walk();
+    const inspector = join(SRC, "ui", "inspector");
+    expect([...later]).toContain(join(inspector, "SelectedFields.tsx"));
+    const shell = [join(inspector, "Delete.tsx"), join(inspector, "Inspector.tsx")];
+    const components = [...from.keys()].filter((f) => dirname(f) === inspector && /x$/.test(f));
+    expect(components).toEqual(expect.arrayContaining(shell));
+    // A field component loaded at startup stays there, and out of the fields' own chunk.
+    expect(components.filter((f) => !shell.includes(f)).map(chain)).toEqual([]);
+  });
+
   /** Each form an import takes, and whether the module it names is loaded with it. */
   const FORMS: readonly (readonly [form: string, loaded: boolean, code: string])[] = [
     ["import { v }", true, 'import { v } from "DEP";\nexport const x = v;'],

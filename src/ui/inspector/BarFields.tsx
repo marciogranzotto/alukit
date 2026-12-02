@@ -19,7 +19,7 @@ import { useReplaceAsked } from "./actions.ts";
 import { runOf, splitAsked } from "./barActions.ts";
 import { contextBatch, contextOf } from "./context.ts";
 import { EndRows } from "./Ends.tsx";
-import { CommitInput, Row, RowErrors, useSend, WordsRow } from "./Fields.tsx";
+import { CommitInput, focusAsked, Row, RowErrors, useSend, WordsRow } from "./Fields.tsx";
 import { HoleRows } from "./Holes.tsx";
 import { JointRows } from "./Joints.tsx";
 import { type LengthEnd, lengthMode, lengthPatch } from "./length.ts";
@@ -704,7 +704,9 @@ function SplitForm({ m, id }: { m: Model; id: string }) {
           size={8}
           value={text}
           placeholder={mm(len / 2).replace(/\.00$/, "")}
-          ref={(el) => el?.focus()}
+          ref={(el) => {
+            focusAsked(el);
+          }}
           onInput={(e) => setText((e.currentTarget as HTMLInputElement).value)}
         />{" "}
         mm from end a

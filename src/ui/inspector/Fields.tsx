@@ -2,6 +2,7 @@ import { type ComponentChildren, createContext } from "preact";
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { Errors } from "../Feedback.tsx";
 import { shown } from "../focus.ts";
+import { typingIn } from "../keys.ts";
 import type { Model } from "../model.ts";
 import { busy, type CommandOutcome, readOnly, sendCommands } from "../store.ts";
 import { resolveTargets } from "../targets.ts";
@@ -34,6 +35,18 @@ export function pointedFor(m: Model, id: string): { field?: string; n: number } 
   if (s?.field === undefined) return undefined;
   const named = s.refs.includes(id) || resolveTargets(m, s.refs).ids.includes(id);
   return named ? { field: s.field, n: s.n } : undefined;
+}
+
+/**
+ * Focuses what an action asked for, a field or a form it opened, and says whether it did. The
+ * fields may have loaded after the action (SelectedFields.tsx): if the person is typing outside
+ * them by then, the focus stays there, so no key goes to another field.
+ */
+export function focusAsked(el: HTMLElement | null | undefined): boolean {
+  const at = document.activeElement;
+  if (!el || (typingIn(at) && !at?.closest(".insp-fields"))) return false;
+  el.focus();
+  return true;
 }
 
 /** One row: its label, its body, and the fields it shows. */
