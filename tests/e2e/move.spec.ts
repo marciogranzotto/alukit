@@ -344,6 +344,28 @@ test("a cancelled pointer aborts a Move tool's drag, as Esc does", async ({ page
   await abortedByCancel(page, to, project);
 });
 
+test("a tool chosen during a drag of a part's arrow gives the camera back", async ({ page }) => {
+  test.setTimeout(120_000);
+  served = await serve("ux/move");
+  await openTab(page, served, 0);
+  const { press, end } = await arrowOfP1(page);
+  await notePress(page);
+  await page.mouse.move(press[0], press[1]);
+  await page.mouse.down();
+  await page.mouse.move(end[0], end[1], { steps: 12 });
+  await expect.poll(() => page.evaluate(() => window.__alukit?.gesture()?.kind)).toBe("move");
+  // D, with the button still held: Move takes over, and Select's arrow, which was being
+  // dragged, goes.
+  await page.keyboard.press("d");
+  await expect(page.getByTestId("tool-move")).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => page.evaluate(() => window.__alukit?.gizmo())).toBeUndefined();
+  await page.mouse.up();
+  const far = await reach(page);
+  await page.mouse.wheel(0, -240);
+  await expect.poll(() => reach(page), "the wheel moves the camera").toBeLessThan(far);
+  expect(await stepsSent(page)).toBe(0);
+});
+
 test("on the 1,008-bar lattice a Move's preview and its step each answer within 500 ms at the server (review M6)", async ({
   page,
 }) => {

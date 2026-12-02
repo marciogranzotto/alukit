@@ -781,10 +781,17 @@ None of these is fixed here, unless it says so.
     cancel and failed there (**measured**). Their checks of the revision and the project passed
     even then, as the step hadn't landed when they read (**inferred**), so only the count tells the
     two apart. A first count that took dry runs for steps read 2 and 5, and was corrected.
-  - **Not fixed: a gizmo taken away during its drag.** `setGizmo` with no parts forgets a gizmo
-    drag without turning the camera on or letting go of the pointer, and the release after it
-    finds no drag to end. So the camera would stay off until a box's drag, or another drag of the
-    gizmo or the grab, ends (**read from code**, not tested, older than this branch).
+  - **A gizmo taken away during its drag.** `setGizmo` with no parts forgot a gizmo drag without
+    turning the camera on or letting go of the pointer, and the release after it found no drag to
+    end, so the camera stayed off until another drag ended (**read from code**, older than this
+    branch). A browser test chooses Move (D) during a drag of a part's arrow in Select, which takes
+    the arrow away, and lets go: against the build before this fix the wheel then didn't move the
+    camera, whose distance from its target stayed 1720.98 (**measured**). Now `setGizmo` aborts
+    the drag through the same ending (`endDrag`) as a lost pointer. As that comes with no event,
+    the drag keeps its pointer's id and where it was last. The axes are set first, so a gizmo its
+    users set again as they hear `cancel` stays. The arrow's and the rings' users ignore that
+    `cancel` once the tool has changed, and `Gestures.cancel` does nothing with no gesture on, so
+    it can't end another tool's gesture (**read from code**).
   - **On `main` (`dd66346`)** the press is recorded the same way, and the pointer is held as this
     branch held it before the fix: for a box, the grab and the gizmo only, not for a camera drag.
     The hover and `tool.move` also wait until `down` is cleared (**read from code**). So `main`

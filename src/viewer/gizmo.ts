@@ -62,8 +62,9 @@ export type GizmoSpec =
 
 /**
  * A drag on a gizmo part, from its press: how far, and for a ring how far round. It ends with
- * `end` when its button comes up there, or with `cancel` when the view lost the pointer without a
- * release (a `pointercancel`). A cancelled drag makes no step, as Esc during a drag makes none.
+ * `end` when its button comes up there, or with `cancel` when it can't go on: the view lost the
+ * pointer without a release (a `pointercancel`), or the axes were taken away under it (`setGizmo`
+ * with no parts). A cancelled drag makes no step, as Esc during a drag makes none.
  */
 export interface GizmoDrag {
   part: GizmoPart;
