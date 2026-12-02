@@ -81,11 +81,13 @@ export class FakeElement extends FakeNode {
     return this.#disabled;
   }
   /**
-   * A browser can take the focus from a control that is disabled, and doesn't give it back. Chrome
-   * does it later, not at once: once the code that turned it off has run, with what Preact runs
-   * after drawing it (and, in `act`, all of its effects), and only if it is still off by then. It
-   * blurs it then, and the focus goes out to nothing. One that hasn't yet when it can be used again
-   * keeps it there (`keepsDisabled`).
+   * A browser can take the focus from a control that is disabled, and doesn't give it back. What
+   * this page models: it takes it later, not at once, at the next microtask, and only if the
+   * control is still off and still has the focus then; it blurs it, and the focus goes out to
+   * nothing. With `keepsDisabled`, it never takes it. What it doesn't model is when a browser does
+   * it: Chrome likely does it at its next rendering, before Preact's effects that run after paint,
+   * while here, inside `act`, all of Preact's effects run before the microtask. Nothing here
+   * depends on that order as the code reads now; a test that did would need a browser.
    */
   set disabled(v: boolean) {
     this.#disabled = v;

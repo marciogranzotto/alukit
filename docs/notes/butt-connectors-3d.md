@@ -916,11 +916,17 @@ Still to check:
     kept. An edit made in the rows still has its own rule, which the hook waits for. `CommitInput`
     gives the focus back only after `back`, so a commit that goes through, and a refused value that
     stays as typed, leave the focus where the browser left it, as before.
-  - **Unit tests.** Their stand-in page now does as Chrome does: it takes the focus from a control
-    turned off once the code that drew it has run, and from one taken away while it is still on the
-    page, with a blur and a focusout to nothing, and a press moves the focus. With only that, all
-    their tests passed as before (**measured**). Five new ones, one for each case, failed with the
-    old code and pass with the hook (**measured**).
+  - **Unit tests.** Their stand-in page now takes the focus from a control turned off, at the next
+    microtask if it is still off then, and from one taken away while it is still on the page, with
+    a blur and a focusout to nothing, and a press moves the focus. The first is a model, not
+    Chrome's timing: Chrome likely takes it at its next rendering, before Preact's effects that run
+    after paint, while in the tests' `act` all of those effects run first (**inferred**). Nothing in
+    the code depends on that order now (**read from code**). With only that, all their tests passed
+    as before (**measured**). Five new ones, one for each case, failed with the old code and pass
+    with the hook (**measured**). A sixth instance, of the extension's field coming back once it is
+    on, run on a page that keeps the focus on a field that is off, passed with the old code too:
+    there the focus never leaves, so it tested nothing the hook does. It has been taken out; that
+    page's case is "stays on the field".
   - **Browser tests (measured, one run).** The five pass, and so do the spec's four other tests of
     the focus: a side chosen with the keyboard, Clear with the keyboard, another writer's edit with
     the focus on a Clear, and the button that clears the sides of missing bars.

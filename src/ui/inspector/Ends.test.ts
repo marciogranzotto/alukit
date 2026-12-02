@@ -1031,23 +1031,26 @@ describe("an end edited on a page older than another writer's step", () => {
         expect(get(EXTEND).value).toBe("10");
         expect(focused()).toBe("the page");
       });
+    });
 
-      it("comes back once the field is on, if it is still off when refused", async () => {
-        await older();
-        const release = await ask();
-        // The project turns read-only meanwhile, so the field is still off after the answer.
-        await act(() => {
-          summary.value = { status: { readOnly: true } } as never;
-        });
-        await answer(release);
-        expect(get(EXTEND).disabled).toBe(true);
-        expect(get(EXTEND).value).toBe("10");
-        await act(() => {
-          summary.value = undefined;
-        });
-        expect(get(EXTEND).disabled).toBe(false);
-        expect(focused()).toBe(EXTEND);
+    // Only on a page that takes the focus from a field that is off. One that keeps it there never
+    // loses it, so there is nothing to give back, and "stays on the field" covers that page.
+    it("comes back once the field is on, if it is still off when refused", async () => {
+      await older();
+      const release = await ask();
+      // The project turns read-only meanwhile, so the field is still off after the answer.
+      await act(() => {
+        summary.value = { status: { readOnly: true } } as never;
       });
+      await answer(release);
+      expect(get(EXTEND).disabled).toBe(true);
+      expect(get(EXTEND).value).toBe("10");
+      expect(focused()).toBe("the page");
+      await act(() => {
+        summary.value = undefined;
+      });
+      expect(get(EXTEND).disabled).toBe(false);
+      expect(focused()).toBe(EXTEND);
     });
 
     it("changes no other field: a refused label stays as typed, and its focus as it was", async () => {
