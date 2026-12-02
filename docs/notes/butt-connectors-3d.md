@@ -442,7 +442,7 @@ Unless it says otherwise, what follows is **read from code**:
   pick again by itself. If a focused chip has the hover and a revision's pick finds something else,
   the view's hover replaces the chip's.
 - **What this doesn't show.** No unit test can reach the real `setModel`, which needs WebGL. The
-  tests in `tests/e2e/connectors.spec.ts` **haven't been run**. They cover:
+  tests in `tests/e2e/connectors.spec.ts` that do cover:
   - a connector, a bar and a part
   - a pointer that has left, an armed tool, a box dragged off the view and a part's arrow
   - waiting for the left button, the middle button, a Duplicate and the camera
@@ -450,6 +450,21 @@ Unless it says otherwise, what follows is **read from code**:
   They don't cover an end handle's drag, an armed end pick, a panel or dialog over the pointer, a
   focused chip, or clicks made before the first frame. What a pick for each revision costs hasn't
   been timed.
+- **The spec's two runs (measured).** The whole spec, without its `@timing` tests, has run twice.
+  The first stopped at its tenth failure: of 97 tests, 53 ended (43 passed, 10 failed), and 44
+  didn't run. The second ran those 44: 37 passed and 7 failed. The 17 failures, and what has been
+  done about each (each fixed test was run once after its fix, **measured**):
+  - **A part's hover after a revision:** the part's frame, above (`987f8c3`, `66d0276`). Passes.
+  - **A revision that waits for a Duplicate:** Copy and Paste took no keys while the view's own
+    element had the focus (`0de3475`; **measured** with a probe, then **read from code**). Passes.
+  - **Six tests of readable rows:** a status chip didn't wrap in a connector's line (`22b8d12`;
+    **measured** with a probe). They pass.
+  - **Two camera drags let go off the view** (`5a1d6a9`; see "A camera drag that ends off the
+    view"). They pass.
+  - **A placed bracket's solid edge, in both themes:** the test's samples missed the line's core
+    (**measured** with a probe). A new sampler isn't committed: with it, the dashed ring's test
+    fails.
+  - **Five tests of where the focus goes:** see "Focus to reproduce" below. Not fixed yet.
 
 ## Saved sides: known limits
 
@@ -819,8 +834,8 @@ has been checked in a browser.** Still to check:
     findings"). Each has a test
   - where the focus goes after each edit, refusal and clear
 - **Focus to reproduce before changing any code.** Each case below has tests that expect the focus
-  to be where it should. **They haven't been run**, and they may fail. If a browser shows a real
-  problem, one shared fix should cover the connector rows and the extension's field.
+  to be where it should. All five failed in the spec's second run (**measured**). One shared fix
+  should cover the connector rows and the extension's field.
   - **An end's group, or the line "No sides are saved now."** Either can have the focus. But after a
     revision that isn't the rows' own edit, they give it back only if it was on one of their
     drop-down lists or buttons (**read from code**). So when such a revision takes away the group or
