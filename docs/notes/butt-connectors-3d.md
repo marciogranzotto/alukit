@@ -870,6 +870,11 @@ has been checked in a browser.** Still to check:
     Esc?
   - Deleting a post also removes its saved sides. Should it?
   - A connector's lines can be very wide, with no 56ch limit. Is that readable?
+  - At twice the text size, the field table's labels, which never wrap, leave a connector line's
+    value 73 px of a 281 px table at a 1000 px window (**measured**). A connector's status now
+    wraps there, in the connector lines only, and like the rest of the cell
+    (`overflow-wrap: anywhere`) it can break a word that doesn't fit. Should the labels wrap, or
+    the value go under its label, when the text is that large?
   - Are "a guess", "not a guess" and "AluKit will choose, and clear side 2" clear? Will people notice
     the note that a choice also clears later sides before they choose it?
   - Are the **Missing bars** row's label, note and position clear?

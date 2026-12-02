@@ -154,6 +154,19 @@ table.kv .btn {
   margin: 0;
 }
 
+/* A connector's status, in these lines only, wraps its words as the lines do when the column is
+   narrow or the text large; elsewhere (the sheets) it keeps to one line (tables.css). Its glyph
+   stays beside the first word, centred on the first line as on a line of its own (14 px is
+   StatusGlyph's size) */
+.connector-lines .status-mark {
+  white-space: normal;
+  align-items: flex-start;
+}
+
+.connector-lines .status-mark .glyph {
+  margin-top: calc((var(--lh-small) - 14px) / 2);
+}
+
 .connector-estimates {
   margin: 0;
 }
