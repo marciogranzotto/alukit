@@ -15,7 +15,7 @@ import { gesture } from "../tools/state.ts";
 import { usePointerLabel } from "./pointer-label.ts";
 import { connectorShown } from "./size.ts";
 import { colourBy, drawnCorners, ghostsRest, viewer } from "./viewer.ts";
-import { endsWords, hoverWords, itemCode, legendItems } from "./words.ts";
+import { endsWords, hoverNames, hoverWords, itemCode, legendItems } from "./words.ts";
 
 /**
  * What the viewport draws in the page over the canvas (docs/ux/visual-design.md §5.3; plan
@@ -89,13 +89,21 @@ export function HoverLabel() {
       ? undefined
       : hoverWords(m, id, drawnCorners.value, h?.connector, !readOnly());
   // Never over what it names (the review's finding 1): the label keeps clear of its box on the
-  // view, as the selection's label keeps clear of the gizmo.
+  // view, as the selection's label keeps clear of the gizmo. A connector's label keeps clear too,
+  // where it can, of the bars its words name, near its joint (the designer's re-check).
   const v = viewer.value;
   const named = (view: PageBox): PageBox[] => {
     const at = id === undefined ? undefined : v?.onView(id, h?.connector);
     return at ? [onPage(at, view)] : [];
   };
-  usePointerLabel(host, lines?.join("\n"), p, named);
+  const picked = h?.connector;
+  const record =
+    picked === undefined ? undefined : m?.derived.connectors?.find((r) => r.id === picked);
+  const near = (view: PageBox): PageBox[] =>
+    record && picked !== undefined && v
+      ? v.onViewNear(hoverNames(record), picked).map((b) => onPage(b, view))
+      : [];
+  usePointerLabel(host, lines?.join("\n"), p, named, near);
   if (!lines) return null;
   return (
     <div class="hover-label" data-testid="hover-label" ref={host}>

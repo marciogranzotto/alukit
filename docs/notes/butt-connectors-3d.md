@@ -1433,6 +1433,27 @@ failed before it, against `30df97a`'s build or its code.
     disagreed on these words alone.
   - **Tests.** The connector-errors tests failed first on the words alone (**measured**: 89
     passed, 11 failed). Three browser tests quote the new words.
+- **The hover label over a bar it names (3).** Finding 1's residual: the label kept off the
+  bracket, but in the case where both places' boxes reach a bar it covered b5's end, which its
+  words name (the re-check, **measured** by the designer).
+  - **Why (read from code).** The label kept clear only of the hovered connector's own box
+    (`Viewer.onView`). Nothing it names besides was in what it kept clear of.
+  - **What changed.** A connector's hover label keeps clear as well of what its words name: its
+    end's bar, and what its box reaches at its own place and at any other listed (`hoverNames`).
+    Only the part of each near the joint counts, not whole bars, as the re-check asked
+    (`Viewer.onViewNear`): its box cut to the connector's own box and the joint (`jointCorners`),
+    widened all round by the diagonal of the connector's box, which holds every place it could
+    take there. Where no one move keeps clear of them all, it keeps clear of the connector alone,
+    as before (`clearOfFirst`). Design call 178.
+  - **Tests.** A browser test on G52's post mid-span, with b4 and b5 through the two places'
+    boxes, hovers the bracket from the front and wants the label clear of the bracket, of b4's and
+    b5's ends, and of the post from the rail to the bracket's top. Against `30df97a`'s build the
+    label covered the post: it ended at x 625 and y 353, over the post's x 603 to 629 and y 334
+    to 400 (**measured**). It missed b5 by 0.8 px at the test's window size, where the designer's
+    shot shows it over b5 (**computed** from the run's boxes), so the case shows the residual on
+    b2, the bar its side names. A unit test of the placement with the second list failed first,
+    the label going down onto the bar's end (**measured**: 40 passed, 1 failed), and one of
+    `hoverNames` failed as it didn't exist.
 - **Corrections (5).** Finding 4's entry above said the pin isn't shown through its bars while
   its joint is selected. The designer saw its amber x-ray outline through the post then
   (**measured** by the designer, G55 in dark); the entry and design call 171 now say so.

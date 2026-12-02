@@ -132,6 +132,25 @@ describe("pointerLabelAt", () => {
     expect(got).toEqual({ x: 600 + G, y: 350 + EDGE_GAP_PX });
   });
 
+  // The designer's re-check (finding 1's residual): the hover label kept off the bracket but not
+  // off the bars its words name, beside it.
+  it("keeps clear of what else it names where it can, and of what it names first where not", () => {
+    const at = { x: 600, y: 300 };
+    const named: PageBox = { left: 540, top: 250, right: 660, bottom: 350 };
+    // A bar's end below the bracket: down by 40 would cover it, so right by 50 is the way out.
+    const below: PageBox = { left: 560, top: 360, right: 640, bottom: 420 };
+    expect(pointerLabelAt(at, SIZE, VIEW, [named], [below])).toEqual({
+      x: 660 + EDGE_GAP_PX,
+      y: 300 + G,
+    });
+    // Where no move keeps clear of them all, it keeps clear of what it names first, as before.
+    const everywhere: PageBox = { left: 290, top: 70, right: 1110, bottom: 690 };
+    expect(pointerLabelAt(at, SIZE, VIEW, [named], [everywhere])).toEqual({
+      x: 600 + G,
+      y: 350 + EDGE_GAP_PX,
+    });
+  });
+
   it("stays by the pointer where no place clear of what it names is in the view", () => {
     const all: PageBox = { left: 290, top: 70, right: 1110, bottom: 690 };
     expect(pointerLabelAt({ x: 600, y: 300 }, SIZE, VIEW, [all])).toEqual({

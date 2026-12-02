@@ -16,6 +16,7 @@ import {
   connectorShapeWords,
   connectorStatus,
   estimateWords,
+  hoverNames,
   hoverWords,
   legendItems,
   ownSideWords,
@@ -569,6 +570,17 @@ describe("a connector's words (bc)", () => {
     expect(reach({ ...other, fidelity: "parametric" }, true)).toBe(
       "its box reaches b5 at −Y, nothing at +Y; its real shape may clear it",
     );
+  });
+
+  // The designer's re-check: the hover label keeps clear of what its words name, near the joint.
+  it("names its end's bar and what its box reaches, at its place or another, once each", () => {
+    const r = {
+      ...assumed("sides", [reaching(at("+x"), "b4"), reaching(at("-x"), "b5", "b4")]),
+      reaches: ["b4", "c2.k1"],
+    };
+    expect(hoverNames(r)).toEqual(["b2", "b4", "c2.k1", "b5"]);
+    expect(hoverNames(placed())).toEqual(["b2"]);
+    expect(hoverNames(unplaced("clash", "it meets c7.k1"))).toEqual(["b2"]);
   });
 
   // The designer review's findings 10 and 11.

@@ -481,6 +481,19 @@ export function reachWords(
   return untold.length === 0 ? clears : `its box also reaches ${listWords(untold)}; ${clears}`;
 }
 
+/**
+ * What a connector's hover names besides itself (`connectorHover`): its end's bar, then what its
+ * box reaches, at its own place and at any other listed, each once. The label keeps clear of them
+ * near the joint where it can (the designer's re-check).
+ */
+export function hoverNames(r: ConnectorJson): string[] {
+  const reached =
+    r.status === "unplaced"
+      ? []
+      : [r.reaches ?? [], ...(r.choices ?? []).map((c) => c.reaches ?? [])];
+  return [...new Set([barOfEnd(r.end), ...reached.flat()])];
+}
+
 /** What the shapes' values are called; any other is named as its item names it. */
 const ESTIMATE_NAMES: Readonly<Record<string, string>> = {
   "shape/base_mm": "base leg's thickness",

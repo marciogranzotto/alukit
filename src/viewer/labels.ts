@@ -100,6 +100,26 @@ export function clearOf(
 }
 
 /**
+ * `clearOf` for the first of some lists of footprints that a move keeps the box clear of, each
+ * list holding fewer than the one before: what it must keep clear of, with more where it can (the
+ * hover label and the bars it names, the designer's re-check). Nothing where no list can be
+ * cleared. Pure.
+ */
+export function clearOfFirst(
+  b: PageBox,
+  view: PageBox,
+  lists: readonly (readonly PageBox[])[],
+  gap: number,
+): [number, number] {
+  for (const avoid of lists) {
+    const [dx, dy] = clearOf(b, view, avoid, gap);
+    const moved = shift(b, dx, dy);
+    if (!avoid.some((a) => near(moved, a, gap))) return [dx, dy];
+  }
+  return [0, 0];
+}
+
+/**
  * Places an element over the view at a point (page pixels), kept inside the view and clear of
  * the gizmo: the element is translated to the point, measured with its margins and CSS translate,
  * moved back inside by its overflow (the editing round's E2: a selected bar's label used to run

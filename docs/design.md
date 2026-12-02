@@ -1178,6 +1178,8 @@ regression and some smaller things ([`notes/butt-connectors-3d.md`](notes/butt-c
   corner's two mounts", not "(dims.dw_mm)". G57's expected words move with it. Call 177.
 - Call 171 corrected: **a pin shows through its bars as an x-ray outline while its joint is
   selected**, as the designer saw; the call said it didn't.
+- §8 The hover: **its label keeps clear of the bars its words name, near the joint**, where one
+  move can, and of the connector alone where not. Call 178.
 
 ### Startup size
 
@@ -4375,16 +4377,18 @@ selection; fitting keeps the view's direction, since `fitToBox` turns it to the 
     its drawing is. *2.3* It is three lines: the item and its status, short; the connection and
     its side; then the rest, each line wrapped at about 45 characters (`45ch`). The label keeps
     clear of the connector's box on the view (`Viewer.onView`), as the selection's label keeps
-    clear of the gizmo, and is placed again after each frame. Its side is said as the inspector's
-    line says it, "world +X face of b2 (+x)"; *2.3* the places in its sentences are their world
-    directions, or the bar's own faces where they look along no world axis, with how far across as
-    the side says it, "+X (20 mm toward −Y)", and with the minus sign (call 176). For an assumed
-    place, it says why. With `sides`, it gives just the place when one is listed, and says "no
-    places are listed for it" when none is. Otherwise, it says "its choices are …" when brackets
-    share the end, *2.3* or when its box or a listed place's reaches something, and which places
-    fit ("+X or −X fits") only when neither is so (call 170).
-    Either gives a count when there are more than three. With `clearance` and `conflict`, it says
-    instead what's in doubt. It adds "choose it in the inspector", or "confirm it" when one place
+    clear of the gizmo, and is placed again after each frame. *2.3* Where one move can, it keeps
+    clear as well of the bars and parts its words name, near the joint (`Viewer.onViewNear`): its
+    end's bar and what its box reaches, at any place it lists (call 178). Its side is said as the
+    inspector's line says it, "world +X face of b2 (+x)"; *2.3* the places in its sentences are
+    their world directions, or the bar's own faces where they look along no world axis, with how
+    far across as the side says it, "+X (20 mm toward −Y)", and with the minus sign (call 176).
+    For an assumed place, it says why. With `sides`, it gives just the place when one is listed,
+    and says "no places are listed for it" when none is. Otherwise, it says "its choices are …"
+    when brackets share the end, *2.3* or when its box or a listed place's reaches something, and
+    which places fit ("+X or −X fits") only when neither is so (call 170). Either gives a count
+    when there are more than three. With `clearance` and `conflict`, it says instead
+    what's in doubt. It adds "choose it in the inspector", or "confirm it" when one place
     is listed, only if a place is listed and the joint isn't a pattern's copy, *2.3* and not while
     the project is read-only, when the inspector's list is off. One with no pose says it isn't
     drawn, and nothing of how it would be.
@@ -5642,6 +5646,13 @@ comparison with the version before, and the rest of the browser and accessibilit
      are the CLI's, and so are the errors of `connector_sides` that quote them. A side's own error
      still says "needs an across_mm": that names the document's own field, which a side is
      written with (§2.3).
+178. *New in 2.3, butt connectors in 3D, after the designer's re-check, open.* A connector's hover
+     label keeps clear, where one move can, of the bars and parts its words name: its end's bar
+     and what its box reaches, at its own place and at any other listed. It keeps clear of the
+     part of each near the joint only, not of whole bars: the part within the connector's own
+     size of the joint and of its own box, where any place it could take stands. Where no move
+     keeps clear of them all, it keeps clear of the connector alone, as before: more to keep clear
+     of must never leave it over what it names first (§8).
 
 ## 15. Review 1 resolution
 

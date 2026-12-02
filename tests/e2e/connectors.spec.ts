@@ -3498,6 +3498,48 @@ test("a long hover stays clear of the bracket it names, and wraps at about 45 ch
   soft(box.width, `${box.width} px wide, at most ${most}`).toBeLessThanOrEqual(most + 0.5);
 });
 
+/** The corners of a box in the world, from its lowest corner to its highest. */
+const cornersOf = ([x0, y0, z0]: V3, [x1, y1, z1]: V3): V3[] =>
+  [x0, x1].flatMap((x) => [y0, y1].flatMap((y) => [z0, z1].map((z): V3 => [x, y, z])));
+
+// The designer's re-check (finding 1's residual): the label kept off the bracket, but not off the
+// bars its words name. G52's post mid-span with a bar along Y through each place's box, 50 above
+// the rail and 200 long: b4 through +x's (x 350 to 390), b5 through -x's (210 to 250). From the
+// front each is seen end on. The hover names both ("its box reaches b4 at … and b5 at …") and the
+// post, b2, whose joint is at the rail's top.
+test("a hover keeps clear of the bars it names near the joint, as of the bracket", async ({
+  page,
+}) => {
+  const through = (x: number) => ({ item: "test-bc:Q40", a: [x, -100, 70], b: [x, 100, 70] });
+  const s = await project("G52", T, { bars: { b4: through(370), b5: through(230) } });
+  await openTab(page, s);
+  await look(page, "Front");
+  expect(await drawn(page)).toMatchObject([{ id: "c1.k1", origin: [320, 0, 20], ...GUESS }]);
+  const named = {
+    bracket: await screens(page, cornersOf([320, -19, 20], [420, 19, 120])),
+    b4: await screens(page, cornersOf([350, -100, 50], [390, 100, 90])),
+    b5: await screens(page, cornersOf([210, -100, 50], [250, 100, 90])),
+    // The post from the rail's top to the bracket's.
+    b2: await screens(page, cornersOf([280, -20, 20], [320, 20, 120])),
+  };
+  await hover(page, [370, -19, 70]);
+  const label = page.getByTestId("hover-label");
+  await expect(label).toContainText("its box reaches b4 at");
+  const box = await label.boundingBox();
+  const view = await page.getByTestId("viewport").boundingBox();
+  if (!box || !view) throw new Error("no label or no view");
+  const at = JSON.stringify({ label: box, ...named });
+  test.info().annotations.push({ type: "placed", description: at });
+  const soft = expect.configure({ soft: true });
+  for (const [what, points] of Object.entries(named)) {
+    soft(overlaps(box, points), `the label is over ${what}: ${at}`).toBe(false);
+  }
+  soft(box.x, at).toBeGreaterThanOrEqual(view.x - 0.5);
+  soft(box.y, at).toBeGreaterThanOrEqual(view.y - 0.5);
+  soft(box.x + box.width, at).toBeLessThanOrEqual(view.x + view.width + 0.5);
+  soft(box.y + box.height, at).toBeLessThanOrEqual(view.y + view.height + 0.5);
+});
+
 test("Fit on a pin's connection frames its joint: the pin, the post's end and the rail there", async ({
   page,
 }) => {
@@ -3648,7 +3690,8 @@ test("the inspector's lists are in its text, and grow with it as the rest of it 
   await openTab(page, s);
   await selectByIds(page, ["c1"]);
   await expect(page.getByTestId("choose-b2.a-0")).toBeVisible();
-  // The connection's lists: its connector and its side.
+  // Every list in the joint's inspector, each measured alike: five on the post mid-span (its
+  // through bar, its connector, the side, the through bar's end and the hole).
   const lists = page.getByTestId("properties").locator("select.insp-select");
   const looks = () =>
     lists.evaluateAll((els) =>

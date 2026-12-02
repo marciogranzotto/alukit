@@ -302,6 +302,15 @@ export interface Viewer {
    */
   onView(id: string, connector?: string): ViewBox | undefined;
   /**
+   * Where on the view, as `onView` says it, each of some members (bars, parts, or connectors by
+   * their records' ids) is near a drawn connector's joint: the part of its box within reach of
+   * any place the connector could take there. That is the joint, the butting end's face and the
+   * through bar's section (`jointCorners`), with the connector's own box, widened all round by
+   * that box's diagonal. The hover label keeps clear of those that its words name (the designer's
+   * re-check). One not near it, not drawn, or not in front of the camera is left out.
+   */
+  onViewNear(ids: readonly string[], connector: string): ViewBox[];
+  /**
    * Calls back while an axes gizmo's part is dragged: at the press (`start`), as the pointer
    * moves, and as it comes up (`end`), with how far along the part and, on a ring, how far
    * round. A press on a part is the gizmo's, before a grab, a tool or the camera. Returns the
@@ -1385,20 +1394,29 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     for (const r of model.connectors) {
       if (r.connection !== id || r.status === "unplaced" || r.side !== undefined) continue;
       if (!connectors.cornersOf(r.id)) continue;
-      const bar = r.end.slice(0, r.end.lastIndexOf("."));
-      const ends = model.bars[bar];
-      const point = ends && (r.end.endsWith(".a") ? ends.a : ends.b);
-      const marker =
-        point &&
-        corners.find(
-          (c) =>
-            c.through !== undefined &&
-            c.bars?.includes(bar) &&
-            Math.hypot(c.at[0] - point[0], c.at[1] - point[1], c.at[2] - point[2]) <= TOL.len,
-        );
-      out.push(...jointCorners(model, r.end, marker ? marker.through : undefined));
+      out.push(...jointOf(r.end));
     }
     return out;
+  }
+
+  /**
+   * A butting end's joint (`jointCorners`): its face, and the section there of the through bar
+   * that the joint marker at that end names.
+   */
+  function jointOf(end: string): V3[] {
+    if (!model) return [];
+    const bar = end.slice(0, end.lastIndexOf("."));
+    const ends = model.bars[bar];
+    const point = ends && (end.endsWith(".a") ? ends.a : ends.b);
+    const marker =
+      point &&
+      corners.find(
+        (c) =>
+          c.through !== undefined &&
+          c.bars?.includes(bar) &&
+          Math.hypot(c.at[0] - point[0], c.at[1] - point[1], c.at[2] - point[2]) <= TOL.len,
+      );
+    return jointCorners(model, end, marker ? marker.through : undefined);
   }
 
   /**
@@ -1637,9 +1655,49 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
   }
 
   function onView(id: string, connector?: string): ViewBox | undefined {
+    return viewBoxOf(cornersOf(id, connector));
+  }
+
+  function onViewNear(ids: readonly string[], connector: string): ViewBox[] {
+    const r = model?.connectors.find((x) => x.id === connector);
+    const own = cornersOf(r?.connection ?? "", connector);
+    if (!r || own.length === 0) return [];
+    // Every place it could take stands against the butting end, within its own size of the joint.
+    const toThree = world.matrixWorld;
+    const near = new Box3().setFromPoints(own);
+    const reach = near.getSize(new Vector3()).length();
+    for (const p of jointOf(r.end)) near.expandByPoint(new Vector3(...p).applyMatrix4(toThree));
+    near.expandByScalar(reach);
+    const out: ViewBox[] = [];
+    for (const id of ids) {
+      const drawn = model?.connectors.find((x) => x.id === id);
+      const points = drawn ? cornersOf(drawn.connection, id) : cornersOf(id);
+      if (points.length === 0) continue;
+      const part = new Box3().setFromPoints(points).intersect(near);
+      if (part.isEmpty()) continue;
+      const box = viewBoxOf(boxCorners(part));
+      if (box) out.push(box);
+    }
+    return out;
+  }
+
+  /** The eight corners of a box. */
+  function boxCorners(b: Box3): Vector3[] {
+    const out: Vector3[] = [];
+    for (const x of [b.min.x, b.max.x])
+      for (const y of [b.min.y, b.max.y])
+        for (const z of [b.min.z, b.max.z]) out.push(new Vector3(x, y, z));
+    return out;
+  }
+
+  /** Where `viewBoxOf` projects each point, so a frame's labels make no vectors for it. */
+  const projected = new Vector3();
+
+  /** The box round some points in three's frame, as the camera shows them now (`onView`). */
+  function viewBoxOf(points: readonly Vector3[]): ViewBox | undefined {
     let box: ViewBox | undefined;
-    for (const p of cornersOf(id, connector)) {
-      const v = p.project(camera);
+    for (const point of points) {
+      const v = projected.copy(point).project(camera);
       if (!(v.z >= -1 && v.z <= 1)) continue;
       const x = (v.x + 1) / 2;
       const y = (1 - v.y) / 2;
@@ -2360,6 +2418,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     gizmo: () => gizmo.shown(),
     gizmoFootprint: gizmoBoxes,
     onView,
+    onViewNear,
     onGizmoDrag(cb) {
       gizmoCbs.add(cb);
       return () => gizmoCbs.delete(cb);

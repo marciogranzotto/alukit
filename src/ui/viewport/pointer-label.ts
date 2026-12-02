@@ -1,6 +1,6 @@
 import { effect, untracked } from "@preact/signals";
 import { useLayoutEffect, useRef } from "preact/hooks";
-import { clearOf, EDGE_GAP_PX, nudgeInside, type PageBox } from "../../viewer/labels.ts";
+import { clearOfFirst, EDGE_GAP_PX, nudgeInside, type PageBox } from "../../viewer/labels.ts";
 import type { ToolPointer, Viewer } from "../../viewer/scene.ts";
 import { hidden, selection } from "../focus.ts";
 import { model } from "../store.ts";
@@ -42,13 +42,16 @@ function beside(at: number, size: number, lo: number, hi: number): number | unde
  * label covers the pointer only where none of the four places fits. Then it is moved out of
  * anything in `avoid` that it covers, as the selection's label is (`clearOf`): the hover label
  * keeps off what it names, whose box holds the pointer, so it stays off the pointer too. Where
- * no such move stays in the view, it stays where it was. Pure.
+ * no such move stays in the view, it stays where it was. With `also`, it keeps clear of those as
+ * well where one move can, and of `avoid` alone where not (`clearOfFirst`): the hover label and
+ * the bars its words name, near the joint (the designer's re-check). Pure.
  */
 export function pointerLabelAt(
   at: Point,
   size: Size,
   view: PageBox,
   avoid: readonly PageBox[] = [],
+  also: readonly PageBox[] = [],
 ): Point {
   const x = beside(at.x, size.w, view.left, view.right);
   const y = beside(at.y, size.h, view.top, view.bottom);
@@ -61,9 +64,10 @@ export function pointerLabelAt(
     const [dx, dy] = nudgeInside(box, view, EDGE_GAP_PX);
     p = { x: x ?? left + dx, y: y ?? top + dy };
   }
-  if (avoid.length === 0) return p;
+  if (avoid.length === 0 && also.length === 0) return p;
   const box = { left: p.x, top: p.y, right: p.x + size.w, bottom: p.y + size.h };
-  const [cx, cy] = clearOf(box, view, avoid, EDGE_GAP_PX);
+  const lists = also.length > 0 ? [[...avoid, ...also], avoid] : [avoid];
+  const [cx, cy] = clearOfFirst(box, view, lists, EDGE_GAP_PX);
   return { x: p.x + cx, y: p.y + cy };
 }
 
@@ -87,6 +91,8 @@ export interface LabelPage {
    * placed, so it must lay nothing out to say.
    */
   avoid?(view: PageBox): readonly PageBox[];
+  /** What it keeps clear of as well where it can (`pointerLabelAt`'s `also`), asked as `avoid`. */
+  also?(view: PageBox): readonly PageBox[];
 }
 
 const sameBox = (a: PageBox, b: PageBox) =>
@@ -146,7 +152,9 @@ export class PointerLabel {
       return;
     }
     this.size ??= this.page.size();
-    this.page.put(pointerLabelAt(at, this.size, view, this.page.avoid?.(view)));
+    this.page.put(
+      pointerLabelAt(at, this.size, view, this.page.avoid?.(view), this.page.also?.(view)),
+    );
   }
 }
 
@@ -346,22 +354,26 @@ export function checkPointer(
 /**
  * Keeps a label by the pointer (`at`, page pixels) while it shows `text`, both undefined while
  * it isn't shown. It is placed as the words reach the page, before they are painted. With
- * `avoid`, it keeps clear of what that says, as each frame draws it (`LabelPage.avoid`).
+ * `avoid`, it keeps clear of what that says, as each frame draws it (`LabelPage.avoid`), and with
+ * `also` of that too where it can (`LabelPage.also`).
  */
 export function usePointerLabel(
   host: { current: HTMLElement | null },
   text: string | undefined,
   at: Point | undefined,
   avoid?: (view: PageBox) => readonly PageBox[],
+  also?: (view: PageBox) => readonly PageBox[],
 ): void {
   const label = useRef<PointerLabel | undefined>(undefined);
   // The last given, read as the label is placed: what it keeps clear of changes with the hover.
   const keepClear = useRef(avoid);
   keepClear.current = avoid;
+  const keepAlso = useRef(also);
+  keepAlso.current = also;
   const v = viewer.value;
   const canvas = v?.canvas;
   const shown = text !== undefined && at !== undefined;
-  const avoids = avoid !== undefined;
+  const avoids = avoid !== undefined || also !== undefined;
   useLayoutEffect(() => {
     const el = host.current;
     if (!shown || !el) return;
@@ -381,6 +393,7 @@ export function usePointerLabel(
         el.style.top = `${p.y}px`;
       },
       avoid: (view) => keepClear.current?.(view) ?? [],
+      also: (view) => keepAlso.current?.(view) ?? [],
     });
     label.current = own;
     const offView = canvas && watchBox(canvas, (view) => own.viewChanged(view));
