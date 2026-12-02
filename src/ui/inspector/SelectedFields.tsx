@@ -15,8 +15,10 @@ import { refKind } from "./words.ts";
  * `SelectedFields` is its one entry, for one entity of any kind and for several. The inspector
  * (Inspector.tsx), which the page loads at startup, shows what is selected, its actions and its
  * problems, and this below them. Each body here starts with an `h3`, so it arrives without moving
- * its place (`.insp-fields`). Nothing the page loads at startup may import this module or the
- * field components it brings: the startup tests in src/core/conventions.test.ts say so. Owner: S5.
+ * its place (`.insp-fields`). The startup tests in src/core/conventions.test.ts fail if the page
+ * loads this module at startup, or any `.tsx` component of inspector/ or a folder in it but the
+ * shell's (Inspector.tsx, Delete.tsx). They do not check the `.ts` modules the fields use, nor what
+ * their walk does not see (its comment says what). Owner: S5.
  */
 export function SelectedFields({ m, ids }: { m: Model; ids: readonly string[] }) {
   return ids.length === 1 ? (

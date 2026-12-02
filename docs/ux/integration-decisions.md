@@ -205,10 +205,16 @@ below is a median of runs interleaved with its comparison, and the absolute valu
     `core/commands/words.ts`, which imports nothing. The schema is a chunk of its own again
     (114,187 bytes), with no warning. That alone left the entry chunk 3 kB under the limit, so
     decision 31 followed: the build of that step printed 496.81 kB, and its exact size, 496,814
-    bytes, is from a separate trial build of the same change. **`conventions.test.ts` follows
-    every import from `index.html`'s entry**, with Vite's own parser, and fails with the import
-    path if it reaches Zod, a module that is to load later, or a field of the inspector. Each form
-    an import takes has a control, and a real build agrees with each: under
+    bytes, is from a separate trial build of the same change. **`conventions.test.ts` walks what
+    the page loads at startup**, with Vite's own parser: from `index.html`'s module script, every
+    import, bare import and re-export that is not of types alone, through the app's `.ts` and
+    `.tsx`. It fails, with the import path, if one of those modules imports Zod itself, if one is
+    also what an `import()` of theirs names (a module that is to load later), or if one is a `.tsx`
+    component of `src/ui/inspector/` or a folder in it, other than the shell's `Inspector.tsx` and
+    `Delete.tsx`. It does not see Zod brought in by another package (it names the packages and
+    does not walk them), what `new URL(…, import.meta.url)` or `import.meta.glob` would bring in,
+    or an `import()` inside a module that loads later; nor does it check the fields' `.ts`
+    modules. Each form an import takes has a control, and a real build agrees with each: under
     `verbatimModuleSyntax`, `import { type A } from` loads its module, and
     `export { type A } from` does not.
 30. **A build fails if a JavaScript file is over 500,000 bytes**, naming each one and its size

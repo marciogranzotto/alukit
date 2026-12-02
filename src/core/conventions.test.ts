@@ -7,7 +7,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, parseSync } from "vite";
 import { describe, expect, it } from "vitest";
@@ -233,6 +233,13 @@ describe("what the page loads at startup (design §8, Code loading)", () => {
    * Every module the page's entry loads at startup, breadth first, so `chain` is a shortest path
    * to one; the modules that import Zod among them; and what they only load later. A module the
    * walk cannot read, parse or name stops it.
+   *
+   * It follows what loads with a module (its imports, bare ones too, and re-exports, but for those
+   * of types alone) through the app's own `.ts` and `.tsx`, and names the packages it reaches
+   * without walking them. So it sees Zod only where one of those modules imports it, and not where
+   * another package brings it in. It collects the `import()`s of the modules it walks, and walks
+   * none of what they load, so an `import()` in a module that loads later is not seen. Nor does it
+   * see what `new URL(…, import.meta.url)` or `import.meta.glob` would bring in.
    */
   function walk() {
     const entry = entryOf();
@@ -299,7 +306,10 @@ describe("what the page loads at startup (design §8, Code loading)", () => {
     const inspector = join(SRC, "ui", "inspector");
     expect([...later]).toContain(join(inspector, "SelectedFields.tsx"));
     const shell = [join(inspector, "Delete.tsx"), join(inspector, "Inspector.tsx")];
-    const components = [...from.keys()].filter((f) => dirname(f) === inspector && /x$/.test(f));
+    // The inspector's .tsx, in its folder or a folder in it; its .ts modules are not checked.
+    const components = [...from.keys()].filter(
+      (f) => f.startsWith(`${inspector}${sep}`) && /x$/.test(f),
+    );
     expect(components).toEqual(expect.arrayContaining(shell));
     // A field component loaded at startup stays there, and out of the fields' own chunk.
     expect(components.filter((f) => !shell.includes(f)).map(chain)).toEqual([]);
