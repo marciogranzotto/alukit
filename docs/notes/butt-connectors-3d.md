@@ -411,10 +411,11 @@ Unless it says otherwise, what follows is **read from code**:
   the view still turns by up to 0.01 of a radian. Until then, or with nowhere to pick, nothing in the
   view hovers, so no label keeps an old record's id.
 - **New connectors couldn't be hit before a frame was drawn.** Each revision makes new meshes, and
-  three.js works out where they are as it draws. The pick comes before that. Now `ConnectorLayer.set`
-  works them out itself. Its new test failed first, as a connector that had just been set couldn't be
-  hit (1 of 65, **measured** on `574053a`, with only the test added). A click or a right-click made
-  before that frame finds them now too.
+  three.js works out where they are as it draws. The pick comes before that. At first
+  `ConnectorLayer.set` worked them out itself; its test failed first, as a connector that had just
+  been set couldn't be hit (1 of 65, **measured** on `574053a`, with only the test added). The
+  scene now does it for the model and the connectors alike (below), so the layer's own update and
+  that test are gone.
 - **New parts had the same gap,** which the browser spec found when it first ran.
   - **Why (read from code).** A part's mesh and its edges take their frame by hand, with
     `matrixAutoUpdate` off. three.js 0.187 works out such an object's world matrix again only
@@ -426,15 +427,20 @@ Unless it says otherwise, what follows is **read from code**:
     ran and found nothing, while a pick after a move of the pointer found the part. The first view
     left out a part 2,000 mm along: it looked at (300, −10, 250), and Fit then at (1010, 0, 250).
   - **The fix.** The part's mesh and edges set the flag with their frame, as the overlay's
-    previews already do. Its test, of the first view, failed first. And a revision's pick no
-    longer counts on the box having asked first: once a revision, before it casts, it brings the
-    world matrices of the model and of the connectors up to date itself (**read from code**).
+    previews already do. Its test, of the first view, failed first.
   - **Older than connectors.** On `main` (`dd66346`), parts take their frame the same way
     (**read from code**).
-  - **The connector layer's own update is still needed.** Its meshes are beside the model, not in
-    it, so the box's update never reaches them, and a ray doesn't update what it is cast at. The
-    revision's pick now covers its own case, but a click, a right-click or a tool's pick made
-    before the frame doesn't update anything first (**read from code**).
+  - **Every pick before the first frame.** Next, a revision's pick brought the world matrices of
+    the model and the connectors up to date itself, once a revision (`66d0276`). That left a
+    click, a right-click or a tool's pick made before the frame counting on `build`'s box
+    measurement to bring the model's bodies up to date, and on the connector layer's own update
+    (both **read from code**, by the review). Now `build` marks those world matrices as out of
+    date, and the first pick of any kind, or the frame, brings them up to date once and clears the
+    mark (`freshMatrices` in `scene.ts`, **read from code**). That replaces the revision's own
+    update and the connector layer's, which nothing else needs: the layer's meshes are beside the
+    model, not in it, and only the scene casts a ray at them (**read from code**). The layer's
+    unit test of its own update failed without it (**measured**) and was taken out; a pick before
+    the frame is the scene's, which needs a browser. No test makes a click before the first frame.
 - **Shader programs.** Picking and tinting make no material, so neither should link a program. No
   browser has checked that.
 - **Limits.** After a tool, an end's pick, or a drag of the grab or the gizmo, nothing hovers until

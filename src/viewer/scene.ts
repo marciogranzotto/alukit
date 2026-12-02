@@ -875,6 +875,23 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     };
   }
 
+  /**
+   * Whether the world matrices of the model's bodies and of the connectors may be out of date.
+   * `build` makes new objects, and three.js works out an object's world matrix only when asked: as
+   * a frame is drawn, which brings every one up to date, or by `updateMatrixWorld`. A ray reads
+   * them without asking (three's Raycaster), and a click, a right-click, a tool's pick or a
+   * revision's hover can come before the frame that draws a new model. So `build` marks them, and
+   * the first pick after it, or the frame, brings them up to date once and clears the mark.
+   */
+  let matricesStale = false;
+  /** Brings the marked world matrices up to date (`matricesStale`), before a ray is cast. */
+  function freshMatrices(): void {
+    if (!matricesStale) return;
+    content.updateMatrixWorld();
+    connectors.group.updateMatrixWorld();
+    matricesStale = false;
+  }
+
   function build(m: MeshInput): void {
     clear();
     const groups = new Map<string, { sid: string; context: boolean; bars: [string, BarJson][] }>();
@@ -1086,6 +1103,8 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
 
     // The butts' connectors (bc), in their own group; they keep their own buffers and materials.
     connectors.set(m);
+    // Every body and connector is new: their world matrices wait for the first pick or frame.
+    matricesStale = true;
 
     clipMaterials();
     const segs = (b: EdgeBuffer | undefined) =>
@@ -1587,6 +1606,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     clientY: number,
     skip?: ReadonlySet<string>,
   ): Hit | undefined {
+    freshMatrices();
     castFrom(clientX, clientY);
     const found = reach(raycaster, { bodies, connectors }, by, {
       clipped: hiddenThree,
@@ -2089,6 +2109,8 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     beforeRender();
     const t0 = performance.now();
     renderer.render(scene, camera);
+    // The render brought every world matrix up to date (three's `scene.updateMatrixWorld`).
+    matricesStale = false;
     stats.renderMs += performance.now() - t0;
     stats.frames++;
     // The model drawn has taken its programs; the generation it replaced can go.
@@ -2127,13 +2149,8 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
         reportHover(undefined);
       } else {
         const t0 = performance.now();
-        // A revision's pick comes before the frame that draws its new bodies and connectors, and
-        // three's Raycaster reads the world matrices without updating them: bring those it casts
-        // at up to date first. Once a revision, not on every hover.
-        if (revision) {
-          content.updateMatrixWorld();
-          connectors.group.updateMatrixWorld();
-        }
+        // Before the frame that draws a revision's new bodies: the pick brings their world
+        // matrices up to date first (`freshMatrices`).
         const on = pick(hoverAt.x, hoverAt.y);
         stats.hoverMs += performance.now() - t0;
         stats.hovers++;
