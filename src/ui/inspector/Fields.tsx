@@ -132,8 +132,8 @@ export function RowErrors({ outcome }: { outcome: CommandOutcome | undefined }) 
  * That does nothing if something has been typed since. Otherwise the field goes back to the value
  * as written by then. A browser can take the focus from a field that is off until the answer, and
  * doesn't return it: after `back`, the field has it again once it is on, if the browser took it
- * and the person hasn't pressed anywhere or moved the focus since (`useFocusBack`). Without
- * `back`, the focus stays where the browser left it.
+ * and the person hasn't pressed anywhere, pressed a key or moved the focus since
+ * (`useFocusBack`). Without `back`, the focus stays where the browser left it.
  */
 export function CommitInput({
   value,

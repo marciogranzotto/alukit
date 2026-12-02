@@ -13,10 +13,11 @@ import { useLayoutEffect, useRef } from "preact/hooks";
  *   that drawing is done. Chrome tells an element that it lost the focus while it is still on the
  *   page, so the focusout alone can't say that it went.
  *
- * It is forgotten when the person moves the focus: a press of the pointer, or the focus going
- * anywhere. A loss in a press isn't kept at all. The focus goes back only from nothing, to where
- * `to` says, once that is there: after each drawing and as soon as the loss is kept. With
- * `onlyAsked`, only once `ask` has been called for that loss.
+ * It is forgotten when the person moves on: a press of the pointer, a key pressed (but a held key's
+ * repeat), or the focus going anywhere. Otherwise it waits with no time limit, as a control can be
+ * off for long, while the project is read-only, say. A loss in a press isn't kept at all. The focus
+ * goes back only from nothing, to where `to` says, once that is there: after each drawing and as
+ * soon as the loss is kept. With `onlyAsked`, only once `ask` has been called for that loss.
  */
 export function useFocusBack<T>(o: {
   /** What of the component's an element is, to find it or what took its place later. */
@@ -69,6 +70,11 @@ export function useFocusBack<T>(o: {
     const forget = () => {
       lost.current = undefined;
     };
+    // A key pressed with the focus on nothing is a shortcut typed on the page: the person has moved
+    // on. A held key's repeat is no new key: the Ctrl of a Ctrl+Z on the control, still held.
+    const key = (e: Event) => {
+      if (!(e as KeyboardEvent).repeat) forget();
+    };
     const press = () => {
       pressing = true;
       forget();
@@ -78,12 +84,14 @@ export function useFocusBack<T>(o: {
     };
     document.addEventListener("focusout", out);
     document.addEventListener("focusin", forget);
+    document.addEventListener("keydown", key);
     document.addEventListener("pointerdown", press);
     document.addEventListener("pointerup", release);
     document.addEventListener("pointercancel", release);
     return () => {
       document.removeEventListener("focusout", out);
       document.removeEventListener("focusin", forget);
+      document.removeEventListener("keydown", key);
       document.removeEventListener("pointerdown", press);
       document.removeEventListener("pointerup", release);
       document.removeEventListener("pointercancel", release);

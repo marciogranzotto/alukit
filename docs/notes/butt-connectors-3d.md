@@ -349,12 +349,12 @@ builds the edit (**read from code**).
   might treat the focus of a disabled field, but it can't show which one a browser uses.
 - **The extension's focus after a refused clear.** A browser can take the focus from the field while
   it is off until the answer. After a refused clear, the field takes it back once it is on again, if
-  the browser took it and nobody has pressed anywhere or moved the focus since, and if nothing has
-  been typed in it (`useFocusBack`, **read from code**). Before, it tried once, as the refusal was
-  drawn: after a click on an empty part of the page it took the focus back, so the next key went
-  into it, and if the field was still off then, for example as the project was read-only, it never
-  got the focus back. Both failed in the browser, and both have unit tests (see "Focus after a
-  revision, or a control turned off").
+  the browser took it and nobody has pressed anywhere, pressed a key or moved the focus since, and if
+  nothing has been typed in it (`useFocusBack`, **read from code**). Before, it tried once, as the
+  refusal was drawn: after a click on an empty part of the page it took the focus back, so the next
+  key went into it, and if the field was still off then, for example as the project was read-only,
+  it never got the focus back. Both failed in the browser, and both have unit tests (see "Focus
+  after a revision, or a control turned off").
 
 ### Changing an end's plane to another kind
 
@@ -909,13 +909,21 @@ Still to check:
     later, and an element taken away while it is still on the page.
   - **The fix.** One hook, `useFocusBack` (`src/ui/inspector/focus-back.ts`), for the rows and
     `CommitInput`. It keeps what lost the focus: a control that is off at a focusout to nothing, or
-    what had the focus as the component drew and doesn't once that is done (gone or moved). A press
-    or any focus forgets it, and a focusout in a press isn't kept. It gives the focus back only from
-    nothing, once that is on again: the same control, or what took its place, or else the end's
+    what had the focus as the component drew and doesn't once that is done (gone or moved). A press,
+    a key or any focus forgets it, and a focusout in a press isn't kept. It gives the focus back only
+    from nothing, once that is on again: the same control, or what took its place, or else the end's
     connectors, never another side's control; it tries after each drawing and as soon as the loss is
     kept. An edit made in the rows still has its own rule, which the hook waits for. `CommitInput`
     gives the focus back only after `back`, so a commit that goes through, and a refused value that
     stays as typed, leave the focus where the browser left it, as before.
+  - **A key forgets it too.** At first only a press or a focus did. A loss waits with no time limit,
+    so with the extension's field off while the project was read-only, shortcuts typed on the page
+    meanwhile left it kept, and the field took the focus once it was on: the next letter went into
+    it (**read from code**, by the review). A key pressed now forgets it, but for a held key's
+    repeat, which is no new key: some systems repeat a modifier held after Ctrl+Z on a Clear
+    (**inferred**, not measured). Two unit tests: the key's failed with the hook before, and the
+    repeat's failed with a rule that took every key (**measured**). The stand-in page's keys now go
+    up to the page, as in a browser.
   - **Unit tests.** Their stand-in page now takes the focus from a control turned off, at the next
     microtask if it is still off then, and from one taken away while it is still on the page, with
     a blur and a focusout to nothing, and a press moves the focus. The first is a model, not

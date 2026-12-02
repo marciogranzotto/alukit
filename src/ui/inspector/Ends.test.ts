@@ -1053,6 +1053,41 @@ describe("an end edited on a page older than another writer's step", () => {
       expect(focused()).toBe(EXTEND);
     });
 
+    /** Refused while the project is read-only, so the field stays off, with the focus on the page. */
+    async function refusedWhileReadOnly(): Promise<void> {
+      await older();
+      const release = await ask();
+      await act(() => {
+        summary.value = { status: { readOnly: true } } as never;
+      });
+      await answer(release);
+      expect(get(EXTEND).disabled).toBe(true);
+      expect(focused()).toBe("the page");
+    }
+    const writable = () =>
+      act(() => {
+        summary.value = undefined;
+      });
+
+    it("isn't given back once the field is on, after a key pressed on the page", async () => {
+      await refusedWhileReadOnly();
+      // A shortcut typed on the page meanwhile: the person has moved on, and the next letter
+      // mustn't go into the field once it is on.
+      page.body.press("h");
+      await writable();
+      expect(get(EXTEND).disabled).toBe(false);
+      expect(focused()).toBe("the page");
+    });
+
+    it("is still given back after a held key's repeat on the page", async () => {
+      await refusedWhileReadOnly();
+      // The Ctrl of a Ctrl+Z, say, still held: some systems repeat it, and it is no new key.
+      page.body.press("Control", { repeat: true });
+      await writable();
+      expect(get(EXTEND).disabled).toBe(false);
+      expect(focused()).toBe(EXTEND);
+    });
+
     it("changes no other field: a refused label stays as typed, and its focus as it was", async () => {
       const { LabelRows } = await import("./BarFields.tsx");
       const bars = loose();

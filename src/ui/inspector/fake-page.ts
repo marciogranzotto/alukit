@@ -179,10 +179,13 @@ export class FakeElement extends FakeNode {
     this.value = text;
     this.#fire("input");
   }
-  /** Presses a key, which only what has the focus gets. */
-  press(key: string): void {
+  /**
+   * Presses a key, which only what has the focus gets: the body, with the focus on nothing. As in
+   * a browser, it goes on up to the page. `repeat` is a held key's repeat.
+   */
+  press(key: string, { repeat = false }: { repeat?: boolean } = {}): void {
     if (this.disabled || this.ownerDocument.activeElement !== this) return;
-    this.#fire("keydown", { key, preventDefault() {} });
+    this.#send("keydown", { key, repeat, preventDefault() {} });
   }
   /** As a browser does: a control that is disabled or gone can't be used. */
   click(): void {
