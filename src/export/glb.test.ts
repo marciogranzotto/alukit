@@ -583,7 +583,7 @@ describe("the butts' connectors in the GLB (bc, §9)", () => {
     });
   });
 
-  it("stand where their records put them, in their item's own frame", () => {
+  it("stand where their records put them, each in its shape's own frame", () => {
     const { scene } = exported({
       records: [
         placed("c1.k1", "x:KNOWN", { fidelity: "parametric" }),

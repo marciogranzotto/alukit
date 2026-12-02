@@ -1048,10 +1048,13 @@ describe("a conflicting choice keeps its place from any guess (bc 5)", () => {
 });
 
 describe("a listed choice, saved beside another for the same end (bc 7)", () => {
+  const at = (across_mm: number) => ({ face: "+x", across_mm });
+  const error = (i: number, side: string, other: string) =>
+    `connection c1 connector_sides/b2.a/${i}: connector_sides: b2.a's side +x at ${side} meets its own on +x at ${other}, which is chosen too, so its bracket is not drawn`;
+
   it("can meet it, and each entry then has its own error: `choices` is for one side alone", () => {
     // 50 wide brackets on an 80 face: at -20 (-45 to 5) and 20 (-5 to 45), they overlap by 10. With
     // -20 chosen, the second bracket is a guess on -x, and both records list all four places.
-    const at = (across_mm: number) => ({ face: "+x", across_mm });
     const saved = (...sides: Json[]) =>
       derive(
         joint(
@@ -1077,8 +1080,29 @@ describe("a listed choice, saved beside another for the same end (bc 7)", () => 
     expect(outcomes(saved(at(20)))).toEqual(["c1.k1 placed chosen", "c1.k2 assumed sides"]);
     const two = saved(at(-20), at(20));
     expect(outcomes(two)).toEqual(["c1.k1 unplaced clash", "c1.k2 unplaced clash"]);
-    const error = (i: number, side: string, other: string) =>
-      `connection c1 connector_sides/b2.a/${i}: connector_sides: b2.a's side +x at ${side} meets its own on +x at ${other}, which is chosen too, so its bracket is not drawn`;
     expect(errors(two)).toEqual([error(0, "-20.00", "20.00"), error(1, "20.00", "-20.00")]);
+  });
+
+  it("meets it on a live pattern's copy too, where only the template reports it", () => {
+    // The same joint on a 1,200 rail, with a copy 400 along it: the copy's two clash as the
+    // template's do, and the errors are the template's two alone (a copy reports none).
+    const d = derive(
+      joint(
+        "B50",
+        all(rail("Q80"), post("Q80"), {
+          bars: { b1: { b: [1200, 0, 0] } },
+          connections: { c1: { qty: 2, connector_sides: { "b2.a": [at(-20), at(20)] } } },
+          patterns: { pt1: { template: ["b2", "c1"], along: "b1", pitch_mm: 400, count: 2 } },
+        }),
+      ),
+      items,
+    );
+    expect(outcomes(d)).toEqual([
+      "c1.k1 unplaced clash",
+      "c1.k2 unplaced clash",
+      "c1@1.k1 unplaced clash",
+      "c1@1.k2 unplaced clash",
+    ]);
+    expect(errors(d)).toEqual([error(0, "-20.00", "20.00"), error(1, "20.00", "-20.00")]);
   });
 });

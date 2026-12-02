@@ -5,6 +5,7 @@ import { type ConnectorShape, connectorDrawing, pinHead } from "#core/connector-
 import { type Derived, derive } from "#core/derive/derive.ts";
 import { area2, inPolygon, type P2 } from "#core/derive/polygon.ts";
 import type { ConnectorInstance } from "#core/derive/types.ts";
+import { compareIds } from "#core/ids.ts";
 import type { ItemSource } from "#core/items.ts";
 import { LockFile } from "#core/lock/schema.ts";
 import { lockItems } from "#core/lock/source.ts";
@@ -99,26 +100,44 @@ describe("the items' drawings in the display model (bc)", () => {
       meshDisplay({ ...derived, connectors: ids.map((id, i) => record(i + 1, id)) }, source)
         .connectors;
     const a = drawings(["x:B10", "x:B2"]);
-    expect(Object.keys(a)).toHaveLength(2);
+    // In id order, where B2 comes before B10, not in the order of their characters.
+    expect(Object.keys(a)).toEqual(["x:B2", "x:B10"]);
     expect(JSON.stringify(a)).toBe(JSON.stringify(drawings(["x:B2", "x:B10"])));
   });
 
-  // The projects whose butts bill a connector with a body (the plan, §1.1). Derive's records
-  // differ as placement is built, so this holds whether there are any or not.
+  // The projects whose butts bill a connector with a body (the plan, §1.1), with how many of the
+  // items their records name have a drawing. What is expected is worked out here from derive's
+  // records and the items, apart from the display model's own code, so a project whose records
+  // have drawings can't pass with none drawn.
   it.each([
-    "cart",
-    "golden-gen/G30",
-    "golden-gen/G31",
-    "golden-gen/G47",
-    "golden-gen/G49",
-    "golden-gen/G50",
-  ])("holds only what a project's records name: %s", (name) => {
-    const { derived, items } = open(name);
-    const display = meshDisplay(derived, items);
-    const recorded = new Set(derived.connectors.map((c) => c.item));
-    for (const id of Object.keys(display.connectors)) expect(recorded).toContain(id);
-    expect(Object.keys(display)).toEqual(["bars", "sections", "parts", "fasteners", "connectors"]);
-  });
+    ["cart", 1],
+    ["golden-gen/G30", 0],
+    ["golden-gen/G31", 0],
+    ["golden-gen/G47", 1],
+    ["golden-gen/G49", 1],
+    ["golden-gen/G50", 1],
+  ] as const)(
+    "holds each item its records name that has a drawing, and no other: %s",
+    (name, n) => {
+      const { derived, items } = open(name);
+      const display = meshDisplay(derived, items);
+      const drawable = [...new Set(derived.connectors.map((c) => c.item))]
+        .filter((id) => {
+          const found = items.item(id);
+          return found.ok && found.item.kind === "connector" && !!connectorDrawing(found.item);
+        })
+        .sort(compareIds);
+      expect(drawable).toHaveLength(n);
+      expect(Object.keys(display.connectors)).toEqual(drawable);
+      expect(Object.keys(display)).toEqual([
+        "bars",
+        "sections",
+        "parts",
+        "fasteners",
+        "connectors",
+      ]);
+    },
+  );
 });
 
 type Angle = Extract<ConnectorShape, { kind: "angle" }>;

@@ -163,17 +163,23 @@ describe("choosing a bracket's side with the CLI (bc 7)", () => {
   it("refuses a side that is no face, or has another field, and names its entry", async () => {
     const dir = await project(doc(ENDS));
     const before = await read(dir);
+    // Each names the entry itself, by its index, and not only the end it is listed under.
+    const entry = "connector_sides/b3.a/0";
     for (const [side, message] of [
-      ["+z", /connector_sides\/b3\.a/],
+      ["+z", new RegExp(`^${entry}: `)],
       // A listed choice's flag is no part of a saved side.
-      [{ face: "+x", across_mm: 0, several: true }, /connector_sides\/b3\.a.*several/],
+      [
+        { face: "+x", across_mm: 0, several: true },
+        new RegExp(`^${entry}: unknown field "several"$`),
+      ],
     ] as const) {
       const r = await capture(["do", dir, set({ "b3.a": [side] }), "--json"]);
       expect(r.code).not.toBe(0);
       const { failed } = JSON.parse(r.out) as {
         failed: { errors: { entity?: string; field?: string; message: string }[] };
       };
-      expect(failed.errors.map((e) => `${e.field} ${e.message}`).join("\n")).toMatch(message);
+      expect(failed.errors.map((e) => e.field)).toEqual([entry]);
+      expect(failed.errors.map((e) => e.message)).toEqual([expect.stringMatching(message)]);
       expect(await read(dir)).toBe(before);
     }
   });

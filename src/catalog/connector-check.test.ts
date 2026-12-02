@@ -92,7 +92,7 @@ describe("catalog check on a connector's shape (bc)", () => {
     [
       "two lengths with no source, both reported",
       { shape: { kind: "angle", base_mm: 11, stand_mm: 9 } },
-      "shape/stand_mm",
+      ["shape/base_mm", "shape/stand_mm"],
     ],
     [
       "an estimate with no range",
@@ -143,15 +143,20 @@ describe("catalog check on a connector's shape (bc)", () => {
     ],
     ["one mount", { mounts: BRACKET.mounts.slice(0, 1) }, "mounts"],
     ["a pin's head too", { dims: { dk_mm: 18 } }, "dims/dk_mm"],
-  ] as [string, Record<string, unknown>, string][])(
+  ] as [string, Record<string, unknown>, string | string[]][])(
     "refuses one that can't: %s",
     async (_, over, field) => {
       const raw: Record<string, unknown> = { ...BRACKET, ...over };
       for (const k of Object.keys(raw)) if (raw[k] === undefined) delete raw[k];
       const { report, shape, item } = await checkWith(raw);
+      // Each field named, in the rules' answer and in the check's own errors: a count taken from
+      // the rules alone would not see one left out.
+      for (const f of [field].flat()) {
+        expect(connectorShapeProblems(item).map((p) => p.field)).toContain(f);
+        expect(shape.map((d) => d.field)).toContain(f);
+      }
       // Exactly what the shape's own rules say, once each, as errors on the item.
       const problems: readonly ConnectorShapeProblem[] = connectorShapeProblems(item);
-      expect(problems.map((p) => p.field)).toContain(field);
       expect(shape).toHaveLength(problems.length);
       for (const p of problems) {
         expect(shape).toContainEqual(

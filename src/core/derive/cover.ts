@@ -94,7 +94,9 @@ export class Covers {
 
   /**
    * Every member with a body, with its world box: the bars, then the placed parts with a box. A
-   * bar's box is its section box's between its ends, so no body is cut into pieces to list them.
+   * bar's box holds the rectangle round its section's closed outline, set off its design line as
+   * the bar is placed (its placed box where that outline can't be read), at each of its two end
+   * planes (`barWorldBox`), so no body is cut into pieces to list them.
    */
   members(): MemberBox[] {
     const out: MemberBox[] = [];
