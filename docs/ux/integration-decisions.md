@@ -337,6 +337,12 @@ below is a median of runs interleaved with its comparison, and the absolute valu
       for a first opening and for one opened before: nothing was sent, and the project did not
       change. After Try again, the same goes on from the open dialog. Its test allows those steps
       alone, in that order, with nothing sent and no change to the project.
+    - **Left for `main`: Enter and Space reach the active tool from all but a field** (`routeKey`,
+      `src/ui/keys.ts`, **read**), so in Draw, with something selected, Enter held after a Try
+      again load reaches the tool from the heading, label, cell or holder that has the focus, as it
+      does from any focused button on `main` and from Try again itself; it is an older matter, to
+      be fixed on `main` apart. The tests of Try again run in Select, the tool the app starts in
+      (**read**).
     - **What is announced: each failure a person sees, once.** One that nobody pressed Try again
       for is an alert where the part would be, as before: on the part's first showing, or when the
       part mounts again (the fields, as the selection changes) and asks again on its own. What
