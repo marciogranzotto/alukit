@@ -1500,6 +1500,9 @@ describe("the rows", () => {
       // It shows what is saved, not what was refused, and has the focus: waited for, as the rows
       // give it back in an effect once the answer is drawn.
       expect(select.value).toBe(place("+x"));
+      // The wait passes at the first look that finds the focus there, so it can't see an effect
+      // still on Preact's after-paint timer then, which could move the focus on
+      // (docs/notes/butt-connectors-3d.md, "Separate findings", a follow-up).
       await vi.waitFor(() => expect(focused()).toBe("choose-b2.a-0"));
 
       // On the new revision it's done, with the other's side as they left it.
@@ -1863,13 +1866,16 @@ describe("the rows", () => {
             find(at)?.text.includes("the project changed meanwhile"),
           );
         expect(refusals()).toEqual(["row-missing-errors"]);
-        // Waited for, as the rows give the focus back in an effect once the answer is drawn.
+        // Waited for, as the rows give the focus back in an effect once the answer is drawn. The
+        // wait passes at the first look that finds it there, so it can't see an effect still on
+        // Preact's after-paint timer then, which could move it on (see the wait above).
         await vi.waitFor(() => expect(focused()).toBe("clear-missing"));
 
         // Drawn again, the refusal is still by the button, or after the rows once that has gone.
         await draw("c1");
         expect(buttons().includes("clear-missing")).toBe(stays);
         expect(refusals()).toEqual([stays ? "row-missing-errors" : "row-sides-errors"]);
+        // As above, blind to an effect still on Preact's after-paint timer when it passes.
         await vi.waitFor(() => expect(focused()).toBe(stays ? "clear-missing" : "connectors-b2.a"));
         if (!stays) return;
         const after = await click("clear-missing", "c1");

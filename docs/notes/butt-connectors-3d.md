@@ -634,6 +634,18 @@ None of these is fixed here.
     `pointerup` and `pointerleave`. `main` also sets and clears `down` in the same cases, captures
     the pointer for the same three drags, and calls `tool.move` only while `down` isn't set. Its
     frame loop wasn't read, so **this doesn't show that `main` has the problem**.
+- **Follow-up: deterministic after-paint flushing in the rows' tests.** In
+  `src/ui/inspector/ConnectorRows.test.ts`, three checks of the focus after a refusal wait with
+  `vi.waitFor`, which passes at the first look that finds the focus where it should be. An effect
+  still on Preact's after-paint timer then could move it on, and neither the wait nor an empty
+  `act()` would see it (**read from code**, Preact 11.2.0): `act()` runs only the effects that are
+  scheduled while it runs (`preact/test-utils/src/index.js`, lines 56–94), and the hooks put their
+  queue on the after-paint timer, 35 ms (`RAF_TIMEOUT`), only when the queue was empty or the
+  scheduler has changed (`preact/hooks/src/index.js`, lines 508–511). With a made-up later effect
+  that moved the focus away, one of the three tests still passed, and the others failed only at
+  other checks (**measured**, once). A fix would collect those callbacks through
+  `options.requestAnimationFrame` and run them before looking again. That changes the timing of
+  every test in the block, so it is left for now.
 
 ### A default connector's spacer
 

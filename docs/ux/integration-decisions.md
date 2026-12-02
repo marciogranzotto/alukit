@@ -394,7 +394,7 @@ below is a median of runs interleaved with its comparison, and the absolute valu
       | `SKILL` | 51,000 | 51,083 | 51,083 |
       | `CornerInspector` | 12,546 | 10,921 | 12,458 |
       | `OrderCosts` | 12,047 | 12,047 | 12,047 |
-      | `Settings` | 10,387 | 10,387 | 10,387 |
+      | `Settings` | 10,386 | 10,387 | 10,387 |
       | `Machining` | 4,225 | 4,225 | 4,225 |
       | `Records` | 3,611 | 3,611 | 3,611 |
       | `OpenItems` | 2,767 | 2,767 | 2,767 |
@@ -403,13 +403,10 @@ below is a median of runs interleaved with its comparison, and the absolute valu
       | At startup (`index`, `three`, `three-core`) | 1,055,173 | 1,086,930 | 1,085,354 |
       | All | 1,338,313 | 1,381,614 | 1,381,584 |
 
-      `main`'s `three` and `three-core` are the sizes its measuring build recorded, which equal
-      the files on disk in the branch's builds. The last seven were the same size on `main` as in
-      the merge, but `main`'s total is one byte less than its rows add up to, 1,338,314; which
-      file that byte is in was not looked for. Against `main`, all the JavaScript grew by 43,271
-      bytes after the move: the entry chunk's 30,154, the fields' 12,696, `schema`'s 398,
-      `SKILL`'s 83, `three`'s 24 and `three-core`'s 3, less the corner inspector's 88. Those add
-      up to 43,270, the byte above.
+      Of the last seven, all but `Settings` were the same size on `main` as in the merge.
+      Against `main`, all the JavaScript grew by 43,271 bytes after the move: the entry chunk's
+      30,154, the fields' 12,696, `schema`'s 398, `SKILL`'s 83, `three`'s 24, `three-core`'s 3
+      and `Settings`' 1, less the corner inspector's 88.
     - **`clearSides` moved, so the corner batches left startup again.** In the merge, the end
       edits (`inspector/endEdits.ts`, which the page loads at startup through `tools/wiring.ts →
       wire/ends.ts`) imported `clearSides` from `core/corners/batch.ts`. On `main`, only
