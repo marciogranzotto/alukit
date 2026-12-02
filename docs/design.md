@@ -1176,6 +1176,8 @@ regression and some smaller things ([`notes/butt-connectors-3d.md`](notes/butt-c
   against b4 in the view"**; and **the inspector's line says what its box reaches once**. Call 176.
 - §2.3 A connector's reasons: **`no-rule` names no item field**, "a pin's head diameter and a
   corner's two mounts", not "(dims.dw_mm)". G57's expected words move with it. Call 177.
+- Call 171 corrected: **a pin shows through its bars as an x-ray outline while its joint is
+  selected**, as the designer saw; the call said it didn't.
 
 ### Startup size
 
@@ -5593,7 +5595,8 @@ comparison with the version before, and the rest of the browser and accessibilit
      shown pin with its joint: the butting end's face and the through bar's section at that end's
      design point, whose through bar is the joint marker's. A pin stands inside those bars, so
      framed alone it filled the view from inside them. A bracket stands outside its bars and is
-     still framed alone, as close as it fits. The pin isn't shown through the bars (§8).
+     still framed alone, as close as it fits. While its joint is selected, the pin shows through
+     its bars as an x-ray outline, as the designer's re-check saw (§8).
 172. *New in 2.3, butt connectors in 3D, after the designer review, open.* A side is said by its
      world direction first, then its bar and the face the document saves, and an offset by how far
      and which world direction it goes: "world +X face of b2 (+x), 20 mm toward −Y", with the

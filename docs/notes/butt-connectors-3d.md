@@ -862,7 +862,11 @@ review's, on `9c02e38`'s build, with its labels.
   and words break mid-word ("assu/med", "(worl/d", "sourc/ed"); at 200 % zoom the properties
   panel's right edge is at 737 px in a 640 px window, so the inspector is cut off (**measured**).
   The review would put the value under its label when the column is narrow. That changes the
-  whole inspector's layout; the list itself now grows with the text (fixed above).
+  whole inspector's layout; the list itself now grows with the text (fixed above). With the list
+  in the inspector's text, the designer's re-check measured it at 88 px wide when doubled, where
+  431 px of words get 66 px of room: the closed list shows only "Guess" and no side at all, where
+  it showed about 10 characters before (**measured** by the designer). The list isn't the fix;
+  the value column is.
 - **The item palette under deuteranopia.** Under the browser's simulation, the legend's swatches
   for Q80 and B50 differ by 8 RGB units (dark) and 3 (light), and Q40 and B38 by 22 and 13
   (**measured**). The palette is the existing one, but connectors now take slots in it.
@@ -1264,8 +1268,10 @@ Each fix below has a test that failed before it, against `9c02e38`'s build or it
     (`jointCorners`). The through bar is the joint marker's at that end. A bracket stands outside
     its bars, and is framed alone as before, so `frameOn` in the browser tests still frames one
     as close as it fits. Design call 171.
-  - **Not done.** The pin isn't shown through its bars when its joint is selected (the review's
-    x-ray or ghosting): it is still hidden until the bars are.
+  - **Corrected.** This said that the pin isn't shown through its bars while its joint is
+    selected. It is: the designer's re-check saw its amber x-ray outline through the post on G55,
+    with the joint selected after Fit (**measured** by the designer, in dark). After Esc it is
+    hidden again.
   - **Tests.** A browser test on G55 selects c1, presses Fit, and checks that the pin, the post's
     end face and the rail's section under it are in the view. Against `9c02e38`'s build, four of
     those points were out of it (**measured**: the post's corner at (280, -20, 20) at x = 222 with
@@ -1427,3 +1433,9 @@ failed before it, against `30df97a`'s build or its code.
     disagreed on these words alone.
   - **Tests.** The connector-errors tests failed first on the words alone (**measured**: 89
     passed, 11 failed). Three browser tests quote the new words.
+- **Corrections (5).** Finding 4's entry above said the pin isn't shown through its bars while
+  its joint is selected. The designer saw its amber x-ray outline through the post then
+  (**measured** by the designer, G55 in dark); the entry and design call 171 now say so.
+- **The side's list at doubled text (6): no change.** The designer measured it 88 px wide with
+  the text doubled, showing only "Guess". The fix is the value column's, a follow-up, whose entry
+  ("The inspector at large text", in "Separate findings") now has the measurement.
