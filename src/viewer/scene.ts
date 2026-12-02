@@ -190,6 +190,11 @@ export interface Grab {
   /** The button came up after a taken press. */
   release(e: ToolPointer): void;
   /**
+   * The view lost a taken press without its release (a `pointercancel`): what the press began
+   * ends with no step, as Esc ends a drag (`Gestures.cancel`).
+   */
+  cancel(): void;
+  /**
    * While true (a gesture on, or a plane being picked for an end), nothing hovers in Select: what
    * a press would take is the grab's to say. Asked as the pointer moves with no button down, and
    * before a revision picks the hover again.
@@ -1792,12 +1797,12 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       mmPerPx: mmPerPxAt(g.at),
     });
   }
+  /** Tells the gizmo's users of drag `d`, at the pointer `e`. */
   function emitGizmo(
+    d: NonNullable<typeof gizmoDragging>,
     phase: GizmoDrag["phase"],
     e: { clientX: number; clientY: number; shiftKey?: boolean },
   ): void {
-    const d = gizmoDragging;
-    if (!d) return;
     const r = gizmoDrag(d.part, d.at, d.from, ray(e.clientX, e.clientY));
     for (const cb of gizmoCbs) cb({ part: d.part, phase, ...r, shift: e.shiftKey === true });
   }
@@ -1813,13 +1818,14 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     const part = gizmoPartUnder(e.clientX, e.clientY);
     const shown = gizmo.shown();
     if (part && shown && "parts" in shown) {
-      gizmoDragging = { part, at: shown.at, from: ray(e.clientX, e.clientY) };
+      const d = { part, at: shown.at, from: ray(e.clientX, e.clientY) };
+      gizmoDragging = d;
       down = undefined;
       // The drag's moves are the gizmo's alone, so this is no longer where the pointer is.
       hoverAt = undefined;
       controls.enabled = false;
       el.setPointerCapture(e.pointerId);
-      emitGizmo("start", e);
+      emitGizmo(d, "start", e);
       invalidate();
       return;
     }
@@ -1847,7 +1853,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
   const onMove = (e: PointerEvent) => {
     pressed = e.buttons !== 0;
     if (gizmoDragging) {
-      emitGizmo("move", e);
+      emitGizmo(gizmoDragging, "move", e);
       invalidate();
       return;
     }
@@ -1888,21 +1894,23 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     rectEl.style.height = `${Math.abs(e.clientY - down.y)}px`;
   };
   /**
-   * Ends a drag of the gizmo or of the grab, if one is on, where `e` is: the gizmo's drag ends
-   * there and the grab is let go there, the camera is on again, and the canvas lets go of the
-   * pointer. Whether one was on. A release ends it here (`onUp`), and so does a press the canvas
-   * lost without one (`onLost`: a cancelled pointer, whose event comes where its last one was).
+   * Ends a drag of the gizmo or of the grab, if one is on, as `how` says. A release (`onUp`)
+   * commits it where `e` is: the gizmo's drag ends there, or the grab is let go there. An abort
+   * ends it with no step, as Esc does during a drag: the gizmo's users hear `cancel`, and the grab
+   * `cancel()`. The view aborts when it lost the pointer without a release (`onLost`: a cancelled
+   * pointer). Either way the camera is on again and the canvas lets go of the pointer. The drag is
+   * over before its users hear of it, so nothing they do then can end it again. Whether one was on.
    */
-  const endDrag = (e: PointerEvent): boolean => {
-    const ending = gizmoDragging ? "gizmo" : grabbing ? "grab" : undefined;
-    if (!ending) return false;
-    if (ending === "gizmo") {
-      emitGizmo("end", e);
-      gizmoDragging = undefined;
-    } else grabbing = false;
+  const endDrag = (how: "release" | "abort", e: PointerEvent): boolean => {
+    const d = gizmoDragging;
+    if (!d && !grabbing) return false;
+    if (d) gizmoDragging = undefined;
+    else grabbing = false;
     controls.enabled = true;
     if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
-    if (ending === "grab") grab?.release(e);
+    if (d) emitGizmo(d, how === "release" ? "end" : "cancel", e);
+    else if (how === "release") grab?.release(e);
+    else grab?.cancel();
     invalidate();
     return true;
   };
@@ -1918,7 +1926,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       }
       return;
     }
-    if (endDrag(e)) return;
+    if (endDrag("release", e)) return;
     if (!down) return;
     const d = down;
     down = undefined;
@@ -1964,12 +1972,12 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
   };
   /**
    * The canvas lost a press it held without its release reaching `onUp` (a cancelled pointer,
-   * say): a drag of the gizmo or the grab ends as a release ends it (`endDrag`), the press is no
-   * longer recorded, and a box's drag gives the camera back. After a release, `onUp` has already
-   * done this, and there is nothing left to do.
+   * say): the browser took the pointer, so a drag of the gizmo or the grab is aborted with no step
+   * (`endDrag`), the press is no longer recorded, and a box's drag gives the camera back. After a
+   * release, `onUp` has already done this, and there is nothing left to do.
    */
   const onLost = (e: PointerEvent) => {
-    if (endDrag(e)) return;
+    if (endDrag("abort", e)) return;
     const d = down;
     if (!d) return;
     down = undefined;

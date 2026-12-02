@@ -760,13 +760,27 @@ None of these is fixed here, unless it says so.
     and turn the camera off too, from before this branch, but losing the pointer ended only the
     press that `down` records. After a `pointercancel` the drag stayed on, the camera stayed off,
     and each move with no button down still drove the drag (**read from code**, by the review). A
-    release and a lost pointer now end them through one function (`endDrag`): the drag ends where
-    the cancel comes, as a release there would, so what the bar read is the step; the camera is on
-    again and the canvas lets go. A `pointercancel` comes where the pointer's last event was (W3C
-    Pointer Events 3, **read**). Two browser tests send one, as a mouse can't make the browser
-    cancel: during a drag of a part's arrow, and of the Move tool. With the code before, each
-    failed all four of its checks: the wheel didn't move the camera, no step came, and a move with
-    no button down drove the drag on, to `by [390, 0, 0]` and `by [486, 0, 0]` (**measured**).
+    release and a lost pointer now end them through one function (`endDrag`), and in both the
+    camera is on again and the canvas lets go. Two browser tests send a `pointercancel`, as a mouse
+    can't make the browser cancel: during a drag of a part's arrow, and of the Move tool. With the
+    code before, each failed all four of its checks: the wheel didn't move the camera, no step
+    came, and a move with no button down drove the drag on, to `by [390, 0, 0]` and
+    `by [486, 0, 0]` (**measured**).
+  - **A cancel aborts.** At first a lost pointer ended the drag as a release does, so what the
+    bar read became a step. But a `pointercancel` means the browser took the pointer away (W3C
+    Pointer Events 3, **read**), and a drag the person never finished shouldn't become an edit.
+    So a lost pointer now aborts it, as Esc does during a drag: Esc reaches `Gestures.back`, which
+    ends a held drag at once (`end`, **read from code**), and the abort reaches the same `end`
+    through `Gestures.cancel`. The scene can't reach the gestures, so the grab has a `cancel()`,
+    which each grab passes to `Gestures.cancel`, and a gizmo drag has a `cancel` phase, on which
+    Move's arrow and Rotate's rings call it. The two tests now count the steps the page sends
+    (requests to `/api/commands` that aren't a preview's dry run), and check that none is sent,
+    that the project is as it was and that the camera works. A step's request leaves in the same
+    task as the cancel (`sendCommands` calls `fetch` before it first waits, **read from code**), so
+    the count is read with no waiting. Against the build that committed, each sent one step at the
+    cancel and failed there (**measured**). Their checks of the revision and the project passed
+    even then, as the step hadn't landed when they read (**inferred**), so only the count tells the
+    two apart. A first count that took dry runs for steps read 2 and 5, and was corrected.
   - **Not fixed: a gizmo taken away during its drag.** `setGizmo` with no parts forgets a gizmo
     drag without turning the camera on or letting go of the pointer, and the release after it
     finds no drag to end. So the camera would stay off until a box's drag, or another drag of the

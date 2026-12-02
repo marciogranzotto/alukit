@@ -60,10 +60,14 @@ export type GizmoSpec =
   | { at: V3; parts: readonly GizmoPart[] }
   | { handles: readonly GizmoHandle[] /** The hovered or held handle's key. */; hot?: string };
 
-/** A drag on a gizmo part, from its press: how far, and for a ring how far round. */
+/**
+ * A drag on a gizmo part, from its press: how far, and for a ring how far round. It ends with
+ * `end` when its button comes up there, or with `cancel` when the view lost the pointer without a
+ * release (a `pointercancel`). A cancelled drag makes no step, as Esc during a drag makes none.
+ */
 export interface GizmoDrag {
   part: GizmoPart;
-  phase: "start" | "move" | "end";
+  phase: "start" | "move" | "end" | "cancel";
   /** The world offset from the press, along the arrow or in the plane; zero on a ring. */
   delta: V3;
   /** A ring's turn from the press, degrees, counter-clockwise looking down its axis. */

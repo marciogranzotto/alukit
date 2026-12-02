@@ -289,6 +289,11 @@ export function createRotateTool(viewer: Viewer, gestures: Gestures, deps: Rotat
       live?.ring(k, 0);
       return;
     }
+    // The view lost the pointer without a release: the turn ends with no step, as Esc ends a drag.
+    if (g.phase === "cancel") {
+      gestures.cancel();
+      return;
+    }
     live?.ring(k, deg);
     // The release commits a turn; a ring clicked without a turn leaves it on, to type the angle.
     if (g.phase === "end" && deg !== 0) gestures.enter();
@@ -310,6 +315,7 @@ export function createRotateTool(viewer: Viewer, gestures: Gestures, deps: Rotat
     release(e) {
       gestures.release(e);
     },
+    cancel: () => gestures.cancel(),
     busy: () => gestures.live(),
   };
 

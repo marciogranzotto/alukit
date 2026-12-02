@@ -472,6 +472,7 @@ export function createEndHandles(viewer: Viewer, gestures: Gestures): EndHandles
     release(e) {
       gestures.release(e);
     },
+    cancel: () => gestures.cancel(),
     busy: () => gestures.live() || endPick.peek() !== undefined,
   };
 

@@ -491,6 +491,11 @@ export function createMoveTool(viewer: Viewer, gestures: Gestures, deps: MoveDep
       live?.dragged(g.delta, g.shift);
       return;
     }
+    // The view lost the pointer without a release: the slide ends with no step, as Esc ends a drag.
+    if (g.phase === "cancel") {
+      gestures.cancel();
+      return;
+    }
     // A drag commits where it let go; a click on the arrow leaves the slide on, to type the
     // distance or click where it goes. Either way the pointer steers from here.
     if (norm(g.delta) >= 0.5) {
@@ -514,6 +519,7 @@ export function createMoveTool(viewer: Viewer, gestures: Gestures, deps: MoveDep
     release(e) {
       gestures.release(e);
     },
+    cancel: () => gestures.cancel(),
     busy: () => gestures.live(),
   };
 
