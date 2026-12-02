@@ -1149,6 +1149,9 @@ fixed"). Nothing was a blocker. Each fix below has a test that failed first.
   places once, under Places; the note that places may not all work together shows only while a
   bracket at the end is a guess or has no place; a side's problem under its row drops the field's
   name; and a read-only project's hover asks for no choice.
+- §8 The side words: **a side leads with its world direction**, "world +X face of b2 (+x), 20 mm
+  toward −Y", with the minus sign; the side's list says "-X face of b2 (-x)", which typing "-"
+  still takes. Call 172.
 
 ### Startup size
 
@@ -4182,24 +4185,30 @@ overwritten.
   face per end, or AluKit's choice; a face per hole, written by hand or the CLI, shows in words,
   and derive judges a face as it judges the catalog's (e5 17, 18). Calls 102, 104.
 - **A butt's connectors** (*2.3*, bc; §4.5; call 162) have a line each under their end: the id,
-  item, status, how it's drawn, and its side or why it has no pose. *2.3* One with no pose isn't
-  drawn, so its line says just that ("not drawn, as it isn't placed"), whatever its item's shape.
-  Its listed places are given once, under Places, so the reason for a guess doesn't list them
-  again: "each listed place fits" where the hover says "+x or -x fits", and nothing where the list
-  was the reason. Where brackets share an end, a note says that its places may not all work
-  together, but only while one of them is a guess or has no place. A side's problem under its row
-  is in derive's words without the field's name, which the row already says. An end whose
-  brackets list any places has a control for each bracket (just one when `qty` is 1). Its first
-  option leaves the side to AluKit. On a saved side it says "AluKit will choose", then ", and
-  clear …" when there are later sides, and choosing it clears that side and any after it. On a
-  side that isn't saved, it says *2.3* whether AluKit's side is a guess first, so a closed list
-  too narrow for the rest still shows it, "Guessed by AluKit: …" or "Settled by AluKit: …", or
-  that there's none because it can't be placed now, or just "AluKit will choose". Each place
-  follows, in words and by its world direction where it has one along an axis. *2.3* A click on
-  a connector in the view brings its line and its end's sides into the inspector's view, once
-  for the selection it made. Only a listed place can be chosen, and each only once. Side N can be
-  chosen only after the sides before it. **Clear** removes one side. The app saves the face alone,
-  or the face and its `across_mm` when the choice says
+  item, status, how it's drawn, and its side or why it has no pose. *2.3* A side is said by the
+  world direction it faces first, then its bar and the face the document saves, and an offset by
+  how far and which way it goes in the world: "world +X face of b2 (+x), 20 mm toward −Y" (across
+  runs along §4.3's u); a face along no world axis is "+x face of b3", and its offset goes
+  "toward its −y". A face's or a direction's minus is the minus sign (U+2212), after which no line
+  breaks. One with no pose isn't drawn, so its line says just that ("not drawn, as it isn't
+  placed"), whatever its item's shape. Its listed places are given once, under Places, so the
+  reason for a guess doesn't list them again: "each listed place fits" where the hover says "+x
+  or −x fits", and nothing where the list was the reason. Where brackets share an end, a note
+  says that its places may not all work together, but only while one of them is a guess or has no
+  place. A side's problem under its row is in derive's words without the field's name, which the
+  row already says. An end whose brackets list any places has a control for each bracket (just
+  one when `qty` is 1). Its first option leaves the side to AluKit. On a saved side it says
+  "AluKit will choose", then ", and clear …" when there are later sides, and choosing it clears
+  that side and any after it. On a side that isn't saved, it says *2.3* whether AluKit's side is
+  a guess first, so a closed list too narrow for the rest still shows it, "Guessed by AluKit: …"
+  or "Settled by AluKit: …", or that there's none because it can't be placed now, or just
+  "AluKit will choose". Each place follows, *2.3* its world direction's sign first and with a
+  hyphen, "-X face of b2 (-x)": an option is one line, and a closed list takes the option that
+  starts with what is typed, so typing "-" takes it (call 172). The first option says its side
+  the same way. *2.3* A click on a connector in the view brings its line and its end's sides into
+  the inspector's view, once for the selection it made. Only a listed place can be chosen, and
+  each only once. Side N can be chosen only after the sides before it. **Clear** removes one
+  side. The app saves the face alone, or the face and its `across_mm` when the choice says
   `several`. Every saved side has a row, including sides that aren't used, aren't listed, or are
   for an end that isn't the butt's. Each error shows at its own row, or for the whole field. At a
   missing bar's end there is no choice and no Clear for each side, only one button that clears
@@ -4328,22 +4337,25 @@ selection; fitting keeps the view's direction, since `fitToBox` turns it to the 
     connectors, so a click gives a tool the same target whether they're shown or not. Joint markers
     still come first. No connector is a snap target, and none changes how its joint is marked.
   - **Hover.** Select's hover names the connector, its side, how certain its place is and how exact
-    its drawing is. For an assumed place, it says why. With `sides`, it gives just the place when
-    one is listed, and says "no places are listed for it" when none is. Otherwise, it says "its
-    choices are …" when brackets share the end, *2.3* or when its box or a listed place's reaches
-    something, and which places fit ("+x or -x fits") only when neither is so (call 170). Either
-    gives a count when there are more than three. With `clearance` and
-    `conflict`, it says instead what's in doubt. It adds "choose it in the inspector", or "confirm
-    it" when one place is listed, only if a place is listed and the joint isn't a pattern's copy,
-    *2.3* and not while the project is read-only, when the inspector's list is off. One with no
-    pose says it isn't drawn, and nothing of how it would be.
+    its drawing is. *2.3* Its side is said as the inspector's line says it, "world +X face of b2
+    (+x)"; the places in its sentences are the bar's own faces, with the minus sign. For an
+    assumed place, it says why. With `sides`, it gives just the place when one is listed, and says
+    "no places are listed for it" when none is. Otherwise, it says "its choices are …" when
+    brackets share the end, *2.3* or when its box or a listed place's reaches something, and which
+    places fit ("+x or −x fits") only when neither is so (call 170). Either gives a count when
+    there are more than three. With `clearance` and `conflict`, it says instead what's in doubt.
+    It adds "choose it in the inspector", or "confirm it" when one place is listed, only if a
+    place is listed and the joint isn't a pattern's copy, *2.3* and not while the project is
+    read-only, when the inspector's list is off. One with no pose says it isn't drawn, and nothing
+    of how it would be.
     *2.3* Where it lists places, it says what each one's box reaches: "its box reaches b4 at +x and
-    b5 at -x". At its own place that is what its box reaches now, brackets too; at another, the
+    b5 at −x". At its own place that is what its box reaches now, brackets too; at another, the
     members its box would reach there. Places that reach nothing are named after the others, or
     counted when there are more than three. A sourced shape is drawn as it is, so its words say to
     check the drawing; any other's, that its real shape may clear what its box reaches. The
     inspector gives each listed place, in its line and in the side's list, with what its box would
-    reach there: "+x (world +X), its box reaches b4" (call 170).
+    reach there: "world +X face of b2 (+x), its box reaches b4", and in the list "+X face of b2
+    (+x), its box reaches b4" (call 170).
   - **The Connectors button,** in the Show group between Joints and Problems, draws them or not. It
     changes nothing in the document, the selection or any status. It's on when the page loads and
     stays as it's set until the page reloads, when it's on again. Connectors it hides aren't drawn
@@ -5540,6 +5552,15 @@ and the designer review.
      design point, whose through bar is the joint marker's. A pin stands inside those bars, so
      framed alone it filled the view from inside them. A bracket stands outside its bars and is
      still framed alone, as close as it fits. The pin isn't shown through the bars (§8).
+172. *New in 2.3, butt connectors in 3D, after the designer review, open.* A side is said by its
+     world direction first, then its bar and the face the document saves, and an offset by how far
+     and which world direction it goes: "world +X face of b2 (+x), 20 mm toward −Y", with the
+     minus sign (U+2212), after which no line breaks. The side's list says it without "world" and
+     with a hyphen, "-X face of b2 (-x)": an option is one line and never wraps, and a closed list
+     takes the option that starts with what is typed, so typing "-" or "+" still takes a side in
+     one step, as it did before. The sentences that list places ("+x or −x fits", "its box reaches
+     b4 at +x") keep the bar's own faces, with the minus sign: they have no model to read world
+     directions from, and the side the hover names is said in full beside them (§8).
 
 ## 15. Review 1 resolution
 

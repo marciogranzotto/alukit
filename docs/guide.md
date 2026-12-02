@@ -582,25 +582,29 @@ pin's joint selected, **Fit** frames the joint around the pin: the post's end an
 - **A bracket's side**: select the butt, or click the bracket in the view, which also brings its
   line and its end's **Side** into the inspector's view. For each end, the inspector lists its
   connectors. It says whether each is placed, the side if it has one, and the reason if it's a
-  guess or isn't placed. Each line lists the places AluKit gives once, under **Places**. If AluKit
-  lists any places, **Side** (or **Side 1**, **Side 2**… for several) chooses one, such as
-  `-x (world -X)`. A face with several places also gives the distance from the middle of the
-  face, as in `+x, 20 mm across (world +X)`. While the project is read-only, the lists are off,
-  and the hover no longer asks you to choose.
+  guess or isn't placed. A side is said by the world direction it faces first, then the bar's own
+  face, which is what the project saves: "world −X face of b2 (−x)". A face along no world axis is
+  named on its bar: "+x face of b3". Each line lists the places AluKit gives once, under
+  **Places**. If AluKit lists any places, **Side** (or **Side 1**, **Side 2**… for several)
+  chooses one, such as `-X face of b2 (-x)`. Each option starts with its world direction's sign,
+  so typing `-` or `+` takes one, as with any list. A face with several places also says how far
+  the place is from the middle of the face, and which way in the world: "world +X face of b2
+  (+x), 20 mm toward −Y". While the project is read-only, the lists are off, and the hover no
+  longer asks you to choose.
   - **What AluKit does:** on a side you haven't saved, the first option says what AluKit does now,
-    such as "Guessed by AluKit: +x (world +X)", or "Settled by AluKit: …" where its place isn't a
-    guess. On a saved side, it's "AluKit will choose", which clears that side and any side after
-    it. **Clear** clears only that side.
+    such as "Guessed by AluKit: +X face of b2 (+x)", or "Settled by AluKit: …" where its place
+    isn't a guess. On a saved side, it's "AluKit will choose", which clears that side and any
+    side after it. **Clear** clears only that side.
   - **Several brackets:** choose them in order. While one of them is still a guess, or isn't
     placed, a note says that the listed places may not all work together. Two chosen sides can
     still meet. Neither bracket is then drawn, and each side gets an error. Clear either one, then
     choose another if AluKit lists any.
   - **Room:** a listed place isn't always clear of what's around it, and AluKit then says that none
     "fits". The hover says what the bracket's box reaches at each listed place, and the inspector
-    says it beside each place, in the side's list too: "+x (world +X), its box reaches b4". A box
-    is bigger than the bracket, so check the bracket itself there. A bracket whose shape is sourced
-    is drawn as it is, so its drawing shows whether it clears; a box, or an estimated shape, may
-    clear what its box reaches.
+    says it beside each place, in the side's list too: "+X face of b2 (+x), its box reaches b4".
+    A box is bigger than the bracket, so check the bracket itself there. A bracket whose shape is
+    sourced is drawn as it is, so its drawing shows whether it clears; a box, or an estimated
+    shape, may clear what its box reaches.
   - **If it's refused:** each choice or Clear is one step, and it's refused if the project has
     changed since the revision your page shows. Try it again on the new one.
   - **Missing bars:** a change to a joint is refused if it would leave a side saved for a bar that

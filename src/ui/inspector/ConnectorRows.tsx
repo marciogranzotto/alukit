@@ -240,11 +240,12 @@ function listedPlaces(brackets: readonly ConnectorJson[]): ConnectorChoiceJson[]
 /**
  * What AluKit does with a bracket that no side is saved for, as its record has it now. Whether its
  * side is a guess comes first, so a closed list too narrow for the rest still shows that (the
- * designer review's finding 6); one that isn't a guess is settled.
+ * designer review's finding 6); one that isn't a guess is settled. Its side is said as the list's
+ * other options say theirs (`sideWords`' `list`).
  */
 function alukitWords(m: Model, r: ConnectorJson | undefined): string {
   if (r?.status === "unplaced") return "AluKit's choice: none, as it can't be placed now";
-  const side = r && ownSideWords(m, r);
+  const side = r && ownSideWords(m, r, true);
   if (side === undefined) return "AluKit will choose";
   return `${r?.status === "assumed" ? "Guessed" : "Settled"} by AluKit: ${side}`;
 }
@@ -283,8 +284,9 @@ function sideRows(
       ...(index > sides.length ? { waits: `Choose side ${sides.length + 1} first.` } : {}),
       places: places.map((place) => {
         const by = at.findIndex((x, i) => x === place && i !== index);
-        // With what its box would reach there, as the line's places say it (finding 2).
-        const words = choiceWords(m, end, place, among);
+        // With what its box would reach there, as the line's places say it (finding 2), and its
+        // world direction's sign first, which typing it takes (call 172).
+        const words = choiceWords(m, end, place, among, true);
         return {
           key: placeKey(place),
           words: by >= 0 ? `${words}, chosen for side ${by + 1}` : words,

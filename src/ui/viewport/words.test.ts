@@ -18,6 +18,7 @@ import {
   estimateWords,
   hoverWords,
   legendItems,
+  ownSideWords,
   placesAt,
   placeWords,
   reachWords,
@@ -144,30 +145,72 @@ describe("a connector's words (bc)", () => {
     };
   };
 
-  it("says a place by its face and world direction, and how far across where it must", () => {
+  // The designer review's finding 8: the world direction first, the bar's own face after it, and
+  // an offset by the world direction it goes. b2's +x looks along world +Y, and its +y along -X.
+  it("says a place by its world direction first, and how far across where it must", () => {
     const m = withRecords([]);
-    expect(placeWords(m, "b2.a", at("+x"), [at("+x"), at("-x")])).toBe("+x (world +Y)");
-    expect(placeWords(m, "b2.a", at("-x"), [])).toBe("-x (world -Y)");
-    expect(placeWords(m, "b2.b", at("+y"), [])).toBe("+y (world -X)");
+    expect(placeWords(m, "b2.a", at("+x"), [at("+x"), at("-x")])).toBe("world +Y face of b2 (+x)");
+    expect(placeWords(m, "b2.a", at("-x"), [])).toBe("world −Y face of b2 (−x)");
+    expect(placeWords(m, "b2.b", at("+y"), [])).toBe("world −X face of b2 (+y)");
+    // Across a ±x face is along the bar's y (design §4.3's u): -20 goes toward its -y, world +X.
     const two = [at("+x", -20), at("+x", 20), at("-x")];
     expect(two.map((p) => placeWords(m, "b2.a", p, two))).toEqual([
-      "+x, -20 mm across (world +Y)",
-      "+x, 20 mm across (world +Y)",
-      "-x (world -Y)",
+      "world +Y face of b2 (+x), 20 mm toward +X",
+      "world +Y face of b2 (+x), 20 mm toward −X",
+      "world −Y face of b2 (−x)",
     ]);
-    // A face that looks along no world axis is only named, as every face is.
-    expect(placeWords(m, "b3.a", at("+x"), [])).toBe("+x");
-    expect(placeWords(m, "b99.a", at("+x"), [])).toBe("+x");
+    // A face that looks along no world axis is named on its bar, as every face is.
+    expect(placeWords(m, "b3.a", at("+x"), [])).toBe("+x face of b3");
+    expect(placeWords(m, "b99.a", at("+x"), [])).toBe("+x face of b99");
   });
 
-  it("says a side by its face, how far across, and its world direction where it has one", () => {
+  it("says a side by its world direction, then its face, and its offset's world direction", () => {
     const m = withRecords([]);
-    expect(sideWords(m, "b2.a", "+x")).toBe("+x (world +Y)");
-    expect(sideWords(m, "b2.b", "-y", 20)).toBe("-y, 20 mm across (world +X)");
-    expect(sideWords(m, "b2.a", "-x", 0)).toBe("-x, 0 mm across (world -Y)");
-    expect(sideWords(m, "b3.a", "+x")).toBe("+x");
-    expect(sideWords(m, "b3.a", "+x", -20)).toBe("+x, -20 mm across");
-    expect(sideWords(m, "b99.a", "-y")).toBe("-y");
+    expect(sideWords(m, "b2.a", "+x")).toBe("world +Y face of b2 (+x)");
+    // Across a ±y face is along the bar's x: +20 goes toward its +x, world +Y.
+    expect(sideWords(m, "b2.b", "-y", 20)).toBe("world +X face of b2 (−y), 20 mm toward +Y");
+    expect(sideWords(m, "b2.a", "-x", 0)).toBe("world −Y face of b2 (−x), at its middle");
+    expect(sideWords(m, "b3.a", "+x")).toBe("+x face of b3");
+    // b3's y looks along no world axis either, so its offset goes toward its own -y.
+    expect(sideWords(m, "b3.a", "+x", -20)).toBe("+x face of b3, 20 mm toward its −y");
+    expect(sideWords(m, "b99.a", "-y")).toBe("−y face of b99");
+    // A side written by hand that is no face is said as written.
+    expect(sideWords(m, "b2.a", "up")).toBe("up");
+    expect(sideWords(m, "b2.a", "up", -20)).toBe("up, -20 mm across");
+  });
+
+  // A closed list takes the option that starts with what is typed, and an option never wraps: so
+  // the side's list starts each option with its world direction's sign, as a keyboard types it.
+  it("says a side in the side's list by its world direction's sign first, as typed", () => {
+    const m = withRecords([]);
+    expect(sideWords(m, "b2.a", "+x", undefined, true)).toBe("+Y face of b2 (+x)");
+    expect(sideWords(m, "b2.a", "-x", -20, true)).toBe("-Y face of b2 (-x), 20 mm toward +X");
+    expect(sideWords(m, "b2.a", "-x", 0, true)).toBe("-Y face of b2 (-x), at its middle");
+    expect(sideWords(m, "b3.a", "-x", -20, true)).toBe("-x face of b3, 20 mm toward its -y");
+    const places = [at("+x"), at("-x", 20), at("-x", -20)];
+    expect(places.map((p) => choiceWords(m, "b2.a", p, places, true))).toEqual([
+      "+Y face of b2 (+x)",
+      "-Y face of b2 (-x), 20 mm toward -X",
+      "-Y face of b2 (-x), 20 mm toward +X",
+    ]);
+    expect(ownSideWords(m, assumed("sides", [at("-x"), at("+x")]), true)).toBe(
+      "-Y face of b2 (-x)",
+    );
+  });
+
+  it("writes a face's minus as the minus sign, which no line breaks after", () => {
+    const m = withRecords([]);
+    for (const [end, face, across] of [
+      ["b2.a", "-x", -20],
+      ["b2.b", "-y", 20],
+      ["b3.a", "-x", -20],
+      ["b99.a", "-y", undefined],
+    ] as const) {
+      expect(sideWords(m, end, face, across)).not.toMatch(/-[a-zA-Z]/);
+    }
+    expect(connectorStatus(assumed("sides", [at("+x"), at("-x")]))).toBe(
+      "side assumed: +x or −x fits",
+    );
   });
 
   it("says how far across a choice is when its face has places that aren't listed", () => {
@@ -177,13 +220,15 @@ describe("a connector's words (bc)", () => {
       across_mm,
       several: true as const,
     });
-    expect(placeWords(m, "b2.a", several(20), [])).toBe("+x, 20 mm across (world +Y)");
-    expect(placeWords(m, "b2.a", several(0), [])).toBe("+x, 0 mm across (world +Y)");
+    expect(placeWords(m, "b2.a", several(20), [])).toBe(
+      "world +Y face of b2 (+x), 20 mm toward −X",
+    );
+    expect(placeWords(m, "b2.a", several(0), [])).toBe("world +Y face of b2 (+x), at its middle");
     expect(connectorStatus(assumed("conflict", [several(20)]))).toBe(
       "side assumed: +x (20 mm across) is the only side left, but the connectors near it don't all fit",
     );
     expect(connectorStatus(assumed("sides", [several(0), at("-x")]))).toBe(
-      "side assumed: +x (0 mm across) or -x fits",
+      "side assumed: +x (0 mm across) or −x fits",
     );
   });
 
@@ -217,17 +262,17 @@ describe("a connector's words (bc)", () => {
     [
       "two sides fit",
       assumed("sides", [at("+x"), at("-x")]),
-      "side assumed: +x or -x fits; choose it here",
+      "side assumed: +x or −x fits; choose it here",
     ],
     [
       "three places fit, two on a face",
       assumed("sides", [at("+x", -20), at("+x", 20), at("-x")]),
-      "side assumed: +x (-20 mm across), +x (20 mm across) or -x fits; choose it here",
+      "side assumed: +x (-20 mm across), +x (20 mm across) or −x fits; choose it here",
     ],
     [
       "more places than a sentence can list",
       assumed("sides", [at("+x", -40), at("+x"), at("+x", 40), at("-x")]),
-      "side assumed: 4 places on +x or -x fit; choose it here",
+      "side assumed: 4 places on +x or −x fit; choose it here",
     ],
     ["one side listed", assumed("sides", [at("+x")]), "side assumed: +x; confirm it here"],
     [
@@ -238,7 +283,7 @@ describe("a connector's words (bc)", () => {
     [
       "sides that may not clear",
       assumed("clearance", [at("+x"), at("-x")]),
-      "side assumed: it may not clear what's near it; its choices are +x and -x; choose it here",
+      "side assumed: it may not clear what's near it; its choices are +x and −x; choose it here",
     ],
     [
       "one side in a conflict",
@@ -248,12 +293,12 @@ describe("a connector's words (bc)", () => {
     [
       "sides in a conflict",
       assumed("conflict", [at("+x"), at("-x")]),
-      "side assumed: the connectors near it don't all fit; its choices are +x and -x; choose it here",
+      "side assumed: the connectors near it don't all fit; its choices are +x and −x; choose it here",
     ],
     [
       "many places in a conflict",
       assumed("conflict", [at("+x", -40), at("+x"), at("+x", 40), at("-x")]),
-      "side assumed: the connectors near it don't all fit; its choices are 4 places on +x and -x; choose it here",
+      "side assumed: the connectors near it don't all fit; its choices are 4 places on +x and −x; choose it here",
     ],
     [
       "not placed, in derive's own words",
@@ -298,7 +343,7 @@ describe("a connector's words (bc)", () => {
     const shared = (places: ConnectorSideJson[]) =>
       connectorStatus(assumed("sides", places), "here", true);
     expect(shared([at("+x"), at("-x")])).toBe(
-      "side assumed: its choices are +x and -x; choose it here",
+      "side assumed: its choices are +x and −x; choose it here",
     );
     expect(shared([at("+x")])).toBe("side assumed: +x; confirm it here");
   });
@@ -313,18 +358,18 @@ describe("a connector's words (bc)", () => {
   const whys: Record<Assumed["why"], [places: ConnectorSideJson[], words: string][]> = {
     sides: [
       [ONE, "+x; confirm it here"],
-      [THREE, `${three} or -x fits; choose it here`],
-      [FOUR, "4 places on +x or -x fit; choose it here"],
+      [THREE, `${three} or −x fits; choose it here`],
+      [FOUR, "4 places on +x or −x fit; choose it here"],
     ],
     clearance: [
       [ONE, `+x is the only side left, but ${clear}; confirm it here`],
-      [THREE, `${clear}; its choices are ${three} and -x; choose it here`],
-      [FOUR, `${clear}; its choices are 4 places on +x and -x; choose it here`],
+      [THREE, `${clear}; its choices are ${three} and −x; choose it here`],
+      [FOUR, `${clear}; its choices are 4 places on +x and −x; choose it here`],
     ],
     conflict: [
       [ONE, `+x is the only side left, but ${near}; confirm it here`],
-      [THREE, `${near}; its choices are ${three} and -x; choose it here`],
-      [FOUR, `${near}; its choices are 4 places on +x and -x; choose it here`],
+      [THREE, `${near}; its choices are ${three} and −x; choose it here`],
+      [FOUR, `${near}; its choices are 4 places on +x and −x; choose it here`],
     ],
   };
   it.each(
@@ -419,14 +464,14 @@ describe("a connector's words (bc)", () => {
   // The designer review's finding 2: "+x or -x fits" beside "its box reaches b4", and nothing of
   // what -x's box reaches.
   it("never says that places fit where a box reaches something, and says what each one reaches", () => {
-    const choose = "side assumed: its choices are +x and -x; choose it here";
+    const choose = "side assumed: its choices are +x and −x; choose it here";
     const both = {
       ...assumed("sides", [reaching(at("+x"), "b4"), reaching(at("-x"), "b5")]),
       reaches: ["b4"],
     };
     expect(connectorStatus(both, "here")).toBe(choose);
     expect(reachWords(both, true)).toBe(
-      "its box reaches b4 at +x and b5 at -x; its real shape may clear them",
+      "its box reaches b4 at +x and b5 at −x; its real shape may clear them",
     );
     // Said for itself alone, as the inspector's line says it beside each place.
     expect(reachWords(both)).toBe("its box reaches b4; its real shape may clear it");
@@ -434,7 +479,7 @@ describe("a connector's words (bc)", () => {
     const other = assumed("sides", [reaching(at("+x")), reaching(at("-x"), "b5")]);
     expect(connectorStatus(other, "here")).toBe(choose);
     expect(reachWords(other, true)).toBe(
-      "its box reaches b5 at -x, nothing at +x; its real shape may clear it",
+      "its box reaches b5 at −x, nothing at +x; its real shape may clear it",
     );
     expect(reachWords(other)).toBeUndefined();
     // At its own place, what its box reaches now, another bracket too; elsewhere, the members.
@@ -444,7 +489,7 @@ describe("a connector's words (bc)", () => {
     };
     expect(connectorStatus(bracket, "here")).toBe(choose);
     expect(reachWords(bracket, true)).toBe(
-      "its box reaches c2.k1 at +x, nothing at -x; its real shape may clear it",
+      "its box reaches c2.k1 at +x, nothing at −x; its real shape may clear it",
     );
     // More places than a sentence lists: those whose boxes reach something, then how many don't.
     const many = assumed("sides", [
@@ -454,18 +499,18 @@ describe("a connector's words (bc)", () => {
       reaching(at("-x"), "b5"),
     ]);
     expect(connectorStatus(many, "here")).toBe(
-      "side assumed: its choices are 4 places on +x and -x; choose it here",
+      "side assumed: its choices are 4 places on +x and −x; choose it here",
     );
     expect(reachWords({ ...many, reaches: ["b4", "b6"] }, true)).toBe(
-      "its box reaches b4 and b6 at +x (-40 mm across) and b5 at -x, nothing at the other 2; its real shape may clear them",
+      "its box reaches b4 and b6 at +x (-40 mm across) and b5 at −x, nothing at the other 2; its real shape may clear them",
     );
     // Where no box reaches anything, places fit, and nothing is said of them.
     const clear = assumed("sides", [reaching(at("+x")), reaching(at("-x"))]);
-    expect(connectorStatus(clear, "here")).toBe("side assumed: +x or -x fits; choose it here");
+    expect(connectorStatus(clear, "here")).toBe("side assumed: +x or −x fits; choose it here");
     expect(reachWords(clear, true)).toBeUndefined();
     // A sourced shape's own words, at each place too.
     expect(reachWords({ ...both, fidelity: "parametric" }, true)).toBe(
-      "its box reaches b4 at +x and b5 at -x; its drawn shape is exact, so check the drawing",
+      "its box reaches b4 at +x and b5 at −x; its drawn shape is exact, so check the drawing",
     );
   });
 
@@ -526,10 +571,10 @@ describe("a connector's words (bc)", () => {
     const r = assumed("sides", [at("+x"), at("-x")]);
     const m = withRecords([r]);
     expect(hoverWords(m, "c1", [], "c1.k1")[2]).toBe(
-      "+x or -x fits; choose it in the inspector · box only, its shape isn't sourced",
+      "+x or −x fits; choose it in the inspector · box only, its shape isn't sourced",
     );
     expect(hoverWords(m, "c1", [], "c1.k1", false)[2]).toBe(
-      "+x or -x fits · box only, its shape isn't sourced",
+      "+x or −x fits · box only, its shape isn't sourced",
     );
   });
 
@@ -539,14 +584,14 @@ describe("a connector's words (bc)", () => {
       reaches: ["b4"],
     };
     expect(hoverWords(withRecords([r]), "c1", [], "c1.k1")[2]).toBe(
-      "its choices are +x and -x; choose it in the inspector · box only, its shape isn't sourced · its box reaches b4 at +x and b5 at -x; its real shape may clear them",
+      "its choices are +x and −x; choose it in the inspector · box only, its shape isn't sourced · its box reaches b4 at +x and b5 at −x; its real shape may clear them",
     );
     const m = withRecords([r]);
     expect(r.choices.map((p) => choiceWords(m, "b2.a", p, r.choices))).toEqual([
-      "+x (world +Y), its box reaches b4",
-      "-x (world -Y), its box reaches b5",
+      "world +Y face of b2 (+x), its box reaches b4",
+      "world −Y face of b2 (−x), its box reaches b5",
     ]);
-    expect(choiceWords(m, "b2.a", at("+x"), [])).toBe("+x (world +Y)");
+    expect(choiceWords(m, "b2.a", at("+x"), [])).toBe("world +Y face of b2 (+x)");
   });
 
   it("says an estimated value, its range, and its note as written and in full", () => {
@@ -573,18 +618,18 @@ describe("a connector's words (bc)", () => {
       hoverWords(withRecords([r, ...more]), "c1", [], r.id);
     expect(hover(placed())).toEqual([
       "B38 · placed",
-      "c1  ⊥ butt · b2, side +x (world +Y)",
+      "c1  ⊥ butt · world +Y face of b2 (+x)",
       "box only, its shape isn't sourced",
     ]);
     expect(hover(assumed("sides", [at("+x"), at("-x")]))).toEqual([
       "B38 · side assumed",
-      "c1  ⊥ butt · b2, side +x (world +Y)",
-      "+x or -x fits; choose it in the inspector · box only, its shape isn't sourced",
+      "c1  ⊥ butt · world +Y face of b2 (+x)",
+      "+x or −x fits; choose it in the inspector · box only, its shape isn't sourced",
     ]);
     const chosen = placed({ by: "chosen", choices: [at("+x")], reaches: ["b7"] });
     expect(hover(chosen)).toEqual([
       "B38 · placed, side chosen",
-      "c1  ⊥ butt · b2, side +x (world +Y)",
+      "c1  ⊥ butt · world +Y face of b2 (+x)",
       "box only, its shape isn't sourced · its box reaches b7; its real shape may clear it",
     ]);
     const pin = placed({ by: "seat", side: undefined, fidelity: "partial", neck_mm: 3.79 });
@@ -602,8 +647,8 @@ describe("a connector's words (bc)", () => {
 
   it("says across when the end has several places on the face", () => {
     const r = assumed("sides", [at("+x", -20), at("+x", 20)]);
-    expect(hoverWords(withRecords([r]), "c1", [], "c1.k1")[1]).toContain(
-      "side +x, -20 mm across (world +Y)",
+    expect(hoverWords(withRecords([r]), "c1", [], "c1.k1")[1]).toBe(
+      "c1  ⊥ butt · world +Y face of b2 (+x), 20 mm toward +X",
     );
   });
 
@@ -638,8 +683,15 @@ describe("a connector's words, from what derive places (bc)", () => {
   }
   /** The hover's lines for a record, with the pointer on it. */
   const line = (m: Model, id: string) => hoverWords(m, id.slice(0, id.lastIndexOf(".")), [], id);
-  /** A butt's hover's second line: its connection, then its bar and side. */
+  /** A butt's hover's second line: its connection, then its side, which names its bar. */
   const joint = (c: string, place: string) => `${c}  ⊥ butt · ${place}`;
+  /** A minus sign, which the words write for a face's or a direction's minus. */
+  const M = "−";
+  /** A face or a world direction as the words write it, with the minus sign. */
+  const minus = (s: string) => s.replace(/^-/, M);
+  /** A side on a post whose faces look along the world's axes, as `+x` along +X. */
+  const onPost = (bar: string, face: string) =>
+    `world ${minus(face.toUpperCase())} face of ${bar} (${minus(face)})`;
   const BOX = "box only, its shape isn't sourced";
   const ROOM = "a longer rail, with room on both sides";
   const TOGETHER = "each listed place is a possible side, but they may not all work together";
@@ -728,8 +780,8 @@ describe("a connector's words, from what derive places (bc)", () => {
       "c2.k2",
       [
         "B50 · side assumed",
-        joint("c2", "b3, side -x, 20 mm across (world -X)"),
-        `the connectors near it don't all fit; its choices are +x (-20 mm across), +x (20 mm across) and -x (20 mm across); choose it in the inspector · ${TOGETHER} · ${BOX}`,
+        joint("c2", `world ${M}X face of b3 (${M}x), 20 mm toward +Y`),
+        `the connectors near it don't all fit; its choices are +x (-20 mm across), +x (20 mm across) and ${M}x (20 mm across); choose it in the inspector · ${TOGETHER} · ${BOX}`,
       ],
     ],
     [
@@ -739,8 +791,8 @@ describe("a connector's words, from what derive places (bc)", () => {
       "c1.k1",
       [
         "B38 · side assumed",
-        joint("c1", "b2, side +x, 20 mm across (world +X)"),
-        `+x (20 mm across), -x (-20 mm across) or -x (20 mm across) fits; choose it in the inspector · ${BOX}`,
+        joint("c1", "world +X face of b2 (+x), 20 mm toward +Y"),
+        `+x (20 mm across), ${M}x (-20 mm across) or ${M}x (20 mm across) fits; choose it in the inspector · ${BOX}`,
       ],
     ],
     [
@@ -748,7 +800,7 @@ describe("a connector's words, from what derive places (bc)", () => {
       "G54",
       "a handed bracket",
       "c1.k1",
-      ["B38-HAND · placed", joint("c1", "b2, side +x, -20 mm across (world +X)"), BOX],
+      ["B38-HAND · placed", joint("c1", `world +X face of b2 (+x), 20 mm toward ${M}Y`), BOX],
     ],
     [
       "one of two brackets at an end",
@@ -757,8 +809,8 @@ describe("a connector's words, from what derive places (bc)", () => {
       "c1.k1",
       [
         "B50 · side assumed",
-        joint("c1", "b2, side +x, -20 mm across (world +X)"),
-        `its choices are 4 places on +x and -x; choose it in the inspector · ${TOGETHER} · ${BOX}`,
+        joint("c1", `world +X face of b2 (+x), 20 mm toward ${M}Y`),
+        `its choices are 4 places on +x and ${M}x; choose it in the inspector · ${TOGETHER} · ${BOX}`,
       ],
     ],
     [
@@ -768,8 +820,8 @@ describe("a connector's words, from what derive places (bc)", () => {
       "c1.k2",
       [
         "B50 · side assumed",
-        joint("c1", "b2, side -x, -20 mm across (world -X)"),
-        `its choices are 4 places on +x and -x; choose it in the inspector · ${TOGETHER} · ${BOX}`,
+        joint("c1", `world ${M}X face of b2 (${M}x), 20 mm toward ${M}Y`),
+        `its choices are 4 places on +x and ${M}x; choose it in the inspector · ${TOGETHER} · ${BOX}`,
       ],
     ],
     // Its chosen neighbour lists places too, but a chosen side's words list none of them.
@@ -778,14 +830,18 @@ describe("a connector's words, from what derive places (bc)", () => {
       "G56",
       sharing({ face: "+x", across_mm: -20 }),
       "c1.k1",
-      ["B50 · placed, side chosen", joint("c1", "b2, side +x, -20 mm across (world +X)"), BOX],
+      [
+        "B50 · placed, side chosen",
+        joint("c1", `world +X face of b2 (+x), 20 mm toward ${M}Y`),
+        BOX,
+      ],
     ],
     [
       "the only place",
       "G56",
       {},
       "c1.k1",
-      ["B100 · placed", joint("c1", "b2, side +x (world +X)"), BOX],
+      ["B100 · placed", joint("c1", "world +X face of b2 (+x)"), BOX],
     ],
     [
       "two sides that fit",
@@ -794,8 +850,8 @@ describe("a connector's words, from what derive places (bc)", () => {
       "c1.k1",
       [
         "B100 · side assumed",
-        joint("c1", "b2, side +x (world +X)"),
-        `+x or -x fits; choose it in the inspector · ${BOX}`,
+        joint("c1", "world +X face of b2 (+x)"),
+        `+x or ${M}x fits; choose it in the inspector · ${BOX}`,
       ],
     ],
     [
@@ -805,7 +861,7 @@ describe("a connector's words, from what derive places (bc)", () => {
       "c1.k1",
       [
         "B50 · side assumed",
-        joint("c1", "b2, side +x, -20 mm across (world +X)"),
+        joint("c1", `world +X face of b2 (+x), 20 mm toward ${M}Y`),
         `its choices are +x (-20 mm across) and +x (20 mm across); choose it in the inspector · ${TOGETHER} · ${BOX}`,
       ],
     ],
@@ -816,8 +872,8 @@ describe("a connector's words, from what derive places (bc)", () => {
       "c1.k1",
       [
         "B50 · side assumed",
-        joint("c1", "b2, side +x, -40 mm across (world +X)"),
-        `6 places on +x or -x fit; choose it in the inspector · ${BOX}`,
+        joint("c1", `world +X face of b2 (+x), 40 mm toward ${M}Y`),
+        `6 places on +x or ${M}x fit; choose it in the inspector · ${BOX}`,
       ],
     ],
     [
@@ -827,7 +883,7 @@ describe("a connector's words, from what derive places (bc)", () => {
       "c1.k1",
       [
         "B100 · side assumed",
-        joint("c1", "b2, side +x (world +X)"),
+        joint("c1", "world +X face of b2 (+x)"),
         `+x is the only side left, but it may not clear what's near it; confirm it in the inspector · ${BOX} · its box reaches p1; its real shape may clear it`,
       ],
     ],
@@ -838,7 +894,7 @@ describe("a connector's words, from what derive places (bc)", () => {
       "c3.k1",
       [
         "B100 · side assumed",
-        joint("c3", "b2, side +x (world +X)"),
+        joint("c3", "world +X face of b2 (+x)"),
         `+x is the only side left, but the connectors near it don't all fit; confirm it in the inspector · ${BOX}`,
       ],
     ],
@@ -861,8 +917,8 @@ describe("a connector's words, from what derive places (bc)", () => {
       "c1.k1",
       [
         "B100 · side assumed",
-        joint("c1", "b2, side +x (world +X)"),
-        `its choices are +x and -x; choose it in the inspector · ${BOX} · its box reaches b4 at +x and b5 at -x; its real shape may clear them`,
+        joint("c1", "world +X face of b2 (+x)"),
+        `its choices are +x and ${M}x; choose it in the inspector · ${BOX} · its box reaches b4 at +x and b5 at ${M}x; its real shape may clear them`,
       ],
     ],
     [
@@ -912,17 +968,16 @@ describe("a connector's words, from what derive places (bc)", () => {
     };
     const CHOOSE = "; choose it in the inspector";
     const CONFIRM = "; confirm it in the inspector";
-    const side = (c: string, bar: string, face: string) =>
-      joint(c, `${bar}, side ${face} (world ${face.toUpperCase()})`);
+    const side = (c: string, bar: string, face: string) => joint(c, onPost(bar, face));
     const fits = (c: string, bar: string, ask: string, item = "B100", shape = BOX) => [
       `${item} · side assumed`,
       side(c, bar, "+x"),
-      `+x or -x fits${ask} · ${shape}`,
+      `+x or ${M}x fits${ask} · ${shape}`,
     ];
     const only = (c: string, bar: string, face: string, ask: string, reaches: string) => [
       "B100 · side assumed",
       side(c, bar, face),
-      `${face} is the only side left, but it may not clear what's near it${ask} · ${BOX} · its box reaches ${reaches}; its real shape may clear it`,
+      `${minus(face)} is the only side left, but it may not clear what's near it${ask} · ${BOX} · its box reaches ${reaches}; its real shape may clear it`,
     ];
 
     it.each<[what: string, patch: object, choices: number[], words: Record<string, string[]>]>([
@@ -1014,7 +1069,7 @@ describe("a connector's words, from what derive places (bc)", () => {
     });
     expect(line(await golden("G56", patch as object), "c1.k1")).toEqual([
       "B100 · placed, side chosen",
-      joint("c1", "b2, side -x (world -X)"),
+      joint("c1", onPost("b2", "-x")),
       BOX,
     ]);
   });
@@ -1030,7 +1085,7 @@ describe("a connector's words, from what derive places (bc)", () => {
     const said = (m: Model) => (m.derived.connectors ?? []).map((r) => [r.id, line(m, r.id)]);
     const on = (side: string, status: string) => [
       `B100 · ${status}`,
-      joint("c1", `b2, side ${side} (world ${side.toUpperCase()})`),
+      joint("c1", onPost("b2", side)),
       BOX,
     ];
     expect(said(await two({}))).toEqual([
@@ -1065,8 +1120,8 @@ describe("a connector's words, from what derive places (bc)", () => {
     ]);
     const places = placesAt(m, "c1", "b2.a");
     expect(places.map((p) => placeWords(m, "b2.a", p, places))).toEqual([
-      "+x, -20 mm across (world +X)",
-      "+x, 20 mm across (world +X)",
+      `world +X face of b2 (+x), 20 mm toward ${M}Y`,
+      "world +X face of b2 (+x), 20 mm toward +Y",
     ]);
   });
 });

@@ -720,8 +720,13 @@ async function leaveOut(page: Page, name: string): Promise<void> {
  */
 const hoverLines = (page: Page) => page.getByTestId("hover-label").locator(":scope > div");
 
+/** The minus sign that the words write for a face's or a world direction's minus. */
+const M = "−";
+/** G52's and G56's posts face along the world's axes, so their +x side is said so. */
+const PLUS_X = "world +X face of b2 (+x)";
+const MINUS_X = `world ${M}X face of b2 (${M}x)`;
 /** What the hover says of G52's B100 placed on b2's +x side. */
-const PLUS_LINES = ["B100 · placed", "c1  ⊥ butt · b2, side +x (world +X)", BOX];
+const PLUS_LINES = ["B100 · placed", `c1  ⊥ butt · ${PLUS_X}`, BOX];
 
 /** How a connector must look where its place is certain, and where it is AluKit's guess. */
 const CERTAIN = { status: "placed", line: "solid" } as const;
@@ -748,7 +753,7 @@ test("a placed bracket says what it is, and its click and menu are its connectio
   await expect.poll(() => selected(page)).toEqual(["c1"]);
   await expect(page.getByTestId("properties").locator("h2")).toContainText("c1");
   const line = page.getByTestId("connector-c1.k1");
-  for (const words of ["B100", "placed", "Side: +x (world +X)", ONLY, BOX]) {
+  for (const words of ["B100", "placed", `Side: ${PLUS_X}`, ONLY, BOX]) {
     await expect(line).toContainText(words);
   }
   // No other place is left, so there is nothing to choose, and no problem to send anyone to.
@@ -1166,22 +1171,21 @@ test("an assumed side chosen with the keyboard is one step, and Undo takes it al
   // Nobody needs to see the dashes to know that it is a guess.
   await expect(hoverLines(page).first()).toHaveText("B100 · side assumed");
   await expect(page.getByTestId("hover-label")).toContainText(
-    "+x or -x fits; choose it in the inspector",
+    `+x or ${M}x fits; choose it in the inspector`,
   );
   await page.mouse.click(at[0], at[1]);
   const line = page.getByTestId("connector-c1.k1");
   // Its places are listed once, under Places.
-  for (const words of [
-    "side assumed",
-    "each listed place fits",
-    "Places: +x (world +X); -x (world -X)",
-  ]) {
+  for (const words of ["side assumed", "each listed place fits", `Places: ${PLUS_X}; ${MINUS_X}`]) {
     await expect(line).toContainText(words);
   }
 
   const choose = page.getByTestId("choose-b2.a-0");
   await expect(choose).toHaveAccessibleName("Side at b2.a");
-  await expect(choose.locator("option").first()).toHaveText("Guessed by AluKit: +x (world +X)");
+  // The list says each side by its world direction's sign first, which typing it takes.
+  await expect(choose.locator("option").first()).toHaveText(
+    "Guessed by AluKit: +X face of b2 (+x)",
+  );
   await tabTo(page, "choose-b2.a-0");
   // A closed list takes the option that starts with what is typed. What its arrow keys do depends
   // on the system: they choose at once, or open it.
@@ -2172,7 +2176,8 @@ for (const theme of THEMES) {
       golden: "G56",
       name: "a guess takes the room",
       more: {},
-      shows: { at: "connector-c1.k1", words: ["6 places on +x or -x fit", "Places: "] },
+      // The reason lists none of the six: Places gives them all.
+      shows: { at: "connector-c1.k1", words: ["each listed place fits", "Places: "] },
     },
   ]) {
     test(`${what} is shown in full, readable when narrow or twice as large, in the ${theme} theme`, async ({
@@ -2967,7 +2972,7 @@ test("Clear with the keyboard is one step, and leaves the focus by its end, not 
   await openTab(page, s);
   await selectByIds(page, ["c1"]);
   const clear = page.getByTestId("clear-b2.a-0");
-  await expect(clear).toHaveAccessibleName("Clear the side at b2.a: -x (world -X)");
+  await expect(clear).toHaveAccessibleName(`Clear the side at b2.a: ${MINUS_X}`);
   await tabTo(page, "clear-b2.a-0");
   await page.keyboard.press("Enter");
   await waitDrawn(page, 1);
@@ -3550,13 +3555,13 @@ test("a hover asks for no choice while the project can't be changed, as the side
   await look(page, "Front");
   await hover(page, [370, -19, 70]);
   const label = page.getByTestId("hover-label");
-  await expect(label).toContainText("+x or -x fits; choose it in the inspector");
+  await expect(label).toContainText(`+x or ${M}x fits; choose it in the inspector`);
   // A hand edit that isn't valid makes the project read-only.
   const readOnly = () => page.evaluate(() => window.__alukit?.readOnly());
   const good = await text(s.dir);
   await writeFile(join(s.dir, "alukit.json"), "{");
   await expect.poll(readOnly).toBe(true);
-  await expect(label).toContainText("+x or -x fits");
+  await expect(label).toContainText(`+x or ${M}x fits`);
   await expect(label).not.toContainText("choose it");
   await selectByIds(page, ["c1"]);
   await expect(page.getByTestId("choose-b2.a-0")).toBeDisabled();

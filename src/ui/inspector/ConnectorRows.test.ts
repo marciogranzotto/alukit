@@ -91,6 +91,17 @@ const golden = async (name: string, ...changes: (string | O)[]): Promise<Model> 
 
 const ROOM = "a longer rail, with room on both sides";
 const BOX = "box only, its shape isn't sourced";
+/**
+ * The minus sign that the words write for a face's or a world direction's minus (the designer
+ * review's finding 8). The golden cases' posts look along the world's axes: +x along +X, +y +Y.
+ */
+const M = "−";
+/** A post's side, its world direction first, then the face its document saves. */
+const PX = (bar = "b2") => `world +X face of ${bar} (+x)`;
+const MX = (bar = "b2") => `world ${M}X face of ${bar} (${M}x)`;
+/** As the side's list says them: its world direction's sign first, as a keyboard types it. */
+const LIST_PX = "+X face of b2 (+x)";
+const LIST_MX = "-X face of b2 (-x)";
 const sides = (id: string, of: O): O => ({ connections: { [id]: { connector_sides: of } } });
 
 /**
@@ -162,7 +173,7 @@ describe("a connector's line", () => {
         status: "ready",
         word: "placed",
         why: ONLY,
-        side: "+x (world +X)",
+        side: PX(),
         choices: [],
         shape: BOX,
         context: false,
@@ -179,8 +190,8 @@ describe("a connector's line", () => {
         status: "warn",
         word: "side assumed",
         why: "each listed place fits",
-        side: "+x (world +X)",
-        choices: ["+x (world +X)", "-x (world -X)"],
+        side: PX(),
+        choices: [PX(), MX()],
         shape: BOX,
         context: false,
       },
@@ -202,14 +213,14 @@ describe("a connector's line", () => {
     const m = await golden("G52", "the post mid-span", {
       bars: { b4: through(370), b5: through(230) },
     });
-    const places = ["+x (world +X), its box reaches b4", "-x (world -X), its box reaches b5"];
+    const places = [`${PX()}, its box reaches b4`, `${MX()}, its box reaches b5`];
     expect(connectorLines(m, "c1", "b2.a")).toEqual([
       {
         id: "c1.k1",
         item: "B100",
         status: "warn",
         word: "side assumed",
-        side: "+x (world +X)",
+        side: PX(),
         choices: places,
         shape: BOX,
         reaches: "its box reaches b4; its real shape may clear it",
@@ -218,19 +229,23 @@ describe("a connector's line", () => {
     ]);
     const w = (m.doc.connections as Record<string, O>).c1 ?? {};
     const [end] = connectorModel(m, "c1", w).ends;
-    expect(end?.rows[0]?.choice?.places.map((p) => p.words)).toEqual(places);
+    expect(end?.rows[0]?.choice?.places.map((p) => p.words)).toEqual([
+      `${LIST_PX}, its box reaches b4`,
+      `${LIST_MX}, its box reaches b5`,
+    ]);
   });
 
   it("gives every place in full, and its reason names none of them", async () => {
     const [line] = connectorLines(await golden("G56", "a guess takes the room"), "c1", "b2.a");
     expect(line?.why).toBe("each listed place fits");
+    // Across a ±x face is along the post's y, world Y: -40 is 40 mm toward −Y.
     expect(line?.choices).toEqual([
-      "+x, -40 mm across (world +X)",
-      "+x, 0 mm across (world +X)",
-      "+x, 40 mm across (world +X)",
-      "-x, -40 mm across (world -X)",
-      "-x, 0 mm across (world -X)",
-      "-x, 40 mm across (world -X)",
+      `${PX()}, 40 mm toward ${M}Y`,
+      `${PX()}, at its middle`,
+      `${PX()}, 40 mm toward +Y`,
+      `${MX()}, 40 mm toward ${M}Y`,
+      `${MX()}, at its middle`,
+      `${MX()}, 40 mm toward +Y`,
     ]);
   });
 
@@ -266,9 +281,9 @@ describe("a connector's line", () => {
   it("never says a conflict's places fit, or that one is the only one, where it lists three", async () => {
     const [chosen, guess] = connectorLines(await golden("G56", GUESSED), "c2", "b3.a");
     const choices = [
-      "+x, -20 mm across (world +X)",
-      "+x, 20 mm across (world +X)",
-      "-x, 20 mm across (world -X)",
+      `${PX("b3")}, 20 mm toward ${M}Y`,
+      `${PX("b3")}, 20 mm toward +Y`,
+      `${MX("b3")}, 20 mm toward +Y`,
     ];
     expect(chosen).toMatchObject({ word: "placed, side chosen", choices });
     expect(guess).toMatchObject({
@@ -284,16 +299,16 @@ describe("a connector's line", () => {
   it("says how far across beside a blocked place, and away from the centre", async () => {
     // c2's saved bracket is in the way of c1's +x at -20.
     expect(connectorLines(await golden("G56", BLOCKED), "c1", "b2.a")[0]).toMatchObject({
-      side: "+x, 20 mm across (world +X)",
+      side: `${PX()}, 20 mm toward +Y`,
       choices: [
-        "+x, 20 mm across (world +X)",
-        "-x, -20 mm across (world -X)",
-        "-x, 20 mm across (world -X)",
+        `${PX()}, 20 mm toward +Y`,
+        `${MX()}, 20 mm toward ${M}Y`,
+        `${MX()}, 20 mm toward +Y`,
       ],
     });
     expect(connectorLines(await golden("G54", "a handed bracket"), "c1", "b2.a")[0]).toMatchObject({
       word: "placed",
-      side: "+x, -20 mm across (world +X)",
+      side: `${PX()}, 20 mm toward ${M}Y`,
       choices: [],
     });
   });
@@ -303,8 +318,8 @@ describe("a connector's line", () => {
     expect(connectorLines(m, "c1", "b2.a")[0]).toMatchObject({
       status: "ready",
       word: "placed, side chosen",
-      side: "-x (world -X)",
-      choices: ["+x (world +X)", "-x (world -X)"],
+      side: MX(),
+      choices: [PX(), MX()],
     });
     expect(connectorLines(m, "c1", "b2.a")[0]).not.toHaveProperty("why");
   });
@@ -370,8 +385,8 @@ describe("a connector's line", () => {
       id: "c1@1.k1",
       word: "side assumed",
       why: "each listed place fits",
-      side: "+x (world +X)",
-      choices: ["+x (world +X)", "-x (world -X)"],
+      side: PX("b2@1"),
+      choices: [PX("b2@1"), MX("b2@1")],
     });
   });
 });
@@ -740,8 +755,8 @@ describe("the rows", () => {
   });
 
   it.each([
-    ["c1", "b2.a", "+x (world +X)", "c2"],
-    ["c2", "b3.a", "-x (world -X)", "c1"],
+    ["c1", "b2.a", PX(), "c2"],
+    ["c2", "b3.a", MX("b3"), "c1"],
   ])("clear %s's side that meets another's, in one step", async (id, end, side, other) => {
     await open(await project("G56", TWO));
     const before = await draw(id);
@@ -781,8 +796,8 @@ describe("the rows", () => {
     const before = await draw("c1");
     expect(errors(before)).toEqual(["c1 connector_sides/b2.a/0", "c1 connector_sides/b2.a/1"]);
     expect(named("button").map((el) => el.attrs.get("aria-label"))).toEqual([
-      "Clear side 1 of 2 at b2.a: +x, -20 mm across (world +X)",
-      "Clear side 2 of 2 at b2.a: +x, 20 mm across (world +X)",
+      `Clear side 1 of 2 at b2.a: ${PX()}, 20 mm toward ${M}Y`,
+      `Clear side 2 of 2 at b2.a: ${PX()}, 20 mm toward +Y`,
     ]);
     const after = await click(`clear-b2.a-${index}`, "c1");
     const left = { face: "+x", across_mm: index === 0 ? 20 : -20 };
@@ -1104,8 +1119,8 @@ describe("the rows", () => {
       expect(p.message).toContain("which is chosen too");
       expect(get(`problems-${p.field}`).text).toBe(underRow(p.message));
     }
-    expect(get("side-b2.a-0").text).toContain("+x, -20 mm across (world +X)");
-    expect(get("side-b2.a-1").text).toContain("+x, 20 mm across (world +X)");
+    expect(get("side-b2.a-0").text).toContain(`${PX()}, 20 mm toward ${M}Y`);
+    expect(get("side-b2.a-1").text).toContain(`${PX()}, 20 mm toward +Y`);
     // Neither has a place listed now, so nothing is offered or said of any.
     expect(connectorLines(m, "c1", "b2.a").flatMap((l) => l.choices)).toEqual([]);
     expect(find("together-b2.a")).toBeUndefined();
@@ -1130,10 +1145,10 @@ describe("the rows", () => {
     await act(() => render(h(ConnectorRows, { m: bare, id: "c1", w }), page.body as never));
     const line = get("connector-c1.k1").text;
     expect(line).toContain("side assumed");
-    expect(line).toContain("Side: +x (world +X)");
+    expect(line).toContain(`Side: ${PX()}`);
     expect(line).toContain("no places are listed for it");
     expect(line).not.toContain("Places");
-    expect(line).not.toContain("-x");
+    expect(line).not.toMatch(/[-−]x/);
   });
 
   it("can't change anything while the project is read-only", async () => {
@@ -1306,9 +1321,9 @@ describe("the rows", () => {
       await open(await project("G56", ROOM, two, sides("c1", { "b2.a": [saved] })));
       await draw("c1");
       expect(options("choose-b2.a-1")).toEqual([
-        ["", "Settled by AluKit: +x (world +X)", true],
-        [place("+x"), "+x (world +X)", true],
-        [place("-x"), "-x (world -X), chosen for side 1", false],
+        ["", `Settled by AluKit: ${LIST_PX}`, true],
+        [place("+x"), LIST_PX, true],
+        [place("-x"), `${LIST_MX}, chosen for side 1`, false],
       ]);
       await choose("choose-b2.a-1", place("-x"), "c1");
       expect(sent).toEqual([]);
@@ -1326,12 +1341,12 @@ describe("the rows", () => {
       expect(selects()).toEqual(["choose-b2.a-0", "choose-b2.a-1"]);
       // Whether it's a guess comes first, so a closed list too narrow for the rest still shows it
       // (the designer review's finding 6).
-      expect(says("choose-b2.a-0")).toBe("Guessed by AluKit: +x, -20 mm across (world +X)");
-      expect(says("choose-b2.a-1")).toBe("Guessed by AluKit: -x, -20 mm across (world -X)");
+      expect(says("choose-b2.a-0")).toBe(`Guessed by AluKit: ${LIST_PX}, 20 mm toward -Y`);
+      expect(says("choose-b2.a-1")).toBe(`Guessed by AluKit: ${LIST_MX}, 20 mm toward -Y`);
       // One is saved: what AluKit would choose in its place isn't known.
       await choose("choose-b2.a-0", place("+x", -20, true), "c1");
       expect(says("choose-b2.a-0")).toBe("AluKit will choose");
-      expect(says("choose-b2.a-1")).toBe("Guessed by AluKit: -x, -20 mm across (world -X)");
+      expect(says("choose-b2.a-1")).toBe(`Guessed by AluKit: ${LIST_MX}, 20 mm toward -Y`);
       // One can't be used, so nothing says which record is whose.
       await close();
       await open(await project("G56", SHARED, sides("c1", { "b2.a": ["+x"] })));
@@ -1398,7 +1413,7 @@ describe("the rows", () => {
         "AluKit's choice here also clears sides 2 and 3.",
       );
       // Those have a Clear, and no choice. Their problems are below them.
-      for (const [i, words] of ["+x (world +X)", "+y"].entries()) {
+      for (const [i, words] of [PX(), "world +Y face of b2 (+y)"].entries()) {
         expect(get(`side-b2.a-${i + 1}`).text).toContain(words);
         expect(get(`clear-b2.a-${i + 1}`).disabled).toBe(false);
         expect(get(`problems-connector_sides/b2.a/${i + 1}`).text).toContain("has 1 bracket");
@@ -1428,7 +1443,7 @@ describe("the rows", () => {
       const m = await draw("c1");
       const select = find("choose-b2.a-0");
       const own = options("choose-b2.a-0").find(([value]) => value === select?.value);
-      expect(own?.slice(1)).toEqual(["+x (world +X), not one of these places", false]);
+      expect(own?.slice(1)).toEqual([`${PX()}, not one of these places`, false]);
       const problem = sideProblems(m, "c1")[0];
       expect(problem?.message).toContain("needs an across_mm");
       const said = get("problems-connector_sides/b2.a/0");
@@ -1443,13 +1458,13 @@ describe("the rows", () => {
       await open(await project("G56", ROOM, sides("c1", { "b2.a": ["-x"] })));
       await draw("c1");
       expect(name("choose-b2.a-0")).toBe("Side at b2.a");
-      expect(name("clear-b2.a-0")).toBe("Clear the side at b2.a: -x (world -X)");
+      expect(name("clear-b2.a-0")).toBe(`Clear the side at b2.a: ${MX()}`);
       await close();
       await open(await project("G56", SHARED, sides("c1", { "b2.a": [LEFT] })));
       await draw("c1");
       expect(name("choose-b2.a-0")).toBe("Side 1 of 2 at b2.a");
       expect(name("choose-b2.a-1")).toBe("Side 2 of 2 at b2.a");
-      expect(name("clear-b2.a-0")).toBe("Clear side 1 of 2 at b2.a: +x, -20 mm across (world +X)");
+      expect(name("clear-b2.a-0")).toBe(`Clear side 1 of 2 at b2.a: ${PX()}, 20 mm toward ${M}Y`);
       expect(find("clear-b2.a-1")).toBeUndefined();
     });
 
@@ -1534,7 +1549,7 @@ describe("the rows", () => {
         expect(get(`connector-${r.id}`).text).toContain(why);
       }
       // The saved side is still there to see and to clear, whatever derive says of it.
-      expect(get("side-b2.a-0").text).toContain(saved);
+      expect(get("side-b2.a-0").text).toContain(saved.replace("-", M));
       const after = await click("clear-b2.a-0", "c1");
       expect(sent).toEqual([clearing("c1", null)]);
       expect(savedAt(after, "c1", "b2.a")).toBeUndefined();
@@ -1834,10 +1849,11 @@ describe("the rows", () => {
       const missing = { "b10.a": ["+x"], "b9.a": ["-x", { across_mm: 0, face: "+x" }] };
       const before = await start({ ...missing, ...real });
       // Each is still shown, with derive's problem with it, and so is one for a bar that exists.
+      // A bar that doesn't exist faces no world direction.
       for (const [at, words] of [
-        ["b9.a-0", "-x"],
-        ["b9.a-1", "+x"],
-        ["b10.a-0", "+x"],
+        ["b9.a-0", `${M}x face of b9`],
+        ["b9.a-1", "+x face of b9, at its middle"],
+        ["b10.a-0", "+x face of b10"],
       ]) {
         expect(get(`side-${at}`).text).toContain(words);
       }
@@ -2058,12 +2074,7 @@ describe("the rows", () => {
     await act(() => render(h(CopyConnectors, { m, id: copy }), page.body as never));
     const record = "c1@1.k1";
     const line = get(`connector-${record}`).text;
-    for (const part of [
-      "side assumed",
-      "each listed place fits",
-      "-x (world -X)",
-      "are estimated",
-    ]) {
+    for (const part of ["side assumed", "each listed place fits", MX("b2@1"), "are estimated"]) {
       expect(line).toContain(part);
     }
     expect(line).not.toMatch(/(choose|confirm) it/);

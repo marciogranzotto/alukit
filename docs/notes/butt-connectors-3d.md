@@ -1185,3 +1185,27 @@ Each fix below has a test that failed before it, against `9c02e38`'s build or it
     failed). The inspector's tests, run on a copy of the committed tree, failed 11 of 134, among
     them B38-HEAD's line, which said "box only, its shape isn't sourced" (**measured**). A browser
     test makes the project read-only and wants the hover to stop asking.
+- **Side words (finding 8, and finding 7's split "-x").** A side was named in its bar's own frame
+  first ("side −y (world +X)"), and an offset had no world direction ("+x, −20 mm across").
+  - **What changed.** A side leads with its world direction, then its bar and the face the
+    document saves: "world +X face of b2 (+x)". An offset says how far and which way it goes in
+    the world: "20 mm toward −Y", along §4.3's u (**read**: u runs along the bar's y on its ±x
+    faces, and along its x on its ±y faces). A face along no world axis is "+x face of b3", and its
+    offset goes "toward its −y". Faces and directions are written with the minus sign (U+2212),
+    after which no line breaks, in the sentences that list places too ("+x or −x fits").
+  - **A call (172).** The side's list says a side without "world" and with a hyphen, "-X face of
+    b2 (-x)". The keyboard test chooses a side by typing "-", as a closed list takes the option
+    that starts with what is typed. With every option starting "world", or with U+2212, typing "-"
+    took nothing, and each "w" would have sent a step (**read**: the test and its comment). The
+    review rated that path good. An option is one line and never wraps, so it needs no U+2212.
+  - **Not done.** The sentences that list several places ("+x or −x fits", "its box reaches b4 at
+    +x") keep the bar's own faces: those words have no model to read world directions from, and
+    the hover names its own side in full beside them. Saying them by world direction is a
+    follow-up. Derive's own messages ("+x at -20.00 meets c2's …") are its CLI words and keep
+    their hyphens.
+  - **Also.** Item 6's commit missed one browser test that quoted the inspector's old reason ("6
+    places on +x or -x fit"); it is corrected here.
+  - **Tests.** Four new word tests failed against the code before (**measured**: 69 passed, 4
+    failed), and the list form's test failed before it existed (73 passed, 1 failed). The other
+    tests that quote side words were updated to the new words, each checked against its bars'
+    frames.

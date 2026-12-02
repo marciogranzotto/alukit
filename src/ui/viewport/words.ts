@@ -75,13 +75,58 @@ export const samePlace = (a: ConnectorSideJson, b: ConnectorSideJson) =>
   a.face === b.face && num(a.across_mm) === num(b.across_mm);
 
 /**
- * A side of a butting bar in words, with how far across it when that is given, and the world
- * direction it faces when that is along an axis: `+x, 20 mm across (world +X)`.
+ * A face's or a direction's minus written as the minus sign (U+2212), after which no line breaks,
+ * where a hyphen lets `-x` split into `-` and `x` (the designer review's findings 7 and 8).
  */
-export function sideWords(m: Model, end: string, face: string, across?: number): string {
-  const far = across === undefined ? "" : `, ${num(across)} mm across`;
-  const w = faceDirection(m, barOfEnd(end), face);
-  return `${face}${far}${w ? ` (world ${w})` : ""}`;
+const signed = (s: string) => s.replace(/^-/, "−");
+
+/** The four long faces of a bar's section, the only ones a side names. */
+const FACE = /^[+-][xy]$/;
+
+/**
+ * A side of a butting bar in words (the designer review's finding 8): the world direction it
+ * faces first, when that is along an axis, then the bar and its own face, which is what the
+ * document saves; then how far across it when that is given, toward the world direction that
+ * goes (`offsetWords`): `world +X face of b2 (+x), 20 mm toward −Y`. A face along no world axis
+ * is named on its bar, `+x face of b3`; one written by hand that is no face, as written.
+ *
+ * `list` says it as an option of the side's list (call 172): an option is one line, and a closed
+ * list takes the option that starts with what is typed, so each starts with its world direction
+ * and keeps the hyphen a keyboard types: `-X face of b2 (-x)`, which "-" takes, as it took `-x`.
+ */
+export function sideWords(
+  m: Model,
+  end: string,
+  face: string,
+  across?: number,
+  list = false,
+): string {
+  if (!FACE.test(face)) return across === undefined ? face : `${face}, ${num(across)} mm across`;
+  const sign = list ? (s: string) => s : signed;
+  const bar = barOfEnd(end);
+  const w = faceDirection(m, bar, face);
+  const named = w
+    ? `${list ? "" : "world "}${sign(w)} face of ${bar} (${sign(face)})`
+    : `${sign(face)} face of ${bar}`;
+  return across === undefined ? named : `${named}, ${offsetWords(m, bar, face, across, sign)}`;
+}
+
+/**
+ * How far across its face a place is, toward the world direction that goes, or the bar's own
+ * where that is along no world axis: `20 mm toward −Y`, `20 mm toward its −y`. Across runs along
+ * the bar's y on its ±x faces and along its x on its ±y faces (design §4.3's u).
+ */
+function offsetWords(
+  m: Model,
+  bar: string,
+  face: string,
+  across: number,
+  sign: (s: string) => string,
+): string {
+  if (num(across) === "0") return "at its middle";
+  const toward = `${across > 0 ? "+" : "-"}${face.endsWith("x") ? "y" : "x"}`;
+  const w = faceDirection(m, bar, toward);
+  return `${num(Math.abs(across))} mm toward ${w ? sign(w) : `its ${sign(toward)}`}`;
 }
 
 /**
@@ -93,30 +138,34 @@ function needsAcross(place: ConnectorChoiceJson, among: readonly ConnectorSideJs
 }
 
 /**
- * A place a bracket can stand, in words: its face on the butting bar, how far across where the
- * face alone doesn't say which place it is, and the world direction it faces when that is along
- * an axis. `+x (world +X)`, `+x, 20 mm across (world +X)`.
+ * A place a bracket can stand, in words (`sideWords`): how far across where its face alone
+ * doesn't say which place it is. `world +X face of b2 (+x)`, `world +X face of b2 (+x), 20 mm
+ * toward −Y`; with `list`, as the side's list says it.
  */
 export function placeWords(
   m: Model,
   end: string,
   place: ConnectorChoiceJson,
   among: readonly ConnectorSideJson[],
+  list = false,
 ): string {
-  return sideWords(m, end, place.face, needsAcross(place, among) ? place.across_mm : undefined);
+  const across = needsAcross(place, among) ? place.across_mm : undefined;
+  return sideWords(m, end, place.face, across, list);
 }
 
 /**
  * A listed place in words (`placeWords`), with the members its box would reach there (the
- * designer review's finding 2), which may not be clear of it: `+x (world +X), its box reaches b4`.
+ * designer review's finding 2), which may not be clear of it: `world +X face of b2 (+x), its box
+ * reaches b4`.
  */
 export function choiceWords(
   m: Model,
   end: string,
   place: ConnectorChoiceJson,
   among: readonly ConnectorSideJson[],
+  list = false,
 ): string {
-  const words = placeWords(m, end, place, among);
+  const words = placeWords(m, end, place, among, list);
   const reaches = place.reaches ?? [];
   return reaches.length > 0 ? `${words}, its box reaches ${listWords(reaches)}` : words;
 }
@@ -126,14 +175,14 @@ export function choiceWords(
  * other places, so its entry in its own choices does. One with no choices (`fit`) says how far
  * across it is unless it is at the centre.
  */
-export function ownSideWords(m: Model, r: ConnectorJson): string | undefined {
+export function ownSideWords(m: Model, r: ConnectorJson, list = false): string | undefined {
   if (r.status === "unplaced" || r.side === undefined) return undefined;
   const { side } = r;
   const listed = r.choices?.find((c) => samePlace(c, side));
   if (!listed && num(side.across_mm) !== "0") {
-    return sideWords(m, r.end, side.face, side.across_mm);
+    return sideWords(m, r.end, side.face, side.across_mm, list);
   }
-  return placeWords(m, r.end, listed ?? side, placesAt(m, r.connection, r.end));
+  return placeWords(m, r.end, listed ?? side, placesAt(m, r.connection, r.end), list);
 }
 
 /** The bar of an end: what stands before its last dot, a pattern copy's number included. */
@@ -167,18 +216,21 @@ function joined(all: readonly string[], word: "or" | "and"): string {
   return all.length > 1 ? `${all.slice(0, -1).join(", ")} ${word} ${last}` : last;
 }
 
-/** A place in a sentence: its face, and how far across where its face alone doesn't say. */
+/**
+ * A place in a sentence: its face, with the minus sign (`signed`), and how far across where its
+ * face alone doesn't say.
+ */
 const shortPlace = (p: ConnectorChoiceJson, among: readonly ConnectorChoiceJson[]) =>
-  needsAcross(p, among) ? `${p.face} (${num(p.across_mm)} mm across)` : p.face;
+  needsAcross(p, among) ? `${signed(p.face)} (${num(p.across_mm)} mm across)` : signed(p.face);
 
 /**
  * Places in a sentence: `+x or -x`, `+x (-20 mm across) or +x (20 mm across)`, and how many there
- * are on which faces when they are more than a sentence can list: `6 places on +x or -x`.
+ * are on which faces when they are more than a sentence can list: `6 places on +x or −x`.
  */
 function listPlaces(places: readonly ConnectorChoiceJson[], word: "or" | "and"): string {
   if (places.length > LISTED) {
     const faces = FACE_ORDER.filter((f) => places.some((p) => p.face === f));
-    return `${places.length} places on ${joined(faces, word)}`;
+    return `${places.length} places on ${joined(faces.map(signed), word)}`;
   }
   return joined(
     places.map((p) => shortPlace(p, places)),
@@ -291,7 +343,7 @@ export function statusWhy(
   return why === undefined ? please : `${why}; ${please}`;
 }
 
-/** The two together: `placed`, `side assumed: +x or -x fits; …`, `not placed: …`. */
+/** The two together: `placed`, `side assumed: +x or −x fits; …`, `not placed: …`. */
 export function connectorStatus(r: ConnectorJson, ask?: string, shared = false): string {
   const why = statusWhy(r, ask, shared);
   return why === undefined ? statusWord(r) : `${statusWord(r)}: ${why}`;
@@ -414,17 +466,18 @@ export function estimateWords(e: ConnectorEstimate): {
 
 /**
  * Which connector the pointer is on, in three lines (the designer review's finding 1): first,
- * short, its item and status; then `joint`, its connection, with its bar and side; then the rest,
- * which the label wraps. The inspector shows a pattern copy's connectors, but has no choice for
- * them, so a copy's words ask for none; nor do any while the project can't be changed (the
- * designer review's finding 11), when the side's list is off.
+ * short, its item and status; then `joint`, its connection, with its side, which names its bar
+ * (`sideWords`), or its bar alone; then the rest, which the label wraps. The inspector shows a
+ * pattern copy's connectors, but has no choice for them, so a copy's words ask for none; nor do
+ * any while the project can't be changed (the designer review's finding 11), when the side's
+ * list is off.
  */
 function connectorHover(m: Model, r: ConnectorJson, joint: string, editable: boolean): string[] {
   const side = ownSideWords(m, r);
   const ask = editable && !copyOf(r.connection) ? "in the inspector" : undefined;
   return [
     `${itemCode(m, r.item)} · ${statusWord(r)}`,
-    `${joint} · ${barOfEnd(r.end)}${side === undefined ? "" : `, side ${side}`}`,
+    `${joint} · ${side ?? barOfEnd(r.end)}`,
     [
       statusWhy(r, ask, sharesEnd(m, r)),
       // A chosen side's words list no other place.
