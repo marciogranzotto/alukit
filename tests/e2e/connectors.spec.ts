@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, type Page, type Request, test } from "@playwright/test";
 import { editJson, latticeBatch, mergePatch, readJson } from "../../src/core/testing.ts";
 import type { ConnectorJson } from "../../src/mesh/model.ts";
+import { DASH, dashScale } from "../../src/viewer/connectors.ts";
 import {
   cli,
   contextMenu,
@@ -375,22 +376,42 @@ function edge(a: V3, b: V3, into: V3): OnLine[] {
   });
 }
 
+/** Where a strip reads across a line: every quarter pixel, 2.5 pixels each way. */
+const STRIP = Array.from({ length: 21 }, (_, k) => -2.5 + k * 0.25);
+
 /**
  * How a line reads between its body and what is past it, both taken 8 pixels away: the best
  * contrast it has with the two at once, from the colours that were drawn, and the share of it
- * that is there. In a dash's gap, no pixel stands out from both.
+ * that is there, from how far each point's strip stands out (`distances`). In a dash's gap, no
+ * pixel stands out from both. A strip runs square to the line on the screen and reads a pixel
+ * every quarter pixel, so it can't miss one the line crosses: one pixel apart, and aslant, it
+ * could step from one side of the line's core to the other and read only its fringe. `off` moves
+ * each strip that many pixels towards the body, or past the line when negative, for a control
+ * that reads where nothing is drawn. Read once the view is still, so the points and the pixels
+ * are of the same frame. `along` is each point's place along the line on the screen, in pixels from
+ * the first.
  */
 async function lineLook(
   page: Page,
   line: readonly OnLine[],
-): Promise<{ best: number; share: number }> {
+  off = 0,
+): Promise<{ best: number; share: number; most: number; distances: number[]; along: number[] }> {
+  await still(page);
+  const at: P2[] = [];
+  for (const p of line) at.push(await screen(page, p.at));
   const strips: P2[][] = [];
-  for (const { at, body } of line) {
-    const [x, y] = await screen(page, at);
+  for (const [i, { body }] of line.entries()) {
+    const [x, y] = at[i] as P2;
+    // Along the line here, from the points on either side of this one.
+    const [x0, y0] = at[Math.max(i - 1, 0)] as P2;
+    const [x1, y1] = at[Math.min(i + 1, at.length - 1)] as P2;
+    const t = Math.hypot(x1 - x0, y1 - y0);
+    let [nx, ny] = [-(y1 - y0) / t, (x1 - x0) / t];
+    // Square to it, turned towards the body.
     const [u, v] = await screen(page, body);
-    const n = Math.hypot(u - x, v - y);
-    const beside = (px: number): P2 => [x + ((u - x) / n) * px, y + ((v - y) / n) * px];
-    strips.push([-8, 8, -2, -1, 0, 1, 2].map(beside));
+    if (nx * (u - x) + ny * (v - y) < 0) [nx, ny] = [-nx, -ny];
+    const beside = (px: number): P2 => [x + nx * px, y + ny * px];
+    strips.push([beside(-8), beside(8), ...STRIP.map((px) => beside(off + px))]);
   }
   const pixels = await pixelsAt(page, strips.flat());
   const looks = strips.map((strip, i) => {
@@ -400,10 +421,102 @@ async function lineLook(
     return { contrast: apart(contrast), distance: apart(distance) };
   });
   const most = Math.max(...looks.map((l) => l.distance));
+  const along = [0];
+  for (const [i, p] of at.entries()) {
+    if (i === 0) continue;
+    const q = at[i - 1] as P2;
+    along.push((along[i - 1] as number) + Math.hypot(p[0] - q[0], p[1] - q[1]));
+  }
   return {
     best: Math.max(...looks.map((l) => l.contrast)),
     share: looks.filter((l) => l.distance > most / 3).length / looks.length,
+    most,
+    distances: looks.map((l) => l.distance),
+    along,
   };
+}
+
+/**
+ * A dashed line's dashes and gaps as drawn, beside what the app's dash settings give at this
+ * camera (the note's stricter check, written before anyone saw pixels). `line` runs densely along
+ * the line, in order. Expected, in screen pixels: a dash and a gap of `DASH.on_px` and
+ * `DASH.off_px` over the dash scale, in millimetres (`dashScale`, from the pixels a millimetre at
+ * the camera's target, as the view works them out), times the line's own pixels a millimetre. As
+ * drawn: runs of points that stand out (`lineLook`) and of points that don't. A run of undrawn
+ * points under a pixel long is part of its dash, as a gap that short can't show on the screen.
+ * The first and the last run may be cut short by where the points start and end, so they are left
+ * out of `gaps` and `dashes`, though `count` counts every gap.
+ */
+async function dashesOf(
+  page: Page,
+  line: readonly OnLine[],
+): Promise<{
+  dashPx: number;
+  gapPx: number;
+  periods: number;
+  count: number;
+  gaps: number[];
+  dashes: number[];
+}> {
+  const { most, distances, along } = await lineLook(page, line);
+  const mm = line.reduce(
+    (s, p, i) =>
+      i === 0
+        ? s
+        : s + Math.hypot(...p.at.map((c, k) => c - ((line[i - 1] as OnLine).at[k] as number))),
+    0,
+  );
+  const px = along[along.length - 1] as number;
+  const cam = await page.evaluate(() => window.__alukit?.camera());
+  if (!cam) throw new Error("no camera");
+  // The pixels a millimetre at the camera's target, across the screen.
+  const { target, right } = cam;
+  const a = await screen(page, [...target]);
+  const b = await screen(page, target.map((c, k) => c + 10 * (right[k] as number)) as V3);
+  const scale = dashScale(Math.hypot(b[0] - a[0], b[1] - a[1]) / 10);
+  const perMm = px / mm;
+  // Runs, in pixels along the line: each point stands for the stretch to the next one.
+  const runs: { drawn: boolean; px: number }[] = [];
+  for (const [i, d] of distances.entries()) {
+    const drawn = d > most / 3;
+    const step = i + 1 < along.length ? (along[i + 1] as number) - (along[i] as number) : 0;
+    const last = runs[runs.length - 1];
+    if (last && last.drawn === drawn) last.px += step;
+    else runs.push({ drawn, px: step });
+  }
+  // A gap under a pixel joins the dashes on either side of it.
+  const joined: { drawn: boolean; px: number }[] = [];
+  for (const r of runs) {
+    const last = joined[joined.length - 1];
+    if (!r.drawn && r.px < 1 && last) last.px += r.px;
+    else if (last && last.drawn === r.drawn) last.px += r.px;
+    else joined.push({ ...r });
+  }
+  const inner = joined.slice(1, -1);
+  return {
+    dashPx: (DASH.on_px / scale) * perMm,
+    gapPx: (DASH.off_px / scale) * perMm,
+    periods: mm / ((DASH.on_px + DASH.off_px) / scale),
+    count: joined.filter((r) => !r.drawn).length,
+    gaps: inner.filter((r) => !r.drawn).map((r) => r.px),
+    dashes: inner.filter((r) => r.drawn).map((r) => r.px),
+  };
+}
+
+/**
+ * The check on a dashed line's gaps: each gap within the expected gap, a pixel's antialiasing at
+ * each end either way; each dash no longer than the expected dash and those two pixels; and as
+ * many gaps as the line's length holds periods, but for the one that a start or an end can cut.
+ */
+function expectDashed(d: Awaited<ReturnType<typeof dashesOf>>, label: string): void {
+  const tenths = (xs: number[]) => xs.map((x) => Math.round(x * 10) / 10);
+  const said = `${label}: ${JSON.stringify({ ...d, gaps: tenths(d.gaps), dashes: tenths(d.dashes) })}`;
+  for (const g of d.gaps) {
+    expect.soft(g, said).toBeGreaterThanOrEqual(d.gapPx - 2);
+    expect.soft(g, said).toBeLessThanOrEqual(d.gapPx + 2);
+  }
+  for (const dash of d.dashes) expect.soft(dash, said).toBeLessThanOrEqual(d.dashPx + 2);
+  expect(d.count, said).toBeGreaterThanOrEqual(Math.floor(d.periods) - 1);
 }
 
 /** Counts the WebGL program links, from the page's first, and notes the problems it takes. */
@@ -573,15 +686,30 @@ for (const theme of THEMES) {
       expect(await drawn(page)).toMatchObject([dashed ? GUESS : CERTAIN]);
       // The top's far edge: its face on one side, and nothing but the background on the other.
       const far = edge([x, 19, 120], [x + 100, 19, 120], [0, -19, 0]);
-      const { best, share } = await lineLook(page, far);
+      const { best, share, most } = await lineLook(page, far);
       test.info().annotations.push({
         type: "edge",
-        description: `${best.toFixed(3)}:1, ${Math.round(share * 100)} % drawn`,
+        description: `${best.toFixed(3)}:1, ${Math.round(share * 1000) / 10} % drawn`,
       });
+      // The control: the same strips 6 pixels off the line, on its face and on the background,
+      // find nothing drawn there, so what finds the line drawn isn't too generous.
+      for (const off of [6, -6]) {
+        const { distances } = await lineLook(page, far, off);
+        expect(
+          distances.filter((d) => d > most / 3),
+          `${off} pixels off the line`,
+        ).toEqual([]);
+      }
       expect(best).toBeGreaterThanOrEqual(3);
       if (dashed) {
         expect(share).toBeGreaterThan(0.2);
         expect(share).toBeLessThan(0.9);
+        // Its gaps, densely, along 70 mm clear of the edge's ends.
+        const dense = Array.from({ length: 301 }, (_, i): OnLine => {
+          const at: V3 = [x + 15 + (70 * i) / 300, 19, 120];
+          return { at, body: [at[0], 0, 120] };
+        });
+        expectDashed(await dashesOf(page, dense), `${theme} edge`);
       } else {
         expect(share).toBeGreaterThan(0.95);
       }
@@ -1593,13 +1721,13 @@ test("a pin's known neck ends closed, in a dashed ring", async ({ page }) => {
   expect(target[1]).toBeCloseTo(0, 0);
   await page.mouse.move(0, 0);
 
-  const ring = Array.from({ length: 120 }, (_, i): OnLine => {
-    const [c, si] = [Math.cos((i * Math.PI) / 60), Math.sin((i * Math.PI) / 60)];
+  // Its gaps, as the dash settings give them at this camera. How much of it is drawn isn't
+  // checked: at this zoom, a share can't tell a dashed ring from a solid one.
+  const ring = Array.from({ length: 1000 }, (_, i): OnLine => {
+    const [c, si] = [Math.cos((i * Math.PI) / 500), Math.sin((i * Math.PI) / 500)];
     return { at: [300 + 3.9 * c, 3.9 * si, 20], body: [300 + 2 * c, 2 * si, 20] };
   });
-  const { share } = await lineLook(page, ring);
-  expect(share).toBeGreaterThan(0.2);
-  expect(share).toBeLessThan(0.9);
+  expectDashed(await dashesOf(page, ring), "ring");
   // Closed: what is inside the ring isn't what is past the pin.
   const [inside, past] = await pixelsAt(page, [
     await screen(page, [300, 0, 20]),

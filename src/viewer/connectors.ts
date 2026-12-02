@@ -132,7 +132,18 @@ interface Made {
 }
 
 /** A dash and its gap, CSS pixels at their smallest; and the longest the two may be, mm. */
-const DASH = { on_px: 5, off_px: 3, longest_mm: 8 } as const;
+export const DASH = { on_px: 5, off_px: 3, longest_mm: 8 } as const;
+
+/**
+ * The dashes' scale at so many pixels a millimetre: a dash and its gap are `DASH.on_px` and
+ * `DASH.off_px` over it, in millimetres. It keeps a dash between its size and twice it on the
+ * screen, and never over 8 mm, so a small connector's edges still show theirs. It steps by
+ * doubling, so dashes don't creep along the edges while the view zooms.
+ */
+export function dashScale(pxPerMm: number): number {
+  const least = (DASH.on_px + DASH.off_px) / DASH.longest_mm;
+  return Math.max(least, 2 ** Math.floor(Math.log2(Math.max(pxPerMm, least))));
+}
 
 /** The hatch: how far apart its lines are across the screen, and how wide each is, CSS pixels. */
 const HATCH = { every_px: 9, wide_px: 2 } as const;
@@ -466,13 +477,11 @@ export class ConnectorLayer {
   }
 
   /**
-   * Keeps a dash between its size and twice it on the screen, and never over 8 mm, so a small
-   * connector's edges still show theirs. It steps by doubling, so dashes don't creep along the
-   * edges while the view zooms. A uniform: nothing is compiled.
+   * The dashes' scale (`dashScale`) at the view's pixels a millimetre. A uniform: nothing is
+   * compiled.
    */
   setDashScale(pxPerMm: number): void {
-    const least = (DASH.on_px + DASH.off_px) / DASH.longest_mm;
-    const scale = Math.max(least, 2 ** Math.floor(Math.log2(Math.max(pxPerMm, least))));
+    const scale = dashScale(pxPerMm);
     this.dashedEdge.scale = scale;
     this.dashedXray.scale = scale;
   }

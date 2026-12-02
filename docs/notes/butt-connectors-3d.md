@@ -462,8 +462,11 @@ Unless it says otherwise, what follows is **read from code**:
   - **Two camera drags let go off the view** (`5a1d6a9`; see "A camera drag that ends off the
     view"). They pass.
   - **A placed bracket's solid edge, in both themes:** the test's samples missed the line's core
-    (**measured** with a probe). A new sampler isn't committed: with it, the dashed ring's test
-    fails.
+    (**measured** with a probe). The tests now read every quarter pixel square to the line, with a
+    control 6 pixels off it that finds nothing, and they pass. A dashed edge's gaps are now also
+    checked against what the dash settings give at the camera, a pixel of antialiasing at each end
+    allowed, and both pass. The ring's test, which has only that check now, fails it (see "The
+    pin's ring, looked at along its axis").
   - **Five tests of where the focus goes:** see "Focus after a revision, or a control turned off"
     below. They pass.
 
@@ -598,6 +601,20 @@ version.
 ## Separate findings
 
 None of these is fixed here.
+
+- **The pin's ring, looked at along its axis.** The ring's test looks at it from the top, without
+  perspective.
+  - **What its check found (measured, one run).** The ring shows 9 gaps where its dash settings
+    give 49 periods, and drawn runs up to 169 pixels long where a dash is 6.
+  - **What was ruled out (measured).** Through the connector layer's own lines, in Node: the ring's
+    dash distances run on around it with no new start, and no other line of the layer lies along it.
+  - **What lies under it (measured).** The pin's solid edge where its neck meets its head is a
+    circle of the same size, 3.79 mm lower. In that view, both are drawn on one circle of the
+    screen, 77.19 pixels in radius, about one centre. So that edge shows where the ring's gaps are
+    (**inferred**).
+  - **Open.** Whether the test should look where the two circles part, in perspective or a little
+    off the axis, or what is drawn there should change, is a decision. Until then, the ring's test
+    fails.
 
 - **Outlines past their declared box.** `catalog check` says nothing when a traced or exact outline
   differs from its declared box by up to 0.1 mm, and gives only a warning above that. Derive still
@@ -821,7 +838,10 @@ Still to check:
     3:1. On a solid edge, which has no gaps, every point must reach it. On a dashed one, no stretch
     below it may be longer than a drawn gap plus a pixel at each end, for antialiasing. That waits
     until someone has seen real pixels, and no limit may be chosen just because the result passes it.
-    It also decides where the hovered edges in "Hovered edges below 3:1" stand against 3:1.
+    It also decides where the hovered edges in "Hovered edges below 3:1" stand against 3:1. The
+    gaps' half is in the spec now, with gaps found by what is drawn rather than by 3:1: each is
+    within a gap as the dash settings give it at the camera, a pixel at each end either way (see "A
+    placed bracket's solid edge"). Each point against 3:1 is still to do.
   - a pin's ring beside its closed end, the hatching, **Colour by item**, and the new icon and
     button
   - a connector behind the x-ray, cut by the section plane or inside its post
