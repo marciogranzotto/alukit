@@ -7,11 +7,18 @@ import { onTheView } from "./duplicate.ts";
  * so the test can't pass on one this page doesn't read.
  */
 class El {
+  readonly localName: string;
+  readonly attrs: Readonly<Record<string, string>>;
+  readonly parentElement: El | null;
   constructor(
-    readonly localName: string,
-    readonly attrs: Readonly<Record<string, string>> = {},
-    readonly parentElement: El | null = null,
-  ) {}
+    localName: string,
+    attrs: Readonly<Record<string, string>> = {},
+    parentElement: El | null = null,
+  ) {
+    this.localName = localName;
+    this.attrs = attrs;
+    this.parentElement = parentElement;
+  }
   get id(): string {
     return this.attrs.id ?? "";
   }
