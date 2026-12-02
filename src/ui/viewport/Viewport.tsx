@@ -178,7 +178,7 @@ export function Viewport({
     );
     offs.push(theme.subscribe((t) => v.setTheme(viewTheme(t))));
     if (!snapshot) {
-      v.onSelect((ids, mode, crossed) => select(ids, mode, crossed));
+      v.onSelect((ids, mode, crossed, connector) => select(ids, mode, crossed, connector));
       v.onHover((id, connector) => {
         if (id !== undefined) hover.value = viewHover(id, connector);
         else if (hover.peek()?.from === "view") hover.value = undefined;

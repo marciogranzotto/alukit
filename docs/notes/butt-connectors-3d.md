@@ -1147,3 +1147,17 @@ Each fix below has a test that failed before it, against `9c02e38`'s build or it
     those points were out of it (**measured**: the post's corner at (280, -20, 20) at x = 222 with
     the view from 278; (320, -20, 20) below the view). Two unit tests of the joint's box failed
     against the code before, which had no such function (**measured**).
+- **The side's list was out of view, and its first option lost "a guess" (finding 6).** At 1280 ×
+  800 with the sheets open, a click on c1's bracket left the side's list below the fold, and the
+  closed list, 188 px wide, showed "AluKit's choice: +x (world +X," (the review, **measured**).
+  - **What changed.** A click on a connector in the view selects its joint and gives its record
+    with the selection (`select`'s `picked`, `pickedConnector`), which belongs to that selection
+    by identity, as a crossing box's ends do. The inspector then brings that connector's line and
+    its end's sides into view, once. The first option now says first whether AluKit's side is a
+    guess: "Guessed by AluKit: +x (world +X)" or "Settled by AluKit: …" (so "not a guess" is
+    "settled" now, which the review's question 8 asked for too).
+  - **Not done.** The phone layout still overflows (see "Separate findings").
+  - **Tests.** A browser test clicks G52's guessed bracket at 1280 × 800 with the sheets open, and
+    wants the bracket's line and its side's list wholly in view. Against `9c02e38`'s build the list
+    was 0.598 in view (**measured**). A unit test of the click's connector failed against the code
+    before, as did the three of the first option's words (**measured**).

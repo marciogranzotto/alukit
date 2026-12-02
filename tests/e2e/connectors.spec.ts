@@ -1176,9 +1176,7 @@ test("an assumed side chosen with the keyboard is one step, and Undo takes it al
 
   const choose = page.getByTestId("choose-b2.a-0");
   await expect(choose).toHaveAccessibleName("Side at b2.a");
-  await expect(choose.locator("option").first()).toHaveText(
-    "AluKit's choice: +x (world +X), a guess",
-  );
+  await expect(choose.locator("option").first()).toHaveText("Guessed by AluKit: +x (world +X)");
   await tabTo(page, "choose-b2.a-0");
   // A closed list takes the option that starts with what is typed. What its arrow keys do depends
   // on the system: they choose at once, or open it.
@@ -3513,4 +3511,22 @@ test("Fit on a pin's connection frames its joint: the pin, the post's end and th
     soft(p[0] >= view.x && p[0] <= view.x + view.width, `${what}: in the view`).toBe(true);
     soft(p[1] >= view.y && p[1] <= view.y + view.height, `${what}: in the view`).toBe(true);
   });
+});
+
+test("a click on a bracket brings its line and its side's list into the inspector's view", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const s = await project("G52", T);
+  await openTab(page, s);
+  // The sheets open, as the review had them: the inspector is shorter then.
+  const sheets = page.getByTestId("sheets-toggle");
+  if ((await sheets.getAttribute("aria-expanded")) !== "true") await sheets.click();
+  await expect(sheets).toHaveAttribute("aria-expanded", "true");
+  await look(page, "Front");
+  const at = await hover(page, [370, -19, 70]);
+  await page.mouse.click(at[0], at[1]);
+  await expect.poll(() => selected(page)).toEqual(["c1"]);
+  await expect(page.getByTestId("connector-c1.k1")).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId("choose-b2.a-0")).toBeInViewport({ ratio: 1 });
 });

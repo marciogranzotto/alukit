@@ -1142,6 +1142,9 @@ fixed"). Nothing was a blocker. Each fix below has a test that failed first.
 - §8 Fit: **a selected joint's shown pin brings its joint**, the butting end's face and the
   through bar's section there, so Fit no longer frames the pin from inside its bars. A bracket is
   framed as before. Call 171.
+- §8 The inspector: **a click on a connector brings its line and its end's sides into view**, and
+  the side list's first option says first whether AluKit's side is a guess: "Guessed by AluKit: …"
+  or "Settled by AluKit: …", where it said "AluKit's choice: …, a guess" or "not a guess".
 
 ### Startup size
 
@@ -4179,10 +4182,13 @@ overwritten.
   places has a control for each bracket (just one when `qty` is 1). Its first option leaves the side
   to AluKit. On a saved side it says "AluKit will choose", then ", and clear …" when there are later
   sides, and choosing it clears that side and any after it. On a side that isn't saved, it says
-  "AluKit's choice: …" and whether that's a guess, or that there's none because it can't be placed
-  now, or just "AluKit will choose". Each place follows, in words and by its world direction where
-  it has one along an axis. Only a listed place can be chosen, and each only once. Side N can be
-  chosen only after the sides before it. **Clear** removes one side. The app saves the face alone,
+  *2.3* whether AluKit's side is a guess first, so a closed list too narrow for the rest still
+  shows it, "Guessed by AluKit: …" or "Settled by AluKit: …", or that there's none because it
+  can't be placed now, or just "AluKit will choose". Each place follows, in words and by its world
+  direction where it has one along an axis. *2.3* A click on a connector in the view brings its
+  line and its end's sides into the inspector's view, once for the selection it made. Only a
+  listed place can be chosen, and each only once. Side N can be chosen only after the sides before
+  it. **Clear** removes one side. The app saves the face alone,
   or the face and its `across_mm` when the choice says
   `several`. Every saved side has a row, including sides that aren't used, aren't listed, or are
   for an end that isn't the butt's. Each error shows at its own row, or for the whole field. At a

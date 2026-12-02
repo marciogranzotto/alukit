@@ -1288,7 +1288,7 @@ describe("the rows", () => {
       await open(await project("G56", ROOM, two, sides("c1", { "b2.a": [saved] })));
       await draw("c1");
       expect(options("choose-b2.a-1")).toEqual([
-        ["", "AluKit's choice: +x (world +X), not a guess", true],
+        ["", "Settled by AluKit: +x (world +X)", true],
         [place("+x"), "+x (world +X)", true],
         [place("-x"), "-x (world -X), chosen for side 1", false],
       ]);
@@ -1306,12 +1306,14 @@ describe("the rows", () => {
       await open(await project("G56", SHARED));
       await draw("c1");
       expect(selects()).toEqual(["choose-b2.a-0", "choose-b2.a-1"]);
-      expect(says("choose-b2.a-0")).toBe("AluKit's choice: +x, -20 mm across (world +X), a guess");
-      expect(says("choose-b2.a-1")).toBe("AluKit's choice: -x, -20 mm across (world -X), a guess");
+      // Whether it's a guess comes first, so a closed list too narrow for the rest still shows it
+      // (the designer review's finding 6).
+      expect(says("choose-b2.a-0")).toBe("Guessed by AluKit: +x, -20 mm across (world +X)");
+      expect(says("choose-b2.a-1")).toBe("Guessed by AluKit: -x, -20 mm across (world -X)");
       // One is saved: what AluKit would choose in its place isn't known.
       await choose("choose-b2.a-0", place("+x", -20, true), "c1");
       expect(says("choose-b2.a-0")).toBe("AluKit will choose");
-      expect(says("choose-b2.a-1")).toBe("AluKit's choice: -x, -20 mm across (world -X), a guess");
+      expect(says("choose-b2.a-1")).toBe("Guessed by AluKit: -x, -20 mm across (world -X)");
       // One can't be used, so nothing says which record is whose.
       await close();
       await open(await project("G56", SHARED, sides("c1", { "b2.a": ["+x"] })));

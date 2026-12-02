@@ -579,14 +579,16 @@ pin's joint selected, **Fit** frames the joint around the pin: the post's end an
   pivot its base, axis and hinge; a mitre or a splice its connector, quantity and gap; each butting
   end can name the face its cross holes go in from. The menu's **Edit c9…** and **Change
   connector…** take you to the field; a joint marker's menu offers them too.
-- **A bracket's side**: select the butt. For each end, the inspector lists its connectors. It says
-  whether each is placed, the side if it has one, and the reason if it's a guess or isn't placed. If
-  AluKit lists any places, **Side** (or **Side 1**, **Side 2**… for several) chooses one, such as
-  `-x (world -X)`. A face with several places also gives the distance from the middle of the face,
-  as in `+x, 20 mm across (world +X)`.
+- **A bracket's side**: select the butt, or click the bracket in the view, which also brings its
+  line and its end's **Side** into the inspector's view. For each end, the inspector lists its
+  connectors. It says whether each is placed, the side if it has one, and the reason if it's a
+  guess or isn't placed. If AluKit lists any places, **Side** (or **Side 1**, **Side 2**… for
+  several) chooses one, such as `-x (world -X)`. A face with several places also gives the
+  distance from the middle of the face, as in `+x, 20 mm across (world +X)`.
   - **What AluKit does:** on a side you haven't saved, the first option says what AluKit does now,
-    such as "AluKit's choice: +x (world +X), a guess". On a saved side, it's "AluKit will choose",
-    which clears that side and any side after it. **Clear** clears only that side.
+    such as "Guessed by AluKit: +x (world +X)", or "Settled by AluKit: …" where its place isn't a
+    guess. On a saved side, it's "AluKit will choose", which clears that side and any side after
+    it. **Clear** clears only that side.
   - **Several brackets:** choose them in order. Two chosen sides can still meet. Neither bracket is
     then drawn, and each side gets an error. Clear either one, then choose another if AluKit lists
     any.

@@ -78,10 +78,29 @@ export function crossedEnds(sel: ReadonlySet<string> = selection.peek()): Crosse
 }
 
 /**
- * Selects ids. A box gives `crossed` (empty for a window): an added box keeps what the boxes
- * before it held in part, except a bar it holds whole, or one that was selected whole already.
+ * The connector record a click in the view selected its joint by (bc; the designer review's
+ * finding 6), so that the inspector brings that connector's line and its end's sides into view. It
+ * belongs to the selection that click made, by identity, as `crossing` does: any other change of
+ * the selection leaves it behind.
  */
-export function select(ids: readonly string[], mode: SelectMode, crossed?: CrossedEnds): void {
+let pickedBy: { of: ReadonlySet<string>; connector: string } | undefined;
+
+/** The connector a click selected the selection's joint by, or undefined. */
+export function pickedConnector(sel: ReadonlySet<string> = selection.peek()): string | undefined {
+  return pickedBy && pickedBy.of === sel ? pickedBy.connector : undefined;
+}
+
+/**
+ * Selects ids. A box gives `crossed` (empty for a window): an added box keeps what the boxes
+ * before it held in part, except a bar it holds whole, or one that was selected whole already. A
+ * click on a connector gives its record, `picked` (`pickedConnector`).
+ */
+export function select(
+  ids: readonly string[],
+  mode: SelectMode,
+  crossed?: CrossedEnds,
+  picked?: string,
+): void {
   const before = selection.peek();
   if (mode === "replace") selection.value = new Set(ids);
   else {
@@ -92,6 +111,7 @@ export function select(ids: readonly string[], mode: SelectMode, crossed?: Cross
     }
     selection.value = next;
   }
+  pickedBy = picked === undefined ? undefined : { of: selection.peek(), connector: picked };
   if (!crossed) return;
   const prior = mode === "replace" ? undefined : crossedEnds(before);
   const ends = new Map(prior ?? []);

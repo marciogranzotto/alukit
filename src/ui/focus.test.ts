@@ -12,6 +12,7 @@ import {
   hover,
   isolate,
   isolated,
+  pickedConnector,
   select,
   selection,
   show,
@@ -75,6 +76,24 @@ describe("select", () => {
     expect(crossedEnds()).toBeUndefined();
     select(["b1"], "replace", new Map());
     expect(crossedEnds()).toBeUndefined();
+  });
+
+  // The designer review's finding 6: a click on a bracket selects its joint, and the inspector
+  // brings that bracket's line and its side's list into view.
+  it("keeps the connector a click selected a joint by, for the selection it made only", () => {
+    select(["c1"], "replace", undefined, "c1.k2");
+    expect(pickedConnector()).toBe("c1.k2");
+    // The same joint selected again another way, or by another of its connectors.
+    select(["c1"], "replace");
+    expect(pickedConnector()).toBeUndefined();
+    select(["c1"], "replace", undefined, "c1.k1");
+    expect(pickedConnector()).toBe("c1.k1");
+    // Any other change of the selection leaves it behind, one not made by `select` too.
+    selection.value = new Set(["c1"]);
+    expect(pickedConnector()).toBeUndefined();
+    select(["c1"], "replace", undefined, "c1.k1");
+    show({ refs: ["c1"] });
+    expect(pickedConnector()).toBeUndefined();
   });
 
   it("is the selection store.ts re-exports", async () => {

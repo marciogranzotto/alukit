@@ -2,6 +2,7 @@ import { Fragment } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ConnectorChoiceJson, ConnectorJson } from "../../mesh/model.ts";
 import { type Status, StatusMark } from "../common/StatusGlyph.tsx";
+import { pickedConnector, selection } from "../focus.ts";
 import { plural } from "../format.ts";
 import type { Diagnostic, Model } from "../model.ts";
 import { type CommandOutcome, sendCommands } from "../store.ts";
@@ -235,12 +236,16 @@ function listedPlaces(brackets: readonly ConnectorJson[]): ConnectorChoiceJson[]
   return [...by.values()];
 }
 
-/** What AluKit does with a bracket that no side is saved for, as its record has it now. */
+/**
+ * What AluKit does with a bracket that no side is saved for, as its record has it now. Whether its
+ * side is a guess comes first, so a closed list too narrow for the rest still shows that (the
+ * designer review's finding 6); one that isn't a guess is settled.
+ */
 function alukitWords(m: Model, r: ConnectorJson | undefined): string {
   if (r?.status === "unplaced") return "AluKit's choice: none, as it can't be placed now";
   const side = r && ownSideWords(m, r);
   if (side === undefined) return "AluKit will choose";
-  return `AluKit's choice: ${side}, ${r?.status === "assumed" ? "a guess" : "not a guess"}`;
+  return `${r?.status === "assumed" ? "Guessed" : "Settled"} by AluKit: ${side}`;
 }
 
 /**
@@ -399,7 +404,7 @@ function Lines({ m, id, end }: { m: Model; id: string; end: string }) {
     <>
       <ul class="connector-lines">
         {lines.map((l) => (
-          <li key={l.id} data-testid={`connector-${l.id}`}>
+          <li key={l.id} data-connector={l.id} data-testid={`connector-${l.id}`}>
             <p>
               <code>{l.id}</code> {l.item} <StatusMark status={l.status} word={l.word} />
             </p>
@@ -548,6 +553,22 @@ export function ConnectorRows({
     if (el) controls.current.set(key, { el, end });
     else controls.current.delete(key);
   };
+
+  // A click on one of these connectors in the view selected this joint: its line and its end's
+  // sides come into view (the designer review's finding 6), once for the selection it made.
+  const sel = selection.value;
+  const picked = pickedConnector(sel);
+  const pickedEnd = recordsOf(m, id).find((r) => r.id === picked)?.end;
+  useEffect(() => {
+    if (picked === undefined || pickedEnd === undefined) return;
+    const sides = [...controls.current.values()].filter(
+      (c) => c.end === pickedEnd && c.el.localName === "select",
+    );
+    sides.at(-1)?.el.scrollIntoView({ block: "nearest" });
+    const end = lists.current.get(pickedEnd);
+    const line = end?.querySelector(`[data-connector="${CSS.escape(picked)}"]`);
+    (line ?? end)?.scrollIntoView({ block: "nearest" });
+  }, [sel, picked, pickedEnd]);
 
   // An edit's control can go with its side. Once the revision with the edit is drawn, the focus
   // goes to the same side's select. Otherwise, as after Clear, it goes to the end's connectors,

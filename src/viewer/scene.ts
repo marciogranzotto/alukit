@@ -271,8 +271,11 @@ export interface Viewer {
    * Called with the entities a click or a box picked, and how they combine with the selection.
    * A crossing box also gives, for each bar it took without holding it whole, the ends of it that
    * lie inside the box (`crossed`, the bars Move stretches: docs/ux/polish-editing-decisions.md).
+   * A click on a connector selects its connection and gives its record, `connector` (bc).
    */
-  onSelect(cb: (ids: string[], mode: SelectMode, crossed?: CrossedEnds) => void): void;
+  onSelect(
+    cb: (ids: string[], mode: SelectMode, crossed?: CrossedEnds, connector?: string) => void,
+  ): void;
   setTool(tool: ToolHandler | undefined): void;
   /** What the active tool draws over the model. */
   setOverlay(state: OverlayState): void;
@@ -1569,7 +1572,12 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
   // ---------------------------------------------------------------------------------------------
   // Picking: click, hover, and box select with Shift held
 
-  let selectCb: (ids: string[], mode: SelectMode, crossed?: CrossedEnds) => void = () => {};
+  let selectCb: (
+    ids: string[],
+    mode: SelectMode,
+    crossed?: CrossedEnds,
+    connector?: string,
+  ) => void = () => {};
   let hoverCb: (id?: string, connector?: string) => void = () => {};
   const raycaster = new Raycaster();
   const ndc = new Vector2();
@@ -2068,9 +2076,10 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       tool.click?.(e);
       return;
     }
-    // A connector's record is the hover's alone: what is selected is its connection.
-    const id = pick(e.clientX, e.clientY)?.id;
-    selectCb(id ? [id] : [], additive ? "toggle" : "replace");
+    // What is selected is a connector's connection; its record goes with it, for the inspector to
+    // bring that connector into view, and is no ref.
+    const hit = pick(e.clientX, e.clientY);
+    selectCb(hit ? [hit.id] : [], additive ? "toggle" : "replace", undefined, hit?.connector);
   };
   const onLeave = () => {
     tool?.leave?.();
