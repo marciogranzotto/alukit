@@ -1171,6 +1171,9 @@ regression and some smaller things ([`notes/butt-connectors-3d.md`](notes/butt-c
   and at 200 % the whole app slid sideways under its header. Call 174.
 - §8 The side's list: **where places share a face, an option says how far across first**, "20 mm
   toward -Y on the +X face of b2 (+x)", so a closed list shows what tells them apart. Call 175.
+- §8 The words: **the sentences that list places use world directions**, "+Y (20 mm toward +X)
+  or +Y (20 mm toward −X) fits", with the minus sign; **a sourced shape says "check its legs
+  against b4 in the view"**; and **the inspector's line says what its box reaches once**. Call 176.
 
 ### Startup size
 
@@ -4365,24 +4368,29 @@ selection; fitting keeps the view's direction, since `fitToBox` turns it to the 
     its side; then the rest, each line wrapped at about 45 characters (`45ch`). The label keeps
     clear of the connector's box on the view (`Viewer.onView`), as the selection's label keeps
     clear of the gizmo, and is placed again after each frame. Its side is said as the inspector's
-    line says it, "world +X face of b2 (+x)"; the places in its sentences are the bar's own faces,
-    with the minus sign. For an assumed place, it says why. With `sides`, it gives just the place
-    when one is listed, and says "no places are listed for it" when none is. Otherwise, it says
-    "its choices are …" when brackets share the end, *2.3* or when its box or a listed place's
-    reaches something, and which places fit ("+x or −x fits") only when neither is so (call 170).
+    line says it, "world +X face of b2 (+x)"; *2.3* the places in its sentences are their world
+    directions, or the bar's own faces where they look along no world axis, with how far across as
+    the side says it, "+X (20 mm toward −Y)", and with the minus sign (call 176). For an assumed
+    place, it says why. With `sides`, it gives just the place when one is listed, and says "no
+    places are listed for it" when none is. Otherwise, it says "its choices are …" when brackets
+    share the end, *2.3* or when its box or a listed place's reaches something, and which places
+    fit ("+X or −X fits") only when neither is so (call 170).
     Either gives a count when there are more than three. With `clearance` and `conflict`, it says
     instead what's in doubt. It adds "choose it in the inspector", or "confirm it" when one place
     is listed, only if a place is listed and the joint isn't a pattern's copy, *2.3* and not while
     the project is read-only, when the inspector's list is off. One with no pose says it isn't
     drawn, and nothing of how it would be.
-    *2.3* Where it lists places, it says what each one's box reaches: "its box reaches b4 at +x and
-    b5 at −x". At its own place that is what its box reaches now, brackets too; at another, the
+    *2.3* Where it lists places, it says what each one's box reaches: "its box reaches b4 at +X and
+    b5 at −X". At its own place that is what its box reaches now, brackets too; at another, the
     members its box would reach there. Places that reach nothing are named after the others, or
-    counted when there are more than three. A sourced shape is drawn as it is, so its words say to
-    check the drawing; any other's, that its real shape may clear what its box reaches. The
-    inspector gives each listed place, in its line and in the side's list, with what its box would
-    reach there: "world +X face of b2 (+x), its box reaches b4", and in the list "+X face of b2
-    (+x), its box reaches b4" (call 170).
+    counted when there are more than three. A sourced shape is drawn as it is where it stands, so
+    its words say to check its legs against what its box reaches there in the view, "check its
+    legs against b4 in the view"; any other's, or one whose box reaches something only at a place
+    where it isn't drawn, that its real shape may clear what its box reaches. The inspector gives
+    each listed place, in its line and in the side's list, with what its box would reach there:
+    "world +X face of b2 (+x), its box reaches b4", and in the list "+X face of b2 (+x), its box
+    reaches b4" (call 170). *2.3* Its line then doesn't say again what its own place has said its
+    box reaches: "its real shape may clear b4" (call 176).
   - **The Connectors button,** in the Show group between Joints and Problems, draws them or not. It
     changes nothing in the document, the selection or any status. It's on when the page loads and
     stays as it's set until the page reloads, when it's on again. Connectors it hides aren't drawn
@@ -5587,8 +5595,8 @@ comparison with the version before, and the rest of the browser and accessibilit
      with a hyphen, "-X face of b2 (-x)": an option is one line and never wraps, and a closed list
      takes the option that starts with what is typed, so typing "-" or "+" still takes a side in
      one step, as it did before. The sentences that list places ("+x or −x fits", "its box reaches
-     b4 at +x") keep the bar's own faces, with the minus sign: they have no model to read world
-     directions from, and the side the hover names is said in full beside them (§8).
+     b4 at +x") kept the bar's own faces, with the minus sign, as they had no model to read world
+     directions from; since call 176 they say world directions too (§8).
 173. *New in 2.3, butt connectors in 3D, after the designer review, open.* Every list in the
      inspector is in the inspector's text, as its inputs and buttons are, so it grows with the
      text tokens. A browser draws a list in its own font otherwise (13.33 px in the tests'
@@ -5608,6 +5616,16 @@ comparison with the version before, and the rest of the browser and accessibilit
      apart, and a closed list too narrow for the rest showed the same words for each. Typing a
      sign then takes a side whose face has no other place (call 172); one that shares its face
      starts with its distance. The sentences and the inspector's lines keep the face first (§8).
+176. *New in 2.3, butt connectors in 3D, after the designer's re-check, open.* The sentences
+     that list places say each by the world direction it faces, as a side is named, or by the
+     bar's own face where that is along no world axis, and how far across as a side's offset is
+     said: "+Y (20 mm toward +X) or +Y (20 mm toward −X) fits", with the minus sign. They were in
+     the bar's words with a hyphen, "+x (-20 mm across)", beside a side in world words. A sourced
+     shape's words say "check its legs against b4 in the view", naming what its box reaches where
+     it is drawn: "check the drawing" could mean the catalog's. At a place where it isn't drawn,
+     its words are any shape's, that its real shape may clear what its box would reach. The
+     inspector's line doesn't say again what its box reaches where its own place, under Places,
+     has said it (§8).
 
 ## 15. Review 1 resolution
 

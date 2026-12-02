@@ -1171,7 +1171,7 @@ test("an assumed side chosen with the keyboard is one step, and Undo takes it al
   // Nobody needs to see the dashes to know that it is a guess.
   await expect(hoverLines(page).first()).toHaveText("B100 · side assumed");
   await expect(page.getByTestId("hover-label")).toContainText(
-    `+x or ${M}x fits; choose it in the inspector`,
+    `+X or ${M}X fits; choose it in the inspector`,
   );
   await page.mouse.click(at[0], at[1]);
   const line = page.getByTestId("connector-c1.k1");
@@ -2057,8 +2057,11 @@ test("the only place left is still a guess until it is chosen", async ({ page })
   expect(await drawn(page)).toMatchObject([{ origin: [40, 0, 20], ...GUESS }]);
   await selectByIds(page, ["c1"]);
   const line = page.getByTestId("connector-c1.k1");
-  await expect(line).toContainText("+x is the only side left, but it may not clear what's near it");
-  await expect(line).toContainText("its box reaches b4; its real shape may clear it");
+  await expect(line).toContainText("+X is the only side left, but it may not clear what's near it");
+  // Its only place says what its box reaches, once (the designer's re-check).
+  await expect(line).toContainText(`Places: ${PLUS_X}, its box reaches b4`);
+  await expect(line).toContainText("its real shape may clear b4");
+  await expect(line).not.toContainText("its box reaches b4; ");
   const choose = page.getByTestId("choose-b2.a-0");
   await expect(choose.locator("option")).toHaveCount(2);
   await choose.selectOption(option("+x"));
@@ -3622,13 +3625,13 @@ test("a hover asks for no choice while the project can't be changed, as the side
   await look(page, "Front");
   await hover(page, [370, -19, 70]);
   const label = page.getByTestId("hover-label");
-  await expect(label).toContainText(`+x or ${M}x fits; choose it in the inspector`);
+  await expect(label).toContainText(`+X or ${M}X fits; choose it in the inspector`);
   // A hand edit that isn't valid makes the project read-only.
   const readOnly = () => page.evaluate(() => window.__alukit?.readOnly());
   const good = await text(s.dir);
   await writeFile(join(s.dir, "alukit.json"), "{");
   await expect.poll(readOnly).toBe(true);
-  await expect(label).toContainText(`+x or ${M}x fits`);
+  await expect(label).toContainText(`+X or ${M}X fits`);
   await expect(label).not.toContainText("choose it");
   await selectByIds(page, ["c1"]);
   await expect(page.getByTestId("choose-b2.a-0")).toBeDisabled();

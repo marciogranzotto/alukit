@@ -604,8 +604,9 @@ pin's joint selected, **Fit** frames the joint around the pin: the post's end an
     "fits". The hover says what the bracket's box reaches at each listed place, and the inspector
     says it beside each place, in the side's list too: "+X face of b2 (+x), its box reaches b4".
     A box is bigger than the bracket, so check the bracket itself there. A bracket whose shape is
-    sourced is drawn as it is, so its drawing shows whether it clears; a box, or an estimated
-    shape, may clear what its box reaches.
+    sourced is drawn as it is where it stands, so check its legs against what its box reaches
+    there in the view; a box, or an estimated shape, may clear what its box reaches. The hover
+    names the places by the world directions they face: "+X or −X fits", "+X (20 mm toward −Y)".
   - **If it's refused:** each choice or Clear is one step, and it's refused if the project has
     changed since the revision your page shows. Try it again on the new one.
   - **Missing bars:** a change to a joint is refused if it would leave a side saved for a bar that

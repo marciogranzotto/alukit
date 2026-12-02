@@ -1243,8 +1243,9 @@ Each fix below has a test that failed before it, against `9c02e38`'s build or it
     reaches ("its box reaches b4 at +x and b5 at -x"): at its own place what it reaches now,
     brackets too, and elsewhere the members. The inspector says it beside each place, in its line
     and in each option of the side's list ("+x (world +X), its box reaches b4"). For a sourced
-    shape, the words say "its drawn shape is exact, so check the drawing". Nothing checks the
-    shape against the member: that would be a clash check of its own.
+    shape, the words said "its drawn shape is exact, so check the drawing" (the re-check changed
+    them, below). Nothing checks the shape against the member: that would be a clash check of its
+    own.
   - **Goldens.** Six cases move, and only by the new field: G52's three with a bar through the
     corner (b4), and G56's "a held bracket takes nothing" (p1) and both "three grooves" cases (p1
     and p2 on the outer places). Their hand calculations work it out on their own, and agree
@@ -1321,11 +1322,11 @@ Each fix below has a test that failed before it, against `9c02e38`'s build or it
     that starts with what is typed. With every option starting "world", or with U+2212, typing "-"
     took nothing, and each "w" would have sent a step (**read**: the test and its comment). The
     review rated that path good. An option is one line and never wraps, so it needs no U+2212.
-  - **Not done.** The sentences that list several places ("+x or −x fits", "its box reaches b4 at
-    +x") keep the bar's own faces: those words have no model to read world directions from, and
-    the hover names its own side in full beside them. Saying them by world direction is a
-    follow-up. Derive's own messages ("+x at -20.00 meets c2's …") are its CLI words and keep
-    their hyphens.
+  - **Not done then.** The sentences that list several places ("+x or −x fits", "its box reaches
+    b4 at +x") kept the bar's own faces, and an offset "(-20 mm across)" kept its hyphen, so the
+    claim above about the minus sign held for faces only. The re-check found it, and those
+    sentences now say world directions (below). Derive's own messages ("+x at -20.00 meets c2's
+    …") are its CLI words and keep their hyphens.
   - **Also.** The wording fix above missed one browser test that quoted the inspector's old reason
     ("6 places on +x or -x fit"); it is corrected here.
   - **Tests.** Four new word tests failed against the code before (**measured**: 69 passed, 4
@@ -1387,3 +1388,27 @@ failed before it, against `30df97a`'s build or its code.
     call 175.
   - **Tests.** A unit test wants the offset first in the list's words, and failed against the
     words before (**measured**); the inspector's tests of "Guessed by AluKit: …" follow it.
+- **Wording (4).** Three of the re-check's wording items are in the words the hover and the
+  inspector share; the fourth, raw field names, is derive's and has its own entry below.
+  - **A sourced shape.** "Its drawn shape is exact, so check the drawing" could mean the
+    catalog's drawing. It now says "check its legs against b4 in the view", naming what its box
+    reaches where it is drawn. Only a corner's shape is ever sourced (**read**: `parametric` is
+    set only for an angle's drawing), so "legs" always fits. Where only another place's box
+    reaches something, the shape isn't drawn there, and the words are any shape's: "its real
+    shape may clear it".
+  - **Said twice.** The inspector's line said "its box reaches b4" under Places, at its own place,
+    and again beside its shape. That line now leaves out what its own place has said: "its real
+    shape may clear b4". What only the record reaches, another bracket say, is still said: "its
+    box also reaches c2.k1; …".
+  - **World words in the sentences.** "+x (-20 mm across) or +x (20 mm across) fits" is now "+Y
+    (20 mm toward +X) or +Y (20 mm toward −X) fits": each place by the world direction it faces,
+    and how far across as a side's offset is said, with the minus sign. A face along no world
+    axis keeps the bar's own, "+x (20 mm toward its −y)". The sentences now take the model, as
+    `sideWords` does, which changes three functions' arguments in the shared contract, not only
+    adds to them; every caller is the app's own.
+  - Design call 176.
+  - **Tests.** The words' tests failed first, after the model was passed through with no change
+    of words (all 74 passed then): 26 failed, each on the words alone (**measured**). The
+    inspector's test of a line whose place reaches b4 failed on the code before, run on a copy of
+    the committed tree, 133 passed and 1 failed (**measured**). The record tests, the inspector's
+    other tests and three browser tests follow the new words.

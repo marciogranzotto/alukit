@@ -225,23 +225,46 @@ function joined(all: readonly string[], word: "or" | "and"): string {
 }
 
 /**
- * A place in a sentence: its face, with the minus sign (`signed`), and how far across where its
- * face alone doesn't say.
+ * A face in a sentence: the world direction it looks along, as its side is named first
+ * (`sideWords`), or the bar's own face where that is along no world axis; with the minus sign.
  */
-const shortPlace = (p: ConnectorChoiceJson, among: readonly ConnectorChoiceJson[]) =>
-  needsAcross(p, among) ? `${signed(p.face)} (${num(p.across_mm)} mm across)` : signed(p.face);
+const shortFace = (m: Model, bar: string, face: string) =>
+  signed(faceDirection(m, bar, face) ?? face);
 
 /**
- * Places in a sentence: `+x or -x`, `+x (-20 mm across) or +x (20 mm across)`, and how many there
- * are on which faces when they are more than a sentence can list: `6 places on +x or −x`.
+ * A place in a sentence (`shortFace`), and how far across where its face alone doesn't say, as
+ * its side's offset is said: `+Y`, `+Y (20 mm toward −X)`, `+x (20 mm toward its −y)` (the
+ * designer's re-check, 4c).
  */
-function listPlaces(places: readonly ConnectorChoiceJson[], word: "or" | "and"): string {
+function shortPlace(
+  m: Model,
+  end: string,
+  p: ConnectorChoiceJson,
+  among: readonly ConnectorChoiceJson[],
+): string {
+  const bar = barOfEnd(end);
+  const face = shortFace(m, bar, p.face);
+  if (!needsAcross(p, among)) return face;
+  return `${face} (${offsetWords(m, bar, p.face, p.across_mm, signed)})`;
+}
+
+/**
+ * Places in a sentence: `+Y or −Y`, `+Y (20 mm toward +X) or +Y (20 mm toward −X)`, and how many
+ * there are on which faces when they are more than a sentence can list: `6 places on +Y or −Y`.
+ */
+function listPlaces(
+  m: Model,
+  end: string,
+  places: readonly ConnectorChoiceJson[],
+  word: "or" | "and",
+): string {
   if (places.length > LISTED) {
     const faces = FACE_ORDER.filter((f) => places.some((p) => p.face === f));
-    return `${places.length} places on ${joined(faces.map(signed), word)}`;
+    const named = faces.map((f) => shortFace(m, barOfEnd(end), f));
+    return `${places.length} places on ${joined(named, word)}`;
   }
   return joined(
-    places.map((p) => shortPlace(p, places)),
+    places.map((p) => shortPlace(m, end, p, places)),
     word,
   );
 }
@@ -295,15 +318,15 @@ function reachesAny(r: Assumed): boolean {
  * so they don't list them again (the designer review's finding 10), and may say nothing. Every
  * reason has its own: one added later fails the type check here.
  */
-function assumedWords(r: Assumed, shared: boolean, listed: boolean): string | undefined {
+function assumedWords(m: Model, r: Assumed, shared: boolean, listed: boolean): string | undefined {
   const { why, choices } = r;
-  const only = choices.length === 1 ? listPlaces(choices, "or") : undefined;
+  const only = choices.length === 1 ? listPlaces(m, r.end, choices, "or") : undefined;
   const list =
     choices.length === 0
       ? "no places are listed for it"
       : listed
         ? undefined
-        : `its choices are ${listPlaces(choices, "and")}`;
+        : `its choices are ${listPlaces(m, r.end, choices, "and")}`;
   const because = (near: string) =>
     only === undefined
       ? [near, list].filter((x) => x !== undefined).join("; ")
@@ -313,7 +336,7 @@ function assumedWords(r: Assumed, shared: boolean, listed: boolean): string | un
       if (only !== undefined) return listed ? undefined : only;
       if (shared || choices.length === 0 || reachesAny(r)) return list;
       if (listed) return "each listed place fits";
-      return `${listPlaces(choices, "or")} ${choices.length > LISTED ? "fit" : "fits"}`;
+      return `${listPlaces(m, r.end, choices, "or")} ${choices.length > LISTED ? "fit" : "fits"}`;
     case "clearance":
       return because("it may not clear what's near it");
     case "conflict":
@@ -338,6 +361,7 @@ export function statusWord(r: ConnectorJson): string {
  * beside these words, as the inspector lists them under Places, so they aren't listed again.
  */
 export function statusWhy(
+  m: Model,
   r: ConnectorJson,
   ask?: string,
   shared = false,
@@ -345,15 +369,15 @@ export function statusWhy(
 ): string | undefined {
   if (r.status === "placed") return undefined;
   if (r.status === "unplaced") return r.text;
-  const why = assumedWords(r, shared, listed);
+  const why = assumedWords(m, r, shared, listed);
   if (ask === undefined || r.choices.length === 0) return why;
   const please = `${r.choices.length === 1 ? "confirm it" : "choose it"} ${ask}`;
   return why === undefined ? please : `${why}; ${please}`;
 }
 
-/** The two together: `placed`, `side assumed: +x or −x fits; …`, `not placed: …`. */
-export function connectorStatus(r: ConnectorJson, ask?: string, shared = false): string {
-  const why = statusWhy(r, ask, shared);
+/** The two together: `placed`, `side assumed: +X or −X fits; …`, `not placed: …`. */
+export function connectorStatus(m: Model, r: ConnectorJson, ask?: string, shared = false): string {
+  const why = statusWhy(m, r, ask, shared);
   return why === undefined ? statusWord(r) : `${statusWord(r)}: ${why}`;
 }
 
@@ -392,13 +416,24 @@ export function connectorEstimates(m: Model, r: ConnectorJson): readonly Connect
 }
 
 /**
- * What a box reaching something says of the connector itself: a sourced shape (`parametric`) is
- * drawn as it is, so the drawing shows whether it clears (the designer review's finding 2); any
- * other may clear what its box reaches.
+ * What a box reaching something says of the connector itself (the designer review's finding 2).
+ * A sourced shape (`parametric`, a corner's) is drawn as it is where it stands, so the view shows
+ * whether its legs clear what its box reaches there, `drawn` (the designer's re-check: "check the
+ * drawing" could mean the catalog's). Any other, or one whose box reaches something only at a
+ * place where it isn't drawn, may clear what it reaches, `named`: "it" or "them" where they were
+ * just named (`pronoun`), else by name.
  */
-function clearsWords(r: ConnectorJson, n: number): string {
-  if (r.fidelity === "parametric") return "its drawn shape is exact, so check the drawing";
-  return `its real shape may clear ${n === 1 ? "it" : "them"}`;
+function clearsWords(
+  r: ConnectorJson,
+  drawn: readonly string[],
+  named: readonly string[],
+  pronoun: boolean,
+): string {
+  if (r.fidelity === "parametric" && drawn.length > 0) {
+    return `its drawn shape is exact, so check its legs against ${listWords(drawn)} in the view`;
+  }
+  const them = pronoun ? (named.length === 1 ? "it" : "them") : listWords(named);
+  return `its real shape may clear ${them}`;
 }
 
 /**
@@ -406,15 +441,21 @@ function clearsWords(r: ConnectorJson, n: number): string {
  * `places`, an assumed bracket that lists other places says it of each place (the designer
  * review's finding 2): at its own, what its box reaches now, brackets too; at another, the members
  * its box would reach there. Those that reach nothing are named after, or counted where there are
- * more places than a sentence lists.
+ * more places than a sentence lists. `told` is what has been said its box reaches already, as the
+ * inspector's Places say it at its own place: that isn't said again (the designer's re-check).
  */
-export function reachWords(r: ConnectorJson, places = false): string | undefined {
+export function reachWords(
+  m: Model,
+  r: ConnectorJson,
+  places = false,
+  told: readonly string[] = [],
+): string | undefined {
   if (r.status === "unplaced") return undefined;
   const own = r.reaches ?? [];
   if (places && r.status === "assumed" && r.choices.length > 1) {
     const { side, choices } = r;
     const at = choices.map((c) => ({
-      name: shortPlace(c, choices),
+      name: shortPlace(m, r.end, c, choices),
       reaches: side !== undefined && samePlace(c, side) ? own : (c.reaches ?? []),
     }));
     const reaching = at.filter((p) => p.reaches.length > 0);
@@ -428,11 +469,16 @@ export function reachWords(r: ConnectorJson, places = false): string | undefined
       reaching.map((p) => `${listWords(p.reaches)} at ${p.name}`),
       "and",
     );
-    const all = new Set(reaching.flatMap((p) => p.reaches));
-    return `its box reaches ${said}${none}; ${clearsWords(r, all.size)}`;
+    const all = [...new Set(reaching.flatMap((p) => p.reaches))];
+    return `its box reaches ${said}${none}; ${clearsWords(r, own, all, true)}`;
   }
   if (own.length === 0) return undefined;
-  return `its box reaches ${listWords(own)}; ${clearsWords(r, own.length)}`;
+  const untold = own.filter((x) => !told.includes(x));
+  if (untold.length === own.length) {
+    return `its box reaches ${listWords(own)}; ${clearsWords(r, own, own, true)}`;
+  }
+  const clears = clearsWords(r, own, own, false);
+  return untold.length === 0 ? clears : `its box also reaches ${listWords(untold)}; ${clears}`;
 }
 
 /** What the shapes' values are called; any other is named as its item names it. */
@@ -487,11 +533,11 @@ function connectorHover(m: Model, r: ConnectorJson, joint: string, editable: boo
     `${itemCode(m, r.item)} · ${statusWord(r)}`,
     `${joint} · ${side ?? barOfEnd(r.end)}`,
     [
-      statusWhy(r, ask, sharesEnd(m, r)),
+      statusWhy(m, r, ask, sharesEnd(m, r)),
       // A chosen side's words list no other place.
       r.status === "assumed" ? togetherWords(m, r) : undefined,
       connectorShapeWords(m, r, "details in the inspector"),
-      reachWords(r, true),
+      reachWords(m, r, true),
       r.context ? "context, not part of the build" : undefined,
     ]
       .filter((x) => x !== undefined)

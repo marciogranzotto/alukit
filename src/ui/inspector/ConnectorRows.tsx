@@ -15,6 +15,7 @@ import {
   ownSideWords,
   placesAt,
   reachWords,
+  samePlace,
   sharesEnd,
   sideWords,
   statusWhy,
@@ -95,10 +96,14 @@ export function connectorLines(m: Model, connection: string, end: string): Conne
     .filter((r) => r.end === end)
     .map((r) => {
       const fit = r.status === "placed" && r.by === "fit";
-      const why = fit ? ONLY : statusWhy(r, undefined, sharesEnd(m, r), true);
-      const reaches = reachWords(r);
+      const why = fit ? ONLY : statusWhy(m, r, undefined, sharesEnd(m, r), true);
       const side = ownSideWords(m, r);
       const own = r.status === "unplaced" ? [] : (r.choices ?? []);
+      // What its box reaches, but what Places already says it reaches at its own place (the
+      // designer's re-check).
+      const at = r.status === "unplaced" ? undefined : r.side;
+      const told = (at && own.find((c) => samePlace(c, at))?.reaches) ?? [];
+      const reaches = reachWords(m, r, false, told);
       return {
         id: r.id,
         item: `${itemCode(m, r.item)}${r.at_mm ? ` at (${r.at_mm.join(", ")})` : ""}`,

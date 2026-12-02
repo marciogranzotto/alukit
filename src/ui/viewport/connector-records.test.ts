@@ -232,7 +232,7 @@ describe("a live pattern's copies", () => {
       POSTS.map(([copy, x]) => {
         // Only the template's can be chosen in the inspector.
         const ask = copy === "" ? "; choose it in the inspector" : "";
-        const why = `+x or ${M}x fits${ask}`;
+        const why = `+X or ${M}X fits${ask}`;
         const look = { status: "assumed", line: "dashed" } as const;
         return bracket(copy, 1, x, "+x", look, "side assumed", why);
       }),
@@ -393,7 +393,7 @@ describe("a context joint's", () => {
         says: [
           "B100 · side assumed",
           SIDE,
-          `+x or ${M}x fits; choose it in the inspector · ${BOX} · ${NOT_BUILT}`,
+          `+X or ${M}X fits; choose it in the inspector · ${BOX} · ${NOT_BUILT}`,
         ],
       },
     ]);
@@ -594,7 +594,7 @@ describe("Forseti's own connectors", () => {
         says: [
           "CT100-388 · side assumed",
           onPost("b3", "+x"),
-          `+x or ${M}x fits; choose it in the inspector · ${BOX}`,
+          `+X or ${M}X fits; choose it in the inspector · ${BOX}`,
         ],
       },
       {
@@ -720,12 +720,18 @@ describe("another real joint's", () => {
   /**
    * An assumed bracket with a shape is as see-through and dashed as an assumed box, and hatched
    * if any of its sizes is estimated. On G52, b4 is at x 70 to 110 and z 50 to 90, and goes into
-   * the bracket's box alone. A sourced shape is drawn as it is, so the drawing shows whether it
-   * clears b4 (the designer review's finding 2); an estimated one may clear it.
+   * the bracket's box alone. A sourced shape is drawn as it is, so the view shows whether its legs
+   * clear b4 (the designer review's finding 2, and the re-check's wording); an estimated one may
+   * clear it.
    */
   const shapes = (
     [
-      ["B38-SHAPE", SOURCED, false, "its drawn shape is exact, so check the drawing"],
+      [
+        "B38-SHAPE",
+        SOURCED,
+        false,
+        "its drawn shape is exact, so check its legs against b4 in the view",
+      ],
       ["B38-EST", ESTIMATED, true, "its real shape may clear it"],
     ] as const
   ).flatMap(([id, shape, hatched, clears]): Row[] => {
@@ -743,7 +749,7 @@ describe("another real joint's", () => {
             says: [
               `${id} · side assumed`,
               plusX("b2"),
-              `+x or ${M}x fits; choose it in the inspector · ${shape}`,
+              `+X or ${M}X fits; choose it in the inspector · ${shape}`,
             ],
           },
         ],
@@ -760,7 +766,7 @@ describe("another real joint's", () => {
             says: [
               `${id} · side assumed`,
               plusX("b2"),
-              `+x is the only side left, but it may not clear what's near it; confirm it in the inspector · ${shape} · its box reaches b4; ${clears}`,
+              `+X is the only side left, but it may not clear what's near it; confirm it in the inspector · ${shape} · its box reaches b4; ${clears}`,
             ],
           },
         ],
@@ -778,7 +784,7 @@ describe("another real joint's", () => {
             says: [
               `${id} · side assumed`,
               plusX("b2"),
-              `+x is the only side left, but the connectors near it don't all fit; confirm it in the inspector · ${shape}`,
+              `+X is the only side left, but the connectors near it don't all fit; confirm it in the inspector · ${shape}`,
             ],
           },
           {
@@ -808,7 +814,7 @@ describe("another real joint's", () => {
           says: [
             "B100 · side assumed",
             plusX("b2"),
-            `+x is the only side left, but it may not clear what's near it; confirm it in the inspector · ${BOX} · its box reaches p1; its real shape may clear it`,
+            `+X is the only side left, but it may not clear what's near it; confirm it in the inspector · ${BOX} · its box reaches p1; its real shape may clear it`,
           ],
         },
         {
@@ -834,7 +840,7 @@ describe("another real joint's", () => {
           says: [
             "B100 · side assumed",
             plusX("b2"),
-            `+x is the only side left, but the connectors near it don't all fit; confirm it in the inspector · ${BOX}`,
+            `+X is the only side left, but the connectors near it don't all fit; confirm it in the inspector · ${BOX}`,
           ],
         },
         {

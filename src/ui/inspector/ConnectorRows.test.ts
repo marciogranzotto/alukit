@@ -214,6 +214,8 @@ describe("a connector's line", () => {
       bars: { b4: through(370), b5: through(230) },
     });
     const places = [`${PX()}, its box reaches b4`, `${MX()}, its box reaches b5`];
+    // Places say what its box reaches at its own place, so the line beside its shape doesn't say
+    // it again (the designer's re-check).
     expect(connectorLines(m, "c1", "b2.a")).toEqual([
       {
         id: "c1.k1",
@@ -223,7 +225,7 @@ describe("a connector's line", () => {
         side: PX(),
         choices: places,
         shape: BOX,
-        reaches: "its box reaches b4; its real shape may clear it",
+        reaches: "its real shape may clear b4",
         context: false,
       },
     ]);
@@ -274,8 +276,10 @@ describe("a connector's line", () => {
         [],
       ],
     ]);
+    // Its only place says what its box reaches, so the line beside its shape doesn't again.
     const held = connectorLines(await golden("G56", cases[0][0]), "c1", "b2.a")[0];
-    expect(held?.reaches).toBe("its box reaches p1; its real shape may clear it");
+    expect(held?.choices).toEqual([`${PX()}, its box reaches p1`]);
+    expect(held?.reaches).toBe("its real shape may clear p1");
   });
 
   it("never says a conflict's places fit, or that one is the only one, where it lists three", async () => {
