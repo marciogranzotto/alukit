@@ -257,12 +257,13 @@ below is a median of runs interleaved with its comparison, and the absolute valu
       moved them up to 15 px off their numbers (**measured**; 0 now). Nothing above the fields
       moves or is made again, so neither the focus nor a press on it is lost.
     - **An action asked for meanwhile** opens its field or form when the fields arrive, but takes
-      the focus from nobody who is typing elsewhere by then (`focusAsked`). A form takes the focus
-      as it opens, and only then. Split's took it on every render, as it does on `main` (**read**),
-      so a revision took it from another field being typed in (**measured** on this branch before
-      the fix). Edit, Change connector, Replace and a bar's joints are dropped if the selection has
-      changed by then, so they cannot open later. Split and Add a hole stay open on their bar until
-      they are closed, as before.
+      the focus from nobody who is typing elsewhere by then (`focusAsked`); after Try again,
+      decision 32 says where the focus goes. A form takes the focus as it opens, and only then.
+      Split's took it on every render, as it does on `main` (**read**), so a revision took it from
+      another field being typed in (**measured** on this branch before the fix). Edit, Change
+      connector, Replace and a bar's joints are dropped if the selection has changed by then, so
+      they cannot open later. Split and Add a hole stay open on their bar until they are closed, as
+      before.
 32. **A part that does not load offers Try again** (`lazy()`), beside the advice to reload the
     page, both off the edge of what holds them, so that the button's focus ring shows whole. A part
     still shows nothing on its first load. A request made ahead (`preload()`) that fails shows
@@ -278,6 +279,23 @@ below is a median of runs interleaved with its comparison, and the absolute valu
       shows, if no control that Tab stops at comes before it in the part. Otherwise it goes to the
       nearest element around the part that takes up room. Either can have the focus only while it
       does. If the focus has gone elsewhere meanwhile, it stays there.
+    - **What an action asked for while the part did not load** (Split, Add a hole, a bar's joints,
+      Edit or Change connector) opens when the part comes, but after Try again its control does not
+      take the focus. Before this, Enter held on Try again submitted Split's and a hole's forms
+      nine times each, clicked a joint's chip (`c1`), and moved the focus into a connection's field
+      (**measured**). If Try again still has the focus, the focus goes by
+      the rule above, counted back from that control: to the last heading before it, if no Tab stop
+      comes between them; otherwise to the nearest element around it, within what held Try again,
+      that takes up room, is no control, and holds no Tab stop before it, with the inner ring and
+      only while it has the focus. One Tab then reaches the control. It is one rule, in
+      `focusAsked` (`focusOnArrival`, `lazy.tsx`), with no case for any action. Where nothing
+      qualifies, the part's own place is used; none of these needs it (**read**). Split's field
+      and a hole's distance are each in a `<label>`, which so has the focus: Enter held on it, and
+      Enter and Space pressed on it after, neither click it, move the focus into its field, nor
+      submit (**measured**, Chromium 159.0.8154.6). A joint's first chip is in its list of chips,
+      and a connection's first field in its cell. If the focus had
+      gone on from Try again by the time the part came, nothing the part opens takes it, and it
+      stays where it is. A late load that no press asked for keeps decision 31's rule.
     - **Which controls Tab stops at** is read from the page (`isTabStop`, `src/ui/tab-stop.ts`),
       and nothing is focused to find out. `tab-stop.spec.ts` compares it with where Chromium's Tab
       really goes, for 25 kinds of element. Radio buttons are each taken alone. A known gap: Tab
@@ -306,12 +324,19 @@ below is a median of runs interleaved with its comparison, and the absolute valu
       for a first opening and for one opened before: nothing was sent, and the project did not
       change. After Try again, the same goes on from the open dialog. Its test allows those steps
       alone, in that order, with nothing sent and no change to the project.
-    - **What is announced.** The first failure is an alert, as before. What comes of each Try
-      again, loaded or failed again, is said once, in a live region with no visible space that is
-      on the page from the start (`LazyStatus`, beside the status bar's). It is not the toasts'
-      region, where a toast on show would keep these words out, or be said again after them. A
-      first version had a line before the part take the focus and say so; while it had the focus
-      it covered the part's first heading and buttons.
+    - **What is announced: each failure a person sees, once.** One that nobody pressed Try again
+      for is an alert where the part would be, as before: on the part's first showing, or when the
+      part mounts again (the fields, as the selection changes) and asks again on its own. What
+      comes of a request that a Try again press asked for, or joined while it was on its way, is
+      said only in a live region with no visible space that is on the page from the start
+      (`LazyStatus`, beside the status bar's): that the part still did not load, or that it has
+      loaded. A failure already shown when the part mounts again is not said again; it shows on,
+      with "Trying again…" while the part asks, and a request the part makes on its own that loads
+      says nothing. An earlier version of this branch said that failure again as an alert, its own
+      new failure in the status as well, and "has loaded" for a load nobody pressed for
+      (**measured**). The live region is not the toasts', where a toast on show would keep these
+      words out, or be said again after them. A first version had a line before the part take the
+      focus and say so; while it had the focus it covered the part's first heading and buttons.
     - **Chromium fetches a module again after its `import()` failed, from the same address**, with
       no query added to it (measured, 159.0.8154.6: a refused request, a 503, a failed
       `modulepreload`, and a chunk that another imports). **No other browser was checked**, nor any

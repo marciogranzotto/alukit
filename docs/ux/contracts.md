@@ -950,7 +950,8 @@ except those marked **moved**; the owner stays the stream that made it.*
   loads. Once it loads after Try again, if the button still has the focus, it goes to the part's
   first heading that shows, or, if Tab would stop at a control in the part before that or there
   is no heading, to what holds the part and takes up room. It never goes to a control, which
-  Enter would act on, unless the part takes the focus itself as it mounts, as a dialog does. Tab
+  Enter would act on, unless the part takes the focus itself as it mounts, as a dialog does. A
+  control that the part asks to focus as it comes goes through `focusOnArrival` instead. Tab
   goes on from there, so a part that does not start with a heading needs to be in something that
   holds no control before it, and that outlives what the part draws first, as a sheet's panel
   does. `ShownFrom`, a context, tells a `Dialog` in the part what to give the focus back to when
@@ -960,8 +961,11 @@ except those marked **moved**; the owner stays the stream that made it.*
   scrollable area with nothing focusable in it. It uses nothing outside itself, so that
   `tab-stop.spec.ts` can run it in the browser.
 - **`LazyStatus`** (`src/ui/lazy.tsx`, rendered by `shell/StatusBar.tsx`): the live region that
-  says what came of Try again, in every part. It is apart from the toasts' region, and the first
-  failure, an alert where the part would be, is not said in it.
+  says what came of a request that a Try again press asked for, or joined, in every part, and
+  nothing else. It is apart from the toasts' region. Each failure a person sees is said once: one
+  that no press asked for (a part's first showing, or its own request as it mounts again) is an
+  alert where the part would be, and not said here; a failure already shown when the part mounts
+  again is not said again; a load that no press asked for says nothing.
 - **`modelDrawn`** (`viewport/viewer.ts`): false until a frame has drawn a model, then true. What
   must not delay the first draw waits for it.
 - **The inspector in two parts.** `Inspector.tsx` is the shell, in the app's chunk: what is
@@ -971,8 +975,19 @@ except those marked **moved**; the owner stays the stream that made it.*
   loaded at startup imports any of them: what startup needs too goes in a module outside them. An
   action is registered by the shell, never by a field.
 - **`focusAsked(el)`** (`inspector/Fields.tsx`): what an action opens in the fields takes the focus
-  through it, once, as it opens, so fields that load late take it from no one typing elsewhere.
-  The shell drops what `asked` and `replaceAsked` hold for a selection when it changes;
-  `splitAsked` and `holeAsked` still last until their form closes.
+  through it, once, as it opens, so fields that load late take it from no one typing elsewhere,
+  and after Try again `focusOnArrival` places it instead. `useAsked` (`edit-actions.ts`) runs as a
+  layout effect, so what it opens asks before the fields' own place could take the focus. The
+  shell drops what `asked` and `replaceAsked` hold for a selection when it changes; `splitAsked`
+  and `holeAsked` still last until their form closes.
+- **`focusOnArrival(control)`** (`src/ui/lazy.tsx`): for a control that a part asks to focus as it
+  comes where its failure was, after a Try again press or with Try again still focused (from the
+  part's first render until its own effects have run). It answers whether it took the ask; it
+  never focuses the control. If Try again had the focus, the focus goes to the last heading before
+  the control with no Tab stop between them, else to the nearest element around the control,
+  within what held Try again, that takes up room, is no control and holds no Tab stop before it
+  (with the inner ring, only while it has the focus), else to the part's own place. One Tab then
+  goes on to the control. If the focus had gone on from Try again, it stays where it is. A part
+  that focuses a control of its own as it comes goes through it, as `focusAsked` does.
 - **`chunkLimit()`** (`src/build/chunk-limit.ts`): the Vite plugin that fails a build with a
   JavaScript file over 500,000 bytes.

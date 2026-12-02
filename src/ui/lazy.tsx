@@ -17,17 +17,21 @@ export interface LazyPart {
   readonly loading: ReadonlySignal<boolean>;
 }
 
-/** What came of the last Try again, in any part; `n` tells the same words said twice apart. */
+/**
+ * What came of the last request that a Try again press asked for, in any part; `n` tells the same
+ * words said twice apart.
+ */
 const outcome = signal<{ text: string; n: number } | undefined>(undefined);
 function announce(text: string): void {
   outcome.value = { text, n: (outcome.peek()?.n ?? 0) + 1 };
 }
 
 /**
- * The live region that says what came of Try again, in every part: rendered once, with the app
- * (shell/StatusBar.tsx). It is on the page before it has anything to say, as a region that comes
- * with its words may not be announced, and takes neither room nor the focus. It is not the toasts'
- * region: there, a toast on show would keep these words out, or be said again after them.
+ * The live region that says what came of a Try again press, in every part, and nothing else:
+ * rendered once, with the app (shell/StatusBar.tsx). It is on the page before it has anything to
+ * say, as a region that comes with its words may not be announced, and takes neither room nor the
+ * focus. It is not the toasts' region: there, a toast on show would keep these words out, or be
+ * said again after them.
  */
 export function LazyStatus() {
   const said = outcome.value;
@@ -52,35 +56,72 @@ const isHeading = (el: HTMLElement) =>
   el.checkVisibility({ visibilityProperty: true }) &&
   el.closest("[inert]") === null;
 
+/** A part's elements, in the page's order: what `place` holds, but for what it held `before`. */
+const partOf = (place: HTMLElement, before: ReadonlySet<Element>) =>
+  [...place.children]
+    .filter((el) => !before.has(el))
+    .flatMap((el) => [el, ...el.querySelectorAll("*")]) as HTMLElement[];
+
 /**
- * Moves the focus to a part that has come where its failure was, in `place`, and never to a
- * control: Enter still held down, or pressed again, would act on it. The focus goes to the part's
- * first heading, if Tab would stop at nothing in the part before it. Otherwise it goes to what
- * holds the part and takes up room. From either, Tab goes on to the part's first control, as long
- * as what holds the part holds no other control before it. `before` is what `place` held with the
- * failure, so the rest of it is the part. Nothing is focused to find out where to go.
+ * Where the focus goes in a part that has come where its failure was, in `place`, and never a
+ * control: Enter still held down, or pressed again, would act on it. It is the part's first
+ * heading, if Tab would stop at nothing in the part before it. Otherwise it is what holds the part
+ * and takes up room. From either, Tab goes on to the part's first control, as long as what holds
+ * the part holds no other control before it. `before` is what `place` held with the failure, so
+ * the rest of it is the part. Nothing is focused to find out where to go.
  *
  * What holds the part was there before it, and stays when the part draws all of itself again, as
  * a sheet does when its numbers come: what a part draws first is no place to leave the focus on.
  * A part with nothing to show takes up no room, so the focus is then further out, and Tab goes on
- * from there, which may be to a control before the part. Where the focus goes can have it only
- * while it does, so a click in it or Tab never stops there.
+ * from there, which may be to a control before the part.
  */
-function focusPart(place: HTMLElement, before: ReadonlySet<Element>): void {
-  const part = [...place.children]
-    .filter((el) => !before.has(el))
-    .flatMap((el) => [el, ...el.querySelectorAll("*")]) as HTMLElement[];
-  const first = part.find((el) => isTabStop(el) || isHeading(el));
+function partPlace(place: HTMLElement, before: ReadonlySet<Element>): HTMLElement | null {
+  const first = partOf(place, before).find((el) => isTabStop(el) || isHeading(el));
+  if (first && !isTabStop(first)) return first;
   let holder: HTMLElement | null = place;
   while (holder && holder.offsetHeight === 0) holder = holder.parentElement;
-  const at = first && !isTabStop(first) ? first : holder;
-  if (!at) return;
+  return holder;
+}
+
+/**
+ * The same rule, counted back from a control that the part asked to focus as it came
+ * (`focusOnArrival`): the last heading before the control, if Tab would stop at nothing between
+ * them; otherwise the nearest element around the control, within `place`, that takes up room, is
+ * no control itself, and holds no Tab stop before the control. One Tab goes on from either to the
+ * control. Null if none qualifies, and the part's own place is used: none of the parts that ask
+ * today (Split, a hole, a bar's joints, a connection's field) is such a case (read).
+ */
+function askedPlace(
+  control: HTMLElement,
+  place: HTMLElement,
+  before: ReadonlySet<Element>,
+): HTMLElement | null {
+  const part = partOf(place, before);
+  for (let i = part.indexOf(control) - 1; i >= 0; i--) {
+    const el = part[i] as HTMLElement;
+    if (isTabStop(el)) break;
+    if (isHeading(el)) return el;
+  }
+  for (let up = control.parentElement; up && place.contains(up); up = up.parentElement) {
+    if (up.offsetHeight === 0 || isTabStop(up)) continue;
+    const inside = [...up.querySelectorAll("*")];
+    if (!inside.slice(0, inside.indexOf(control)).some((el) => isTabStop(el))) return up;
+  }
+  return null;
+}
+
+/**
+ * Gives a part's place the focus. It can have it only while it does, so a click in it or Tab never
+ * stops there. What holds a part, or a control, unlike a heading, shows its ring inside its edge,
+ * where nothing cuts it off (base.css).
+ */
+function focusOn(at: HTMLElement): void {
   if (at.hasAttribute("tabindex")) {
     at.focus();
     return;
   }
   at.tabIndex = -1;
-  if (at === holder) at.dataset.lazyPlace = "";
+  if (!isHeading(at)) at.dataset.lazyPlace = "";
   const left = () => {
     // Another window has the focus for now: this is still where it is in this one.
     if (document.activeElement === at) return;
@@ -93,12 +134,57 @@ function focusPart(place: HTMLElement, before: ReadonlySet<Element>): void {
 }
 
 /**
- * A component whose code loads when it is first rendered (docs/ux/integration-decisions.md): the
- * parts of the app only some flows need (a sheet other than the cut list, project settings, the
- * corner inspector, the fields of what is selected) are their own chunks, fetched by `import()`
- * the first time the flow opens, so the page parses less before it draws the model. Until the
- * chunk is in, it renders nothing; the chunk is fetched once, and every later render is the
- * component itself.
+ * A part that comes where its failure was, after a Try again press or with Try again still
+ * focused: from its first render until its own effects have run. What it asks to focus meanwhile
+ * comes to `focusOnArrival`.
+ */
+interface Arrival {
+  /** What held Try again, if Try again still had the focus; null if the focus had gone on. */
+  readonly place: HTMLElement | null;
+  /** What `place` held with the failure: the rest of it is the part. */
+  readonly before: ReadonlySet<Element>;
+  /** The control the part asked to focus before its place had the focus. */
+  asked?: HTMLElement;
+  /** Where the focus was put. */
+  placed?: HTMLElement;
+}
+let arrival: Arrival | undefined;
+
+/**
+ * For a control that a part asks to focus, a field or a form that an action asked to open (the
+ * inspector's `focusAsked`). False when no part is coming where its failure was: the caller's own
+ * rule applies. Else true, and the control is not focused: the key that pressed Try again, still
+ * held down or pressed again, would act on it. If Try again had the focus, the focus goes where
+ * `askedPlace` says, counted back from the control, and one Tab goes on to it. If the focus had
+ * gone on from Try again, it stays where it is.
+ */
+export function focusOnArrival(control: HTMLElement): boolean {
+  const a = arrival;
+  if (!a) return false;
+  if (!a.place) return true;
+  if (!a.placed) {
+    a.asked = control;
+    return true;
+  }
+  // Asked once the part's place had the focus: on from there, if it still has it.
+  if (document.activeElement === a.placed) {
+    const at = askedPlace(control, a.place, a.before);
+    if (at && at !== a.placed) {
+      a.placed = at;
+      focusOn(at);
+    }
+  }
+  return true;
+}
+
+/**
+ * A component whose code loads when it is first rendered, or earlier when asked to (`preload`), in
+ * a chunk of its own (docs/ux/integration-decisions.md), so the page parses less before it draws
+ * the model. The parts of the app only some flows need (a sheet other than the cut list, project
+ * settings, the corner inspector) are fetched by `import()` the first time the flow opens. The
+ * fields of what is selected are fetched once a frame has drawn the model (the inspector preloads
+ * them), or sooner if something is selected first. Until the chunk is in, the component renders
+ * nothing; the chunk is fetched once, and every later render is the component itself.
  *
  *     const Settings = lazy(() => import("./shell/Settings.tsx").then((m) => m.Settings));
  *
@@ -110,9 +196,17 @@ function focusPart(place: HTMLElement, before: ReadonlySet<Element>): void {
  * the failure still has the message's advice, to reload the page.
  *
  * The button keeps the focus through a retry and another failure. When the part loads, what it
- * focuses itself has the focus (a dialog); else, if the button still has it, it goes to the part's
- * heading or to what holds it, never to a control (`focusPart`); else it stays where it has gone.
- * The first failure is an alert; what comes of each Try again is announced once, by `LazyStatus`.
+ * focuses itself has the focus (a dialog). Else, if the button still has it, it goes to the part's
+ * heading or to what holds it, never to a control (`partPlace`); if the part asks to focus a
+ * control as it comes, it goes to the heading or what holds the control, counted back from it
+ * (`focusOnArrival`). Else, if the focus has gone on, it stays there, and nothing the part opens
+ * after a press takes it.
+ *
+ * Each failure a person sees is announced once. One that nobody pressed Try again for (on the
+ * part's first showing, or when it mounts again and asks again) is an alert where the part would
+ * be. What comes of a request that a press asked for, or joined, is said by `LazyStatus` alone,
+ * whether it failed again or loaded. A failure shown when the part mounts again is not news, and is
+ * not said again; a request that the part makes on its own and that loads says nothing.
  *
  * Preact's own `lazy` is in `preact/compat`, which installs React-compatibility hooks into every
  * render (`options.vnode`, `options.event`, …) when imported; this app is not a compat app, and
@@ -122,34 +216,45 @@ export function lazy<P extends object>(
   load: () => Promise<ComponentType<P>>,
 ): ComponentType<P> & LazyPart {
   const loaded = signal<ComponentType<P> | undefined>(undefined);
-  /** The last failure while the part was shown, and its count. */
-  const failed = signal<{ why: string; n: number } | undefined>(undefined);
+  /**
+   * The last failure while the part was shown: its count, and whether a Try again press asked for
+   * the request that failed.
+   */
+  const failed = signal<{ why: string; n: number; pressed: boolean } | undefined>(undefined);
   /** Whether a request for the chunk is on its way. */
   const asking = signal(false);
   /** The request on its way, or the one that loaded the chunk. */
   let request: Promise<void> | undefined;
+  /** Whether a Try again press asked for the request on its way, or joined it. */
+  let pressed = false;
+  /** Whether the chunk came of a request that a press asked for. */
+  let loadedByPress = false;
   /** How many of the part are on the page now. */
   let shown = 0;
-  const ask = (): Promise<void> => {
+  const ask = (press = false): Promise<void> => {
+    if (press) pressed = true;
     if (request) return request;
     asking.value = true;
     request = load().then(
       (c) =>
         batch(() => {
-          if (failed.peek() && shown > 0) announce("This part of the app has loaded.");
+          loadedByPress = pressed;
+          if (pressed && shown > 0) announce("This part of the app has loaded.");
+          pressed = false;
           loaded.value = c;
           failed.value = undefined;
           asking.value = false;
         }),
       (e: unknown) =>
         batch(() => {
+          const byPress = pressed;
           request = undefined;
+          pressed = false;
           asking.value = false;
           if (shown === 0) return;
           const why = e instanceof Error ? e.message : String(e);
-          const last = failed.peek();
-          failed.value = { why, n: (last?.n ?? 0) + 1 };
-          if (last) announce(`This part of the app still did not load (${why}).`);
+          failed.value = { why, n: (failed.peek()?.n ?? 0) + 1, pressed: byPress };
+          if (byPress) announce(`This part of the app still did not load (${why}).`);
         }),
     );
     return request;
@@ -158,16 +263,27 @@ export function lazy<P extends object>(
     const C = loaded.value;
     const failure = failed.value;
     const box = useRef<HTMLDivElement>(null);
-    // The failure this one showed first is an alert. `LazyStatus` says the rest, and the message
-    // for each is another element, so that no alert is changed, and so said a second time.
-    const first = useRef<number | undefined>(undefined);
-    if (failure) first.current ??= failure.n;
+    // A failure already shown when this one mounted was said where it was shown: it is no news.
+    const [stale] = useState(() => failed.peek()?.n);
+    // The first other failure it shows that no press asked for is an alert; `LazyStatus` says what
+    // comes of a press. The message for each is another element, so that no alert is changed, and
+    // so said a second time.
+    const alerted = useRef<number | undefined>(undefined);
+    if (failure && failure.n !== stale && !failure.pressed) alerted.current ??= failure.n;
     // Read before this render reaches the page, while Try again may still have the focus.
     const place = box.current?.contains(document.activeElement) ? box.current.parentElement : null;
     const before = place && new Set(place.children);
     const [shownFrom] = useState(() => document.activeElement);
     const from = useRef<Element | null>(null);
     from.current = place && shownFrom;
+    // The part comes where its failure was, after a press or with Try again still focused. What
+    // it asks to focus, from now until its effects have run, comes to `focusOnArrival`. Set as it
+    // renders, since the part's own layout effects run before this one's.
+    const mine = useRef<Arrival | undefined>(undefined);
+    if (C && box.current && (place || loadedByPress) && !mine.current) {
+      mine.current = { place, before: before ?? new Set() };
+      arrival = mine.current;
+    }
     useEffect(() => {
       shown++;
       void ask();
@@ -175,11 +291,21 @@ export function lazy<P extends object>(
         shown--;
       };
     }, []);
-    // After the part's own layout effects, where a dialog takes the focus.
+    // After the part's own layout effects, where a dialog takes the focus, and where what the part
+    // asks to focus has come to `focusOnArrival`.
     useLayoutEffect(() => {
       from.current = null;
       const lost = document.activeElement === null || document.activeElement === document.body;
-      if (C && place && before && lost) focusPart(place, before);
+      if (!C || !place || !before || !lost) return;
+      const a = mine.current;
+      const at = (a?.asked && askedPlace(a.asked, place, before)) || partPlace(place, before);
+      if (!at) return;
+      focusOn(at);
+      if (a) a.placed = at;
+    }, [C]);
+    // After the part's own effects too: from now on, what it asks to focus is for it to say.
+    useEffect(() => {
+      if (arrival !== undefined && arrival === mine.current) arrival = undefined;
     }, [C]);
     if (C) {
       return (
@@ -194,7 +320,7 @@ export function lazy<P extends object>(
         <p
           key={failure.n}
           class="msg-error"
-          role={failure.n === first.current ? "alert" : undefined}
+          role={failure.n === alerted.current ? "alert" : undefined}
         >
           This part of the app did not load ({failure.why}). Try again, or reload the page.
         </p>
@@ -204,7 +330,7 @@ export function lazy<P extends object>(
           type="button"
           class="btn"
           aria-disabled={asking.value ? "true" : undefined}
-          onClick={() => void ask()}
+          onClick={() => void ask(true)}
         >
           <span aria-hidden={asking.value}>Try again</span>
           <span aria-hidden={!asking.value}>Trying again…</span>
@@ -213,7 +339,7 @@ export function lazy<P extends object>(
     );
   }
   return Object.assign(Lazy, {
-    preload: ask,
+    preload: () => ask(),
     loading: computed(() => loaded.value === undefined && failed.value === undefined),
   });
 }

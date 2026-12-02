@@ -1,7 +1,16 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, type Locator, type Page, type Route, test } from "@playwright/test";
-import { cli, docOf, openTab, type Served, serve, waitDrawn } from "./helpers.ts";
+import {
+  cli,
+  contextMenu,
+  docOf,
+  openTab,
+  type Served,
+  serve,
+  sideOf,
+  waitDrawn,
+} from "./helpers.ts";
 
 /**
  * The parts of the app that load later (src/ui/lazy.tsx, docs/ux/integration-decisions.md), while
@@ -243,7 +252,10 @@ async function holdEnter(page: Page, asked: { meet(answer: Answer): Promise<void
   await expect(again).toHaveAccessibleName("Trying again…");
   await page.keyboard.down("Enter");
   await asked.meet("pass");
+  // A part that never comes fails here, saying so, well within the test's own limit.
+  const until = Date.now() + 15_000;
   for (let after = 0; after < 10; ) {
+    if (Date.now() > until) throw new Error("the part did not load within 15 s of Try again");
     await page.keyboard.down("Enter");
     await settled(page);
     if ((await page.locator(".lazy-failed").count()) === 0) after++;
@@ -1195,6 +1207,189 @@ test("an action asked while the fields load: they open it, take no typing, and f
   await settled(left.tab);
   await expect(through(left.tab)).not.toBeFocused();
   await left.tab.close();
+});
+
+/**
+ * The fields failed for b1, which was said once; then selected anew, with b2, so that they mount
+ * again and ask again, held: the failure they showed shows on, and they are trying again.
+ */
+async function failThenMountAgain(page: Page) {
+  served = await serve("cart");
+  const fields = await standBefore(page, "SelectedFields", "fail");
+  await openTab(page, served, 0);
+  const heard = await listen(page);
+  const area = page.getByTestId("insp-fields");
+  await row(page, "b1").click();
+  await expect(area.getByRole("alert")).toHaveText(DID_NOT_LOAD);
+  const asks = fields.answers.length;
+  await fields.meet("hold");
+  await row(page, "b2").click({ modifiers: ["ControlOrMeta"] });
+  await expect.poll(() => fields.answers.length).toBe(asks + 1);
+  await expect(area).toContainText("did not load");
+  await expect(tryAgain(area)).toHaveAccessibleName("Trying again…");
+  await settled(page);
+  return { fields, area, heard, once: [expect.stringMatching(DID_NOT_LOAD)] };
+}
+
+test("fields that mount again while they do not load: the failure they show is not said again, and their own new one is one alert", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const { fields, area, heard, once } = await failThenMountAgain(page);
+  expect.soft(await heard()).toEqual(once);
+  await fields.meet("fail");
+  await expect(tryAgain(area)).toHaveAccessibleName("Try again");
+  await settled(page);
+  expect.soft(await heard()).toEqual([...once, expect.stringMatching(DID_NOT_LOAD)]);
+  await expect(area.getByRole("alert")).toHaveCount(1);
+});
+
+test("fields that mount again while they do not load, and then load: nothing is said", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const { fields, area, heard, once } = await failThenMountAgain(page);
+  expect.soft(await heard()).toEqual(once);
+  await fields.meet("pass");
+  await expect(page.locator(".lazy-failed")).toHaveCount(0);
+  await expect(area.locator("h3").first()).toBeVisible();
+  await settled(page);
+  expect.soft(await heard()).toEqual(once);
+});
+
+test("Try again pressed while fields that mounted again ask again: what comes of it is said once, by the status, and no alert", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const { fields, area, heard, once } = await failThenMountAgain(page);
+  expect.soft(await heard()).toEqual(once);
+  const asks = fields.answers.length;
+  await tryAgain(area).focus();
+  await page.keyboard.press("Enter");
+  await settled(page);
+  // It is the request on its way, now asked for by a press too.
+  expect(fields.answers).toHaveLength(asks);
+  await fields.meet("fail");
+  await expect(tryAgain(area)).toHaveAccessibleName("Try again");
+  await settled(page);
+  expect.soft(await heard()).toEqual([...once, expect.stringMatching(STILL_DID_NOT)]);
+  await expect(area.getByRole("alert")).toHaveCount(0);
+  await expect(tryAgain(area)).toBeFocused();
+});
+
+/**
+ * With something asked of the fields while they do not load: Enter held on Try again, then pressed
+ * again, and Space too where `to` is a label, do nothing (`loadQuietly`). The focus goes to `to`,
+ * which holds `control` and is no control, with its ring, and one Tab goes on to `control`.
+ */
+async function intoAsked(
+  page: Page,
+  fields: { meet(answer: Answer): Promise<void> },
+  to: Locator,
+  control: Locator,
+  label: boolean,
+) {
+  await loadQuietly(page, fields, to);
+  expect(await ring(page)).toEqual({ shows: true, inside: true });
+  if (label) {
+    // A label that is clicked focuses its field; a key on the label must not.
+    const watched = await watch(page);
+    await page.keyboard.press("Space");
+    await settled(page);
+    const pressed = await watched();
+    expect.soft(pressed.acts).toEqual([]);
+    expect.soft(pressed.focus).toEqual([]);
+    expect.soft(pressed.sent).toEqual([]);
+    await expect(to).toBeFocused();
+  }
+  await page.keyboard.press("Tab");
+  await expect(control).toBeFocused();
+}
+
+/** Selects `id` from the outline while the fields do not load, and opens its menu there. */
+async function failedThenMenu(page: Page, id: string) {
+  served = await serve("cart");
+  const fields = await standBefore(page, "SelectedFields", "fail");
+  await openTab(page, served, 0);
+  const entity = await findRow(page, id);
+  await entity.click();
+  await expect(tryAgain(page.getByTestId("insp-fields"))).toBeVisible();
+  await entity.click({ button: "right" });
+  return { fields, menu: page.getByTestId("context-menu") };
+}
+
+test("Split asked while the fields do not load: after Try again, its field's label has the focus, and Tab goes to the field", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const { fields, menu } = await failedThenMenu(page, "b1");
+  await menu.getByRole("menuitem", { name: "Split b1 at…" }).click();
+  await expect(menu).toHaveCount(0);
+  const form = page.getByTestId("split-form");
+  const label = form.locator("label", { has: page.getByTestId("split-at") });
+  await intoAsked(page, fields, label, form.getByTestId("split-at"), true);
+});
+
+test("a hole asked while the fields do not load: after Try again, its distance's label has the focus, and Tab goes to the distance", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  served = await serve("cart");
+  const fields = await standBefore(page, "SelectedFields", "fail");
+  await openTab(page, served, 0);
+  await row(page, "b1").click();
+  await expect(tryAgain(page.getByTestId("insp-fields"))).toBeVisible();
+  const menu = await contextMenu(page, await sideOf(page, served.dir, "b1", 300));
+  await menu.getByRole("menuitem", { name: /^Add a hole on b1's face/ }).click();
+  await expect(menu).toHaveCount(0);
+  const form = page.getByTestId("hole-form");
+  const label = form.locator("label", { has: page.getByTestId("hole-at") });
+  await intoAsked(page, fields, label, form.getByTestId("hole-at"), true);
+});
+
+test("a joint of b5 asked while the fields do not load: after Try again, what holds its first chip has the focus, and Tab goes to the chip", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const { fields, menu } = await failedThenMenu(page, "b5");
+  await menu.getByRole("menuitem", { name: "Edit a joint of b5…" }).click();
+  await expect(menu).toHaveCount(0);
+  const chips = page.getByTestId("row-joints").locator(".joint-list .chips").first();
+  await intoAsked(page, fields, chips, chips.getByRole("button").first(), false);
+});
+
+test("Edit c5 asked while the fields do not load: after Try again, the cell of its first field has the focus, and Tab goes to the field", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const { fields, menu } = await failedThenMenu(page, "c5");
+  await menu.getByRole("menuitem", { name: /^Edit c5/ }).click();
+  await expect(menu).toHaveCount(0);
+  const through = page.getByTestId("row-through");
+  await intoAsked(page, fields, through.locator("td"), through.getByTestId("field-through"), false);
+});
+
+test("Try again pressed, then the focus taken elsewhere: what the fields open when they come takes no focus", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const { fields, menu } = await failedThenMenu(page, "b1");
+  await menu.getByRole("menuitem", { name: "Split b1 at…" }).click();
+  await expect(menu).toHaveCount(0);
+  const again = tryAgain(page.getByTestId("insp-fields"));
+  await fields.meet("hold");
+  await again.focus();
+  await page.keyboard.press("Enter");
+  await expect(again).toHaveAccessibleName("Trying again…");
+  // Back one stop, to no field, before they come.
+  await page.keyboard.press("Shift+Tab");
+  await expect(again).not.toBeFocused();
+  const at = await page.evaluateHandle(() => document.activeElement);
+  expect(await at.evaluate((el) => el !== null && el !== document.body)).toBe(true);
+  await fields.meet("pass");
+  await expect(page.getByTestId("split-form")).toBeVisible();
+  await settled(page);
+  expect(await at.evaluate((el) => el === document.activeElement)).toBe(true);
 });
 
 test("Split's field takes the focus as it opens, and not again: a revision leaves the focus in the field typed in", async ({

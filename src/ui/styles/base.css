@@ -108,8 +108,9 @@ code {
   visibility: hidden;
 }
 
-/* What holds a part that came after Try again, while it has the focus, where no heading of the
-   part could take it: its ring is inside its edge, where nothing cuts it off */
+/* What holds a part that came after Try again, or a control the part asked to focus, while it has
+   the focus, where no heading could take it (src/ui/lazy.tsx): its ring is inside its edge, where
+   nothing cuts it off */
 [data-lazy-place]:focus-visible {
   outline-offset: -2px;
 }

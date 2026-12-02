@@ -3,6 +3,7 @@ import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { Errors } from "../Feedback.tsx";
 import { shown } from "../focus.ts";
 import { typingIn } from "../keys.ts";
+import { focusOnArrival } from "../lazy.tsx";
 import type { Model } from "../model.ts";
 import { busy, type CommandOutcome, readOnly, sendCommands } from "../store.ts";
 import { resolveTargets } from "../targets.ts";
@@ -39,12 +40,16 @@ export function pointedFor(m: Model, id: string): { field?: string; n: number } 
 
 /**
  * Focuses what an action asked for, a field or a form it opened, and says whether it did. The
- * fields may have loaded after the action (SelectedFields.tsx): if the person is typing outside
- * them by then, the focus stays there, so no key goes to another field.
+ * fields may have loaded after the action (SelectedFields.tsx). If they come where they had
+ * failed, after Try again, `focusOnArrival` (lazy.tsx) has the say: the focus goes to the heading
+ * or what holds the field, counted back from it, never to the field, or stays where it has gone.
+ * Else, if the person is typing outside the fields by then, the focus stays there, so no key goes
+ * to another field.
  */
 export function focusAsked(el: HTMLElement | null | undefined): boolean {
+  if (!el || focusOnArrival(el)) return false;
   const at = document.activeElement;
-  if (!el || (typingIn(at) && !at?.closest(".insp-fields"))) return false;
+  if (typingIn(at) && !at?.closest(".insp-fields")) return false;
   el.focus();
   return true;
 }
