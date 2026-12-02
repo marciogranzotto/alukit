@@ -122,7 +122,7 @@ describe("the view's theme", () => {
       });
 
       // Not every state: hover over an item's colour is in the dark theme's own test below.
-      it(`${t}: its edges stand 3:1 off its body selected, hovered or picked in its own colour, as context, with no swatch, and at rest in each item's colour`, () => {
+      it(`${t}: its edges stand 3:1 off its body selected or hovered in its own colour, picked by a tool, as context, with no swatch, and at rest in each item's colour`, () => {
         const swatches = [...SWATCHES[t]];
         expect(swatches.length).toBe(9);
         const painted: Record<string, number> = {
