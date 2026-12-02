@@ -347,14 +347,14 @@ builds the edit (**read from code**).
   on this fix before its commit).
 - **What this doesn't show.** That page isn't a browser's. It tries both ways in which a browser
   might treat the focus of a disabled field, but it can't show which one a browser uses.
-- **Known limits: the extension's focus after a refused clear** (**read from code**). If the field
-  had the focus when the clear was sent, it tries to take it back once, as the refusal is drawn. It
-  does that only if nothing has been typed in it since and nothing else has the focus.
-  - **It may take the focus when it shouldn't.** If someone clicks an empty part of the page after
-    Enter and before the refusal, nothing has the focus, so the field may take it back. The next key
-    would then be typed there instead of being a shortcut (**inferred**).
-  - **It may not get the focus back.** If it's still off when the refusal is drawn, for example
-    because the project is read-only by then, it can't take the focus, and it doesn't try again.
+- **The extension's focus after a refused clear.** A browser can take the focus from the field while
+  it is off until the answer. After a refused clear, the field takes it back once it is on again, if
+  the browser took it and nobody has pressed anywhere or moved the focus since, and if nothing has
+  been typed in it (`useFocusBack`, **read from code**). Before, it tried once, as the refusal was
+  drawn: after a click on an empty part of the page it took the focus back, so the next key went
+  into it, and if the field was still off then, for example as the project was read-only, it never
+  got the focus back. Both failed in the browser, and both have unit tests (see "Focus after a
+  revision, or a control turned off").
 
 ### Changing an end's plane to another kind
 
@@ -464,7 +464,8 @@ Unless it says otherwise, what follows is **read from code**:
   - **A placed bracket's solid edge, in both themes:** the test's samples missed the line's core
     (**measured** with a probe). A new sampler isn't committed: with it, the dashed ring's test
     fails.
-  - **Five tests of where the focus goes:** see "Focus to reproduce" below. Not fixed yet.
+  - **Five tests of where the focus goes:** see "Focus after a revision, or a control turned off"
+    below. They pass.
 
 ## Saved sides: known limits
 
@@ -793,8 +794,9 @@ own colour is its item's, and hovering mixes the hover colour into it (**read fr
 
 ## Browser, accessibility and designer review
 
-**Not done yet.** **The browser spec, `tests/e2e/connectors.spec.ts`, has never been run, and nothing
-has been checked in a browser.** Still to check:
+**Not done yet.** The browser spec, `tests/e2e/connectors.spec.ts`, has run (see "The spec's two
+runs" under "The hover after a revision"), but **no person has looked at the app in a browser**.
+Still to check:
 
 - **The spec:** run all of it, with no limit loosened, and check its time on CI. It leaves out
   exploding, editing a saved side through a pattern, variants that leave out a post, other cascades,
@@ -833,18 +835,37 @@ has been checked in a browser.** Still to check:
   - hovering and Connect's preview after a camera drag that ends off the view (see "Separate
     findings"). Each has a test
   - where the focus goes after each edit, refusal and clear
-- **Focus to reproduce before changing any code.** Each case below has tests that expect the focus
-  to be where it should. All five failed in the spec's second run (**measured**). One shared fix
-  should cover the connector rows and the extension's field.
-  - **An end's group, or the line "No sides are saved now."** Either can have the focus. But after a
-    revision that isn't the rows' own edit, they give it back only if it was on one of their
-    drop-down lists or buttons (**read from code**). So when such a revision takes away the group or
-    the line, the focus may be lost (**inferred**). One test presses Ctrl+Z on the line, and the
-    other takes away a missing bar's group.
-  - **Clear, when another request turns it off** until it's answered. A browser may take the focus
-    from it, and nothing may give it back (**inferred**). The test presses Ctrl+Z on it.
-  - **The extension's two limits,** under "An end's edits on an older page". The first one's test
-    also checks whether the next key is still a shortcut.
+- **Focus after a revision, or a control turned off.** All five browser tests of these cases failed
+  in the spec's second run (**measured**).
+  - **The cases.** An end's group, or the line "No sides are saved now.", that a revision takes away
+    with the focus on it (one test presses Ctrl+Z on the line, the other takes away a missing bar's
+    group). A Clear that another request turns off until it is answered (Ctrl+Z on it). The
+    extension's two limits, under "An end's edits on an older page".
+  - **What a probe found (measured).** The group and the line each lost the focus to nothing as the
+    revision took them away, and nothing gave it back. Chrome took the focus from the Clear after the
+    rows had been drawn, and nothing gave it back once it was on. The extension's field took the
+    focus after a click on an empty part of the page, and tried once, while still off, when the
+    project was read-only.
+  - **Why (read from code).** The rows gave the focus back only from a drop-down list or a button,
+    and only when it was gone by the time their drawing was done; Chrome tells a control turned off
+    later, and an element taken away while it is still on the page.
+  - **The fix.** One hook, `useFocusBack` (`src/ui/inspector/focus-back.ts`), for the rows and
+    `CommitInput`. It keeps what lost the focus: a control that is off at a focusout to nothing, or
+    what had the focus as the component drew and doesn't once that is done (gone or moved). A press
+    or any focus forgets it, and a focusout in a press isn't kept. It gives the focus back only from
+    nothing, once that is on again: the same control, or what took its place, or else the end's
+    connectors, never another side's control; it tries after each drawing and as soon as the loss is
+    kept. An edit made in the rows still has its own rule, which the hook waits for. `CommitInput`
+    gives the focus back only after `back`, so a commit that goes through, and a refused value that
+    stays as typed, leave the focus where the browser left it, as before.
+  - **Unit tests.** Their stand-in page now does as Chrome does: it takes the focus from a control
+    turned off once the code that drew it has run, and from one taken away while it is still on the
+    page, with a blur and a focusout to nothing, and a press moves the focus. With only that, all
+    their tests passed as before (**measured**). Five new ones, one for each case, failed with the
+    old code and pass with the hook (**measured**).
+  - **Browser tests (measured, one run).** The five pass, and so do the spec's four other tests of
+    the focus: a side chosen with the keyboard, Clear with the keyboard, another writer's edit with
+    the focus on a Clear, and the button that clears the sides of missing bars.
 - **Layout:** narrow windows and enlarged text, with long reasons, notes, choices and hovers.
 - **Labels by the pointer:** at every edge of the view, while zoomed, with enlarged text, and after
   the panels are resized. They don't show on touch, and don't come back after the pointer leaves the

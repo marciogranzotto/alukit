@@ -23,16 +23,23 @@ class FakeNode {
     while (at && at !== body) at = at.parentNode;
     return at === body;
   }
+  /** Whether a node is this one or inside it. */
+  holds(node: FakeNode): boolean {
+    for (let at: FakeNode | null = node; at; at = at.parentNode) if (at === this) return true;
+    return false;
+  }
   /**
    * As a browser does: what leaves the page takes the focus with it, and putting it back doesn't
-   * return it. Preact moves elements this way too, where a browser has no `moveBefore`.
+   * return it. Preact moves elements this way too, where a browser has no `moveBefore`. As Chrome
+   * does, what had the focus is told so (blur, then focusout to nothing) while it is still on the
+   * page, and then it goes.
    */
   remove(): void {
+    const { focused } = this.ownerDocument;
+    if (focused && this.holds(focused)) focused.blur();
     const all = this.parentNode?.childNodes;
     all?.splice(all.indexOf(this), 1);
     this.parentNode = null;
-    const page = this.ownerDocument;
-    if (page.focused && !page.focused.isConnected) page.focused = undefined;
   }
 }
 
@@ -44,6 +51,17 @@ class FakeText extends FakeNode {
   }
 }
 
+/** What a listener is given: the event, with where it is now on its way up. */
+interface FakeEvent {
+  type: string;
+  target: FakeElement;
+  currentTarget: FakeElement | FakePage;
+  relatedTarget?: FakeElement | null;
+  [more: string]: unknown;
+}
+
+type Listener = (this: unknown, e: FakeEvent) => void;
+
 export class FakeElement extends FakeNode {
   localName: string;
   namespaceURI: string;
@@ -53,7 +71,7 @@ export class FakeElement extends FakeNode {
   value = "";
   attrs = new Map<string, string>();
   #disabled = false;
-  #on = new Map<string, (this: FakeElement, e: unknown) => void>();
+  #on = new Map<string, Listener>();
   constructor(namespace: string, name: string, page: FakePage) {
     super(1, page);
     this.namespaceURI = namespace;
@@ -63,13 +81,23 @@ export class FakeElement extends FakeNode {
     return this.#disabled;
   }
   /**
-   * A browser can take the focus from a control that is disabled, and doesn't give it back. One
-   * that hasn't yet when it can be used again keeps it there (`keepsDisabled`).
+   * A browser can take the focus from a control that is disabled, and doesn't give it back. Chrome
+   * does it later, not at once: once the code that turned it off has run, with what Preact runs
+   * after drawing it (and, in `act`, all of its effects), and only if it is still off by then. It
+   * blurs it then, and the focus goes out to nothing. One that hasn't yet when it can be used again
+   * keeps it there (`keepsDisabled`).
    */
   set disabled(v: boolean) {
     this.#disabled = v;
     const page = this.ownerDocument;
-    if (v && !page.keepsDisabled && page.focused === this) page.focused = undefined;
+    if (!v || page.keepsDisabled || page.focused !== this) return;
+    queueMicrotask(() => {
+      if (this.#disabled && !page.keepsDisabled && page.focused === this) this.blur();
+    });
+  }
+  /** Whether it can have the focus: a control, or what has a tabindex. */
+  get focusable(): boolean {
+    return ["button", "select", "input"].includes(this.localName) || this.attrs.has("tabindex");
   }
   get firstChild(): FakeNode | null {
     return this.childNodes[0] ?? null;
@@ -87,32 +115,65 @@ export class FakeElement extends FakeNode {
   removeAttribute(name: string): void {
     this.attrs.delete(name.toLowerCase());
   }
-  addEventListener(type: string, on: (this: FakeElement, e: unknown) => void): void {
+  addEventListener(type: string, on: Listener): void {
     this.#on.set(type.toLowerCase(), on);
   }
   removeEventListener(type: string): void {
     this.#on.delete(type.toLowerCase());
   }
+  /** As a browser does: nothing, for what is off, gone or can't have the focus. */
   focus(): void {
     const page = this.ownerDocument;
-    if (this.disabled || !this.isConnected || page.focused === this) return;
-    page.focused?.blur();
+    if (this.disabled || !this.isConnected || !this.focusable || page.focused === this) return;
+    const from = page.focused ?? null;
+    page.focused = undefined;
+    if (from) from.#lose(this);
     page.focused = this;
+    this.#fire("focus", { relatedTarget: from });
+    this.#send("focusin", { relatedTarget: from });
   }
   /** Leaves it, as a person does. The body has the focus by the time it is told. */
   blur(): void {
     const page = this.ownerDocument;
     if (page.focused !== this) return;
     page.focused = undefined;
-    this.#fire("blur");
+    this.#lose(null);
+  }
+  /** Tells it that the focus has gone, to `to` or to nothing: blur, then focusout, which bubbles. */
+  #lose(to: FakeElement | null): void {
+    this.#fire("blur", { relatedTarget: to });
+    this.#send("focusout", { relatedTarget: to });
   }
   #fire(type: string, more: object = {}): void {
     this.#on.get(type)?.call(this, { type, currentTarget: this, target: this, ...more });
   }
+  /** An event that bubbles: to this element, each one it is in, and the page. */
+  #send(type: string, more: object = {}): void {
+    const e: FakeEvent = { type, target: this, currentTarget: this, ...more };
+    for (let at: FakeElement | null = this; at; at = at.parentNode) {
+      e.currentTarget = at;
+      at.#on.get(type)?.call(at, e);
+    }
+    e.currentTarget = this.ownerDocument;
+    this.ownerDocument.dispatch(e);
+  }
+  /**
+   * A press of the pointer on it, as a person's. As in Chrome, the focus goes to it, or to the
+   * nearest element it is in that can have the focus, or, with none, to nothing.
+   */
+  #press(): void {
+    this.#send("pointerdown", { button: 0 });
+    let at: FakeElement | null = this;
+    while (at && !(at.focusable && !at.disabled)) at = at.parentNode;
+    if (at) at.focus();
+    else this.ownerDocument.focused?.blur();
+    this.#send("pointerup", { button: 0 });
+  }
   /** Types a text in place of what a field has, as a person can in one that isn't disabled. */
   type(text: string): void {
     if (this.disabled || !this.isConnected) return;
-    this.focus();
+    // A person presses on it first, if it hasn't the focus.
+    if (this.ownerDocument.focused !== this) this.#press();
     this.value = text;
     this.#fire("input");
   }
@@ -124,7 +185,7 @@ export class FakeElement extends FakeNode {
   /** As a browser does: a control that is disabled or gone can't be used. */
   click(): void {
     if (this.disabled || !this.isConnected) return;
-    this.focus();
+    this.#press();
     this.#fire("click");
   }
   /** Chooses one of a select's options, as a person can: one that is there and can be chosen. */
@@ -139,7 +200,7 @@ export class FakeElement extends FakeNode {
   /** Gives a select a value, as choosing from a list that was opened before it changed can. */
   change(value: string): void {
     if (this.disabled || !this.isConnected) return;
-    this.focus();
+    this.#press();
     this.value = value;
     this.#fire("change");
   }
@@ -159,19 +220,31 @@ export class FakePage {
   /** Whether a control that is disabled keeps the focus. */
   keepsDisabled = false;
   body = new FakeElement("http://www.w3.org/1999/xhtml", "body", this);
+  #on = new Map<string, Set<Listener>>();
   createElementNS(namespace: string, name: string): FakeElement {
     return new FakeElement(namespace, name, this);
   }
   createTextNode(data: unknown): FakeText {
     return new FakeText(data, this);
   }
-  /** A control, or what has a tabindex, can have the focus. Without one, the body has it. */
+  /**
+   * What has the focus, as a browser says: the element, until it is blurred, even while it is off.
+   * Without one, the body.
+   */
   get activeElement(): FakeElement {
     const el = this.focused;
-    const takes =
-      el?.isConnected &&
-      (!el.disabled || this.keepsDisabled) &&
-      (["button", "select", "input"].includes(el.localName) || el.attrs.has("tabindex"));
-    return el && takes ? el : this.body;
+    return el?.isConnected && el.focusable ? el : this.body;
+  }
+  addEventListener(type: string, on: Listener): void {
+    const all = this.#on.get(type) ?? new Set();
+    all.add(on);
+    this.#on.set(type, all);
+  }
+  removeEventListener(type: string, on: Listener): void {
+    this.#on.get(type)?.delete(on);
+  }
+  /** What has come up to the page: its own listeners get it. */
+  dispatch(e: FakeEvent): void {
+    for (const on of [...(this.#on.get(e.type) ?? [])]) on.call(this, e);
   }
 }

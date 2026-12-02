@@ -974,6 +974,34 @@ describe("the rows", () => {
     expect(sent).toEqual([]);
   });
 
+  it("put the focus on the end that a revision brings back, from the line that says no sides are saved", async () => {
+    const none = { connections: { c1: { connector: null } } };
+    await open(await project("G56", sides("c1", { "b2.a": ["+x"] }), none));
+    await draw("c1");
+    await click("clear-b2.a-0", "c1");
+    expect(page.activeElement.text).toBe("No sides are saved now.");
+    // Undone from elsewhere: the line goes, and the end comes back.
+    await host?.undo("test");
+    await draw("c1");
+    expect(focused()).toBe("connectors-b2.a");
+  });
+
+  it("give the focus back to a Clear that another request turned off, once that is answered", async () => {
+    await open(await project("G56", WIDE));
+    await draw("c1");
+    get("clear-b2.a-0").focus();
+    // Every control is off until the other request is answered, and the page takes the focus.
+    await act(() => {
+      busy.value = true;
+    });
+    expect(get("clear-b2.a-0").disabled).toBe(true);
+    expect(focused()).toBeUndefined();
+    await act(() => {
+      busy.value = false;
+    });
+    expect(focused()).toBe("clear-b2.a-0");
+  });
+
   it("leave the focus where the person has moved it meanwhile", async () => {
     await open(await project("G56", WIDE));
     await draw("c1");
@@ -1902,6 +1930,16 @@ describe("the rows", () => {
       await draw("c1");
       expect(focused()).toBe("connectors-b2.a");
       expect(sent).toEqual([]);
+    });
+
+    it("puts the focus on an end that is left, when a revision takes away the one that has it", async () => {
+      await start({ "b2.a": ["-x"], "b9.a": ["+x"] });
+      get("connectors-b9.a").focus();
+      expect(focused()).toBe("connectors-b9.a");
+      await byHand({ "b2.a": ["-x"] });
+      await draw("c1");
+      expect(find("connectors-b9.a")).toBeUndefined();
+      expect(focused()).toBe("connectors-b2.a");
     });
 
     it.each([false, true])(

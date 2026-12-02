@@ -1,5 +1,5 @@
 import { Fragment } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { ConnectorChoiceJson, ConnectorJson } from "../../mesh/model.ts";
 import { type Status, StatusMark } from "../common/StatusGlyph.tsx";
 import { plural } from "../format.ts";
@@ -33,6 +33,7 @@ import {
   sideOf,
 } from "./connection.ts";
 import { pointsAt, Row } from "./Fields.tsx";
+import { useFocusBack } from "./focus-back.ts";
 import { type Edit, EditErrors, editOff } from "./rows.tsx";
 import { isObject, listWords, valueWords } from "./words.ts";
 
@@ -496,6 +497,12 @@ interface Asked {
   next?: string;
 }
 
+/** What lost the focus: a control, by its key, and its end; an end's connectors; or the line. */
+interface Lost {
+  key?: string;
+  end?: string;
+}
+
 /** A side's two controls, by its key. */
 const chooser = (key: string) => `choose ${key}`;
 const clearer = (key: string) => `clear ${key}`;
@@ -524,9 +531,13 @@ export function ConnectorRows({
   const written = w[FIELD];
   const off = editOff();
 
-  /** Puts the focus on an end's connectors, which say what became of them, or on what is left. */
-  const focusEnd = (end: string) =>
-    (lists.current.get(end) ?? [...lists.current.values()][0] ?? none.current)?.focus();
+  /** An end's connectors, which say what became of them, or what is left. */
+  const endOf = (end?: string) =>
+    (end === undefined ? undefined : lists.current.get(end)) ??
+    [...lists.current.values()][0] ??
+    none.current;
+  /** Puts the focus on an end's connectors, or on what is left. */
+  const focusEnd = (end: string) => endOf(end)?.focus();
 
   const controls = useRef(new Map<string, { el: HTMLElement; end: string }>());
   const control = (key: string, end: string) => (el: HTMLElement | null) => {
@@ -549,16 +560,26 @@ export function ConnectorRows({
     else focusEnd(a.end);
   }, [m.rev, off, outcome]);
 
-  // Any revision, another tab's too, can take away the control that has the focus, or move it,
-  // which drops the focus in a browser that has no `moveBefore`. This reads which control that is
-  // before the rows are drawn again, so a focus moved elsewhere is never taken. An edit made here
-  // is seen to above.
-  const held = [...controls.current.values()].find((c) => c.el === document.activeElement);
-  useLayoutEffect(() => {
-    const active = document.activeElement;
-    if (!held || asked.current || (active && active !== document.body)) return;
-    if (held.el.isConnected) held.el.focus();
-    else focusEnd(held.end);
+  // Any revision, another tab's too, can take away or move what has the focus: a control, an end's
+  // connectors or the line that says no sides are saved. Another request turns the controls off
+  // until it is answered. A browser takes the focus from each, and it goes back to the same
+  // control once that is on, or else to its end's connectors, never to another side's control. An
+  // edit made here is seen to above.
+  useFocusBack<Lost>({
+    mark: (el) => {
+      for (const [key, c] of controls.current) if (c.el === el) return { key, end: c.end };
+      for (const [end, list] of lists.current) if (list === el) return { end };
+      return el === none.current ? {} : undefined;
+    },
+    to: ({ key, end }) => {
+      const c = key === undefined ? undefined : controls.current.get(key)?.el;
+      if (c?.isConnected && !(c as HTMLButtonElement).disabled) return c;
+      // Off with the rest until an answer: it is waited for. One off as it waits for another side
+      // gives way to its end.
+      if (c?.isConnected && off) return undefined;
+      return endOf(end);
+    },
+    waits: () => asked.current !== undefined,
   });
 
   const edit = (key: string, e: Edit, what: string, a: Asked) => {

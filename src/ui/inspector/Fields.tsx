@@ -1,5 +1,5 @@
 import { type ComponentChildren, createContext } from "preact";
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { Errors } from "../Feedback.tsx";
 import { shown } from "../focus.ts";
 import { typingIn } from "../keys.ts";
@@ -7,6 +7,7 @@ import { focusOnArrival } from "../lazy.tsx";
 import type { Model } from "../model.ts";
 import { busy, type CommandOutcome, readOnly, sendCommands } from "../store.ts";
 import { resolveTargets } from "../targets.ts";
+import { useFocusBack } from "./focus-back.ts";
 import type { Command } from "./remove.ts";
 import { valueWords } from "./words.ts";
 
@@ -129,9 +130,10 @@ export function RowErrors({ outcome }: { outcome: CommandOutcome | undefined }) 
  * as written on Esc. The value follows the document while the field is not being typed in. A
  * refused text stays as typed, unless `onCommit` calls `back`, which it is given with the text.
  * That does nothing if something has been typed since. Otherwise the field goes back to the value
- * as written by then, and has the focus again if it had it when it committed and nothing else has
- * it now: a browser can take the focus from a field that is off until the answer, and doesn't
- * return it.
+ * as written by then. A browser can take the focus from a field that is off until the answer, and
+ * doesn't return it: after `back`, the field has it again once it is on, if the browser took it
+ * and the person hasn't pressed anywhere or moved the focus since (`useFocusBack`). Without
+ * `back`, the focus stays where the browser left it.
  */
 export function CommitInput({
   value,
@@ -161,22 +163,23 @@ export function CommitInput({
   useEffect(() => {
     if (!typing.current) setText(value);
   }, [value]);
-  /** A new one each time the focus is to be given back, after the answer has been drawn. */
-  const [refocus, setRefocus] = useState<object>();
-  useLayoutEffect(() => {
-    if (!refocus) return;
-    const active = document.activeElement;
-    if (!active || active === document.body) input.current?.focus();
-  }, [refocus]);
+  // A browser takes the focus from the field while it is off until the answer. `back` asks for it.
+  const kept = useFocusBack<true>({
+    mark: (el) => (el === input.current ? true : undefined),
+    to: () => {
+      const el = input.current;
+      return el?.isConnected && !el.disabled ? el : undefined;
+    },
+    onlyAsked: true,
+  });
   const commit = () => {
     typing.current = false;
     if (text.trim() === value.trim()) return;
     const then = typed.current;
-    const focused = document.activeElement === input.current;
     onCommit(text, () => {
       if (typed.current !== then) return;
       setText(latest.current);
-      if (focused) setRefocus({});
+      kept.ask();
     });
   };
   return (

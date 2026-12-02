@@ -8,7 +8,7 @@ import type { ProjectHost } from "../../server/host.ts";
 import type { Grab, Hit, ToolPointer, Viewer } from "../../viewer/scene.ts";
 import { select, selection } from "../focus.ts";
 import type { Model } from "../model.ts";
-import { busy, model, notice } from "../store.ts";
+import { busy, model, notice, summary } from "../store.ts";
 import { endPick } from "../tools/wire/ends.ts";
 import { createTools, type Tools } from "../tools/wiring.ts";
 import { EndRows } from "./Ends.tsx";
@@ -175,6 +175,7 @@ describe("an end edited on a page older than another writer's step", () => {
     selection.value = new Set();
     model.value = undefined;
     notice.value = undefined;
+    summary.value = undefined;
     await host.close();
     vi.unstubAllGlobals();
   });
@@ -1018,6 +1019,34 @@ describe("an end edited on a page older than another writer's step", () => {
         expect(get(EXTEND).value).toBe("10");
         expect(focused()).toBe(to);
         el.remove();
+      });
+
+      it("isn't given back after a press elsewhere, made before the answer", async () => {
+        await older();
+        const release = await ask();
+        // A press on an empty part of the page, where nothing can have the focus.
+        page.body.click();
+        expect(focused()).toBe("the page");
+        await answer(release);
+        expect(get(EXTEND).value).toBe("10");
+        expect(focused()).toBe("the page");
+      });
+
+      it("comes back once the field is on, if it is still off when refused", async () => {
+        await older();
+        const release = await ask();
+        // The project turns read-only meanwhile, so the field is still off after the answer.
+        await act(() => {
+          summary.value = { status: { readOnly: true } } as never;
+        });
+        await answer(release);
+        expect(get(EXTEND).disabled).toBe(true);
+        expect(get(EXTEND).value).toBe("10");
+        await act(() => {
+          summary.value = undefined;
+        });
+        expect(get(EXTEND).disabled).toBe(false);
+        expect(focused()).toBe(EXTEND);
       });
     });
 
