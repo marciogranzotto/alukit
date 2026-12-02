@@ -13,7 +13,8 @@ const bytes = (n: number) => `${n.toLocaleString("en-US")} bytes`;
  * and counts bytes too, but it is a warning, given only for a minified build, and a warning stops
  * nothing: an entry chunk of 612,305 bytes reached main with it showing.
  *
- * It reads the files' sizes from the disk once all are written, so what it counts is what is
+ * It reads the files' sizes from the disk once Rolldown has written them, and after the other
+ * plugins' `writeBundle` hooks that run before its own (below), so what it counts is what is
  * served: bytes, not characters, after minifying and after every step that changes a chunk late
  * (Vite writes the lists of what an `import()` preloads into the finished code).
  *
@@ -29,10 +30,13 @@ export function chunkLimit(): Plugin {
     apply: "build",
     enforce: "post",
     writeBundle: {
-      // After the other plugins' hooks, Vite's report of the sizes and its advice included. Rolldown
-      // (1.3.3) runs them one at a time and waits for each: its types say hooks "always work as
-      // `sequential: true`", which it keeps only for Rollup's sake. So what a plugin writes after
-      // an `await` is on the disk before this reads it, as chunk-limit.test.ts measures.
+      // `post`: after every plugin's hook that has no order, and after the `post` hooks of the
+      // plugins listed before this one. A `post` hook of a plugin listed after it, as Vite's own
+      // build plugins are, would run after it; none of today's writes a file there
+      // (docs/ux/integration-decisions.md 30). Rolldown (1.3.3) runs the hooks one at a time and
+      // waits for each: its types say hooks "always work as `sequential: true`", which it keeps
+      // only for Rollup's sake. So what a hook that runs before this one writes after an `await`
+      // is on the disk before this reads it, as chunk-limit.test.ts measures.
       order: "post",
       async handler({ dir }, bundle) {
         if (dir === undefined) this.error("the chunk limit needs the build's output folder");

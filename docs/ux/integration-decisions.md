@@ -220,18 +220,25 @@ below is a median of runs interleaved with its comparison, and the absolute valu
 30. **A build fails if a JavaScript file is over 500,000 bytes**, naming each one and its size
     (`src/build/chunk-limit.ts`, a Vite plugin in `vite.config.ts`). So `pnpm build` fails locally,
     in the gate and in both of CI's jobs. Exactly 500,000 passes. It reads the size of each file
-    on the disk once all are written, so it counts bytes, after minifying and every later change,
-    a plugin's that writes after an `await` too. Rolldown 1.3.3 runs the plugins' `writeBundle`
-    hooks one at a time and waits for each: its types say that hooks "always work as `sequential:
-    true`", an option it keeps only for Rollup's sake (**read**), and a test whose plugin appends a
-    byte after an `await` shows the limit counting it, and starting after it (**measured**).
-    Nothing turns it off: it goes by Vite's command, so it is on for a build in any mode, and an
-    unminified build, or one with its source maps inline, is held to the same limit. The dev server
-    and Vitest do not have it, since neither writes a bundle. **Vite's own advice stays**, at its
-    default. It starts at the same size, 500,001 bytes, and counts bytes too, but it is a warning,
-    and an unminified file of 600,000 bytes gets none (all measured). With the old import put back,
-    `index` was 546,949 bytes and `pnpm build` failed (measured). It fails after writing `dist/`,
-    so what is there is the build that failed.
+    on the disk in a `writeBundle` hook ordered `post`, so it counts bytes, after minifying and
+    after what the hooks that run before it change, a plugin's that writes after an `await` too.
+    Rolldown 1.3.3 runs the plugins' `writeBundle` hooks one at a time and waits for each: its
+    types say that hooks "always work as `sequential: true`", an option it keeps only for Rollup's
+    sake (**read**), and a test whose plugin, listed after the limit with a hook of no order,
+    appends a byte after an `await` shows the limit counting it, and starting after it
+    (**measured**). A `post` hook of a plugin listed after the limit would run after it: hooks go
+    `pre`, then those of no order, then `post`, each in the plugins' order, as Vite's own sorting
+    does (**read**; that Rolldown's native code sorts the same is **inferred**). Vite lists its own
+    build plugins after the user's `post` ones (**read**). None of its JavaScript plugins has a
+    `writeBundle` hook (**read**); its native ones (the manifest, the size report, import analysis
+    and the load fallback) cannot be read here, and that none of them writes a file there is
+    **inferred**. Nothing turns it off: it goes by Vite's command, so it is on for a build in any
+    mode, and an unminified build, or one with its source maps inline, is held to the same limit.
+    The dev server and Vitest do not have it, since neither writes a bundle. **Vite's own advice
+    stays**, at its default. It starts at the same size, 500,001 bytes, and counts bytes too, but
+    it is a warning, and an unminified file of 600,000 bytes gets none (all measured). With the old
+    import put back, `index` was 546,949 bytes and `pnpm build` failed (measured). It fails after
+    writing `dist/`, so what is there is the build that failed.
 31. **The inspector is in two parts, and its fields load after the first draw.** The shell
     (`Inspector.tsx`) stays in the entry chunk: what is selected, its actions (and so their keys,
     menu entries and help), its problems, Delete's dialog and the project panel. A lazy inspector
