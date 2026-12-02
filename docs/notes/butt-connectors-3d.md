@@ -731,9 +731,9 @@ own colour is its item's, and hovering mixes the hover colour into it (**read fr
 - **The only case:** by `connectorInk`'s count, this dashed edge is the only one under 3:1 of the 48
   hovered dark-theme states that `theme.test.ts` walks: the connector's own colour, context, no
   swatch and the nine item colours, opaque and translucent, solid and dashed. The same 48 in the
-  light theme have none (both **calculated**). The test checks that each takes the best ink, not
-  that it reaches 3:1. Not counted: a pulse, which mixes in more of the hover colour for a moment
-  (**read from code**).
+  light theme have none (both **calculated**). The test checks that each takes the first ink that
+  reaches 3:1, or else the best, not that it reaches 3:1. Not counted: a pulse, which mixes in more
+  of the hover colour for a moment (**read from code**).
 
 ## Browser, accessibility and designer review
 
@@ -763,7 +763,7 @@ has been checked in a browser.** Still to check:
     3:1. On a solid edge, which has no gaps, every point must reach it. On a dashed one, no stretch
     below it may be longer than a drawn gap plus a pixel at each end, for antialiasing. That waits
     until someone has seen real pixels, and no limit may be chosen just because the result passes it.
-    It also decides where the hovered edges in "Hovered edges below 3:1" stand against 3:1
+    It also decides where the hovered edges in "Hovered edges below 3:1" stand against 3:1.
   - a pin's ring beside its closed end, the hatching, **Colour by item**, and the new icon and
     button
   - a connector behind the x-ray, cut by the section plane or inside its post

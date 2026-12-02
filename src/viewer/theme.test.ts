@@ -168,28 +168,36 @@ describe("the view's theme", () => {
       return Math.min(...under.map((u) => contrast(mix(u, ink, alpha), u)));
     };
 
-    it("dark: hovered in any colour, its edges take the best ink the app has, as it counts them", () => {
-      // Hover over an item's colour can leave every ink short of 3:1 (the note's known limits).
-      // The inks the app offers a hovered edge are its own and the other ink.
+    it("dark: hovered in any colour, its edges take the first ink that reaches 3:1, or else the best", () => {
+      // The inks the app offers a hovered edge are its own, then the other ink. Hover over an
+      // item's colour can leave both short of 3:1 (the note's known limits).
       const v = viewTheme("dark");
       const tones = [v.body.connector, v.body.context, v.body.neutral, ...SWATCHES.dark];
-      let short = 0;
+      let first = 0;
+      let best = 0;
       for (const tone of tones) {
         const painted = mix(tone, v.hover, MIX.hover);
         for (const translucent of [false, true]) {
-          for (const own of [v.edge.connector, v.edge.assumed]) {
-            const counts = [own, v.edge.otherInk].map((ink) =>
-              appLeast(v, ink, painted, translucent),
-            );
-            const ink = connectorInk(v, [own], painted, translucent);
-            const what = `${tone.toString(16)}, ${translucent ? "translucent" : "opaque"}`;
-            expect(appLeast(v, ink, painted, translucent), what).toBe(Math.max(...counts));
-            if (Math.max(...counts) < 3) short++;
+          for (const [edge, own] of [
+            ["solid", v.edge.connector],
+            ["dashed", v.edge.assumed],
+          ] as const) {
+            const inks = [own, v.edge.otherInk];
+            const counts = inks.map((ink) => appLeast(v, ink, painted, translucent));
+            const reaches = counts.findIndex((c) => c >= 3);
+            const expected =
+              reaches >= 0 ? inks[reaches] : inks[counts.indexOf(Math.max(...counts))];
+            if (reaches >= 0) first++;
+            else best++;
+            const what = `${tone.toString(16)}, ${translucent ? "translucent" : "opaque"}, ${edge}`;
+            expect(connectorInk(v, [own], painted, translucent), what).toBe(expected);
           }
         }
       }
-      // Some fall short, so the choice of the best is tested where no ink reaches 3:1.
-      expect(short).toBeGreaterThan(0);
+      // Both paths are taken, so each is tested: 12 colours, opaque and translucent, two edges.
+      expect(first + best).toBe(48);
+      expect(first).toBeGreaterThan(0);
+      expect(best).toBeGreaterThan(0);
     });
 
     it("dark: draws its edges whole, which an item's colour on a translucent body needs", () => {
@@ -208,6 +216,21 @@ describe("the view's theme", () => {
         expect(best(1)).toBeCloseTo(whole, 4);
         const ink = connectorInk(v, [own], painted, true);
         expect(appLeast(v, ink, painted, true)).toBeGreaterThanOrEqual(3);
+      }
+    });
+
+    it("tries its own ink first, so on a body that both inks stand 3:1 off, it takes its own", () => {
+      // A synthetic body colour, a mid grey: no theme paints one. The theme's bodies in the tests
+      // above never let both inks reach 3:1, so they can't show which is tried first. The own ink
+      // tells a connector from an assumed one, so it comes first. Opaque only: on a translucent
+      // body no colour tried, in steps of 3 per channel, lets both reach 3:1.
+      const body = 0x757575;
+      const v = viewTheme("dark");
+      for (const own of [v.edge.connector, v.edge.assumed]) {
+        // The case pins the order only while both inks reach 3:1.
+        expect(appLeast(v, own, body, false)).toBeGreaterThanOrEqual(3);
+        expect(appLeast(v, v.edge.otherInk, body, false)).toBeGreaterThanOrEqual(3);
+        expect(connectorInk(v, [own], body, false)).toBe(own);
       }
     });
 
