@@ -322,32 +322,36 @@ export function estimateWords(e: ConnectorEstimate): {
 }
 
 /**
- * Which connector the pointer is on, on one line: its item, side, status and shape. The inspector
- * shows a pattern copy's connectors, but has no choice for them, so a copy's line asks for none.
+ * Which connector the pointer is on, in three lines (the designer review's finding 1): first,
+ * short, its item and status; then `joint`, its connection, with its bar and side; then the rest,
+ * which the label wraps. The inspector shows a pattern copy's connectors, but has no choice for
+ * them, so a copy's words ask for none.
  */
-function connectorLine(m: Model, r: ConnectorJson): string {
+function connectorHover(m: Model, r: ConnectorJson, joint: string): string[] {
   const side = ownSideWords(m, r);
   const ask = copyOf(r.connection) ? undefined : "in the inspector";
   return [
-    itemCode(m, r.item),
-    `${barOfEnd(r.end)}${side === undefined ? "" : `, side ${side}`}`,
-    connectorStatus(r, ask, sharesEnd(m, r)),
-    // A chosen side's words list no other place.
-    r.status === "assumed" ? togetherWords(m, r) : undefined,
-    connectorShapeWords(m, r, "details in the inspector"),
-    reachWords(r),
-    r.context ? "context, not part of the build" : undefined,
-  ]
-    .filter((x) => x !== undefined)
-    .join(" · ");
+    `${itemCode(m, r.item)} · ${statusWord(r)}`,
+    `${joint} · ${barOfEnd(r.end)}${side === undefined ? "" : `, side ${side}`}`,
+    [
+      statusWhy(r, ask, sharesEnd(m, r)),
+      // A chosen side's words list no other place.
+      r.status === "assumed" ? togetherWords(m, r) : undefined,
+      connectorShapeWords(m, r, "details in the inspector"),
+      reachWords(r),
+      r.context ? "context, not part of the build" : undefined,
+    ]
+      .filter((x) => x !== undefined)
+      .join(" · "),
+  ];
 }
 
 /**
  * What the hover label says about what the pointer is over (C §5.3): a bar's id, label, item
  * and cut length; a part's id, label and item; a connection's (its fasteners) id and type, and
- * with `connector`, its record under the pointer, which connector that is (bc); a corner's
- * connections, through bar and state. A record that is gone, or another connection's, adds
- * nothing.
+ * with `connector`, its record under the pointer, which connector that is, then the connection
+ * (`connectorHover`, bc); a corner's connections, through bar and state. A record that is gone,
+ * or another connection's, adds nothing.
  */
 export function hoverWords(
   m: Model,
@@ -375,7 +379,8 @@ export function hoverWords(
     connector === undefined
       ? undefined
       : m.derived.connectors?.find((x) => x.id === connector && x.connection === id);
-  return [t ? `${id}  ${CONNECTION_GLYPH[t] ?? ""} ${t}` : id, ...(r ? [connectorLine(m, r)] : [])];
+  const joint = t ? `${id}  ${CONNECTION_GLYPH[t] ?? ""} ${t}` : id;
+  return r ? connectorHover(m, r, joint) : [joint];
 }
 
 /** A selected bar's ends as its label says them: each square, or at its angle. */

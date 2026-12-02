@@ -1083,3 +1083,26 @@ Still to check:
     not either. Should something change, and what?
 
 The rest of the designer review is in plan §8, step 4.
+
+## The designer review: what was fixed
+
+Plan §8 step 4's review was done on the built app at `9c02e38`, by someone who didn't build it.
+Each fix below has a test that failed before it, against `9c02e38`'s build or its code.
+
+- **The hover label covered what it named (the review's finding 1).** A connector's hover was one
+  line of 110 to 125 characters, too wide to stand beside the pointer, so it was moved into the
+  view and landed on the bracket, its joint and the bar it named (the review, **measured**).
+  - **What changed.** Its first line is short: the item and its status. The second is the
+    connection, with the bar and side. The rest follows, and each line wraps at about 45
+    characters (`45ch`).
+  - **Clear of what it names.** The label keeps clear of the box of what it names on the view
+    (`Viewer.onView`). It uses the selection label's way of keeping clear of the gizmo
+    (`clearOf`), not a second one. That box holds the pointer, so the label stays off the pointer
+    too. It is placed again after each frame, as the camera can move what it names under a
+    pointer at rest. The box is worked out as fractions of the view, so a move of the pointer
+    still lays nothing of the page out.
+  - **Tests.** A browser test hovers G52's guessed bracket from the front. Against `9c02e38`'s
+    build the label lay over the bracket, and was 644 px wide, more than 45 characters' 340 px
+    (**measured**). Two unit tests of a label keeping clear of a box failed against the code before
+    (**measured**). The hover's words are now checked line by line: the 21 checks of them failed
+    against the old code, as they were rewritten for three lines (**measured**).

@@ -201,6 +201,12 @@
   pointer-events: none;
 }
 
+/* Each line wraps at about 45 characters, so a long one stays beside the pointer (the review's
+   finding 1): the label is as wide as its widest line, up to that */
+.hover-label > div {
+  max-width: 45ch;
+}
+
 .hover-label .first {
   color: var(--text-1);
   font-variant-numeric: tabular-nums;

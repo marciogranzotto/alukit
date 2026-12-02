@@ -13,6 +13,24 @@ export interface PageBox {
 }
 
 /**
+ * A box on the view as fractions of its width and height, from its top left corner (`onView`):
+ * where the camera shows something, which needs no layout of the page to say.
+ */
+export type ViewBox = PageBox;
+
+/** Where a box on the view (`ViewBox`) is on the page, given the view's own box there. Pure. */
+export function onPage(b: ViewBox, view: PageBox): PageBox {
+  const w = view.right - view.left;
+  const h = view.bottom - view.top;
+  return {
+    left: view.left + b.left * w,
+    top: view.top + b.top * h,
+    right: view.left + b.right * w,
+    bottom: view.top + b.bottom * h,
+  };
+}
+
+/**
  * How far to move a box so it lies inside the view, `gap` pixels from its edges: nothing for a
  * box inside, else its overflow on each axis. A box wider (or taller) than the view goes to its
  * left (or top) edge, where its start is read. Pure.

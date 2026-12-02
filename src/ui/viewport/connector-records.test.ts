@@ -49,7 +49,11 @@ interface Want {
   box: Box;
   /** Where a ray straight down first meets it. */
   at: V3;
-  says: string;
+  /**
+   * Its hover's lines but its connection: its item and status; its bar and side, after its
+   * connection; the rest.
+   */
+  says: readonly [first: string, place: string, rest: string];
 }
 
 let root: string;
@@ -147,8 +151,9 @@ function expectDrawn(m: Model, l: ConnectorLayer, want: readonly Want[]) {
     const picked = pick(l, at);
     expect(picked, id).toEqual({ id: connectionOf(id), connector: id, at });
     expect(hoverWords(m, connectionOf(id), [], picked?.connector), id).toEqual([
-      `${connectionOf(id)}  ⊥ butt`,
-      says,
+      says[0],
+      `${connectionOf(id)}  ⊥ butt · ${says[1]}`,
+      says[2],
     ]);
   }
 }
@@ -189,7 +194,8 @@ describe("a live pattern's copies", () => {
     x: number,
     side: "+x" | "-x",
     look: Pick<Want, "status" | "line">,
-    why: string,
+    status: string,
+    why?: string,
   ): Want {
     const [from, to] = side === "+x" ? [x + 20, x + 120] : [x - 120, x - 20];
     return {
@@ -201,7 +207,11 @@ describe("a live pattern's copies", () => {
         [to, 19, 120],
       ],
       at: [(from + to) / 2, 1, 120],
-      says: `B100 · b2${copy}, side ${side} (world ${side.toUpperCase()}) · ${why} · ${BOX}`,
+      says: [
+        `B100 · ${status}`,
+        `b2${copy}, side ${side} (world ${side.toUpperCase()})`,
+        why === undefined ? BOX : `${why} · ${BOX}`,
+      ],
     };
   }
   const placed = { status: "placed", line: "solid" } as const;
@@ -214,8 +224,9 @@ describe("a live pattern's copies", () => {
       POSTS.map(([copy, x]) => {
         // Only the template's can be chosen in the inspector.
         const ask = copy === "" ? "; choose it in the inspector" : "";
-        const why = `side assumed: +x or -x fits${ask}`;
-        return bracket(copy, 1, x, "+x", { status: "assumed", line: "dashed" }, why);
+        const why = `+x or -x fits${ask}`;
+        const look = { status: "assumed", line: "dashed" } as const;
+        return bracket(copy, 1, x, "+x", look, "side assumed", why);
       }),
     );
   });
@@ -316,7 +327,7 @@ describe("a context joint's", () => {
     ],
     at: [60, 1, 26],
   };
-  const SAYS = `B38-SHAPE · b2, ${SIDE} · placed · its shape is sourced`;
+  const SAYS: Want["says"] = ["B38-SHAPE · placed", `b2, ${SIDE}`, "its shape is sourced"];
 
   it("box is drawn in context's colour, picked, and said not to be part of the build", async () => {
     const m = await golden("G52", CONTEXT);
@@ -333,7 +344,7 @@ describe("a context joint's", () => {
           [140, 19, 120],
         ],
         at: [90, 1, 120],
-        says: `B100 · b2, ${SIDE} · placed · ${BOX} · ${NOT_BUILT}`,
+        says: ["B100 · placed", `b2, ${SIDE}`, `${BOX} · ${NOT_BUILT}`],
       },
     ]);
     expect(l.counts()).toMatchObject({ placed: 1, assumed: 0, context: 1 });
@@ -342,7 +353,12 @@ describe("a context joint's", () => {
   it("known shape is translucent only because it is context", async () => {
     const m = await golden("G52", CONTEXT, SHAPED);
     expectDrawn(m, layerOf(m), [
-      { ...shaped, fill: "translucent", context: true, says: `${SAYS} · ${NOT_BUILT}` },
+      {
+        ...shaped,
+        fill: "translucent",
+        context: true,
+        says: [SAYS[0], SAYS[1], `${SAYS[2]} · ${NOT_BUILT}`],
+      },
     ]);
   });
 
@@ -366,7 +382,11 @@ describe("a context joint's", () => {
           [420, 19, 120],
         ],
         at: [370, 1, 120],
-        says: `B100 · b2, ${SIDE} · side assumed: +x or -x fits; choose it in the inspector · ${BOX} · ${NOT_BUILT}`,
+        says: [
+          "B100 · side assumed",
+          `b2, ${SIDE}`,
+          `+x or -x fits; choose it in the inspector · ${BOX} · ${NOT_BUILT}`,
+        ],
       },
     ]);
     const { c1 } = m.doc.connections as { c1: Record<string, unknown> };
@@ -420,7 +440,11 @@ describe("a pin at its mount's hole", () => {
       [x + 9, y + 9, 40],
     ],
     at: [x + 6, y + 0.5, 36.21],
-    says: `QC40 · ${bar} · placed at its seat · head and 3.79 mm of its neck; the rest isn't sourced`,
+    says: [
+      "QC40 · placed at its seat",
+      bar,
+      "head and 3.79 mm of its neck; the rest isn't sourced",
+    ],
   });
 
   it("is drawn, picked and named as itself, and not as the joint's other pin", async () => {
@@ -534,7 +558,11 @@ describe("Forseti's own connectors", () => {
     [x, y - 19, 20],
     [x + 100, y + 19, 120],
   ];
-  const minus = (post: string) => `CT100-388 · ${post}, side -x (world -X) · placed · ${BOX}`;
+  const minus = (post: string, more = ""): Want["says"] => [
+    "CT100-388 · placed",
+    `${post}, side -x (world -X)`,
+    `${BOX}${more}`,
+  ];
 
   it("are drawn, picked and named where they are placed", () => {
     expectDrawn(m, layerOf(m), [
@@ -554,7 +582,11 @@ describe("Forseti's own connectors", () => {
         line: "dashed",
         box: box(1220, 0),
         at: [1270, 1, 120],
-        says: `CT100-388 · b3, side +x (world +X) · side assumed: +x or -x fits; choose it in the inspector · ${BOX}`,
+        says: [
+          "CT100-388 · side assumed",
+          "b3, side +x (world +X)",
+          `+x or -x fits; choose it in the inspector · ${BOX}`,
+        ],
       },
       {
         id: "c4.k1",
@@ -568,7 +600,11 @@ describe("Forseti's own connectors", () => {
           [1809, 9, 20],
         ],
         at: [1806, 0.5, 16.21],
-        says: "CN40-01 · b5 · placed at its seat · head and 3.79 mm of its neck; the rest isn't sourced; some of its sizes are estimated; details in the inspector",
+        says: [
+          "CN40-01 · placed at its seat",
+          "b5",
+          "head and 3.79 mm of its neck; the rest isn't sourced; some of its sizes are estimated; details in the inspector",
+        ],
       },
       {
         id: "c5.k1",
@@ -578,7 +614,7 @@ describe("Forseti's own connectors", () => {
         context: true,
         box: box(780, 3000),
         at: [830, 3001, 120],
-        says: `${minus("b7")} · context, not part of the build`,
+        says: minus("b7", " · context, not part of the build"),
       },
     ]);
     // c3's bracket is counted all the same, and has a drawing, but no place.
@@ -694,7 +730,11 @@ describe("another real joint's", () => {
             ...assumed,
             box: b38(320, 20),
             at: [340, 1, 26],
-            says: `${id} · b2, ${plusX} · side assumed: +x or -x fits; choose it in the inspector · ${shape}`,
+            says: [
+              `${id} · side assumed`,
+              `b2, ${plusX}`,
+              `+x or -x fits; choose it in the inspector · ${shape}`,
+            ],
           },
         ],
       ],
@@ -707,7 +747,11 @@ describe("another real joint's", () => {
             ...assumed,
             box: B38,
             at: [60, 1, 26],
-            says: `${id} · b2, ${plusX} · side assumed: +x is the only side left, but it may not clear what's near it; confirm it in the inspector · ${shape} · its box reaches b4; its real shape may clear it`,
+            says: [
+              `${id} · side assumed`,
+              `b2, ${plusX}`,
+              `+x is the only side left, but it may not clear what's near it; confirm it in the inspector · ${shape} · its box reaches b4; its real shape may clear it`,
+            ],
           },
         ],
       ],
@@ -721,7 +765,11 @@ describe("another real joint's", () => {
             id: "c3.k1",
             box: b38(240, 42),
             at: [260, 1, 80],
-            says: `${id} · b2, ${plusX} · side assumed: +x is the only side left, but the connectors near it don't all fit; confirm it in the inspector · ${shape}`,
+            says: [
+              `${id} · side assumed`,
+              `b2, ${plusX}`,
+              `+x is the only side left, but the connectors near it don't all fit; confirm it in the inspector · ${shape}`,
+            ],
           },
           {
             id: "c4.k1",
@@ -729,7 +777,7 @@ describe("another real joint's", () => {
             hatched,
             box: b38(140, 42),
             at: [160, 1, 80],
-            says: `${id} · b5, ${plusX} · placed · ${shape}`,
+            says: [`${id} · placed`, `b5, ${plusX}`, shape],
           },
         ],
       ],
@@ -747,14 +795,18 @@ describe("another real joint's", () => {
           ...guess,
           box: b100(40, 20),
           at: [90, 1, 120],
-          says: `B100 · b2, ${plusX} · side assumed: +x is the only side left, but it may not clear what's near it; confirm it in the inspector · ${BOX} · its box reaches p1; its real shape may clear it`,
+          says: [
+            "B100 · side assumed",
+            `b2, ${plusX}`,
+            `+x is the only side left, but it may not clear what's near it; confirm it in the inspector · ${BOX} · its box reaches p1; its real shape may clear it`,
+          ],
         },
         {
           id: "c3.k1",
           ...sure,
           box: b100(240, 20),
           at: [290, 1, 120],
-          says: `B100 · b4, side -x (world -X) · placed · ${BOX}`,
+          says: ["B100 · placed", "b4, side -x (world -X)", BOX],
         },
       ],
     ],
@@ -769,14 +821,18 @@ describe("another real joint's", () => {
           ...guess,
           box: b100(240, 80),
           at: [290, 1, 180],
-          says: `B100 · b2, ${plusX} · side assumed: +x is the only side left, but the connectors near it don't all fit; confirm it in the inspector · ${BOX}`,
+          says: [
+            "B100 · side assumed",
+            `b2, ${plusX}`,
+            `+x is the only side left, but the connectors near it don't all fit; confirm it in the inspector · ${BOX}`,
+          ],
         },
         {
           id: "c4.k1",
           ...sure,
           box: b100(40, 80),
           at: [90, 1, 180],
-          says: `B100 · b5, ${plusX} · placed · ${BOX}`,
+          says: ["B100 · placed", `b5, ${plusX}`, BOX],
         },
       ],
     ],
@@ -791,7 +847,7 @@ describe("another real joint's", () => {
           ...known,
           box: B38,
           at: [60, 1, 26],
-          says: `B38-EST · b2, ${plusX} · placed · ${ESTIMATED}`,
+          says: ["B38-EST · placed", `b2, ${plusX}`, ESTIMATED],
         },
       ],
     ],
@@ -809,7 +865,7 @@ describe("another real joint's", () => {
             [280, 14, 58],
           ],
           at: [260, 1, 26],
-          says: `B38-EST · b2, side -x (world -X) · placed, side chosen · ${ESTIMATED}`,
+          says: ["B38-EST · placed, side chosen", "b2, side -x (world -X)", ESTIMATED],
         },
       ],
     ],
@@ -824,7 +880,7 @@ describe("another real joint's", () => {
           ...sure,
           box: B38,
           at: [60, 1, 58],
-          says: `B38-BAD · b2, ${plusX} · placed · ${BOX}`,
+          says: ["B38-BAD · placed", `b2, ${plusX}`, BOX],
         },
       ],
     ],
@@ -838,7 +894,7 @@ describe("another real joint's", () => {
           ...sure,
           box: b100(180, 20),
           at: [230, 1, 120],
-          says: `B100 · b2, side -x (world -X) · placed, side chosen · ${BOX}`,
+          says: ["B100 · placed, side chosen", "b2, side -x (world -X)", BOX],
         },
       ],
     ],
@@ -853,7 +909,7 @@ describe("another real joint's", () => {
           hatched: false,
           box: B38,
           at: [60, 1, 26],
-          says: `B38-SHAPE · b2, ${plusX} · placed · ${SOURCED}`,
+          says: ["B38-SHAPE · placed", `b2, ${plusX}`, SOURCED],
         },
       ],
     ],
@@ -868,7 +924,7 @@ describe("another real joint's", () => {
           hatched: false,
           box: b38(242, 20),
           at: [260, 1, 26],
-          says: `B38-SHAPE · b2, side -x (world -X) · placed, side chosen · ${SOURCED}`,
+          says: ["B38-SHAPE · placed, side chosen", "b2, side -x (world -X)", SOURCED],
         },
       ],
     ],

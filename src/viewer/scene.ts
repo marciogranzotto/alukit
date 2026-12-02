@@ -47,7 +47,7 @@ import { rodMesh } from "../mesh/solids.ts";
 import { finishTone, partTone } from "../mesh/style.ts";
 import { ConnectorLayer, type DrawnConnector } from "./connectors.ts";
 import { Ground } from "./ground.ts";
-import { Labels, type PageBox } from "./labels.ts";
+import { Labels, type PageBox, type ViewBox } from "./labels.ts";
 import {
   bodyMaterial,
   edgeColour,
@@ -289,6 +289,13 @@ export interface Viewer {
    * none. The labels over the view keep clear of it, so a press on a part reaches it (E2).
    */
   gizmoFootprint(): readonly PageBox[];
+  /**
+   * Where something the pointer can be over is on the view, as the camera shows it now: the box
+   * round a bar's corners, a part's box or a connection's connectors, or with `connector` that
+   * drawn connector alone. Fractions of the view (`ViewBox`), so that saying it lays nothing of
+   * the page out. Undefined for anything else, or when none of it is in front of the camera.
+   */
+  onView(id: string, connector?: string): ViewBox | undefined;
   /**
    * Calls back while an axes gizmo's part is dragged: at the press (`start`), as the pointer
    * moves, and as it comes up (`end`), with how far along the part and, on a ring, how far
@@ -1557,6 +1564,58 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       .map((el) => el.getBoundingClientRect());
   }
 
+  /**
+   * The points to box something the pointer can be over, in three's frame: a bar's corners, a
+   * part's mesh's box, a connection's connectors' box, or one drawn connector's corners.
+   */
+  function cornersOf(id: string, connector?: string): Vector3[] {
+    const toThree = world.matrixWorld;
+    if (connector !== undefined) {
+      return (connectors.cornersOf(connector) ?? []).map((c) =>
+        new Vector3(...c).applyMatrix4(toThree),
+      );
+    }
+    const bar = model?.bars[id];
+    const view = model?.display.bars[id];
+    const section = view ? model?.display.sections[view.section] : undefined;
+    if (bar && view && section) {
+      return barCorners(bar, section, view).map((c) => new Vector3(...c).applyMatrix4(toThree));
+    }
+    const box = new Box3();
+    for (const s of single) {
+      if (s.id !== id || !model?.parts[id]) continue;
+      s.mesh.geometry.computeBoundingBox();
+      box.copy(s.mesh.geometry.boundingBox as Box3).applyMatrix4(s.mesh.matrix);
+    }
+    if (box.isEmpty()) box.copy(connectors.box(new Set([id])));
+    if (box.isEmpty()) return [];
+    const out: Vector3[] = [];
+    for (const x of [box.min.x, box.max.x])
+      for (const y of [box.min.y, box.max.y])
+        for (const z of [box.min.z, box.max.z])
+          out.push(new Vector3(x, y, z).applyMatrix4(toThree));
+    return out;
+  }
+
+  function onView(id: string, connector?: string): ViewBox | undefined {
+    let box: ViewBox | undefined;
+    for (const p of cornersOf(id, connector)) {
+      const v = p.project(camera);
+      if (!(v.z >= -1 && v.z <= 1)) continue;
+      const x = (v.x + 1) / 2;
+      const y = (1 - v.y) / 2;
+      box = box
+        ? {
+            left: Math.min(box.left, x),
+            top: Math.min(box.top, y),
+            right: Math.max(box.right, x),
+            bottom: Math.max(box.bottom, y),
+          }
+        : { left: x, top: y, right: x, bottom: y };
+    }
+    return box;
+  }
+
   /** The shown gizmo's footprint on the page, which the labels keep clear of. */
   function gizmoBoxes(): PageBox[] {
     const g = gizmo.shown();
@@ -2260,6 +2319,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     },
     gizmo: () => gizmo.shown(),
     gizmoFootprint: gizmoBoxes,
+    onView,
     onGizmoDrag(cb) {
       gizmoCbs.add(cb);
       return () => gizmoCbs.delete(cb);

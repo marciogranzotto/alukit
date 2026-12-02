@@ -714,6 +714,15 @@ async function leaveOut(page: Page, name: string): Promise<void> {
   }, name);
 }
 
+/**
+ * The hover label's lines, in order. A connector's are its item and status, then its connection
+ * with its bar and side, then the rest.
+ */
+const hoverLines = (page: Page) => page.getByTestId("hover-label").locator(":scope > div");
+
+/** What the hover says of G52's B100 placed on b2's +x side. */
+const PLUS_LINES = ["B100 · placed", "c1  ⊥ butt · b2, side +x (world +X)", BOX];
+
 /** How a connector must look where its place is certain, and where it is AluKit's guess. */
 const CERTAIN = { status: "placed", line: "solid" } as const;
 const GUESS = { status: "assumed", line: "dashed", fill: "translucent" } as const;
@@ -732,9 +741,7 @@ test("a placed bracket says what it is, and its click and menu are its connectio
   ]);
 
   const at = await hover(page, [90, -19, 70]);
-  await expect(page.getByTestId("hover-label")).toContainText(
-    `B100 · b2, side +x (world +X) · placed · ${BOX}`,
-  );
+  await expect(hoverLines(page)).toHaveText(PLUS_LINES);
   // The connection is what is under the pointer: the record's own id is only in the words.
   expect(await hovered(page)).toEqual(["c1"]);
   await page.mouse.click(at[0], at[1]);
@@ -897,9 +904,8 @@ test("a joint's marker is picked before the bracket under the pointer, and the b
   await expect.poll(() => selected(page)).toEqual(["c1"]);
 });
 
-/** The +x bracket of two, and what its hover says of it, whichever record it has. */
+/** The +x bracket of two; its hover says `PLUS_LINES`, whichever record it has. */
 const PLUS: V3 = [370, -19, 70];
-const PLUS_WORDS = `B100 · b2, side +x (world +X) · placed · ${BOX}`;
 /** Saves the other bracket's side. Chosen ones are numbered first, so the two records swap. */
 const SWAP = setJoint("c1", { connector_sides: { "b2.a": ["-x"] } });
 
@@ -917,7 +923,7 @@ test("a revision says again what a resting pointer is on, by its new record, or 
     ["c1.k2", [280, 0, 20]],
   ]);
   await hover(page, PLUS);
-  await expect(label).toContainText(PLUS_WORDS);
+  await expect(hoverLines(page)).toHaveText(PLUS_LINES);
   const before = await looks(page);
 
   // The record that was this bracket's is the other's now.
@@ -927,7 +933,7 @@ test("a revision says again what a resting pointer is on, by its new record, or 
     ["c1.k1", [280, 0, 20]],
     ["c1.k2", [320, 0, 20]],
   ]);
-  await expect(label).toContainText(PLUS_WORDS);
+  await expect(hoverLines(page)).toHaveText(PLUS_LINES);
   expect(await hovered(page)).toEqual(["c1"]);
   expect(await looks(page)).toBe(before + 1);
 
@@ -1020,7 +1026,7 @@ for (const { what, leave } of [
     await openTab(page, s);
     await look(page, "Front");
     await hover(page, PLUS);
-    await expect(page.getByTestId("hover-label")).toContainText(PLUS_WORDS);
+    await expect(hoverLines(page)).toHaveText(PLUS_LINES);
     await leave(page);
     await painted(page);
     const before = await looks(page);
@@ -1158,8 +1164,9 @@ test("an assumed side chosen with the keyboard is one step, and Undo takes it al
 
   const at = await hover(page, [370, -19, 70]);
   // Nobody needs to see the dashes to know that it is a guess.
+  await expect(hoverLines(page).first()).toHaveText("B100 · side assumed");
   await expect(page.getByTestId("hover-label")).toContainText(
-    "side assumed: +x or -x fits; choose it in the inspector",
+    "+x or -x fits; choose it in the inspector",
   );
   await page.mouse.click(at[0], at[1]);
   const line = page.getByTestId("connector-c1.k1");
@@ -3418,4 +3425,58 @@ test("on the 1,008-bar lattice with a bracket at every butting end, a Move's pre
     const what = dry ? "the preview's dry run" : "the step";
     expect(ms, `${what}: ${ms.toFixed(0)} ms`).toBeLessThan(500);
   }
+});
+
+/** A box from the page and a box of points on it: whether they overlap. */
+function overlaps(
+  a: { x: number; y: number; width: number; height: number },
+  points: readonly P2[],
+): boolean {
+  const xs = points.map((p) => p[0]);
+  const ys = points.map((p) => p[1]);
+  return (
+    a.x < Math.max(...xs) &&
+    a.x + a.width > Math.min(...xs) &&
+    a.y < Math.max(...ys) &&
+    a.y + a.height > Math.min(...ys)
+  );
+}
+
+test("a long hover stays clear of the bracket it names, and wraps at about 45 characters", async ({
+  page,
+}) => {
+  const s = await project("G52", T);
+  await openTab(page, s);
+  await look(page, "Front");
+  expect(await drawn(page)).toMatchObject([{ id: "c1.k1", origin: [320, 0, 20], ...GUESS }]);
+  // AluKit's guess from the front: x 320 to 420, z 20 to 120.
+  const bracket = await screens(page, [
+    [320, -19, 20],
+    [420, -19, 20],
+    [320, -19, 120],
+    [420, -19, 120],
+  ]);
+  await hover(page, [370, -19, 70]);
+  const label = page.getByTestId("hover-label");
+  await expect(label).toContainText("choose it in the inspector");
+  const box = await label.boundingBox();
+  const view = await page.getByTestId("viewport").boundingBox();
+  if (!box || !view) throw new Error("no label or no view");
+  const at = JSON.stringify({ label: box, bracket });
+  const soft = expect.configure({ soft: true });
+  soft(overlaps(box, bracket), `the label is over the bracket: ${at}`).toBe(false);
+  soft(box.x, at).toBeGreaterThanOrEqual(view.x - 0.5);
+  soft(box.y, at).toBeGreaterThanOrEqual(view.y - 0.5);
+  soft(box.x + box.width, at).toBeLessThanOrEqual(view.x + view.width + 0.5);
+  soft(box.y + box.height, at).toBeLessThanOrEqual(view.y + view.height + 0.5);
+  // 45 characters as CSS counts them (`ch`, a zero's width), its padding and its border.
+  const most = await label.evaluate((el) => {
+    const css = getComputedStyle(el);
+    const pen = document.createElement("canvas").getContext("2d") as CanvasRenderingContext2D;
+    pen.font = `${css.fontSize} ${css.fontFamily}`;
+    const sides = ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"] as const;
+    const edges = sides.reduce((n, k) => n + parseFloat(css[k]), 0);
+    return pen.measureText("0".repeat(45)).width + edges;
+  });
+  soft(box.width, `${box.width} px wide, at most ${most}`).toBeLessThanOrEqual(most + 0.5);
 });

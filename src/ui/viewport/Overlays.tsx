@@ -1,7 +1,7 @@
 import { signal } from "@preact/signals";
 import { useEffect, useRef } from "preact/hooks";
 import type { V3 } from "../../mesh/model.ts";
-import { placeInside } from "../../viewer/labels.ts";
+import { onPage, type PageBox, placeInside } from "../../viewer/labels.ts";
 import { ItemSwatch } from "../common/ItemSwatch.tsx";
 import { clearShow, hover, selection, show, shown } from "../focus.ts";
 import { ProblemList, ProblemRow } from "../problems/ProblemRow.tsx";
@@ -86,7 +86,14 @@ export function HoverLabel() {
     id === undefined || !m || !p || gesture.value
       ? undefined
       : hoverWords(m, id, drawnCorners.value, h?.connector);
-  usePointerLabel(host, lines?.join("\n"), p);
+  // Never over what it names (the review's finding 1): the label keeps clear of its box on the
+  // view, as the selection's label keeps clear of the gizmo.
+  const v = viewer.value;
+  const named = (view: PageBox): PageBox[] => {
+    const at = id === undefined ? undefined : v?.onView(id, h?.connector);
+    return at ? [onPage(at, view)] : [];
+  };
+  usePointerLabel(host, lines?.join("\n"), p, named);
   if (!lines) return null;
   return (
     <div class="hover-label" data-testid="hover-label" ref={host}>

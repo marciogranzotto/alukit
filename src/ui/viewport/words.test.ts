@@ -415,29 +415,36 @@ describe("a connector's words (bc)", () => {
     expect(estimateWords({ field, value: 1, note: long }).note).toBe(long);
   });
 
-  it("hovers a connector in two lines: its connection, then which connector it is", () => {
+  it("hovers a connector in three lines: its item and status, its connection and place, the rest", () => {
     const hover = (r: ConnectorJson, more: ConnectorJson[] = []) =>
       hoverWords(withRecords([r, ...more]), "c1", [], r.id);
     expect(hover(placed())).toEqual([
-      "c1  ⊥ butt",
-      "B38 · b2, side +x (world +Y) · placed · box only, its shape isn't sourced",
+      "B38 · placed",
+      "c1  ⊥ butt · b2, side +x (world +Y)",
+      "box only, its shape isn't sourced",
     ]);
-    expect(hover(assumed("sides", [at("+x"), at("-x")]))[1]).toBe(
-      "B38 · b2, side +x (world +Y) · side assumed: +x or -x fits; choose it in the inspector · box only, its shape isn't sourced",
-    );
+    expect(hover(assumed("sides", [at("+x"), at("-x")]))).toEqual([
+      "B38 · side assumed",
+      "c1  ⊥ butt · b2, side +x (world +Y)",
+      "+x or -x fits; choose it in the inspector · box only, its shape isn't sourced",
+    ]);
     const chosen = placed({ by: "chosen", choices: [at("+x")], reaches: ["b7"] });
-    expect(hover(chosen)[1]).toBe(
-      "B38 · b2, side +x (world +Y) · placed, side chosen · box only, its shape isn't sourced · its box reaches b7; its real shape may clear it",
-    );
+    expect(hover(chosen)).toEqual([
+      "B38 · placed, side chosen",
+      "c1  ⊥ butt · b2, side +x (world +Y)",
+      "box only, its shape isn't sourced · its box reaches b7; its real shape may clear it",
+    ]);
     const pin = placed({ by: "seat", side: undefined, fidelity: "partial", neck_mm: 3.79 });
-    expect(hoverWords(withRecords([pin], []), "c1", [], "c1.k1")[1]).toBe(
-      "B38 · b2 · placed at its seat · head and 3.79 mm of its neck; the rest isn't sourced",
-    );
+    expect(hoverWords(withRecords([pin], []), "c1", [], "c1.k1")).toEqual([
+      "B38 · placed at its seat",
+      "c1  ⊥ butt · b2",
+      "head and 3.79 mm of its neck; the rest isn't sourced",
+    ]);
     // Estimates are said in short: their notes are the inspector's.
-    expect(hover(placed({ fidelity: "estimated" }))[1]).toBe(
-      "B38 · b2, side +x (world +Y) · placed · some of its sizes are estimated; details in the inspector",
+    expect(hover(placed({ fidelity: "estimated" }))[2]).toBe(
+      "some of its sizes are estimated; details in the inspector",
     );
-    expect(hover(placed({ context: true }))[1]).toMatch(/ · context, not part of the build$/);
+    expect(hover(placed({ context: true }))[2]).toMatch(/ · context, not part of the build$/);
   });
 
   it("says across when the end has several places on the face", () => {
@@ -476,7 +483,10 @@ describe("a connector's words, from what derive places (bc)", () => {
     await writeFile(path, JSON.stringify(mergePatch(readJson(path), patch)));
     return viewOf(dir);
   }
-  const line = (m: Model, id: string) => hoverWords(m, id.split(".")[0] as string, [], id)[1];
+  /** The hover's lines for a record, with the pointer on it. */
+  const line = (m: Model, id: string) => hoverWords(m, id.slice(0, id.lastIndexOf(".")), [], id);
+  /** A butt's hover's second line: its connection, then its bar and side. */
+  const joint = (c: string, place: string) => `${c}  ⊥ butt · ${place}`;
   const BOX = "box only, its shape isn't sourced";
   const ROOM = "a longer rail, with room on both sides";
   const TOGETHER = "each listed place is a possible side, but they may not all work together";
@@ -547,41 +557,57 @@ describe("a connector's words, from what derive places (bc)", () => {
     },
   };
 
-  const real: [string, string, string | object, string, string][] = [
+  const real: [string, string, string | object, string, string[]][] = [
     [
       "a conflict that lists three, beside a side saved for its end",
       "G56",
       guessed,
       "c2.k2",
-      `B50 · b3, side -x, 20 mm across (world -X) · side assumed: the connectors near it don't all fit; its choices are +x (-20 mm across), +x (20 mm across) and -x (20 mm across); choose it in the inspector · ${TOGETHER} · ${BOX}`,
+      [
+        "B50 · side assumed",
+        joint("c2", "b3, side -x, 20 mm across (world -X)"),
+        `the connectors near it don't all fit; its choices are +x (-20 mm across), +x (20 mm across) and -x (20 mm across); choose it in the inspector · ${TOGETHER} · ${BOX}`,
+      ],
     ],
     [
       "a place whose face has another that is blocked",
       "G56",
       blocked,
       "c1.k1",
-      `B38 · b2, side +x, 20 mm across (world +X) · side assumed: +x (20 mm across), -x (-20 mm across) or -x (20 mm across) fits; choose it in the inspector · ${BOX}`,
+      [
+        "B38 · side assumed",
+        joint("c1", "b2, side +x, 20 mm across (world +X)"),
+        `+x (20 mm across), -x (-20 mm across) or -x (20 mm across) fits; choose it in the inspector · ${BOX}`,
+      ],
     ],
     [
       "the only place, away from the centre",
       "G54",
       "a handed bracket",
       "c1.k1",
-      `B38-HAND · b2, side +x, -20 mm across (world +X) · placed · ${BOX}`,
+      ["B38-HAND · placed", joint("c1", "b2, side +x, -20 mm across (world +X)"), BOX],
     ],
     [
       "one of two brackets at an end",
       "G56",
       sharing(),
       "c1.k1",
-      `B50 · b2, side +x, -20 mm across (world +X) · side assumed: its choices are 4 places on +x and -x; choose it in the inspector · ${TOGETHER} · ${BOX}`,
+      [
+        "B50 · side assumed",
+        joint("c1", "b2, side +x, -20 mm across (world +X)"),
+        `its choices are 4 places on +x and -x; choose it in the inspector · ${TOGETHER} · ${BOX}`,
+      ],
     ],
     [
       "one beside a side saved for the same end, which two of its places would meet",
       "G56",
       sharing({ face: "+x", across_mm: -20 }),
       "c1.k2",
-      `B50 · b2, side -x, -20 mm across (world -X) · side assumed: its choices are 4 places on +x and -x; choose it in the inspector · ${TOGETHER} · ${BOX}`,
+      [
+        "B50 · side assumed",
+        joint("c1", "b2, side -x, -20 mm across (world -X)"),
+        `its choices are 4 places on +x and -x; choose it in the inspector · ${TOGETHER} · ${BOX}`,
+      ],
     ],
     // Its chosen neighbour lists places too, but a chosen side's words list none of them.
     [
@@ -589,61 +615,95 @@ describe("a connector's words, from what derive places (bc)", () => {
       "G56",
       sharing({ face: "+x", across_mm: -20 }),
       "c1.k1",
-      `B50 · b2, side +x, -20 mm across (world +X) · placed, side chosen · ${BOX}`,
+      ["B50 · placed, side chosen", joint("c1", "b2, side +x, -20 mm across (world +X)"), BOX],
     ],
-    ["the only place", "G56", {}, "c1.k1", `B100 · b2, side +x (world +X) · placed · ${BOX}`],
+    [
+      "the only place",
+      "G56",
+      {},
+      "c1.k1",
+      ["B100 · placed", joint("c1", "b2, side +x (world +X)"), BOX],
+    ],
     [
       "two sides that fit",
       "G56",
       ROOM,
       "c1.k1",
-      `B100 · b2, side +x (world +X) · side assumed: +x or -x fits; choose it in the inspector · ${BOX}`,
+      [
+        "B100 · side assumed",
+        joint("c1", "b2, side +x (world +X)"),
+        `+x or -x fits; choose it in the inspector · ${BOX}`,
+      ],
     ],
     [
       "two places on one side",
       "G56",
       "two wide brackets on one side",
       "c1.k1",
-      `B50 · b2, side +x, -20 mm across (world +X) · side assumed: its choices are +x (-20 mm across) and +x (20 mm across); choose it in the inspector · ${TOGETHER} · ${BOX}`,
+      [
+        "B50 · side assumed",
+        joint("c1", "b2, side +x, -20 mm across (world +X)"),
+        `its choices are +x (-20 mm across) and +x (20 mm across); choose it in the inspector · ${TOGETHER} · ${BOX}`,
+      ],
     ],
     [
       "six places",
       "G56",
       "a guess takes the room",
       "c1.k1",
-      `B50 · b2, side +x, -40 mm across (world +X) · side assumed: 6 places on +x or -x fit; choose it in the inspector · ${BOX}`,
+      [
+        "B50 · side assumed",
+        joint("c1", "b2, side +x, -40 mm across (world +X)"),
+        `6 places on +x or -x fit; choose it in the inspector · ${BOX}`,
+      ],
     ],
     [
       "a place whose box goes into a part",
       "G56",
       "a held bracket takes nothing",
       "c1.k1",
-      `B100 · b2, side +x (world +X) · side assumed: +x is the only side left, but it may not clear what's near it; confirm it in the inspector · ${BOX} · its box reaches p1; its real shape may clear it`,
+      [
+        "B100 · side assumed",
+        joint("c1", "b2, side +x (world +X)"),
+        `+x is the only side left, but it may not clear what's near it; confirm it in the inspector · ${BOX} · its box reaches p1; its real shape may clear it`,
+      ],
     ],
     [
       "a conflict with one place",
       "G56",
       "a place beside a clash, after round 1",
       "c3.k1",
-      `B100 · b2, side +x (world +X) · side assumed: +x is the only side left, but the connectors near it don't all fit; confirm it in the inspector · ${BOX}`,
+      [
+        "B100 · side assumed",
+        joint("c3", "b2, side +x (world +X)"),
+        `+x is the only side left, but the connectors near it don't all fit; confirm it in the inspector · ${BOX}`,
+      ],
     ],
     [
       "a saved side that meets another joint's, as derive says it",
       "G56",
       "a conflicting choice beside its own place",
       "c1.k1",
-      `B50 · b2 · not placed: +x at -20.00 meets c2's at b3.a, which is chosen too · ${BOX}`,
+      [
+        "B50 · not placed",
+        joint("c1", "b2"),
+        `+x at -20.00 meets c2's at b3.a, which is chosen too · ${BOX}`,
+      ],
     ],
     [
       "a pin in its seat",
       "G55",
       {},
       "c1.k1",
-      "QC40 · b2 · placed at its seat · head and 3.79 mm of its neck; the rest isn't sourced",
+      [
+        "QC40 · placed at its seat",
+        joint("c1", "b2"),
+        "head and 3.79 mm of its neck; the rest isn't sourced",
+      ],
     ],
   ];
   it.each(real)("say it of %s", async (_, name, change, id, want) => {
-    expect(line(await golden(name, change), id)).toBe(want);
+    expect(line(await golden(name, change), id)).toEqual(want);
   });
 
   /**
@@ -677,20 +737,29 @@ describe("a connector's words, from what derive places (bc)", () => {
     };
     const CHOOSE = "; choose it in the inspector";
     const CONFIRM = "; confirm it in the inspector";
-    const EITHER = "side +x (world +X) · side assumed: +x or -x fits";
-    const only = (side: string, ask: string, reaches: string) =>
-      `side ${side} (world ${side.toUpperCase()}) · side assumed: ${side} is the only side left, but it may not clear what's near it${ask} · ${BOX} · its box reaches ${reaches}; its real shape may clear it`;
+    const side = (c: string, bar: string, face: string) =>
+      joint(c, `${bar}, side ${face} (world ${face.toUpperCase()})`);
+    const fits = (c: string, bar: string, ask: string, item = "B100", shape = BOX) => [
+      `${item} · side assumed`,
+      side(c, bar, "+x"),
+      `+x or -x fits${ask} · ${shape}`,
+    ];
+    const only = (c: string, bar: string, face: string, ask: string, reaches: string) => [
+      "B100 · side assumed",
+      side(c, bar, face),
+      `${face} is the only side left, but it may not clear what's near it${ask} · ${BOX} · its box reaches ${reaches}; its real shape may clear it`,
+    ];
 
-    it.each<[what: string, patch: object, choices: number[], words: Record<string, string>]>([
+    it.each<[what: string, patch: object, choices: number[], words: Record<string, string[]>]>([
       [
         "where either side fits, as at the template and at another joint",
         either,
         [2, 2, 2, 2],
         {
-          "c1.k1": `B100 · b2, ${EITHER}${CHOOSE} · ${BOX}`,
-          "c1@1.k1": `B100 · b2@1, ${EITHER} · ${BOX}`,
-          "c1@2.k1": `B100 · b2@2, ${EITHER} · ${BOX}`,
-          "c2.k1": `B100 · b3, ${EITHER}${CHOOSE} · ${BOX}`,
+          "c1.k1": fits("c1", "b2", CHOOSE),
+          "c1@1.k1": fits("c1@1", "b2@1", ""),
+          "c1@2.k1": fits("c1@2", "b2@2", ""),
+          "c2.k1": fits("c2", "b3", CHOOSE),
         },
       ],
       [
@@ -709,10 +778,10 @@ describe("a connector's words, from what derive places (bc)", () => {
         },
         [1, 2, 1, 1],
         {
-          "c1.k1": `B100 · b2, ${only("+x", CONFIRM, "b3")}`,
-          "c1@1.k1": `B100 · b2@1, ${EITHER} · ${BOX}`,
-          "c1@2.k1": `B100 · b2@2, ${only("-x", "", "b4")}`,
-          "c2.k1": `B100 · b6, ${only("+x", CONFIRM, "b7")}`,
+          "c1.k1": only("c1", "b2", "+x", CONFIRM, "b3"),
+          "c1@1.k1": fits("c1@1", "b2@1", ""),
+          "c1@2.k1": only("c1@2", "b2@2", "-x", "", "b4"),
+          "c2.k1": only("c2", "b6", "+x", CONFIRM, "b7"),
         },
       ],
       [
@@ -720,9 +789,9 @@ describe("a connector's words, from what derive places (bc)", () => {
         { bars: { b1: { b: [1000, 0, 0] } }, patterns: copies },
         [0, 2, 2],
         {
-          "c1.k1": `B100 · b2, side +x (world +X) · placed · ${BOX}`,
-          "c1@1.k1": `B100 · b2@1, ${EITHER} · ${BOX}`,
-          "c1@2.k1": `B100 · b2@2, ${EITHER} · ${BOX}`,
+          "c1.k1": ["B100 · placed", side("c1", "b2", "+x"), BOX],
+          "c1@1.k1": fits("c1@1", "b2@1", ""),
+          "c1@2.k1": fits("c1@2", "b2@2", ""),
         },
       ],
       [
@@ -738,7 +807,13 @@ describe("a connector's words, from what derive places (bc)", () => {
             ["c1@2", "b2@2", ""],
           ].map(([id, bar, ask]) => [
             `${id}.k1`,
-            `B38-EST · ${bar}, ${EITHER}${ask} · some of its sizes are estimated; details in the inspector`,
+            fits(
+              id as string,
+              bar as string,
+              ask as string,
+              "B38-EST",
+              "some of its sizes are estimated; details in the inspector",
+            ),
           ]),
         ),
       ],
@@ -762,9 +837,11 @@ describe("a connector's words, from what derive places (bc)", () => {
     const patch = mergePatch(cases.cases.find((c) => c.name === ROOM)?.patch, {
       connections: { c1: { connector_sides: { "b2.a": [side?.face] } } },
     });
-    expect(line(await golden("G56", patch as object), "c1.k1")).toBe(
-      `B100 · b2, side -x (world -X) · placed, side chosen · ${BOX}`,
-    );
+    expect(line(await golden("G56", patch as object), "c1.k1")).toEqual([
+      "B100 · placed, side chosen",
+      joint("c1", "b2, side -x (world -X)"),
+      BOX,
+    ]);
   });
 
   // So a hover can't keep a record's id from one revision to the next: the view picks again
@@ -776,8 +853,11 @@ describe("a connector's words, from what derive places (bc)", () => {
         connections: { c1: { qty: 2, ...set } },
       });
     const said = (m: Model) => (m.derived.connectors ?? []).map((r) => [r.id, line(m, r.id)]);
-    const on = (side: string, status: string) =>
-      `B100 · b2, side ${side} (world ${side.toUpperCase()}) · ${status} · ${BOX}`;
+    const on = (side: string, status: string) => [
+      `B100 · ${status}`,
+      joint("c1", `b2, side ${side} (world ${side.toUpperCase()})`),
+      BOX,
+    ];
     expect(said(await two({}))).toEqual([
       ["c1.k1", on("+x", "placed")],
       ["c1.k2", on("-x", "placed")],

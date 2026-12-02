@@ -1,6 +1,6 @@
 import { signal } from "@preact/signals";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PageBox } from "../../viewer/labels.ts";
+import { EDGE_GAP_PX, type PageBox } from "../../viewer/labels.ts";
 import { hidden, selection } from "../focus.ts";
 import { model } from "../store.ts";
 import { SMALL } from "../testing.ts";
@@ -113,6 +113,33 @@ describe("pointerLabelAt", () => {
     expect(got.x).toBeLessThan(VIEW.left + 8);
   });
 
+  it("keeps clear of what it names, whose box holds the pointer, the shortest way out", () => {
+    // The pointer in the middle of a bracket 120 wide and 100 high: right of it and below, the
+    // label would be over the bracket.
+    const at = { x: 600, y: 300 };
+    const named: PageBox = { left: 540, top: 250, right: 660, bottom: 350 };
+    const got = pointerLabelAt(at, SIZE, VIEW, [named]);
+    const box = boxAt(got, SIZE);
+    expect(inside(box, VIEW)).toBe(true);
+    expect(covers(box, at)).toBe(false);
+    const clear =
+      box.right <= named.left ||
+      box.left >= named.right ||
+      box.bottom <= named.top ||
+      box.top >= named.bottom;
+    expect(clear).toBe(true);
+    // Down by 40 is shorter than right by 50, up by 108 or left by 278.
+    expect(got).toEqual({ x: 600 + G, y: 350 + EDGE_GAP_PX });
+  });
+
+  it("stays by the pointer where no place clear of what it names is in the view", () => {
+    const all: PageBox = { left: 290, top: 70, right: 1110, bottom: 690 };
+    expect(pointerLabelAt({ x: 600, y: 300 }, SIZE, VIEW, [all])).toEqual({
+      x: 600 + G,
+      y: 300 + G,
+    });
+  });
+
   it("comes back into the view when a drag takes the pointer out of it", () => {
     for (const at of [
       { x: 100, y: 300 },
@@ -160,6 +187,27 @@ describe("PointerLabel", () => {
     };
     return page;
   }
+
+  it("keeps clear of what the page names, asked again as that moves, measuring nothing", () => {
+    let named: PageBox = { left: 540, top: 250, right: 660, bottom: 350 };
+    const asked: PageBox[] = [];
+    const page = Object.assign(pageOf(), {
+      avoid(view: PageBox) {
+        asked.push(view);
+        return [named];
+      },
+    });
+    const label = new PointerLabel(page);
+    label.show("B100 · side assumed", { x: 600, y: 300 });
+    expect(page.puts.at(-1)).toEqual({ x: 600 + G, y: 350 + EDGE_GAP_PX });
+    expect(asked).toEqual([VIEW]);
+    // The camera moved it away, above the label's place by the pointer.
+    named = { left: 540, top: 250, right: 700, bottom: 300 };
+    label.avoidChanged();
+    expect(page.puts.at(-1)).toEqual({ x: 600 + G, y: 300 + G });
+    expect(asked).toEqual([VIEW, VIEW]);
+    expect([page.sizes, page.views]).toEqual([1, 1]);
+  });
 
   it("measures nothing as the pointer moves", () => {
     const page = pageOf();

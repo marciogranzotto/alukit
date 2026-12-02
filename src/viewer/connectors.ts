@@ -499,6 +499,13 @@ export class ConnectorLayer {
     return box;
   }
 
+  /** A drawn connector's corners in the world, by its record's id; none when it isn't shown. */
+  cornersOf(id: string): readonly V3[] | undefined {
+    if (!this.group.visible) return undefined;
+    const r = this.records.find((x) => x.id === id);
+    return r && !this.hidden.has(r.connection) ? r.corners : undefined;
+  }
+
   /** Each connector drawn, in its records' order. */
   list(): DrawnConnector[] {
     return this.records.map((r) => ({
