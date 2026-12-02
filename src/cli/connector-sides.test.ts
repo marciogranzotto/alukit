@@ -165,13 +165,12 @@ describe("choosing a bracket's side with the CLI (bc 7)", () => {
     const before = await read(dir);
     // Each names the entry itself, by its index, and not only the end it is listed under.
     const entry = "connector_sides/b3.a/0";
+    // As written: the dot in the end's id matches only a dot.
+    const at = entry.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     for (const [side, message] of [
-      ["+z", new RegExp(`^${entry}: `)],
+      ["+z", new RegExp(`^${at}: `)],
       // A listed choice's flag is no part of a saved side.
-      [
-        { face: "+x", across_mm: 0, several: true },
-        new RegExp(`^${entry}: unknown field "several"$`),
-      ],
+      [{ face: "+x", across_mm: 0, several: true }, new RegExp(`^${at}: unknown field "several"$`)],
     ] as const) {
       const r = await capture(["do", dir, set({ "b3.a": [side] }), "--json"]);
       expect(r.code).not.toBe(0);

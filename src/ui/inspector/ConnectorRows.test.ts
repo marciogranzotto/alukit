@@ -20,6 +20,7 @@ import {
   sideProblems,
 } from "./ConnectorRows.tsx";
 import { type FakeElement, FakePage } from "./fake-page.ts";
+import { SelectedFields } from "./SelectedFields.tsx";
 
 /**
  * What the inspector says of a butt's connectors (bc), on the records that derive gives for the
@@ -1972,5 +1973,27 @@ describe("the rows", () => {
     expect(named("button", "select", "input")).toEqual([]);
     await act(() => render(h(CopyConnectors, { m, id: "b2@1" }), page.body as never));
     expect(page.body.childNodes).toEqual([]);
+  });
+
+  it("show a pattern copy's in the inspector's fields, under their own heading", async () => {
+    // The test above draws them alone; here they come as the inspector shows a copy, through its
+    // fields (SelectedFields.tsx), which is the only place that puts them on the page.
+    await open(await project("G56", COPIED));
+    const m = await view();
+    const copy = "c1@1";
+    await act(() => {
+      model.value = m;
+      render(h(SelectedFields, { m, ids: [copy] }), page.body as never);
+    });
+    const table = get("copy-connectors");
+    const section = table.parentNode;
+    expect(section?.localName).toBe("section");
+    const heading = section?.childNodes[0] as FakeElement | undefined;
+    expect([heading?.localName, heading?.text]).toEqual(["h3", "Connectors"]);
+    const row = get("row-connectors-b2@1.a");
+    const line = get(`connector-${copy}.k1`);
+    expect(table.all((el) => el === row)).toEqual([row]);
+    expect(row.all((el) => el === line)).toEqual([line]);
+    expect(line.text).toContain("side assumed");
   });
 });

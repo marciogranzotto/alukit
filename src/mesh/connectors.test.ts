@@ -5,7 +5,6 @@ import { type ConnectorShape, connectorDrawing, pinHead } from "#core/connector-
 import { type Derived, derive } from "#core/derive/derive.ts";
 import { area2, inPolygon, type P2 } from "#core/derive/polygon.ts";
 import type { ConnectorInstance } from "#core/derive/types.ts";
-import { compareIds } from "#core/ids.ts";
 import type { ItemSource } from "#core/items.ts";
 import { LockFile } from "#core/lock/schema.ts";
 import { lockItems } from "#core/lock/source.ts";
@@ -105,30 +104,28 @@ describe("the items' drawings in the display model (bc)", () => {
     expect(JSON.stringify(a)).toBe(JSON.stringify(drawings(["x:B2", "x:B10"])));
   });
 
-  // The projects whose butts bill a connector with a body (the plan, §1.1), with how many of the
-  // items their records name have a drawing. What is expected is worked out here from derive's
-  // records and the items, apart from the display model's own code, so a project whose records
-  // have drawings can't pass with none drawn.
+  // The projects whose butts bill a connector with a body (the plan, §1.1), with the items the
+  // display model must draw. Read from each project's own files, apart from AluKit's code: the
+  // item a butt's `connector` names in its alukit.json, and that item in its alukit.lock.json.
+  // - cart: c33 names test-geo:PLT-8, a plate with a `bbox_mm`. Its pivots' hinge has a box too,
+  //   but a pivot is no butt, so it has no records.
+  // - G30, G31: test-joint:BUSH-END and test-joint:END-AX, end connectors with no `shape`,
+  //   `bbox_mm` or head in their `dims`, so nothing is drawn.
+  // - G47, G49: test-qc:QC40 and test-cover:HC40, pins, with a head in their `dims`.
+  // - G50: test-cover:HR-2, a recipe whose mount holds HC40, which is what is drawn.
   it.each([
-    ["cart", 1],
-    ["golden-gen/G30", 0],
-    ["golden-gen/G31", 0],
-    ["golden-gen/G47", 1],
-    ["golden-gen/G49", 1],
-    ["golden-gen/G50", 1],
+    ["cart", ["test-geo:PLT-8"]],
+    ["golden-gen/G30", []],
+    ["golden-gen/G31", []],
+    ["golden-gen/G47", ["test-qc:QC40"]],
+    ["golden-gen/G49", ["test-cover:HC40"]],
+    ["golden-gen/G50", ["test-cover:HC40"]],
   ] as const)(
     "holds each item its records name that has a drawing, and no other: %s",
-    (name, n) => {
+    (name, drawn) => {
       const { derived, items } = open(name);
       const display = meshDisplay(derived, items);
-      const drawable = [...new Set(derived.connectors.map((c) => c.item))]
-        .filter((id) => {
-          const found = items.item(id);
-          return found.ok && found.item.kind === "connector" && !!connectorDrawing(found.item);
-        })
-        .sort(compareIds);
-      expect(drawable).toHaveLength(n);
-      expect(Object.keys(display.connectors)).toEqual(drawable);
+      expect(Object.keys(display.connectors)).toEqual(drawn);
       expect(Object.keys(display)).toEqual([
         "bars",
         "sections",

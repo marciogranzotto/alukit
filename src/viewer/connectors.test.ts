@@ -466,7 +466,7 @@ describe("what is drawn", () => {
     expect(ring[31]?.to).toBeCloseTo(32 * 7.8 * Math.sin(Math.PI / 32), 3);
   });
 
-  it("keeps its dashes about the same size on the screen, and never longer than 8 mm", () => {
+  it("keeps its dashes, and the x-ray's, about the same size on the screen, and never longer than 8 mm", () => {
     const l = layerOf([assumed("c1.k1", "t:known", [0, 0, 0])]);
     type Dashed = Material & { scale: number; dashSize: number; gapSize: number };
     const m = lines(l, "connector edges (dashed)").material as Dashed;
