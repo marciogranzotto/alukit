@@ -35,6 +35,7 @@ import {
 } from "./connection.ts";
 import { pointsAt, Row } from "./Fields.tsx";
 import { useFocusBack } from "./focus-back.ts";
+import { revealIn, scrollerOf } from "./reveal.ts";
 import { type Edit, EditErrors, editOff } from "./rows.tsx";
 import { isObject, listWords, valueWords } from "./words.ts";
 
@@ -571,7 +572,9 @@ export function ConnectorRows({
   };
 
   // A click on one of these connectors in the view selected this joint: its line and its end's
-  // sides come into view (the designer review's finding 6), once for the selection it made.
+  // sides come into view (the designer review's finding 6), once for the selection it made. The
+  // inspector's own column scrolls, and nothing else (the re-check, 4a); the line comes first and
+  // the last side's list last, so the list is in view where both don't fit (4b).
   const sel = selection.value;
   const picked = pickedConnector(sel);
   const pickedEnd = recordsOf(m, id).find((r) => r.id === picked)?.end;
@@ -580,10 +583,11 @@ export function ConnectorRows({
     const sides = [...controls.current.values()].filter(
       (c) => c.end === pickedEnd && c.el.localName === "select",
     );
-    sides.at(-1)?.el.scrollIntoView({ block: "nearest" });
     const end = lists.current.get(pickedEnd);
     const line = end?.querySelector(`[data-connector="${CSS.escape(picked)}"]`);
-    (line ?? end)?.scrollIntoView({ block: "nearest" });
+    const shown = line ?? end;
+    const s = shown && scrollerOf(shown);
+    if (s) revealIn(s, [shown, sides.at(-1)?.el]);
   }, [sel, picked, pickedEnd]);
 
   // An edit's control can go with its side. Once the revision with the edit is drawn, the focus

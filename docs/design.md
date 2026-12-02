@@ -1160,6 +1160,16 @@ below has a test that failed first.
 - §8 Large text: **every list in the inspector is in its text**, so it grows with the text
   tokens. Call 173.
 
+### Butt connectors in 3D: the designer's re-check (2026-12-02)
+
+The designer checked the fixes above again on their build, at `30df97a`, and found five good, one
+regression and some smaller things ([`notes/butt-connectors-3d.md`](notes/butt-connectors-3d.md),
+"The designer's re-check"). Each fix below has a test that failed first.
+
+- §8 The inspector: **a click on a connector scrolls the inspector's column alone**, its line
+  first and its end's last list last. It scrolled every scrolling ancestor, so at a phone's width
+  and at 200 % the whole app slid sideways under its header. Call 174.
+
 ### Startup size
 
 The app's entry chunk had passed the 500 kB that no chunk was to pass, and the build only warned,
@@ -4214,15 +4224,16 @@ overwritten.
   hyphen, "-X face of b2 (-x)": an option is one line, and a closed list takes the option that
   starts with what is typed, so typing "-" takes it (call 172). The first option says its side
   the same way. *2.3* A click on a connector in the view brings its line and its end's sides into
-  the inspector's view, once for the selection it made. Only a listed place can be chosen, and
-  each only once. Side N can be chosen only after the sides before it. **Clear** removes one
-  side. The app saves the face alone, or the face and its `across_mm` when the choice says
-  `several`. Every saved side has a row, including sides that aren't used, aren't listed, or are
-  for an end that isn't the butt's. Each error shows at its own row, or for the whole field. At a
-  missing bar's end there is no choice and no Clear for each side, only one button that clears
-  every missing bar's sides at once (§6). Each change is one strict `setConnection`, built from the
-  revision shown and refused if the project has changed since. A pin has no choice, and a pattern
-  copy's lines are read-only.
+  the inspector's view, once for the selection it made: the inspector's column scrolls, and
+  nothing else on the page does, the line first and the end's last list last, so the list is in
+  view where both don't fit (call 174). Only a listed place can be chosen, and each only once.
+  Side N can be chosen only after the sides before it. **Clear** removes one side. The app saves
+  the face alone, or the face and its `across_mm` when the choice says `several`. Every saved side
+  has a row, including sides that aren't used, aren't listed, or are for an end that isn't the
+  butt's. Each error shows at its own row, or for the whole field. At a missing bar's end there is
+  no choice and no Clear for each side, only one button that clears every missing bar's sides at
+  once (§6). Each change is one strict `setConnection`, built from the revision shown and refused
+  if the project has changed since. A pin has no choice, and a pattern copy's lines are read-only.
 - **A face joint** is edited in the Connect tool's own form, filled from the joint (E-UX-14): its
   fastening, fastener, stack and stations; **Apply** sends the difference between what the form
   wrote when filled and what it writes now, as one `setConnection`, so a field the form cannot
@@ -5579,6 +5590,13 @@ comparison with the version before, and the rest of the browser and accessibilit
      Chromium), which stayed put when the text doubled. At 1× a list now draws in the body's 13 px
      font, at the same 24 px height: a small change of look, which the rest of the inspector
      already had (§8).
+174. *New in 2.3, butt connectors in 3D, after the designer's re-check, open.* What a click on a
+     connector brings into view is scrolled into the inspector's column alone, the nearest
+     ancestor that scrolls up and down, and not with `scrollIntoView`, which scrolls every
+     scrolling ancestor: the app clips the page, and where its columns are wider than the window
+     it moved the whole app sideways. The line comes first and the end's last list last, so the
+     list is in view where both don't fit. At a phone's width the inspector's column is still past
+     the window's edge, as the page's layout is the desktop's (a follow-up, §8).
 
 ## 15. Review 1 resolution
 

@@ -3547,6 +3547,73 @@ test("a click on a bracket brings its line and its side's list into the inspecto
   await expect(page.getByTestId("choose-b2.a-0")).toBeInViewport({ ratio: 1 });
 });
 
+/**
+ * What has scrolled from a side's list up to the page, but for the inspector's own scroller, and
+ * where the list is in that scroller: whether all of it is in what the scroller shows.
+ */
+const afterScroll = (page: Page, testid: string) =>
+  page.getByTestId(testid).evaluate((list) => {
+    const scroller = list.closest(".right") as HTMLElement;
+    const others: string[] = [];
+    for (let el = list.parentElement; el; el = el.parentElement) {
+      if (el === scroller) continue;
+      if (el.scrollLeft !== 0 || el.scrollTop !== 0) {
+        others.push(`${el.localName}.${el.className} at (${el.scrollLeft}, ${el.scrollTop})`);
+      }
+    }
+    const view = scroller.getBoundingClientRect();
+    const top = view.top + scroller.clientTop;
+    const box = list.getBoundingClientRect();
+    const inView = box.top >= top - 0.5 && box.bottom <= top + scroller.clientHeight + 0.5;
+    return {
+      others,
+      inView,
+      list: [box.left, box.top, box.right, box.bottom],
+      view: [top, top + scroller.clientHeight],
+      window: innerWidth,
+    };
+  });
+
+// The re-check of the designer review (4a, 4b). The columns keep their least widths, so at these
+// sizes the app is wider than the window and clips it. The click's scroll moved every scrolling
+// ancestor, the app too, so the page slid sideways under its header; and it brought the line in
+// last, which pushed the side's list out of a short inspector. Only the inspector scrolls now,
+// its list last.
+for (const { what, width, height } of [
+  { what: "a phone's width", width: 390, height: 844 },
+  // 200 % zoom lays a 1280 × 800 window out in 640 × 400 CSS pixels.
+  { what: "200 % zoom", width: 640, height: 400 },
+]) {
+  test(`at ${what}, a click on a bracket scrolls the inspector alone, its side's list last`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const s = await project("G52", T);
+    await openTab(page, s);
+    // The view is turned while all of the page is in the window: the gizmo is past its edge later.
+    await look(page, "Front");
+    await page.setViewportSize({ width, height });
+    await page.keyboard.press("f");
+    await atRest(page);
+    const app = page.locator(".app");
+    expect(await app.evaluate((el) => [el.scrollLeft, el.scrollTop])).toEqual([0, 0]);
+    const header = await page.locator("header.topbar").boundingBox();
+    const at = await hover(page, [370, -19, 70]);
+    expect(at[0], `the bracket at (${at.join(", ")}), in a ${width} px window`).toBeLessThan(width);
+    await page.mouse.click(at[0], at[1]);
+    await expect.poll(() => selected(page)).toEqual(["c1"]);
+    await expect(page.getByTestId("choose-b2.a-0")).toBeVisible();
+    // The list ends in what the inspector shows, then nothing else has scrolled, nor does later.
+    await expect.poll(async () => (await afterScroll(page, "choose-b2.a-0")).inView).toBe(true);
+    await painted(page);
+    const after = await afterScroll(page, "choose-b2.a-0");
+    test.info().annotations.push({ type: "after the click", description: JSON.stringify(after) });
+    expect(after.others).toEqual([]);
+    expect(after.inView, JSON.stringify(after)).toBe(true);
+    expect(await page.locator("header.topbar").boundingBox()).toEqual(header);
+  });
+}
+
 test("a hover asks for no choice while the project can't be changed, as the side's list is off", async ({
   page,
 }) => {

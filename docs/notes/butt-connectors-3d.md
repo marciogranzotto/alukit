@@ -1347,3 +1347,33 @@ Each fix below has a test that failed before it, against `9c02e38`'s build or it
   - **Tests.** A browser test doubles the text tokens and wants each of the connection's lists
     twice its size. On the build before, the side's list stayed at 13.33 px, and its width went
     from 188 to 88 px as the label column grew (**measured**).
+
+## The designer's re-check
+
+The designer checked these fixes again on the build at `30df97a`. Five of the seven were good: the
+hover label (with one residual), the words about `reaches` (with a nit), Fit on a pin's joint, the
+side words and the wording items. The click on a bracket was good at 1280 × 800 but a regression at
+200 % and at a phone's width, and the side's list at doubled text is still too narrow (the
+re-check, **measured** with the designer's own Playwright scripts). Each fix below has a test that
+failed before it, against `30df97a`'s build or its code.
+
+- **The click's scroll moved the whole page sideways (4a), and left the list out of view (4b).**
+  At 200 % and at a phone's width, a click on a bracket slid the app 100 and 350 px to the left,
+  so the header and the sheets moved off and a blank band showed; at 200 % the side's list ended
+  out of the 219 px inspector (the re-check, **measured**).
+  - **Why (read from code).** The click's effect called `scrollIntoView` on the list and then on
+    the line. That scrolls every scrolling ancestor (CSSOM View), and `.app`, which clips the page
+    (`overflow: hidden`), is one: the columns keep their least widths, 752 px together, so at these
+    sizes the app is wider than the window. And the line came last, so it pushed the list out.
+  - **What changed.** The inspector's column alone scrolls, the nearest ancestor that scrolls up
+    and down (`revealIn`, `scrollerOf`, `src/ui/inspector/reveal.ts`), by setting its `scrollTop`
+    from where the elements are. The line comes first and the end's last list last, so the list
+    is in view where both don't fit. Design call 174.
+  - **Not done.** At a phone's width the inspector's column is past the window's edge: with the
+    app unscrolled the list would start about 632 px across a 390 px window (**computed** from the
+    measurement below). Seeing it there needs the phone layout, a follow-up.
+  - **Tests.** A browser test clicks the bracket at a phone's width and at 200 % (640 × 400 CSS
+    pixels), and wants nothing but the inspector scrolled, the header where it was and the list in
+    the inspector's view. Against `30df97a`'s build the app scrolled to (350, 0) at the phone's
+    width, and at 200 % the list never came into view (**measured**). Unit tests of the scroll's
+    arithmetic failed first, as it didn't exist.
