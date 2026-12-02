@@ -2,8 +2,7 @@ import { signal } from "@preact/signals";
 import { type Action, type ActionContext, registerAction } from "../actions/registry.ts";
 import { splitBatch } from "../edit/batches.ts";
 import type { Model } from "../model.ts";
-import { busy, sendCommands } from "../store.ts";
-import { readOnly } from "./Fields.tsx";
+import { busy, readOnly, sendCommands } from "../store.ts";
 import { faceWords, isObject, written } from "./words.ts";
 
 /**

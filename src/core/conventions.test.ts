@@ -1,6 +1,15 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import {
+  copyFileSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { build, parseSync } from "vite";
 import { describe, expect, it } from "vitest";
 import { compareIds, isIntegerLike } from "./ids.ts";
 import { QUANTUM, quantize, roundHalfAway, snapCeil, snapFloor } from "./quantum.ts";
@@ -139,19 +148,23 @@ describe("id order (design §2)", () => {
   });
 });
 
-describe("the layout's import rules (design §10)", () => {
-  const SRC = fileURLToPath(new URL("..", import.meta.url));
+const SRC = fileURLToPath(new URL("..", import.meta.url));
 
+/** The file an import in `file` names; a package's name as it is. */
+function resolveImport(file: string, spec: string): string {
+  if (spec.startsWith("#core/")) return join(SRC, "core", spec.slice(6));
+  if (spec.startsWith("#catalog/")) return join(SRC, "catalog", spec.slice(9));
+  if (spec.startsWith(".")) return resolve(dirname(file), spec);
+  return spec;
+}
+
+describe("the layout's import rules (design §10)", () => {
   /** The modules a source file imports, resolved to files; bare package names as they are. */
   function imports(file: string): string[] {
     const text = readFileSync(file, "utf8");
     const out: string[] = [];
     for (const m of text.matchAll(/^\s*(?:import|export)\b[^"']*?from\s+["']([^"']+)["']/gm)) {
-      const spec = m[1] as string;
-      if (spec.startsWith("#core/")) out.push(join(SRC, "core", spec.slice(6)));
-      else if (spec.startsWith("#catalog/")) out.push(join(SRC, "catalog", spec.slice(9)));
-      else if (spec.startsWith(".")) out.push(resolve(dirname(file), spec));
-      else out.push(spec);
+      out.push(resolveImport(file, m[1] as string));
     }
     return out;
   }
@@ -176,5 +189,205 @@ describe("the layout's import rules (design §10)", () => {
     expect(bad).toEqual([]);
     // bbox() reads the bodies from src/mesh's three-free modules: the walk went there.
     expect([...seen].some((f) => f.endsWith(join("mesh", "extent.ts")))).toBe(true);
+  });
+});
+
+describe("what the page loads at startup (design §8, Code loading)", () => {
+  const ROOT = join(SRC, "..");
+
+  /** What a module's text loads with it (`now`), and what it only may load later (`import()`). */
+  function loadsOf(file: string, text: string): { now: string[]; later: string[] } {
+    const { program, module, errors } = parseSync(file, text);
+    if (errors.length > 0) throw new Error(`${file} does not parse: ${errors[0]?.message}`);
+    const now: string[] = [];
+    for (const s of program.body) {
+      if (s.type === "ImportDeclaration") {
+        // `import { type A } from` loads the module: under tsconfig's verbatimModuleSyntax the
+        // build drops the name and keeps the import. Only `import type` goes altogether.
+        if (s.importKind !== "type") now.push(s.source.value);
+      } else if (s.type === "ExportAllDeclaration") {
+        if (s.exportKind !== "type") now.push(s.source.value);
+      } else if (s.type === "ExportNamedDeclaration" && s.source && s.exportKind !== "type") {
+        // The build drops a re-export whose every name is a type, unlike such an import.
+        const types = s.specifiers.length > 0 && s.specifiers.every((x) => x.exportKind === "type");
+        if (!types) now.push(s.source.value);
+      }
+    }
+    const later = module.dynamicImports.map(({ moduleRequest: r }) => {
+      const spec = /^(["'`])([^"'`$]+)\1$/.exec(text.slice(r.start, r.end))?.[2];
+      if (spec === undefined) throw new Error(`${file}: an import() that names no module`);
+      return spec;
+    });
+    return { now, later };
+  }
+
+  /** The page's entry: the module script of index.html. */
+  function entryOf(): string {
+    const html = readFileSync(join(ROOT, "index.html"), "utf8");
+    const src = /<script type="module" src="\/([^"]+)"/.exec(html)?.[1];
+    if (!src) throw new Error("index.html has no module script");
+    return join(ROOT, src);
+  }
+
+  /**
+   * Every module the page's entry loads at startup, breadth first, so `chain` is a shortest path
+   * to one; the modules that import Zod among them; and what they only load later. A module the
+   * walk cannot read, parse or name stops it.
+   *
+   * It follows what loads with a module (its imports, bare ones too, and re-exports, but for those
+   * of types alone) through the app's own `.ts` and `.tsx`, and names the packages it reaches
+   * without walking them. So it sees Zod only where one of those modules imports it, and not where
+   * another package brings it in. It collects the `import()`s of the modules it walks, and walks
+   * none of what they load, so an `import()` in a module that loads later is not seen. Nor does it
+   * see what `new URL(…, import.meta.url)` or `import.meta.glob` would bring in.
+   */
+  function walk() {
+    const entry = entryOf();
+    const from = new Map<string, string | undefined>([[entry, undefined]]);
+    const packages = new Set<string>();
+    const zod = new Set<string>();
+    const later = new Set<string>();
+    for (const file of from.keys()) {
+      const loads = loadsOf(file, readFileSync(file, "utf8"));
+      for (const spec of loads.now) {
+        const dep = resolveImport(file, spec);
+        if (/\.tsx?$/.test(dep)) {
+          if (!from.has(dep)) from.set(dep, file);
+        } else if (/^[@a-z]/.test(dep)) {
+          packages.add(dep);
+          if (dep === "zod" || dep.startsWith("zod/")) zod.add(file);
+        } else if (!dep.endsWith(".css")) throw new Error(`${file}: what is ${spec}?`);
+      }
+      for (const spec of loads.later) later.add(resolveImport(file, spec));
+    }
+    const name = (file: string) => relative(ROOT, file).replaceAll("\\", "/");
+    const chain = (file: string): string => {
+      const before = from.get(file);
+      return before === undefined ? name(file) : `${chain(before)} → ${name(file)}`;
+    };
+    return { files: [...from.keys()].map(name), packages, zod, later, from, chain };
+  }
+
+  it("never reaches Zod, whose schemas only some flows need", () => {
+    const { files, packages, zod, chain } = walk();
+    // The walk went where it should: through .tsx and .ts, a bare import (App.tsx's of the
+    // sheets), both the relative paths and the alias, to the viewer, the core and the packages.
+    expect(files).toEqual(
+      expect.arrayContaining([
+        "src/ui/main.tsx",
+        "src/ui/App.tsx",
+        "src/ui/tables/index.ts",
+        "src/ui/tools/wire/mirror.ts",
+        "src/ui/inspector/Inspector.tsx",
+        "src/viewer/scene.ts",
+        "src/core/ids.ts",
+        "src/core/expr.ts",
+      ]),
+    );
+    expect([...packages]).toEqual(expect.arrayContaining(["preact", "@preact/signals", "three"]));
+    expect([...zod].map((file) => `${chain(file)} → zod`)).toEqual([]);
+  });
+
+  it("loads nothing that a flow is to load later", () => {
+    const { later, from, chain } = walk();
+    // The walk saw the app's import()s: the schema's (through the alias) and a sheet's.
+    expect([...later]).toEqual(
+      expect.arrayContaining([
+        join(SRC, "core", "project", "schema.ts"),
+        join(SRC, "ui", "tables", "Bom.tsx"),
+      ]),
+    );
+    // One loaded at startup too is no chunk of its own: Vite's INEFFECTIVE_DYNAMIC_IMPORT.
+    expect([...later].filter((file) => from.has(file)).map(chain)).toEqual([]);
+  });
+
+  it("loads the inspector's shell, and none of its fields", () => {
+    const { from, later, chain } = walk();
+    const inspector = join(SRC, "ui", "inspector");
+    expect([...later]).toContain(join(inspector, "SelectedFields.tsx"));
+    const shell = [join(inspector, "Delete.tsx"), join(inspector, "Inspector.tsx")];
+    // The inspector's .tsx, in its folder or a folder in it; its .ts modules are not checked.
+    const components = [...from.keys()].filter(
+      (f) => f.startsWith(`${inspector}${sep}`) && /x$/.test(f),
+    );
+    expect(components).toEqual(expect.arrayContaining(shell));
+    // A field component loaded at startup stays there, and out of the fields' own chunk.
+    expect(components.filter((f) => !shell.includes(f)).map(chain)).toEqual([]);
+  });
+
+  /** Each form an import takes, and whether the module it names is loaded with it. */
+  const FORMS: readonly (readonly [form: string, loaded: boolean, code: string])[] = [
+    ["import { v }", true, 'import { v } from "DEP";\nexport const x = v;'],
+    ["import d", true, 'import d from "DEP";\nexport const x = d;'],
+    ["import * as ns", true, 'import * as ns from "DEP";\nexport const x = ns.v;'],
+    ["import over lines", true, 'import {\n  v,\n} from "DEP";\nexport const x = v;'],
+    ["a bare import", true, 'import "DEP";\nexport const x = 1;'],
+    ["export { v } from", true, 'export { v as x } from "DEP";'],
+    ["export * from", true, 'export * from "DEP";\nexport const x = 1;'],
+    ["export * as ns from", true, 'export * as x from "DEP";'],
+    ["import { type A } from", true, 'import { type A } from "DEP";\nexport const x: A = 1;'],
+    ["import { type A, v }", true, 'import { type A, v } from "DEP";\nexport const x: A = v;'],
+    ["export { type A, v }", true, 'export { type A, v as x } from "DEP";'],
+    ["import {} from", true, 'import {} from "DEP";\nexport const x = 1;'],
+    ["export {} from", true, 'export {} from "DEP";\nexport const x = 1;'],
+    ["import type { A } from", false, 'import type { A } from "DEP";\nexport const x: A = 1;'],
+    ["import type * as T", false, 'import type * as T from "DEP";\nexport const x: T.A = 1;'],
+    ["export type { A } from", false, 'export type { A } from "DEP";\nexport const x = 1;'],
+    ["export type * from", false, 'export type * from "DEP";\nexport const x = 1;'],
+    ["export { type A } from", false, 'export { type A } from "DEP";\nexport const x = 1;'],
+    ["import()", false, 'export const x = () => import("DEP");'],
+    ["an import in a line comment", false, '// import { v } from "DEP";\nexport const x = 1;'],
+    ["one in a block comment", false, '/*\nimport { v } from "DEP";\n*/\nexport const x = 1;'],
+    ["one in a string", false, 'export const x = `\nimport { v } from "DEP";\n`;'],
+  ];
+
+  it.each(FORMS)("reads %s: loaded %s", (_form, loaded, code) => {
+    expect(loadsOf("form.ts", code).now).toEqual(loaded ? ["DEP"] : []);
+  });
+
+  it("tells import() from what loads at once, and refuses what it cannot read", () => {
+    expect(loadsOf("a.ts", 'export const x = () => import("./b.ts");')).toEqual({
+      now: [],
+      later: ["./b.ts"],
+    });
+    expect(() => loadsOf("a.ts", "export const x = (p: string) => import(p);")).toThrow(
+      /names no module/,
+    );
+    expect(() => loadsOf("a.ts", "import { from")).toThrow(/does not parse/);
+  });
+
+  it("agrees with what the build loads, form by form, under this tsconfig", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "alukit-forms-"));
+    try {
+      copyFileSync(join(ROOT, "tsconfig.json"), join(dir, "tsconfig.json"));
+      for (const [i, [, , code]] of FORMS.entries()) {
+        writeFileSync(join(dir, `form${i}.ts`), code.replaceAll("DEP", `./dep${i}.ts`));
+        writeFileSync(
+          join(dir, `dep${i}.ts`),
+          `export type A = number;\nexport const v = 1;\nexport default v;\n(globalThis as Record<string, unknown>)["loaded-${i}-"] = true;\n`,
+        );
+      }
+      const main = join(dir, "main.ts");
+      writeFileSync(
+        main,
+        `${FORMS.map((_, i) => `import { x as x${i} } from "./form${i}.ts";`).join("\n")}\nconsole.log(${FORMS.map((_, i) => `x${i}`).join(", ")});\n`,
+      );
+      const built = await build({
+        root: dir,
+        configFile: false,
+        logLevel: "silent",
+        build: { write: false, minify: false, rolldownOptions: { input: main } },
+      });
+      if (!("output" in built)) throw new Error("the build gave no output");
+      const entry = built.output.find((o) => o.type === "chunk" && o.isEntry);
+      if (entry?.type !== "chunk") throw new Error("the build gave no entry");
+      expect(entry.imports).toEqual([]);
+      const marker = (i: number) => `"loaded-${i}-"] = true`;
+      expect(FORMS.map(([form], i) => [form, entry.code.includes(marker(i))])).toEqual(
+        FORMS.map(([form, loaded]) => [form, loaded]),
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

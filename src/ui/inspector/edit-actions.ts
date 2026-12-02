@@ -1,11 +1,10 @@
 import { signal } from "@preact/signals";
-import { useEffect } from "preact/hooks";
+import { useLayoutEffect } from "preact/hooks";
 import { type Action, type ActionContext, registerAction } from "../actions/registry.ts";
 import { cornerKey, cornersOf } from "../corners.ts";
 import { select } from "../focus.ts";
 import type { Model } from "../model.ts";
-import { busy, type CommandOutcome, sendCommands } from "../store.ts";
-import { readOnly } from "./Fields.tsx";
+import { busy, type CommandOutcome, readOnly, sendCommands } from "../store.ts";
 import { type BarJoint, barJoints } from "./joints.ts";
 import { explodeEdit } from "./pattern.ts";
 import type { Edit } from "./rows.tsx";
@@ -36,10 +35,15 @@ function ask(id: string, what: Asked["what"]): void {
   asked.value = { id, what, n: ++asks };
 }
 
-/** Runs `then` when an action asks for `what` on `id`, once per ask. */
+/**
+ * Runs `then` when an action asks for `what` on `id`, once per ask: once the asking component's
+ * layout is done, and before the fields' own place could take the focus. Fields that come where
+ * they had failed, after Try again, so place the focus once, counted back from what was asked
+ * (lazy.tsx's `focusOnArrival`).
+ */
 export function useAsked(id: string, what: Asked["what"], then: () => void): void {
   const a = asked.value;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (a?.id !== id || a.what !== what) return;
     asked.value = undefined;
     then();

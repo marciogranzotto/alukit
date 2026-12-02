@@ -4,7 +4,7 @@ import { evalNumber } from "../expr.ts";
 import { compareIds } from "../ids.ts";
 import { type Expr, Pattern, PatternId } from "../project/schema.ts";
 import { dot, unit, type V3 } from "../vec.ts";
-import { asCopy, taggedWords, tagsOf } from "./copies.ts";
+import { asCopy, tagsOf } from "./copies.ts";
 import {
   getEntity,
   isObject,
@@ -22,7 +22,7 @@ import { plus } from "./numbers.ts";
 import { referrers } from "./refs.ts";
 import { type Rewriter, refusal, rewriteEntity } from "./rewrite.ts";
 import { type CommandContext, type CommandDef, done, type RawDoc, refuse } from "./types.ts";
-import { idList } from "./words.ts";
+import { idList, taggedWords } from "./words.ts";
 
 /**
  * Patterns made ordinary (design §4.7, §6): `explodePattern` turns a pattern's copies into

@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Errors } from "../Feedback.tsx";
 import type { Model } from "../model.ts";
-import { busy } from "../store.ts";
+import { busy, readOnly } from "../store.ts";
 import { holeAsked } from "./barActions.ts";
-import { CommitInput, Row, RowErrors, readOnly, useSend } from "./Fields.tsx";
+import { CommitInput, focusAsked, Row, RowErrors, useSend } from "./Fields.tsx";
 import {
   addHole,
   changeHole,
@@ -159,8 +159,7 @@ function HoleForm({
 }) {
   const atField = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
-    atField.current?.focus();
-    atField.current?.select();
+    if (focusAsked(atField.current)) atField.current?.select();
   }, []);
   const [f, setF] = useState<Face>(face);
   const [atText, setAt] = useState(String(at));

@@ -2,8 +2,10 @@ import { type ComponentChildren, createContext } from "preact";
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { Errors } from "../Feedback.tsx";
 import { shown } from "../focus.ts";
+import { typingIn } from "../keys.ts";
+import { focusOnArrival } from "../lazy.tsx";
 import type { Model } from "../model.ts";
-import { busy, type CommandOutcome, sendCommands, summary } from "../store.ts";
+import { busy, type CommandOutcome, readOnly, sendCommands } from "../store.ts";
 import { resolveTargets } from "../targets.ts";
 import type { Command } from "./remove.ts";
 import { valueWords } from "./words.ts";
@@ -14,8 +16,6 @@ import { valueWords } from "./words.ts";
  * happened). A row names the document fields it shows, so a problem's Show can point at it
  * (`focus.shown.field`, as `opt.finish`). Owner: S5.
  */
-
-export const readOnly = () => summary.value?.status.readOnly === true;
 
 /** Whether a field the problem points at is one of a row's: the same, or inside one of them. */
 export function pointsAt(field: string | undefined, fields: readonly string[]): boolean {
@@ -36,6 +36,22 @@ export function pointedFor(m: Model, id: string): { field?: string; n: number } 
   if (s?.field === undefined) return undefined;
   const named = s.refs.includes(id) || resolveTargets(m, s.refs).ids.includes(id);
   return named ? { field: s.field, n: s.n } : undefined;
+}
+
+/**
+ * Focuses what an action asked for, a field or a form it opened, and says whether it did. The
+ * fields may have loaded after the action (SelectedFields.tsx). If they come where they had
+ * failed, after Try again, `focusOnArrival` (lazy.tsx) has the say: the focus goes to the heading
+ * or what holds the field, counted back from it, never to the field, or stays where it has gone.
+ * Else, if the person is typing outside the fields by then, the focus stays there, so no key goes
+ * to another field.
+ */
+export function focusAsked(el: HTMLElement | null | undefined): boolean {
+  if (!el || focusOnArrival(el)) return false;
+  const at = document.activeElement;
+  if (typingIn(at) && !at?.closest(".insp-fields")) return false;
+  el.focus();
+  return true;
 }
 
 /** One row: its label, its body, and the fields it shows. */

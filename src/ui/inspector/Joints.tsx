@@ -2,7 +2,7 @@ import { useRef } from "preact/hooks";
 import { EntityChips } from "../common/EntityChip.tsx";
 import type { Model } from "../model.ts";
 import { editConnection, useAsked } from "./edit-actions.ts";
-import { Row } from "./Fields.tsx";
+import { focusAsked, Row } from "./Fields.tsx";
 import { barJoints, jointLine } from "./joints.ts";
 
 /**
@@ -18,7 +18,7 @@ export function JointRows({ m, id }: { m: Model; id: string }) {
   useAsked(id, "joints", () => {
     const first = host.current?.querySelector<HTMLElement>("button");
     first?.scrollIntoView({ block: "nearest" });
-    first?.focus();
+    focusAsked(first);
   });
   return (
     <Row label="Joints" testid="row-joints">

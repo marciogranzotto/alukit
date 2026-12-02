@@ -345,6 +345,13 @@
   overflow: auto;
 }
 
+/* Room for its scrollbar, where one takes any, so the heading keeps its width when the fields
+   below it arrive (inspector/SelectedFields.tsx). The column's alone: a table's right-aligned
+   heads have the class `right` too, and the room would move them off their numbers. */
+.main > .right {
+  scrollbar-gutter: stable;
+}
+
 .canvas {
   display: flex;
   flex-direction: column;

@@ -19,6 +19,8 @@ export type Connection = "connecting" | "live" | "lost" | "no-token" | "refused"
 
 export const connection = signal<Connection>("connecting");
 export const summary = signal<Summary | undefined>(undefined);
+/** Whether the project is read-only (§7.1): no edit can be sent. */
+export const readOnly = (): boolean => summary.value?.status.readOnly === true;
 export const model = signal<Model | undefined>(undefined);
 /**
  * The problems of the drawn revision (`alukit.problems/1`), fetched for each revision drawn, in
@@ -437,5 +439,5 @@ export async function restore(): Promise<Restored> {
 
 extendHook({
   rev: () => summary.value?.rev,
-  readOnly: () => summary.value?.status.readOnly === true,
+  readOnly,
 });

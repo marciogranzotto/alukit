@@ -10,6 +10,11 @@ import type { Shown } from "../focus.ts";
  */
 
 export const viewer = signal<Viewer | undefined>(undefined);
+/**
+ * Whether a frame has drawn a model since the page opened (the viewer's `modelFrame`), not only
+ * been given one. What must not delay the first draw waits for it.
+ */
+export const modelDrawn = signal(false);
 export const projection = signal<Projection>("perspective");
 /** The section clipping plane (§8), when it is on. */
 export const sectionPlane = signal<SectionPlane | undefined>(undefined);
