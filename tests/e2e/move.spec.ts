@@ -208,6 +208,113 @@ test("a typed offset over a param, from the keyboard: the param is kept; Esc can
   expect(await lastStepWords(served.dir)).toBe("move b3 by [0, D, 0], keeping b3.a y: 600 + D");
 });
 
+/** Keeps the pointer id of the next press on the view's canvas, for `sendPointer`. */
+async function notePress(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const canvas = document.querySelector('[data-testid="viewport"] canvas') as HTMLElement;
+    const keep = (e: PointerEvent) => {
+      (window as unknown as { __pressed: number }).__pressed = e.pointerId;
+    };
+    canvas.addEventListener("pointerdown", keep, { once: true });
+  });
+}
+
+/**
+ * Sends the view's canvas an event of the pointer that `notePress` saw pressed, at a point of the
+ * page. A `pointercancel` is what a browser sends when it takes a pointer for itself, a touch it
+ * scrolls with, say, and it comes where that pointer's last event was (W3C Pointer Events 3,
+ * "The pointercancel event"). A mouse can't make the browser send one, so the test does. A
+ * `pointermove` here has no button down.
+ */
+async function sendPointer(
+  page: Page,
+  type: "pointercancel" | "pointermove",
+  [x, y]: readonly [number, number],
+): Promise<void> {
+  await page.evaluate(
+    ([type, clientX, clientY]) => {
+      const canvas = document.querySelector('[data-testid="viewport"] canvas') as HTMLElement;
+      const pointerId = (window as unknown as { __pressed: number }).__pressed;
+      const how = { pointerId, pointerType: "mouse", clientX, clientY, buttons: 0, bubbles: true };
+      canvas.dispatchEvent(new PointerEvent(type, how));
+    },
+    [type, x, y] as const,
+  );
+}
+
+/** How far the camera is from what it looks at, which the wheel changes. */
+const reach = (page: Page) =>
+  page.evaluate(() => {
+    const c = window.__alukit?.camera();
+    if (!c) throw new Error("no camera");
+    return Math.hypot(...c.position.map((x, k) => x - (c.target[k] as number)));
+  });
+
+/**
+ * After a drag that the view held the pointer for is cancelled: it ended there as a release ends
+ * it, with one step, by what the bar said; the wheel moves the camera again; and a move with no
+ * button down drives nothing. Soft, so each is checked whatever the others find.
+ */
+async function endedByCancel(page: Page, at: readonly [number, number], words: string) {
+  const soft = expect.configure({ soft: true });
+  const before = await reach(page);
+  await page.mouse.wheel(0, -240);
+  await soft.poll(() => reach(page), "the wheel moves the camera").toBeLessThan(before);
+  await soft.poll(() => page.evaluate(() => window.__alukit?.rev()), "one step").toBe(1);
+  await soft.poll(() => lastStepWords(served.dir)).toBe(words);
+  await sendPointer(page, "pointermove", [at[0] + 80, at[1]]);
+  const gesture = await page.evaluate(() => window.__alukit?.gesture());
+  soft(gesture, "a move with no button down drives nothing").toBeUndefined();
+}
+
+test("a cancelled pointer ends a drag of a part's arrow as a release does", async ({ page }) => {
+  test.setTimeout(120_000);
+  served = await serve("ux/move");
+  await openTab(page, served, 0);
+  await selectByIds(page, ["p1"]);
+  const gizmo = () => page.evaluate(() => window.__alukit?.gizmo() as { at: V3 } | undefined);
+  await expect.poll(gizmo).toMatchObject({ parts: ["move-x"] });
+  const { at } = (await gizmo()) as { at: V3 };
+  // The arrow's shaft, 40 px out along it, then 150 mm along X.
+  const [o, ten] = [await screen(page, at), await screen(page, [at[0] + 10, at[1], at[2]])];
+  const out = 400 / Math.hypot(ten[0] - o[0], ten[1] - o[1]);
+  const press = await screen(page, [at[0] + out, at[1], at[2]]);
+  const end = await screen(page, [at[0] + out + 150, at[1], at[2]]);
+  await notePress(page);
+  await page.mouse.move(press[0], press[1]);
+  await page.mouse.down();
+  await page.mouse.move(end[0], end[1], { steps: 12 });
+  await expect.poll(() => page.evaluate(() => window.__alukit?.gesture()?.kind)).toBe("move");
+  const [dx] = await offset(page);
+  expect(dx).toBeGreaterThan(100);
+  await sendPointer(page, "pointercancel", end);
+  await endedByCancel(page, end, `move p1 by [${dx}, 0, 0]`);
+  // The button the test still holds comes up, which a cancelled pointer's never does.
+  await page.mouse.up();
+});
+
+test("a cancelled pointer ends a Move tool's drag as a release does", async ({ page }) => {
+  test.setTimeout(120_000);
+  served = await serve("ux/move");
+  await openTab(page, served, 0);
+  await pick(page, "b3");
+  await moveTool(page);
+  const from = await screen(page, [500, 450, 0]);
+  await notePress(page);
+  await page.mouse.move(from[0], from[1]);
+  await page.mouse.down();
+  await page.mouse.move(from[0] + 10, from[1], { steps: 2 });
+  await page.keyboard.press("ArrowRight");
+  const to = await screen(page, [720, 450, 0]);
+  await page.mouse.move(to[0], to[1], { steps: 10 });
+  await expect.poll(() => page.evaluate(() => window.__alukit?.gesture()?.kind)).toBe("move");
+  const [dx] = await offset(page);
+  expect(dx).toBeGreaterThan(150);
+  await sendPointer(page, "pointercancel", to);
+  await endedByCancel(page, to, `move b3 by [${dx}, 0, 0]`);
+  await page.mouse.up();
+});
+
 test("on the 1,008-bar lattice a Move's preview and its step each answer within 500 ms at the server (review M6)", async ({
   page,
 }) => {

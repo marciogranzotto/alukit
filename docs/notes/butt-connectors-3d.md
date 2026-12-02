@@ -730,6 +730,21 @@ None of these is fixed here, unless it says so.
     let go off the view, over the page, left nothing hovered even before this (**measured**, one
     run). Whether Chrome's `pointerleave` cleared it after the release, or the pick missed, wasn't
     found, so that has no test.
+  - **A cancelled pointer during a drag of the gizmo or the grab.** These drags hold the pointer
+    and turn the camera off too, from before this branch, but losing the pointer ended only the
+    press that `down` records. After a `pointercancel` the drag stayed on, the camera stayed off,
+    and each move with no button down still drove the drag (**read from code**, by the review). A
+    release and a lost pointer now end them through one function (`endDrag`): the drag ends where
+    the cancel comes, as a release there would, so what the bar read is the step; the camera is on
+    again and the canvas lets go. A `pointercancel` comes where the pointer's last event was (W3C
+    Pointer Events 3, **read**). Two browser tests send one, as a mouse can't make the browser
+    cancel: during a drag of a part's arrow, and of the Move tool. With the code before, each
+    failed all four of its checks: the wheel didn't move the camera, no step came, and a move with
+    no button down drove the drag on, to `by [390, 0, 0]` and `by [486, 0, 0]` (**measured**).
+  - **Not fixed: a gizmo taken away during its drag.** `setGizmo` with no parts forgets a gizmo
+    drag without turning the camera on or letting go of the pointer, and the release after it
+    finds no drag to end. So the camera would stay off until a box's drag, or another drag of the
+    gizmo or the grab, ends (**read from code**, not tested, older than this branch).
   - **On `main` (`dd66346`)** the press is recorded and the pointer held the same way, and the hover
     and `tool.move` also wait until `down` is cleared (**read from code**). So `main` likely has the
     same problem (**inferred**).

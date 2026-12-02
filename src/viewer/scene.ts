@@ -1867,6 +1867,25 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     rectEl.style.width = `${Math.abs(e.clientX - down.x)}px`;
     rectEl.style.height = `${Math.abs(e.clientY - down.y)}px`;
   };
+  /**
+   * Ends a drag of the gizmo or of the grab, if one is on, where `e` is: the gizmo's drag ends
+   * there and the grab is let go there, the camera is on again, and the canvas lets go of the
+   * pointer. Whether one was on. A release ends it here (`onUp`), and so does a press the canvas
+   * lost without one (`onLost`: a cancelled pointer, whose event comes where its last one was).
+   */
+  const endDrag = (e: PointerEvent): boolean => {
+    const ending = gizmoDragging ? "gizmo" : grabbing ? "grab" : undefined;
+    if (!ending) return false;
+    if (ending === "gizmo") {
+      emitGizmo("end", e);
+      gizmoDragging = undefined;
+    } else grabbing = false;
+    controls.enabled = true;
+    if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+    if (ending === "grab") grab?.release(e);
+    invalidate();
+    return true;
+  };
   const onUp = (e: PointerEvent) => {
     pressed = e.buttons !== 0;
     if (e.button === 2) {
@@ -1879,22 +1898,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       }
       return;
     }
-    if (gizmoDragging) {
-      emitGizmo("end", e);
-      gizmoDragging = undefined;
-      controls.enabled = true;
-      if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
-      invalidate();
-      return;
-    }
-    if (grabbing) {
-      grabbing = false;
-      controls.enabled = true;
-      if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
-      grab?.release(e);
-      invalidate();
-      return;
-    }
+    if (endDrag(e)) return;
     if (!down) return;
     const d = down;
     down = undefined;
@@ -1940,10 +1944,12 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
   };
   /**
    * The canvas lost a press it held without its release reaching `onUp` (a cancelled pointer,
-   * say): the press is no longer recorded, and a box's drag gives the camera back. After a release,
-   * `onUp` has already done this, and there is nothing left to do.
+   * say): a drag of the gizmo or the grab ends as a release ends it (`endDrag`), the press is no
+   * longer recorded, and a box's drag gives the camera back. After a release, `onUp` has already
+   * done this, and there is nothing left to do.
    */
-  const onLost = () => {
+  const onLost = (e: PointerEvent) => {
+    if (endDrag(e)) return;
     const d = down;
     if (!d) return;
     down = undefined;
