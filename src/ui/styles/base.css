@@ -76,6 +76,44 @@ code {
   color: var(--blocked);
 }
 
+/* A part of the app that did not load (src/ui/lazy.tsx): what happened, and Try again */
+.lazy-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+}
+
+/* Where the part brings the room at its sides itself: a dialog, the corner inspector */
+.app > .lazy-failed,
+.right > .lazy-failed {
+  padding: 0 var(--sp-5);
+}
+
+.lazy-failed .msg-error {
+  margin: var(--sp-2) 0;
+}
+
+/* Both of its button's labels in one place, so it is as wide as the wider one, whichever shows */
+.lazy-failed .btn {
+  display: inline-grid;
+  place-items: center;
+}
+
+.lazy-failed .btn > span {
+  grid-area: 1 / 1;
+}
+
+.lazy-failed .btn > [aria-hidden="true"] {
+  visibility: hidden;
+}
+
+/* What holds a part that came after Try again, while it has the focus, where no heading of the
+   part could take it: its ring is inside its edge, where nothing cuts it off */
+[data-lazy-place]:focus-visible {
+  outline-offset: -2px;
+}
+
 .popover {
   position: absolute;
   z-index: 10;
