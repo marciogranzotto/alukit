@@ -11,6 +11,7 @@ import {
   MIX,
   mix,
 } from "./look.ts";
+import type { ViewTheme } from "./theme.ts";
 
 /**
  * The 3D view's colours (C §5.1, §5.2), as numbers: what the rendering spec asks of them, in
@@ -120,7 +121,8 @@ describe("the view's theme", () => {
         }
       });
 
-      it(`${t}: its edges stand 3:1 off its body in every state it is painted in`, () => {
+      // Not every state: hover over an item's colour is in the dark theme's own test below.
+      it(`${t}: its edges stand 3:1 off its body selected, hovered or picked in its own colour, as context, with no swatch, and at rest in each item's colour`, () => {
         const swatches = [...SWATCHES[t]];
         expect(swatches.length).toBe(9);
         const painted: Record<string, number> = {
@@ -145,6 +147,69 @@ describe("the view's theme", () => {
         }
       });
     }
+
+    /**
+     * The least contrast an ink has with a painted body as the app counts it (`connectorInk`):
+     * with its own `mix` and `contrast`, which round each blend to a colour.
+     */
+    const appLeast = (
+      v: ViewTheme,
+      ink: number,
+      painted: number,
+      translucent: boolean,
+      alpha = CONNECTOR_EDGE_ALPHA,
+    ): number => {
+      const under = translucent
+        ? v.background.flatMap((bg) => {
+            const one = mix(bg, painted, v.translucent);
+            return [one, mix(one, painted, v.translucent)];
+          })
+        : [painted];
+      return Math.min(...under.map((u) => contrast(mix(u, ink, alpha), u)));
+    };
+
+    it("dark: hovered in any colour, its edges take the best ink the app has, as it counts them", () => {
+      // Hover over an item's colour can leave every ink short of 3:1 (the note's known limits).
+      // The inks the app offers a hovered edge are its own and the other ink.
+      const v = viewTheme("dark");
+      const tones = [v.body.connector, v.body.context, v.body.neutral, ...SWATCHES.dark];
+      let short = 0;
+      for (const tone of tones) {
+        const painted = mix(tone, v.hover, MIX.hover);
+        for (const translucent of [false, true]) {
+          for (const own of [v.edge.connector, v.edge.assumed]) {
+            const counts = [own, v.edge.otherInk].map((ink) =>
+              appLeast(v, ink, painted, translucent),
+            );
+            const ink = connectorInk(v, [own], painted, translucent);
+            const what = `${tone.toString(16)}, ${translucent ? "translucent" : "opaque"}`;
+            expect(appLeast(v, ink, painted, translucent), what).toBe(Math.max(...counts));
+            if (Math.max(...counts) < 3) short++;
+          }
+        }
+      }
+      // Some fall short, so the choice of the best is tested where no ink reaches 3:1.
+      expect(short).toBeGreaterThan(0);
+    });
+
+    it("dark: draws its edges whole, which an item's colour on a translucent body needs", () => {
+      // connectorInk's own count, at rest in an item's colour: at a bar's outline opacity, 0.85,
+      // the best ink falls short of 3:1; whole, it reaches it.
+      const v = viewTheme("dark");
+      const painted = 0xd8cf72;
+      expect(SWATCHES.dark).toContain(painted);
+      for (const [own, at85, whole] of [
+        [v.edge.connector, 2.697, 3.1126],
+        [v.edge.assumed, 2.667, 3.0706],
+      ] as const) {
+        const best = (alpha: number) =>
+          Math.max(...[own, v.edge.otherInk].map((ink) => appLeast(v, ink, painted, true, alpha)));
+        expect(best(0.85)).toBeCloseTo(at85, 4);
+        expect(best(1)).toBeCloseTo(whole, 4);
+        const ink = connectorInk(v, [own], painted, true);
+        expect(appLeast(v, ink, painted, true)).toBeGreaterThanOrEqual(3);
+      }
+    });
 
     it("counts a translucent body as one layer and as two, where only two change the ink", () => {
       // A synthetic body colour, nearly white: no theme paints one. Today's colours give the same

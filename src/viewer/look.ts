@@ -87,8 +87,9 @@ export function edgeColour(t: ViewTheme, body: Hex): Hex {
 
 /**
  * The opacity of a butt's connector's edges, solid and dashed (bc). Whole, unlike a bar's outline:
- * at a bar's 0.85 the dashes on a translucent body a tool has picked stand only 2.73:1 off it in
- * the dark theme (measured).
+ * on a translucent body in the item colour 0xd8cf72, in the dark theme, the best ink stands only
+ * 2.6970:1 (solid) and 2.6670:1 (dashed) off it at a bar's 0.85, and 3.1126:1 and 3.0706:1 whole.
+ * These are `connectorInk`'s own counts, with its rounded blends (theme.test.ts).
  */
 export const CONNECTOR_EDGE_ALPHA = 1;
 
