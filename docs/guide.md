@@ -582,16 +582,19 @@ pin's joint selected, **Fit** frames the joint around the pin: the post's end an
 - **A bracket's side**: select the butt, or click the bracket in the view, which also brings its
   line and its end's **Side** into the inspector's view. For each end, the inspector lists its
   connectors. It says whether each is placed, the side if it has one, and the reason if it's a
-  guess or isn't placed. If AluKit lists any places, **Side** (or **Side 1**, **Side 2**… for
-  several) chooses one, such as `-x (world -X)`. A face with several places also gives the
-  distance from the middle of the face, as in `+x, 20 mm across (world +X)`.
+  guess or isn't placed. Each line lists the places AluKit gives once, under **Places**. If AluKit
+  lists any places, **Side** (or **Side 1**, **Side 2**… for several) chooses one, such as
+  `-x (world -X)`. A face with several places also gives the distance from the middle of the
+  face, as in `+x, 20 mm across (world +X)`. While the project is read-only, the lists are off,
+  and the hover no longer asks you to choose.
   - **What AluKit does:** on a side you haven't saved, the first option says what AluKit does now,
     such as "Guessed by AluKit: +x (world +X)", or "Settled by AluKit: …" where its place isn't a
     guess. On a saved side, it's "AluKit will choose", which clears that side and any side after
     it. **Clear** clears only that side.
-  - **Several brackets:** choose them in order. Two chosen sides can still meet. Neither bracket is
-    then drawn, and each side gets an error. Clear either one, then choose another if AluKit lists
-    any.
+  - **Several brackets:** choose them in order. While one of them is still a guess, or isn't
+    placed, a note says that the listed places may not all work together. Two chosen sides can
+    still meet. Neither bracket is then drawn, and each side gets an error. Clear either one, then
+    choose another if AluKit lists any.
   - **Room:** a listed place isn't always clear of what's around it, and AluKit then says that none
     "fits". The hover says what the bracket's box reaches at each listed place, and the inspector
     says it beside each place, in the side's list too: "+x (world +X), its box reaches b4". A box

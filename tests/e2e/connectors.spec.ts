@@ -1170,7 +1170,12 @@ test("an assumed side chosen with the keyboard is one step, and Undo takes it al
   );
   await page.mouse.click(at[0], at[1]);
   const line = page.getByTestId("connector-c1.k1");
-  for (const words of ["side assumed", "+x or -x fits", "Places: +x (world +X); -x (world -X)"]) {
+  // Its places are listed once, under Places.
+  for (const words of [
+    "side assumed",
+    "each listed place fits",
+    "Places: +x (world +X); -x (world -X)",
+  ]) {
     await expect(line).toContainText(words);
   }
 
@@ -1767,14 +1772,19 @@ for (const { what, name, item, words } of [
       "not placed",
       "test-bc:B38-BARE has no rule to place it: a corner bracket has two mounts",
       "but it has no mounts; a pin has a head (dims.dk_mm or dims.dw_mm)",
-      "not drawn, its shape isn't sourced",
+      "not drawn, as it isn't placed",
     ],
   },
   {
     what: "a pin that is a corner bracket too",
     name: undefined,
     item: "B38-HEAD",
-    words: ["not placed", "a pin's head (dims.dw_mm) and a corner's two mounts", BOX],
+    // Nothing is drawn, so its words say nothing of a box (the designer review's finding 10).
+    words: [
+      "not placed",
+      "a pin's head (dims.dw_mm) and a corner's two mounts",
+      "not drawn, as it isn't placed",
+    ],
   },
 ]) {
   test(`${what} gives its reason, draws nothing and keeps its marker`, async ({ page }) => {
@@ -1793,6 +1803,7 @@ for (const { what, name, item, words } of [
     for (const w of words) {
       await expect(page.getByTestId("connector-c1.k1")).toContainText(w);
     }
+    await expect(page.getByTestId("connector-c1.k1")).not.toContainText("box only");
     await expect(page.getByTestId("choose-b2.a-0")).toHaveCount(0);
   });
 }
@@ -2011,9 +2022,9 @@ test("a set that can't all fit: a guess among several places, and two saved side
   await selectByIds(page, ["c2"]);
   const guess = page.getByTestId("connector-c2.k2");
   await expect(guess).toContainText("side assumed");
-  await expect(guess).toContainText(
-    "the connectors near it don't all fit; its choices are +x (-20 mm across), +x (20 mm across) and -x (20 mm across)",
-  );
+  // Its places are listed once, under Places.
+  await expect(guess).toContainText("the connectors near it don't all fit");
+  await expect(guess).not.toContainText("its choices are");
   await expect(page.getByTestId("properties")).not.toContainText("only side left");
   await expect(page.getByTestId("together-b3.a")).toContainText("they may not all work together");
   // The place that the first side has can't be chosen for the second.
@@ -3529,4 +3540,26 @@ test("a click on a bracket brings its line and its side's list into the inspecto
   await expect.poll(() => selected(page)).toEqual(["c1"]);
   await expect(page.getByTestId("connector-c1.k1")).toBeInViewport({ ratio: 1 });
   await expect(page.getByTestId("choose-b2.a-0")).toBeInViewport({ ratio: 1 });
+});
+
+test("a hover asks for no choice while the project can't be changed, as the side's list is off", async ({
+  page,
+}) => {
+  const s = await project("G52", T);
+  await openTab(page, s);
+  await look(page, "Front");
+  await hover(page, [370, -19, 70]);
+  const label = page.getByTestId("hover-label");
+  await expect(label).toContainText("+x or -x fits; choose it in the inspector");
+  // A hand edit that isn't valid makes the project read-only.
+  const readOnly = () => page.evaluate(() => window.__alukit?.readOnly());
+  const good = await text(s.dir);
+  await writeFile(join(s.dir, "alukit.json"), "{");
+  await expect.poll(readOnly).toBe(true);
+  await expect(label).toContainText("+x or -x fits");
+  await expect(label).not.toContainText("choose it");
+  await selectByIds(page, ["c1"]);
+  await expect(page.getByTestId("choose-b2.a-0")).toBeDisabled();
+  await writeFile(join(s.dir, "alukit.json"), good);
+  await expect.poll(readOnly).toBe(false);
 });

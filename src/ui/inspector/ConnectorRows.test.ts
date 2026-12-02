@@ -93,6 +93,16 @@ const ROOM = "a longer rail, with room on both sides";
 const BOX = "box only, its shape isn't sourced";
 const sides = (id: string, of: O): O => ({ connections: { [id]: { connector_sides: of } } });
 
+/**
+ * Derive's problem with a side as its row shows it: without the field's name, which the row
+ * already says (the designer review's finding 10).
+ */
+const underRow = (message = "no problem"): string => {
+  const lead = "connector_sides: ";
+  expect(message.startsWith(lead), message).toBe(true);
+  return `error ${message.slice(lead.length)}`;
+};
+
 /** c2's saved bracket is in the way of c1's +x at -20, so c1 lists one place on +x. */
 const BLOCKED: O = {
   bars: {
@@ -160,6 +170,7 @@ describe("a connector's line", () => {
     ]);
   });
 
+  // Its places are listed once, under Places (the designer review's finding 10).
   it("says that a side is assumed, why, and each place it could take", async () => {
     expect(connectorLines(await golden("G56", ROOM), "c1", "b2.a")).toEqual([
       {
@@ -167,13 +178,22 @@ describe("a connector's line", () => {
         item: "B100",
         status: "warn",
         word: "side assumed",
-        why: "+x or -x fits",
+        why: "each listed place fits",
         side: "+x (world +X)",
         choices: ["+x (world +X)", "-x (world -X)"],
         shape: BOX,
         context: false,
       },
     ]);
+  });
+
+  // The designer review's finding 10: B38-HEAD has no rule that places it, so nothing is drawn.
+  it("says that a connector with no place isn't drawn, whatever its shape would be", async () => {
+    const seat = { b2: { a: [300, 0, 0], b: [300, 0, 520] } };
+    const head = { connections: { c1: { connector: "test-bc:B38-HEAD" } } };
+    const [line, ...rest] = connectorLines(await golden("G52", { bars: seat }, head), "c1", "b2.a");
+    expect(rest).toEqual([]);
+    expect(line).toMatchObject({ word: "not placed", shape: "not drawn, as it isn't placed" });
   });
 
   // The designer review's finding 2: G52's post mid-span, with a bar through each place's box.
@@ -189,7 +209,6 @@ describe("a connector's line", () => {
         item: "B100",
         status: "warn",
         word: "side assumed",
-        why: "its choices are +x and -x",
         side: "+x (world +X)",
         choices: places,
         shape: BOX,
@@ -202,9 +221,9 @@ describe("a connector's line", () => {
     expect(end?.rows[0]?.choice?.places.map((p) => p.words)).toEqual(places);
   });
 
-  it("gives every place in full where the reason only counts them", async () => {
+  it("gives every place in full, and its reason names none of them", async () => {
     const [line] = connectorLines(await golden("G56", "a guess takes the room"), "c1", "b2.a");
-    expect(line?.why).toBe("6 places on +x or -x fit");
+    expect(line?.why).toBe("each listed place fits");
     expect(line?.choices).toEqual([
       "+x, -40 mm across (world +X)",
       "+x, 0 mm across (world +X)",
@@ -258,9 +277,7 @@ describe("a connector's line", () => {
       side: choices[2],
       choices,
     });
-    expect(guess?.why).toBe(
-      "the connectors near it don't all fit; its choices are +x (-20 mm across), +x (20 mm across) and -x (20 mm across)",
-    );
+    expect(guess?.why).toBe("the connectors near it don't all fit");
     expect(guess?.why).not.toContain("only side left");
   });
 
@@ -352,7 +369,7 @@ describe("a connector's line", () => {
     expect(line).toMatchObject({
       id: "c1@1.k1",
       word: "side assumed",
-      why: "+x or -x fits",
+      why: "each listed place fits",
       side: "+x (world +X)",
       choices: ["+x (world +X)", "-x (world -X)"],
     });
@@ -684,7 +701,7 @@ describe("the rows", () => {
     await open(await project("G56", "a guess takes the room"));
     const m = await draw("c1");
     const line = get("connector-c1.k1").text;
-    for (const part of ["c1.k1", "B50", "side assumed", "6 places on +x or -x fit", BOX]) {
+    for (const part of ["c1.k1", "B50", "side assumed", "each listed place fits", BOX]) {
       expect(line).toContain(part);
     }
     const places = connectorLines(m, "c1", "b2.a")[0]?.choices ?? [];
@@ -732,7 +749,7 @@ describe("the rows", () => {
     // Derive's problem is below its own side, and describes the button that clears it.
     expect(get(`side-${end}-0`).text).toContain(side);
     const said = get(`problems-connector_sides/${end}/0`);
-    expect(said.text).toContain(sideProblems(before, id)[0]?.message ?? "no problem");
+    expect(said.text).toBe(underRow(sideProblems(before, id)[0]?.message));
     const button = get(`clear-${end}-0`);
     expect(button.text).toBe("Clear");
     expect(button.attrs.get("aria-label")).toBe(`Clear the side at ${end}: ${side}`);
@@ -1049,7 +1066,8 @@ describe("the rows", () => {
     const note = "each listed place is a possible side, but they may not all work together";
     expect(get("together-b2.a").text).toBe(note);
     const line = get("connector-c1.k2").text;
-    expect(line).toContain("its choices are 4 places on +x and -x");
+    // Listed once, under Places (the designer review's finding 10).
+    expect(line).not.toContain("its choices are");
     expect(line).not.toMatch(/\bfits?\b/);
     const places = connectorLines(m, "c1", "b2.a")[1]?.choices ?? [];
     expect(places).toHaveLength(4);
@@ -1084,7 +1102,7 @@ describe("the rows", () => {
     expect(errors(m)).toEqual(["c1 connector_sides/b2.a/0", "c1 connector_sides/b2.a/1"]);
     for (const p of sideProblems(m, "c1")) {
       expect(p.message).toContain("which is chosen too");
-      expect(get(`problems-${p.field}`).text).toContain(p.message);
+      expect(get(`problems-${p.field}`).text).toBe(underRow(p.message));
     }
     expect(get("side-b2.a-0").text).toContain("+x, -20 mm across (world +X)");
     expect(get("side-b2.a-1").text).toContain("+x, 20 mm across (world +X)");
@@ -1414,7 +1432,7 @@ describe("the rows", () => {
       const problem = sideProblems(m, "c1")[0];
       expect(problem?.message).toContain("needs an across_mm");
       const said = get("problems-connector_sides/b2.a/0");
-      expect(said.text).toContain(problem?.message ?? "no problem");
+      expect(said.text).toBe(underRow(problem?.message));
       expect(select?.attrs.get("aria-describedby")).toBe(said.attrs.get("id"));
       await click("clear-b2.a-0", "c1");
       expect(sent).toEqual([clearing("c1", null)]);
@@ -1443,11 +1461,13 @@ describe("the rows", () => {
       const both = await choose("choose-b2.a-1", place("+x", 20, true), "c1");
       expect(sent).toEqual([clearing("c1", { "b2.a": [LEFT, RIGHT] })]);
       const meets = (a: string, b: string) =>
-        `connector_sides: b2.a's side +x at ${a} meets its own on +x at ${b}, which is chosen too, so its bracket is not drawn`;
+        `b2.a's side +x at ${a} meets its own on +x at ${b}, which is chosen too, so its bracket is not drawn`;
       const want = [meets("-20.00", "20.00"), meets("20.00", "-20.00")];
       expect(sideProblems(both, "c1").map((d) => [d.field, d.message])).toEqual(
-        want.map((text, i) => [`connector_sides/b2.a/${i}`, text]),
+        want.map((text, i) => [`connector_sides/b2.a/${i}`, `connector_sides: ${text}`]),
       );
+      // Under its row, without the field's name, which the row already says (the designer
+      // review's finding 10).
       for (const [i, text] of want.entries()) {
         expect(get(`problems-connector_sides/b2.a/${i}`).text).toBe(`error ${text}`);
       }
@@ -1821,9 +1841,10 @@ describe("the rows", () => {
       ]) {
         expect(get(`side-${at}`).text).toContain(words);
       }
+      // In derive's words, without the field's name (the designer review's finding 10).
       for (const end of ["b9.a", "b10.a", "b3.b"]) {
-        expect(get(`problems-connector_sides/${end}`).text).toContain(
-          `${end} is not one of c1's ends`,
+        expect(get(`problems-connector_sides/${end}`).text).toBe(
+          `error ${end} is not one of c1's ends, so its sides are not used`,
         );
       }
       expect(buttons().sort()).toEqual(["clear-b2.a-0", "clear-b3.b-0", "clear-missing"]);
@@ -2037,7 +2058,12 @@ describe("the rows", () => {
     await act(() => render(h(CopyConnectors, { m, id: copy }), page.body as never));
     const record = "c1@1.k1";
     const line = get(`connector-${record}`).text;
-    for (const part of ["side assumed", "+x or -x fits", "-x (world -X)", "are estimated"]) {
+    for (const part of [
+      "side assumed",
+      "each listed place fits",
+      "-x (world -X)",
+      "are estimated",
+    ]) {
       expect(line).toContain(part);
     }
     expect(line).not.toMatch(/(choose|confirm) it/);

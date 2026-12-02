@@ -85,7 +85,8 @@ const ONLY = "no other place is left for it, so there is nothing to choose";
 /**
  * The connectors at one of a connection's ends, in their records' order. Their words ask for no
  * choice: a butt's row makes it with its own controls, and a pattern copy's row has none, as its
- * template's are the ones to change.
+ * template's are the ones to change. Nor do they list its places, which its line gives once,
+ * under Places (the designer review's finding 10).
  */
 export function connectorLines(m: Model, connection: string, end: string): ConnectorLine[] {
   const among = placesAt(m, connection, end);
@@ -93,7 +94,7 @@ export function connectorLines(m: Model, connection: string, end: string): Conne
     .filter((r) => r.end === end)
     .map((r) => {
       const fit = r.status === "placed" && r.by === "fit";
-      const why = fit ? ONLY : statusWhy(r, undefined, sharesEnd(m, r));
+      const why = fit ? ONLY : statusWhy(r, undefined, sharesEnd(m, r), true);
       const reaches = reachWords(r);
       const side = ownSideWords(m, r);
       const own = r.status === "unplaced" ? [] : (r.choices ?? []);
@@ -452,6 +453,19 @@ function Estimates({ list }: { list: readonly ItemEstimates[] }) {
   );
 }
 
+/**
+ * A problem's words under the row it is about. Derive starts a field's problem with the field's
+ * name (`connector_sides: …`) for the problem lists and the CLI, where nothing else says which
+ * field it is; under its row, the row says that (the designer review's finding 10).
+ */
+function wordsUnder(d: Diagnostic): string {
+  const name = d.field?.split("/")[0];
+  const lead = `${name}: `;
+  return name !== undefined && d.message.startsWith(lead)
+    ? d.message.slice(lead.length)
+    : d.message;
+}
+
 /** Derive's problems with a field, below what they are about. `id` is for what they describe. */
 function SideProblems({
   id,
@@ -469,7 +483,7 @@ function SideProblems({
         <ul class="diagnostics" id={id} data-testid={`problems-${field}`}>
           {list.map((d) => (
             <li key={`${d.code}${d.message}`} class={d.severity}>
-              <span class="sev">{d.severity}</span> {d.message}
+              <span class="sev">{d.severity}</span> {wordsUnder(d)}
             </li>
           ))}
         </ul>

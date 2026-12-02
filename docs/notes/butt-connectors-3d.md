@@ -1161,3 +1161,27 @@ Each fix below has a test that failed before it, against `9c02e38`'s build or it
     wants the bracket's line and its side's list wholly in view. Against `9c02e38`'s build the list
     was 0.598 in view (**measured**). A unit test of the click's connector failed against the code
     before, as did the three of the first option's words (**measured**).
+- **Wording (findings 10 and 11, question 8).** Each was checked in the code first (**read**).
+  - *B38-HEAD said "box only" with nothing drawn.* A record with no pose can't be drawn (its type
+    has none). Its shape words now say only "not drawn, as it isn't placed", whatever its item's
+    fidelity. B38-BARE's "not drawn, its shape isn't sourced" became the same words.
+  - *The choices were listed twice.* The inspector's line gave "its choices are …" (or "+x or -x
+    fits") and then Places. Its reason no longer lists them: "each listed place fits", or nothing
+    where the list was the reason. The hover has no Places line, so it still lists them.
+  - *"They may not all work together" with both sides chosen and placed.* The note now shows only
+    while a bracket at the end is a guess or has no place. Once derive has placed them all, the
+    sides they have work together, and a side chosen after that gets derive's own error if it
+    meets another.
+  - *The raw field path above Missing bars.* Derive starts a field's problem with the field's name
+    for the CLI and the problem lists. Under its row the inspector drops that name, which the row
+    says. Derive's message is unchanged. A refusal from the server under a row still quotes the
+    path of the field it refused (`connector_sides/b9.a: there is no bar b9`); that is the
+    server's command check, shared by every field, and wasn't changed here.
+  - *A read-only hover said "choose it in the inspector".* The hover now asks for no choice while
+    the project is read-only. A step in flight turns the list off too, but only until its answer,
+    so the hover doesn't follow that.
+  - *"not a guess"* is "Settled by AluKit: …", in the side-list fix above.
+  - **Tests.** Four words tests failed against the code before (**measured**: 68 passed, 4
+    failed). The inspector's tests, run on a copy of the committed tree, failed 11 of 134, among
+    them B38-HEAD's line, which said "box only, its shape isn't sourced" (**measured**). A browser
+    test makes the project read-only and wants the hover to stop asking.

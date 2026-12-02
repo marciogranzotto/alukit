@@ -6,7 +6,7 @@ import { ItemSwatch } from "../common/ItemSwatch.tsx";
 import { clearShow, hover, selection, show, shown } from "../focus.ts";
 import { ProblemList, ProblemRow } from "../problems/ProblemRow.tsx";
 import { problemList } from "../problems/source.ts";
-import { model } from "../store.ts";
+import { model, readOnly } from "../store.ts";
 import { resolveTargets, type Targets } from "../targets.ts";
 import { theme } from "../theme/theme.ts";
 import { inkOn, viewTheme } from "../theme/tokens.ts";
@@ -81,11 +81,13 @@ export function HoverLabel() {
   const p = pointer.value;
   const id = h?.from === "view" ? h.ids[0] : undefined;
   const host = useRef<HTMLDivElement>(null);
-  // Not while a gesture runs: the readout by the pointer says what matters then (review n5).
+  // Not while a gesture runs: the readout by the pointer says what matters then (review n5). A
+  // read-only project's words ask for no choice, as the inspector's controls are off (the
+  // designer review's finding 11). A step in flight turns them off too, but only until its answer.
   const lines =
     id === undefined || !m || !p || gesture.value
       ? undefined
-      : hoverWords(m, id, drawnCorners.value, h?.connector);
+      : hoverWords(m, id, drawnCorners.value, h?.connector, !readOnly());
   // Never over what it names (the review's finding 1): the label keeps clear of its box on the
   // view, as the selection's label keeps clear of the gizmo.
   const v = viewer.value;

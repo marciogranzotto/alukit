@@ -22,6 +22,8 @@ import {
   placeWords,
   reachWords,
   sideWords,
+  statusWhy,
+  togetherWords,
 } from "./words.ts";
 
 /** What the viewport says and badges, on the cart, with S0's hand-made problems of the cart. */
@@ -467,6 +469,70 @@ describe("a connector's words (bc)", () => {
     );
   });
 
+  // The designer review's findings 10 and 11.
+  it("says that one with no place isn't drawn, not how it would be drawn", () => {
+    const m = withRecords([]);
+    for (const fidelity of ["parametric", "estimated", "partial", "box", "none"] as const) {
+      const r = { ...unplaced("no-rule", "x"), fidelity };
+      expect(connectorShapeWords(m, r), fidelity).toBe("not drawn, as it isn't placed");
+      expect(connectorShapeWords(m, r, "details in the inspector"), fidelity).toBe(
+        "not drawn, as it isn't placed",
+      );
+    }
+  });
+
+  it("says that places may not all work together only while a bracket at its end isn't placed", () => {
+    const both = [at("+x"), at("-x")];
+    const chosen = placed({ by: "chosen", choices: both });
+    const other = { ...placed({ by: "chosen", side: at("-x"), choices: both }), id: "c1.k2" };
+    const together = "each listed place is a possible side, but they may not all work together";
+    // Both placed: derive placed them together, so the sides they have work together.
+    const m = withRecords([chosen, other]);
+    expect(togetherWords(m, chosen)).toBeUndefined();
+    expect(togetherWords(m, other)).toBeUndefined();
+    // One still a guess, or with no place: what is chosen next may meet the other.
+    const guess = { ...assumed("sides", both), id: "c1.k2" };
+    expect(togetherWords(withRecords([chosen, guess]), chosen)).toBe(together);
+    expect(togetherWords(withRecords([chosen, guess]), guess)).toBe(together);
+    const none = { ...unplaced("no-side", "none"), id: "c1.k2" };
+    expect(togetherWords(withRecords([chosen, none]), chosen)).toBe(together);
+  });
+
+  it("lists no places where the inspector lists them beside it", () => {
+    const why = (r: ConnectorJson, shared = false) => statusWhy(r, undefined, shared, true);
+    const reaching = { face: "+x" as const, across_mm: 0, reaches: ["b4"] };
+    expect(why(assumed("sides", [at("+x"), at("-x")]))).toBe("each listed place fits");
+    expect(why(assumed("sides", [at("+x", -40), at("+x"), at("+x", 40), at("-x")]))).toBe(
+      "each listed place fits",
+    );
+    // Where the list itself was the reason, nothing is left to say.
+    expect(why(assumed("sides", [at("+x"), at("-x")]), true)).toBeUndefined();
+    expect(why(assumed("sides", [reaching, at("-x")]))).toBeUndefined();
+    expect(why(assumed("sides", [at("+x")]))).toBeUndefined();
+    expect(why(assumed("clearance", [at("+x"), at("-x")]))).toBe("it may not clear what's near it");
+    expect(why(assumed("conflict", [at("+x"), at("-x")]))).toBe(
+      "the connectors near it don't all fit",
+    );
+    // A reason that names the one place says that it's the only one.
+    expect(why(assumed("clearance", [at("+x")]))).toBe(
+      "+x is the only side left, but it may not clear what's near it",
+    );
+    expect(why({ ...assumed("sides", [at("+x")]), choices: [] })).toBe(
+      "no places are listed for it",
+    );
+  });
+
+  it("asks for no choice in the hover while the project can't be changed", () => {
+    const r = assumed("sides", [at("+x"), at("-x")]);
+    const m = withRecords([r]);
+    expect(hoverWords(m, "c1", [], "c1.k1")[2]).toBe(
+      "+x or -x fits; choose it in the inspector · box only, its shape isn't sourced",
+    );
+    expect(hoverWords(m, "c1", [], "c1.k1", false)[2]).toBe(
+      "+x or -x fits · box only, its shape isn't sourced",
+    );
+  });
+
   it("says in the hover what each place's box reaches, and in a place's words what its own does", () => {
     const r = {
       ...assumed("sides", [reaching(at("+x"), "b4"), reaching(at("-x"), "b5")]),
@@ -784,7 +850,8 @@ describe("a connector's words, from what derive places (bc)", () => {
       [
         "B50 · not placed",
         joint("c1", "b2"),
-        `+x at -20.00 meets c2's at b3.a, which is chosen too · ${BOX}`,
+        // Not drawn, so nothing is said of how it would be (the designer review's finding 10).
+        "+x at -20.00 meets c2's at b3.a, which is chosen too · not drawn, as it isn't placed",
       ],
     ],
     [

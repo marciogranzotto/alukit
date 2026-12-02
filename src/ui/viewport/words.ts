@@ -195,21 +195,28 @@ type Assumed = Extract<ConnectorJson, { status: "assumed" }>;
  */
 export function sharesEnd(m: Model, r: ConnectorJson): boolean {
   if (r.status === "unplaced" || r.side === undefined || r.at_mm) return false;
-  const beside = (m.derived.connectors ?? []).filter(
+  return besideAt(m, r).length > 1;
+}
+
+/** The brackets its butt counts at its end with it, itself and those with no place included. */
+const besideAt = (m: Model, r: ConnectorJson): ConnectorJson[] =>
+  (m.derived.connectors ?? []).filter(
     (x) => x.connection === r.connection && x.end === r.end && x.item === r.item && !x.at_mm,
   );
-  return beside.length > 1;
-}
 
 /**
  * What is true of the places listed for a bracket that shares its end: each can be saved as the
  * end's only side, so it may still meet a side saved for another bracket there. Which ones do
- * isn't in the records, and isn't worked out here.
+ * isn't in the records, and isn't worked out here. It is said only while a bracket there is a
+ * guess or has no place (the designer review's finding 10): once derive has placed them all, the
+ * sides they have work together, and a side chosen after that gets derive's own error if it meets
+ * another.
  */
 export function togetherWords(m: Model, r: ConnectorJson): string | undefined {
   if (r.status === "unplaced" || (r.choices?.length ?? 0) < 2 || !sharesEnd(m, r)) {
     return undefined;
   }
+  if (besideAt(m, r).every((x) => x.status === "placed")) return undefined;
   return "each listed place is a possible side, but they may not all work together";
 }
 
@@ -224,22 +231,28 @@ function reachesAny(r: Assumed): boolean {
 /**
  * Why a connector's side is assumed. `sides` is a pick, where the rule proves no more. Only its
  * words say that places fit: never for a bracket that shares its end (`sharesEnd`), nor where a
- * box reaches something (`reachesAny`). Every reason has its own: one added later fails the type
- * check here.
+ * box reaches something (`reachesAny`). With `listed`, its places are listed beside these words,
+ * so they don't list them again (the designer review's finding 10), and may say nothing. Every
+ * reason has its own: one added later fails the type check here.
  */
-function assumedWords(r: Assumed, shared: boolean): string {
+function assumedWords(r: Assumed, shared: boolean, listed: boolean): string | undefined {
   const { why, choices } = r;
   const only = choices.length === 1 ? listPlaces(choices, "or") : undefined;
   const list =
-    choices.length > 0
-      ? `its choices are ${listPlaces(choices, "and")}`
-      : "no places are listed for it";
+    choices.length === 0
+      ? "no places are listed for it"
+      : listed
+        ? undefined
+        : `its choices are ${listPlaces(choices, "and")}`;
   const because = (near: string) =>
-    only === undefined ? `${near}; ${list}` : `${only} is the only side left, but ${near}`;
+    only === undefined
+      ? [near, list].filter((x) => x !== undefined).join("; ")
+      : `${only} is the only side left, but ${near}`;
   switch (why) {
     case "sides":
-      if (only !== undefined) return only;
+      if (only !== undefined) return listed ? undefined : only;
       if (shared || choices.length === 0 || reachesAny(r)) return list;
+      if (listed) return "each listed place fits";
       return `${listPlaces(choices, "or")} ${choices.length > LISTED ? "fit" : "fits"}`;
     case "clearance":
       return because("it may not clear what's near it");
@@ -260,15 +273,22 @@ export function statusWord(r: ConnectorJson): string {
 
 /**
  * Why a connector's side is assumed, or why it isn't placed, in derive's own sentence as written;
- * nothing for one that is placed. `ask` says where an assumed side can be changed, and `shared`
- * that it is one of several brackets at its end (`sharesEnd`).
+ * nothing for one that is placed. `ask` says where an assumed side can be changed, `shared` that
+ * it is one of several brackets at its end (`sharesEnd`), and `listed` that its places are listed
+ * beside these words, as the inspector lists them under Places, so they aren't listed again.
  */
-export function statusWhy(r: ConnectorJson, ask?: string, shared = false): string | undefined {
+export function statusWhy(
+  r: ConnectorJson,
+  ask?: string,
+  shared = false,
+  listed = false,
+): string | undefined {
   if (r.status === "placed") return undefined;
   if (r.status === "unplaced") return r.text;
-  const why = assumedWords(r, shared);
+  const why = assumedWords(r, shared, listed);
   if (ask === undefined || r.choices.length === 0) return why;
-  return `${why}; ${r.choices.length === 1 ? "confirm it" : "choose it"} ${ask}`;
+  const please = `${r.choices.length === 1 ? "confirm it" : "choose it"} ${ask}`;
+  return why === undefined ? please : `${why}; ${please}`;
 }
 
 /** The two together: `placed`, `side assumed: +x or -x fits; …`, `not placed: …`. */
@@ -277,8 +297,13 @@ export function connectorStatus(r: ConnectorJson, ask?: string, shared = false):
   return why === undefined ? statusWord(r) : `${statusWord(r)}: ${why}`;
 }
 
-/** How much of a connector's shape is sourced; `where` says where its estimates are shown. */
+/**
+ * How much of a connector's shape is sourced; `where` says where its estimates are shown. One that
+ * isn't placed isn't drawn, whatever its shape would be, so that is all these words say of it (the
+ * designer review's finding 10).
+ */
 export function connectorShapeWords(m: Model, r: ConnectorJson, where?: string): string {
+  if (r.status === "unplaced") return "not drawn, as it isn't placed";
   const estimated = `some of its sizes are estimated${where ? `; ${where}` : ""}`;
   switch (r.fidelity) {
     case "parametric":
@@ -286,7 +311,7 @@ export function connectorShapeWords(m: Model, r: ConnectorJson, where?: string):
     case "estimated":
       return estimated;
     case "partial": {
-      const neck = r.status === "unplaced" ? 0 : (r.neck_mm ?? 0);
+      const neck = r.neck_mm ?? 0;
       const known = neck > 0 ? `head and ${num(neck)} mm of its neck` : "its head alone";
       const some = connectorEstimates(m, r).length > 0 ? `; ${estimated}` : "";
       return `${known}; the rest isn't sourced${some}`;
@@ -391,11 +416,12 @@ export function estimateWords(e: ConnectorEstimate): {
  * Which connector the pointer is on, in three lines (the designer review's finding 1): first,
  * short, its item and status; then `joint`, its connection, with its bar and side; then the rest,
  * which the label wraps. The inspector shows a pattern copy's connectors, but has no choice for
- * them, so a copy's words ask for none.
+ * them, so a copy's words ask for none; nor do any while the project can't be changed (the
+ * designer review's finding 11), when the side's list is off.
  */
-function connectorHover(m: Model, r: ConnectorJson, joint: string): string[] {
+function connectorHover(m: Model, r: ConnectorJson, joint: string, editable: boolean): string[] {
   const side = ownSideWords(m, r);
-  const ask = copyOf(r.connection) ? undefined : "in the inspector";
+  const ask = editable && !copyOf(r.connection) ? "in the inspector" : undefined;
   return [
     `${itemCode(m, r.item)} · ${statusWord(r)}`,
     `${joint} · ${barOfEnd(r.end)}${side === undefined ? "" : `, side ${side}`}`,
@@ -417,13 +443,15 @@ function connectorHover(m: Model, r: ConnectorJson, joint: string): string[] {
  * and cut length; a part's id, label and item; a connection's (its fasteners) id and type, and
  * with `connector`, its record under the pointer, which connector that is, then the connection
  * (`connectorHover`, bc); a corner's connections, through bar and state. A record that is gone,
- * or another connection's, adds nothing.
+ * or another connection's, adds nothing. `editable` is false while the project can't be changed
+ * (it is read-only).
  */
 export function hoverWords(
   m: Model,
   id: string,
   corners: readonly Corner[],
   connector?: string,
+  editable = true,
 ): string[] {
   const key = cornerKey(id);
   if (key !== undefined) {
@@ -446,7 +474,7 @@ export function hoverWords(
       ? undefined
       : m.derived.connectors?.find((x) => x.id === connector && x.connection === id);
   const joint = t ? `${id}  ${CONNECTION_GLYPH[t] ?? ""} ${t}` : id;
-  return r ? connectorHover(m, r, joint) : [joint];
+  return r ? connectorHover(m, r, joint, editable) : [joint];
 }
 
 /** A selected bar's ends as its label says them: each square, or at its angle. */

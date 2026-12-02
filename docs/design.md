@@ -1145,6 +1145,10 @@ fixed"). Nothing was a blocker. Each fix below has a test that failed first.
 - §8 The inspector: **a click on a connector brings its line and its end's sides into view**, and
   the side list's first option says first whether AluKit's side is a guess: "Guessed by AluKit: …"
   or "Settled by AluKit: …", where it said "AluKit's choice: …, a guess" or "not a guess".
+- §8 The words: **one with no pose says only that it isn't drawn**; an inspector line lists its
+  places once, under Places; the note that places may not all work together shows only while a
+  bracket at the end is a guess or has no place; a side's problem under its row drops the field's
+  name; and a read-only project's hover asks for no choice.
 
 ### Startup size
 
@@ -4178,17 +4182,23 @@ overwritten.
   face per end, or AluKit's choice; a face per hole, written by hand or the CLI, shows in words,
   and derive judges a face as it judges the catalog's (e5 17, 18). Calls 102, 104.
 - **A butt's connectors** (*2.3*, bc; §4.5; call 162) have a line each under their end: the id,
-  item, status, how it's drawn, and its side or why it has no pose. An end whose brackets list any
-  places has a control for each bracket (just one when `qty` is 1). Its first option leaves the side
-  to AluKit. On a saved side it says "AluKit will choose", then ", and clear …" when there are later
-  sides, and choosing it clears that side and any after it. On a side that isn't saved, it says
-  *2.3* whether AluKit's side is a guess first, so a closed list too narrow for the rest still
-  shows it, "Guessed by AluKit: …" or "Settled by AluKit: …", or that there's none because it
-  can't be placed now, or just "AluKit will choose". Each place follows, in words and by its world
-  direction where it has one along an axis. *2.3* A click on a connector in the view brings its
-  line and its end's sides into the inspector's view, once for the selection it made. Only a
-  listed place can be chosen, and each only once. Side N can be chosen only after the sides before
-  it. **Clear** removes one side. The app saves the face alone,
+  item, status, how it's drawn, and its side or why it has no pose. *2.3* One with no pose isn't
+  drawn, so its line says just that ("not drawn, as it isn't placed"), whatever its item's shape.
+  Its listed places are given once, under Places, so the reason for a guess doesn't list them
+  again: "each listed place fits" where the hover says "+x or -x fits", and nothing where the list
+  was the reason. Where brackets share an end, a note says that its places may not all work
+  together, but only while one of them is a guess or has no place. A side's problem under its row
+  is in derive's words without the field's name, which the row already says. An end whose
+  brackets list any places has a control for each bracket (just one when `qty` is 1). Its first
+  option leaves the side to AluKit. On a saved side it says "AluKit will choose", then ", and
+  clear …" when there are later sides, and choosing it clears that side and any after it. On a
+  side that isn't saved, it says *2.3* whether AluKit's side is a guess first, so a closed list
+  too narrow for the rest still shows it, "Guessed by AluKit: …" or "Settled by AluKit: …", or
+  that there's none because it can't be placed now, or just "AluKit will choose". Each place
+  follows, in words and by its world direction where it has one along an axis. *2.3* A click on
+  a connector in the view brings its line and its end's sides into the inspector's view, once
+  for the selection it made. Only a listed place can be chosen, and each only once. Side N can be
+  chosen only after the sides before it. **Clear** removes one side. The app saves the face alone,
   or the face and its `across_mm` when the choice says
   `several`. Every saved side has a row, including sides that aren't used, aren't listed, or are
   for an end that isn't the butt's. Each error shows at its own row, or for the whole field. At a
@@ -4324,7 +4334,9 @@ selection; fitting keeps the view's direction, since `fitToBox` turns it to the 
     something, and which places fit ("+x or -x fits") only when neither is so (call 170). Either
     gives a count when there are more than three. With `clearance` and
     `conflict`, it says instead what's in doubt. It adds "choose it in the inspector", or "confirm
-    it" when one place is listed, only if a place is listed and the joint isn't a pattern's copy.
+    it" when one place is listed, only if a place is listed and the joint isn't a pattern's copy,
+    *2.3* and not while the project is read-only, when the inspector's list is off. One with no
+    pose says it isn't drawn, and nothing of how it would be.
     *2.3* Where it lists places, it says what each one's box reaches: "its box reaches b4 at +x and
     b5 at -x". At its own place that is what its box reaches now, brackets too; at another, the
     members its box would reach there. Places that reach nothing are named after the others, or
