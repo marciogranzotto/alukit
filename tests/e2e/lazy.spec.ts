@@ -1392,6 +1392,49 @@ test("Try again pressed, then the focus taken elsewhere: what the fields open wh
   expect(await at.evaluate((el) => el === document.activeElement)).toBe(true);
 });
 
+test("fields that come after Try again and go before their effects run: what is asked of the next fields takes the focus", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  served = await serve("cart");
+  const fields = await standBefore(page, "SelectedFields", "fail");
+  await openTab(page, served, 0);
+  await row(page, "b1").click();
+  const again = tryAgain(page.getByTestId("insp-fields"));
+  await expect(again).toBeVisible();
+  await fields.meet("hold");
+  await again.focus();
+  await page.keyboard.press("Enter");
+  await expect(again).toHaveAccessibleName("Trying again…");
+  // The render that brings the fields runs in one microtask, their layout effects with it; this
+  // observer's callback is the next. Selecting b2 there takes those fields away in the render that
+  // follows, another microtask, before the frame after which their passive effects would run.
+  await page.evaluate(() => {
+    new MutationObserver((_, observer) => {
+      const area = document.querySelector('[data-testid="insp-fields"]');
+      if (!area || area.childElementCount === 0 || area.querySelector(".lazy-failed")) return;
+      observer.disconnect();
+      const at = document.activeElement;
+      const gone = { focus: `${at?.tagName} ${at?.textContent?.trim()}`, in: area.contains(at) };
+      Object.assign(window, { gone });
+      document.querySelector<HTMLElement>('[data-testid="tree"] [data-id="b2"]')?.click();
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  await fields.meet("pass");
+  // They came, and their place had the focus, as after any Try again; then b2 was selected.
+  const gone = () => page.evaluate(() => (window as unknown as { gone?: object }).gone);
+  await expect.poll(gone).toEqual({ focus: expect.stringMatching(/^H3 /), in: true });
+  await expect.poll(() => page.evaluate(() => window.__alukit?.selection())).toEqual(["b2"]);
+  await settled(page);
+  await expect(page.locator(".lazy-failed")).toHaveCount(0);
+
+  // Asked the usual way, with nothing failing: Split's field takes the focus.
+  await row(page, "b1").click();
+  await row(page, "b1").click({ button: "right" });
+  await page.getByTestId("context-menu").getByRole("menuitem", { name: "Split b1 at…" }).click();
+  await expect(page.getByTestId("split-at")).toBeFocused();
+});
+
 test("Split's field takes the focus as it opens, and not again: a revision leaves the focus in the field typed in", async ({
   page,
 }) => {

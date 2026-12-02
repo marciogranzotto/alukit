@@ -295,7 +295,13 @@ below is a median of runs interleaved with its comparison, and the absolute valu
       submit (**measured**, Chromium 159.0.8154.6). A joint's first chip is in its list of chips,
       and a connection's first field in its cell. If the focus had
       gone on from Try again by the time the part came, nothing the part opens takes it, and it
-      stays where it is. A late load that no press asked for keeps decision 31's rule.
+      stays where it is. A late load that no press asked for keeps decision 31's rule. A part that
+      came and went before its own effects ran (the fields, as the selection changed at once)
+      stayed coming for the rest of the session, so Split, Add a hole, Edit, Change connector and
+      a bar's joints took the focus no more until a reload or another such load (**read**;
+      **measured** for Split). It now stops coming as it unmounts too, in a layout effect's
+      cleanup: Preact runs that as it unmounts, and runs no passive effect of a part that has
+      unmounted (**read**).
     - **Which controls Tab stops at** is read from the page (`isTabStop`, `src/ui/tab-stop.ts`),
       and nothing is focused to find out. `tab-stop.spec.ts` compares it with where Chromium's Tab
       really goes, for 25 kinds of element. Radio buttons are each taken alone. A known gap: Tab

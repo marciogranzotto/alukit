@@ -982,12 +982,12 @@ except those marked **moved**; the owner stays the stream that made it.*
   and `holeAsked` still last until their form closes.
 - **`focusOnArrival(control)`** (`src/ui/lazy.tsx`): for a control that a part asks to focus as it
   comes where its failure was, after a Try again press or with Try again still focused (from the
-  part's first render until its own effects have run). It answers whether it took the ask; it
-  never focuses the control. If Try again had the focus, the focus goes to the last heading before
-  the control with no Tab stop between them, else to the nearest element around the control,
-  within what held Try again, that takes up room, is no control and holds no Tab stop before it
-  (with the inner ring, only while it has the focus), else to the part's own place. One Tab then
-  goes on to the control. If the focus had gone on from Try again, it stays where it is. A part
-  that focuses a control of its own as it comes goes through it, as `focusAsked` does.
+  part's first render until its own effects have run, or it unmounts). It answers whether it took
+  the ask; it never focuses the control. If Try again had the focus, the focus goes to the last
+  heading before the control with no Tab stop between them, else to the nearest element around the
+  control, within what held Try again, that takes up room, is no control and holds no Tab stop
+  before it (with the inner ring, only while it has the focus), else to the part's own place. One
+  Tab then goes on to the control. If the focus had gone on from Try again, it stays where it is.
+  A part that focuses a control of its own as it comes goes through it, as `focusAsked` does.
 - **`chunkLimit()`** (`src/build/chunk-limit.ts`): the Vite plugin that fails a build with a
   JavaScript file over 500,000 bytes.

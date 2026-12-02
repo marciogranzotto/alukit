@@ -135,8 +135,8 @@ function focusOn(at: HTMLElement): void {
 
 /**
  * A part that comes where its failure was, after a Try again press or with Try again still
- * focused: from its first render until its own effects have run. What it asks to focus meanwhile
- * comes to `focusOnArrival`.
+ * focused: from its first render until its own effects have run, or it has unmounted. What it asks
+ * to focus meanwhile comes to `focusOnArrival`.
  */
 interface Arrival {
   /** What held Try again, if Try again still had the focus; null if the focus had gone on. */
@@ -277,13 +277,23 @@ export function lazy<P extends object>(
     const from = useRef<Element | null>(null);
     from.current = place && shownFrom;
     // The part comes where its failure was, after a press or with Try again still focused. What
-    // it asks to focus, from now until its effects have run, comes to `focusOnArrival`. Set as it
-    // renders, since the part's own layout effects run before this one's.
+    // it asks to focus, from now until its effects have run or it unmounts, comes to
+    // `focusOnArrival`. Set as it renders, since the part's own layout effects run before this
+    // one's.
     const mine = useRef<Arrival | undefined>(undefined);
     if (C && box.current && (place || loadedByPress) && !mine.current) {
       mine.current = { place, before: before ?? new Set() };
       arrival = mine.current;
     }
+    // Gone before its effects ran, as when the selection changes at once, it is no longer coming:
+    // Preact runs no passive effect of a component that has unmounted, but every layout effect's
+    // cleanup as it unmounts.
+    useLayoutEffect(
+      () => () => {
+        if (mine.current !== undefined && arrival === mine.current) arrival = undefined;
+      },
+      [],
+    );
     useEffect(() => {
       shown++;
       void ask();
