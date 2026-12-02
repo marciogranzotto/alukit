@@ -1817,10 +1817,12 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     // A tool owns the click; Shift is its modifier (a free line), not a box.
     const box = e.shiftKey && !tool;
     down = { x: e.clientX, y: e.clientY, box };
-    if (box) {
-      controls.enabled = false;
-      el.setPointerCapture(e.pointerId);
-    }
+    // The canvas holds the pointer until the press ends, so its release comes here wherever it
+    // is let go (W3C Pointer Events, `setPointerCapture`). A camera drag let go off the view, whose
+    // controls listen on the document, left the press recorded: nothing hovered after it, and a
+    // tool's move never came. The controls still get the events, as they bubble to the document.
+    el.setPointerCapture(e.pointerId);
+    if (box) controls.enabled = false;
   };
   const onMove = (e: PointerEvent) => {
     pressed = e.buttons !== 0;
@@ -1896,13 +1898,13 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     if (!down) return;
     const d = down;
     down = undefined;
+    if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
     // Pick again where the drag ended, without waiting for the pointer to move.
     if (!tool) hoverFrom(e);
     const additive = e.ctrlKey || e.metaKey;
     if (d.box) {
       rectEl.hidden = true;
       controls.enabled = true;
-      if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
       if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) {
         const { ids, crossed } = boxed(
           {
@@ -1932,10 +1934,26 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     hoverAt = undefined;
     reportHover(undefined);
   };
+  /**
+   * The canvas lost a press it held without its release reaching `onUp` (a cancelled pointer,
+   * say): the press is no longer recorded, and a box's drag gives the camera back. After a release,
+   * `onUp` has already done this, and there is nothing left to do.
+   */
+  const onLost = () => {
+    const d = down;
+    if (!d) return;
+    down = undefined;
+    if (d.box) {
+      rectEl.hidden = true;
+      controls.enabled = true;
+    }
+  };
   el.addEventListener("pointerdown", onDown);
   el.addEventListener("pointermove", onMove);
   el.addEventListener("pointerup", onUp);
   el.addEventListener("pointerleave", onLeave);
+  el.addEventListener("lostpointercapture", onLost);
+  el.addEventListener("pointercancel", onLost);
 
   // ---------------------------------------------------------------------------------------------
   // Markers: the joints and the problem badges
@@ -2382,6 +2400,8 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       el.removeEventListener("pointermove", onMove);
       el.removeEventListener("pointerup", onUp);
       el.removeEventListener("pointerleave", onLeave);
+      el.removeEventListener("lostpointercapture", onLost);
+      el.removeEventListener("pointercancel", onLost);
       el.removeEventListener("wheel", onPinch, { capture: true });
       clear();
       release(owned);

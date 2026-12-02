@@ -638,22 +638,30 @@ None of these is fixed here.
   the command shows how the totals move. It shows changed fields and cut lengths, but no totals.
   This hasn't been settled, and neither the code nor §4.13 was changed here. Deciding which is right
   is separate work.
-- **A camera drag that ends off the view** (**read from code** unless it says otherwise; the browser
-  tests for it haven't been run).
-  - A left press that starts a camera drag sets `down` in `scene.ts`, but doesn't capture the
-    pointer, and neither does camera-controls 3.1.2. The drags of a box, the grab and the gizmo do.
-    The view's own `pointerup` listener is only on its canvas. So when a camera drag is let go
-    anywhere else, `down` should stay set (**inferred**). After that, it's cleared only when a button
-    other than the right one comes up on the view, or when the gizmo or the grab takes a press. Any
-    other left press replaces it.
-  - While `down` is set, the view makes no hover pick, for a move or for a revision, and doesn't send
-    the armed tool its moves (`tool.move`). So hovering, and previews such as Connect's, should stop
-    until the next press and release on the view (**inferred**). Move and Rotate can also get moves
-    through the grab, which doesn't depend on `down`.
-  - On `main` (`1fd6794`), the canvas has the same four listeners: `pointerdown`, `pointermove`,
-    `pointerup` and `pointerleave`. `main` also sets and clears `down` in the same cases, captures
-    the pointer for the same three drags, and calls `tool.move` only while `down` isn't set. Its
-    frame loop wasn't read, so **this doesn't show that `main` has the problem**.
+- **A camera drag that ends off the view.**
+  - **What it did (measured).** Both of its browser tests failed. In a probe, the press was on the
+    canvas, which didn't hold the pointer, and the release went to the page's header. After that,
+    nothing hovered and an armed tool showed no preview, until the next press and release on the
+    view.
+  - **Why (read from code).** A left press that starts a camera drag sets `down` in `scene.ts`, but
+    the canvas held the pointer only for a box, the grab and the gizmo, and camera-controls 3.1.2
+    never holds it. The view's own `pointerup` listener is only on its canvas, so a release anywhere
+    else left `down` set. While it is set, the view makes no hover pick, for a move or for a
+    revision, and doesn't send the armed tool its moves (`tool.move`).
+  - **The fix.** The canvas holds the pointer for every left press that sets `down`, so the
+    release comes to it wherever it happens (W3C Pointer Events, `setPointerCapture`), and it lets
+    go there. If it loses the pointer any other way (`lostpointercapture`, `pointercancel`), it
+    forgets the press, hides a box's rectangle and turns the camera back on. The controls still get
+    the moves and the release, which come up to the document. The two tests, which had failed
+    first, passed after it, with five other tests that drag the camera or a box, in one run
+    (**measured**).
+  - **Another failure in that run.** The box test in `select.spec.ts` failed: its box starts at
+    (825, 63), and a probe found the press on the view's Joints toggle, not on the canvas
+    (**measured**). So it doesn't depend on this fix. This branch adds a Connectors toggle beside
+    that one, which may have moved it there (**inferred**, not checked).
+  - **On `main` (`dd66346`)** the press is recorded and the pointer held the same way, and the hover
+    and `tool.move` also wait until `down` is cleared (**read from code**). So `main` likely has the
+    same problem (**inferred**).
 - **Follow-up: deterministic after-paint flushing in the rows' tests.** In
   `src/ui/inspector/ConnectorRows.test.ts`, three checks of the focus after a refusal wait with
   `vi.waitFor`, which passes at the first look that finds the focus where it should be. An effect
