@@ -203,10 +203,17 @@ export function trackPointer(canvas: EventTarget): () => void {
   const gone = () => {
     viewPointer.value = undefined;
   };
+  // The view holds the pointer from a left press, so the release comes to the canvas wherever it
+  // is let go: let go off it, the pointer isn't on it.
+  const up = (e: Event) => {
+    const p = e as PointerEvent;
+    if (document.elementFromPoint(p.clientX, p.clientY) === canvas) here(e);
+    else gone();
+  };
   const listeners = [
     ["pointermove", here],
     ["pointerdown", here],
-    ["pointerup", here],
+    ["pointerup", up],
     ["pointercancel", gone],
     ["pointerleave", gone],
   ] as const;

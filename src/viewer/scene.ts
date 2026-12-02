@@ -1899,8 +1899,12 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     const d = down;
     down = undefined;
     if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+    // The canvas holds the pointer from the press, so a release let go off it comes here too, at a
+    // point that isn't on the view: a pick there would take a part drawn past the view's edge, or
+    // under a control. A box still takes its rectangle, wherever it is let go.
+    const onView = document.elementFromPoint(e.clientX, e.clientY) === el;
     // Pick again where the drag ended, without waiting for the pointer to move.
-    if (!tool) hoverFrom(e);
+    if (!tool && onView) hoverFrom(e);
     const additive = e.ctrlKey || e.metaKey;
     if (d.box) {
       rectEl.hidden = true;
@@ -1919,8 +1923,8 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
         return;
       }
     }
-    // A click, not a drag of the camera.
-    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return;
+    // A click, not a drag of the camera, let go on the view.
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4 || !onView) return;
     if (tool) {
       tool.click?.(e);
       return;

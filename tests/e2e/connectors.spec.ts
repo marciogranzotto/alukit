@@ -519,6 +519,23 @@ function expectDashed(d: Awaited<ReturnType<typeof dashesOf>>, label: string): v
   expect(d.count, said).toBeGreaterThanOrEqual(Math.floor(d.periods) - 1);
 }
 
+/** Whether the view's canvas is what is at a point of the page, as a release there finds it. */
+const onView = (page: Page, at: P2) =>
+  page.evaluate(
+    ([x, y]) =>
+      document.elementFromPoint(x, y) === document.querySelector('[data-testid="viewport"] canvas'),
+    at,
+  );
+
+/** The view's canvas on the page. */
+async function viewBox(
+  page: Page,
+): Promise<{ x: number; y: number; width: number; height: number }> {
+  const box = await page.getByTestId("viewport").locator("canvas").boundingBox();
+  if (!box) throw new Error("no view");
+  return box;
+}
+
 /** Counts the WebGL program links, from the page's first, and notes the problems it takes. */
 async function countLinks(page: Page): Promise<void> {
   await page.addInitScript(() => {
@@ -2373,6 +2390,31 @@ test("after a camera drag that ends off the view, a tool shows its preview", asy
   expect((await toolState(page)).hint).toBeUndefined();
   await point(page, [20, -20, 300]);
   await expect(hint).toContainText("bar b2");
+});
+
+test("a press on the view let go just off it, within a click's 4 pixels, clicks nothing", async ({
+  page,
+}) => {
+  const s = await project("G52");
+  await openTab(page, s);
+  await look(page, "Front");
+  await selectByIds(page, ["b2"]);
+  expect(await selected(page)).toEqual(["b2"]);
+  // Halfway down the view's left side: pressed 2 pixels inside it, let go 2 pixels outside.
+  const view = await viewBox(page);
+  const y = view.y + view.height / 2;
+  const [press, release]: [P2, P2] = [
+    [view.x + 2, y],
+    [view.x - 2, y],
+  ];
+  expect(await onView(page, press)).toBe(true);
+  expect(await onView(page, release)).toBe(false);
+  await page.mouse.move(...press);
+  await page.mouse.down();
+  await page.mouse.move(...release);
+  await page.mouse.up();
+  await painted(page);
+  expect(await selected(page)).toEqual(["b2"]);
 });
 
 test("an armed end pick says and tints what its click takes, with brackets shown, hidden or absent", async ({

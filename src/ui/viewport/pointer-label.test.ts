@@ -272,13 +272,20 @@ const pointerAt = (clientX: number, clientY: number, buttons = 0) => ({
 
 describe("trackPointer", () => {
   afterEach(() => {
+    vi.unstubAllGlobals();
     viewPointer.value = undefined;
   });
   const fire = (on: EventTarget, type: string, e: object = {}) =>
     on.dispatchEvent(Object.assign(new Event(type), e));
+  /** The page, as far as what is at a point of it: the canvas, but left of x 0. */
+  const page = (canvas: EventTarget, elsewhere = new EventTarget()) =>
+    vi.stubGlobal("document", {
+      elementFromPoint: (x: number) => (x < 0 ? elsewhere : canvas),
+    });
 
   it("holds the pointer while it is on the canvas, and whether a button is down", () => {
     const canvas = new EventTarget();
+    page(canvas);
     const off = trackPointer(canvas);
     expect(viewPointer.value).toBeUndefined();
     fire(canvas, "pointermove", pointerAt(10, 20));
@@ -302,6 +309,23 @@ describe("trackPointer", () => {
     expect(viewPointer.value).toBeUndefined();
     fire(canvas, "pointermove", pointerAt(10, 20));
     expect(viewPointer.value).toBeUndefined();
+  });
+
+  it("forgets the pointer when a press is let go off the canvas, which holds it till then", () => {
+    // The view holds the pointer from a left press, so the release comes to the canvas wherever it
+    // is let go. What the page has at that point says whether the pointer is on the canvas.
+    const canvas = new EventTarget();
+    page(canvas);
+    const off = trackPointer(canvas);
+    fire(canvas, "pointerdown", pointerAt(2, 20, 1));
+    fire(canvas, "pointermove", pointerAt(-3, 20, 1));
+    fire(canvas, "pointerup", pointerAt(-3, 20));
+    expect(viewPointer.value).toBeUndefined();
+    // Let go on it, the pointer is held as before.
+    fire(canvas, "pointerdown", pointerAt(2, 20, 1));
+    fire(canvas, "pointerup", pointerAt(3, 20));
+    expect(viewPointer.value).toMatchObject({ e: { clientX: 3 }, pressed: false });
+    off();
   });
 
   it("knows of a press before the view acts on it", () => {

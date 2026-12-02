@@ -600,7 +600,7 @@ version.
 
 ## Separate findings
 
-None of these is fixed here.
+None of these is fixed here, unless it says so.
 
 - **The pin's ring, looked at along its axis.** The ring's test looks at it from the top, without
   perspective.
@@ -696,6 +696,17 @@ None of these is fixed here.
     toggle over the press (**measured**). What a box takes is its rectangle, and whether it was
     drawn to the left (**read from code**), so the test now starts each box at a corner on its side
     that no control covers, and it passes.
+  - **A release off the view.** As the canvas holds the pointer, a release let go off it comes to
+    the view too, at a point that isn't on it. A press of 4 pixels or less let go just off the view
+    was a click there: with Select, a pick at that point emptied the selection (**measured**: its
+    browser test failed so). A pick there could also take a part drawn past the view's edge, or
+    under a control (**read from code**). The view now clicks, and picks a hover, only when the
+    canvas is what is at the release (`document.elementFromPoint`, as a revision's hover already
+    asks). A box still takes its rectangle wherever it is let go. The pointer label's
+    `trackPointer` forgets the pointer at such a release; its unit test failed first. A camera drag
+    let go off the view, over the page, left nothing hovered even before this (**measured**, one
+    run). Whether Chrome's `pointerleave` cleared it after the release, or the pick missed, wasn't
+    found, so that has no test.
   - **On `main` (`dd66346`)** the press is recorded and the pointer held the same way, and the hover
     and `tool.move` also wait until `down` is cleared (**read from code**). So `main` likely has the
     same problem (**inferred**).
