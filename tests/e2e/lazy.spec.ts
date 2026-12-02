@@ -1280,7 +1280,8 @@ test("Try again pressed while fields that mounted again ask again: what comes of
 /**
  * With something asked of the fields while they do not load: Enter held on Try again, then pressed
  * again, and Space too where `to` is a label, do nothing (`loadQuietly`). The focus goes to `to`,
- * which holds `control` and is no control, with its ring, and one Tab goes on to `control`.
+ * which holds `control` and is no control, with its ring, and one Tab goes on to `control`. Left,
+ * `to` is no place to go to again.
  */
 async function intoAsked(
   page: Page,
@@ -1304,6 +1305,9 @@ async function intoAsked(
   }
   await page.keyboard.press("Tab");
   await expect(control).toBeFocused();
+  // It is no place to go to once it is left: neither a Tab stop nor ringed from inside.
+  await expect.soft(to).not.toHaveAttribute("tabindex");
+  await expect.soft(to).not.toHaveAttribute("data-lazy-place");
 }
 
 /** Selects `id` from the outline while the fields do not load, and opens its menu there. */
