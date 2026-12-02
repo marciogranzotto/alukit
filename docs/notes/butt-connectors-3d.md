@@ -457,6 +457,11 @@ Unless it says otherwise, what follows is **read from code**:
   - **A part's hover after a revision:** the part's frame, above (`987f8c3`, `66d0276`). Passes.
   - **A revision that waits for a Duplicate:** Copy and Paste took no keys while the view's own
     element had the focus (`0de3475`; **measured** with a probe, then **read from code**). Passes.
+    They take them there now, and, as before, with the focus on a button of the tool rail or the
+    view's toggles, which are inside the viewport: a button isn't typing. The command bar's field,
+    in the view's region but not the viewport, still keeps them (**read from code**). The unit
+    test's first stand-in page put a toolbar button straight in the view's region and expected it
+    refused; it now follows the page's real layout.
   - **Six tests of readable rows:** a status chip didn't wrap in a connector's line (`22b8d12`;
     **measured** with a probe). They pass.
   - **Two camera drags let go off the view** (`5a1d6a9`; see "A camera drag that ends off the

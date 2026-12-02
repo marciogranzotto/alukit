@@ -34,9 +34,11 @@ const pointerTool = () => activeTool.peek() === "select" || activeTool.peek() ==
 /**
  * Whether the keyboard is the view's or the outline's, so a chord is the app's to take: with the
  * focus on nothing, on the view's region itself (App.tsx's `main#canvas`, where a click in the
- * view leaves it, as the canvas can't have it, and where its skip link puts it), or inside the
- * viewport or the outline. Not on a control or field elsewhere in the view's region, such as the
- * toolbar's or the command bar's. Duplicate, Copy and Paste all ask this.
+ * view leaves it, as the canvas can't have it, and where its skip link puts it), or on anything
+ * inside the viewport or the outline. The viewport holds the tool rail and the view's toggles
+ * (Viewport.tsx), so a button of theirs takes them too: a button isn't typing. Not a control or
+ * field elsewhere in the view's region, such as the command bar's field under the view. Duplicate,
+ * Copy and Paste all ask this.
  */
 export function onTheView(): boolean {
   if (typeof document === "undefined") return true;
