@@ -1902,12 +1902,39 @@ test("a pin's known neck ends closed, in a dashed ring", async ({ page }) => {
       silhouettes.every((s) => toSegment(p, s) >= CLEAR_PX),
   );
   const share = kept.filter((k) => !k).length / kept.length;
+  // What that should leave out, from the geometry alone, at the tilt and zoom the camera has.
+  // Without perspective (`look`), the ring is an ellipse of semi-axes R and R cos t, R its radius in
+  // pixels, and each silhouette runs from one of its two sides along the short axis, for the neck's
+  // height drawn, (to − from) sin t. The edges stand `CLEAR_PX` from the ring (above), so only the
+  // silhouettes should leave points out; a point an edge left out too would show as a larger share.
+  // At each side, an angle f from it round the ring: on the half the silhouette runs beside, the
+  // points within `CLEAR_PX` of it across, R(1 − cos f) under it; on the other half, those within
+  // `CLEAR_PX` of its end.
+  await expect(page.getByTestId("projection")).toHaveAttribute("aria-pressed", "true");
+  const t = Math.acos((eye[2] as number) / Math.hypot(...eye));
+  const ppm = await pxPerMm(page);
+  const R = PIN.ring.r * ppm;
+  const beside = Math.acos(1 - CLEAR_PX / R);
+  // That holds while those points are beside the silhouette, not past its far end.
+  const neckPx = (PIN.neck.to - PIN.neck.from) * Math.sin(t) * ppm;
+  expect(R * Math.cos(t) * Math.sin(beside)).toBeLessThanOrEqual(neckPx);
+  // The distance to the silhouette's end grows with f up to a quarter turn: found by halving.
+  const fromEnd = (f: number) => Math.hypot(R * (1 - Math.cos(f)), R * Math.cos(t) * Math.sin(f));
+  let [lo, hi] = [0, Math.PI / 2];
+  for (let k = 0; k < 40; k++) {
+    const mid = (lo + hi) / 2;
+    if (fromEnd(mid) < CLEAR_PX) lo = mid;
+    else hi = mid;
+  }
+  // Two sides, each an arc of `beside + lo` out of 2π.
+  const expected = (beside + lo) / Math.PI;
   test.info().annotations.push({
     type: "ring",
-    description: `${Math.round(share * 1000) / 10} % left out, near something else drawn`,
+    description: `${Math.round(share * 1000) / 10} % left out, near something else drawn; ${Math.round(expected * 10000) / 100} % from the geometry, at ${Math.round((t * 1800) / Math.PI) / 10}° and ${Math.round(ppm * 100) / 100} px/mm`,
   });
-  // A small part, by its two sides: at least three quarters of it are checked.
-  expect(share).toBeLessThan(0.25);
+  // Each of the two arcs holds as many of the ring's points as its length in points, to within
+  // one. The camera has no perspective, so nothing else parts the two.
+  expect(Math.abs(share - expected)).toBeLessThanOrEqual(2 / ring.length);
   // The stretches, in order round the ring from a point left out, so none is cut in two.
   const first = kept.indexOf(false);
   const stretches: OnLine[][] = first < 0 ? [ring] : [];

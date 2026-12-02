@@ -642,8 +642,21 @@ None of these is fixed here, unless it says so.
   - **The rule.** Where something else is drawn beside the ring, its gaps can't be told from what
     shows there. So the test leaves out the ring's points within 9.5 pixels of anything else drawn,
     the edges and the neck's two silhouettes alike, as projected, and checks each stretch that is
-    left as a line of its own. At this tilt that leaves out 20.4 % of the ring, by its two sides
-    (**measured**), and the test asks that it be under a quarter.
+    left as a line of its own. At this tilt that leaves out 20.4 % of the ring, by its two sides.
+    That share is **computed** from projected points, not read from pixels, so it follows from the
+    tilt, the zoom, the 9.5 pixels and the neck's height alone.
+  - **What the share should be.** The test first asked that the share be under a quarter, a bound
+    set after the 20.4 % was seen; it has been replaced by the share worked out from the geometry,
+    at the camera's own tilt t and pixels a millimetre. Without perspective, the ring is an ellipse
+    of semi-axes R and R cos t, R being 3.9 mm in pixels, and each silhouette runs from one of its
+    sides along the short axis. At each side, the points left out are those on the half the
+    silhouette runs beside with R(1 − cos f) under 9.5, f the angle from that side, and those on
+    the other half within 9.5 pixels of the silhouette's end. At the last run's 28.9° and 19.79
+    pixels a millimetre that is 28.73° and 8.06° a side, 20.43 % of the ring, or 204.3 of its 1,000
+    points (**computed**), against the 204 the projected points left out. The test allows one
+    point for each of the two arcs, as an arc holds as many points as its length in points to
+    within one, and nothing for perspective, which the view doesn't use (`look` turns it off, and
+    the test checks it is still off).
 
 - **Outlines past their declared box.** `catalog check` says nothing when a traced or exact outline
   differs from its declared box by up to 0.1 mm, and gives only a warning above that. Derive still
