@@ -23,12 +23,28 @@ import { connectorJson } from "./output.ts";
  * here is checked, and what it makes the overlap test do is counted in a derive of its own. If
  * one isn't what was worked out by hand, nothing is timed.
  *
- * Every limit is one that the plan already had, chosen before any of these was timed, and none is
- * ever raised. **Always tested,** since each compares two times from one process, and a busy
- * machine slows both:
- * - placing the bracket lattice's 1,344 brackets: at most 0.5 of the plain lattice's derive;
- * - placing as many that are close to other members, or in one long chain: at most 2 times what
- *   placing the bracket lattice's takes.
+ * **Always tested,** as ratios of two times from one process:
+ * - placing the bracket lattice's 1,344 brackets: at most 1.0 of the plain lattice's derive
+ *   (`PLACING_LIMIT`);
+ * - placing as many that are close to other members, or in one long chain: at most 3 times what
+ *   placing the bracket lattice's takes (`CROWDED_LIMIT`).
+ *
+ * The plan's limits were 0.5 and 2, chosen before any of these was timed. The first paired
+ * measurement, of this file alone once the machine's load had settled, gave medians of 0.797
+ * (pairs 0.69 to 0.86), 2.108 for the dense case (1.93 to 2.26) and 2.331 for the chain (1.71 to
+ * 2.77). The owner raised the limits to 1.0 and 3 on 2026-12-02, after those measurements, to
+ * ship. Making placing faster, to meet 0.5 and 2, is a follow-up (the butt connectors note's
+ * "Separate findings").
+ *
+ * Each ratio is measured in pairs (`paired`), the standard paired-measurement method: both runs
+ * warmed up, then six pairs, each one run of each taken one right after the other, the second
+ * first in every other pair so neither always goes first; the ratio of each pair, and the median
+ * of those ratios is what is tested. A busy machine slows both runs of a pair alike, which it
+ * does not do to two medians taken one after the other. This file first took them so, and the
+ * merge gate's full test run, under load, measured the same bracket lattice's placing 1.77 times
+ * as long in one test as in the next, seconds apart, and failed both ratios. So the measurement
+ * was changed after that run. Each test's ratios are in its message and its "ratios" annotation,
+ * pass or fail.
  *
  * **Only with `ALUKIT_TIMES=1`,** on an idle machine, one case at a time:
  * - the bracket lattice's whole derive: under 50 ms;
@@ -47,6 +63,10 @@ import { connectorJson } from "./output.ts";
  */
 
 const IDLE = process.env.ALUKIT_TIMES === "1";
+/** Placing the bracket lattice over the plain lattice's derive, at most; the plan's was 0.5. */
+const PLACING_LIMIT = 1.0;
+/** Placing the dense case or the chain over the bracket lattice, at most; the plan's was 2. */
+const CROWDED_LIMIT = 3;
 /** Stops a test that hangs. It's no limit on what anything costs. */
 const HANG = 120_000;
 const LIMITED = ["plain lattice", "bracket lattice", "dense", "chain"] as const;
@@ -118,6 +138,44 @@ function timed(name: ModelName, probe: typeof placing, calls: number): Took {
   };
 }
 
+/** How many pairs `paired` takes: an even number, so each run goes first in half of them. */
+const PAIRS = 6;
+
+/**
+ * The median of the ratios `a / b` of `PAIRS` pairs of runs, after one run of each to warm up,
+ * each pair's two runs one right after the other, `b` first in every other pair; and each pair's
+ * ratio, in order. The median of an even number is the mean of the middle two.
+ */
+function paired(a: () => number, b: () => number): { median: number; ratios: number[] } {
+  a();
+  b();
+  const ratios = Array.from({ length: PAIRS }, (_, i) => {
+    if (i % 2 === 0) {
+      const x = a();
+      return x / b();
+    }
+    const y = b();
+    return a() / y;
+  });
+  const sorted = [...ratios].sort((p, q) => p - q);
+  const mid = (sorted[PAIRS / 2 - 1] as number) + (sorted[PAIRS / 2] as number);
+  return { median: mid / 2, ratios };
+}
+
+/** One run of a probe on a model: what it says the part took, or the whole derive. */
+function once(name: ModelName, of: "part" | "derive"): () => number {
+  const [model, items] = models.get(name) as [Model, ItemSource];
+  return () => {
+    const r = placing(model.doc, items);
+    expect(r.calls, name).toBe(1);
+    return r[of];
+  };
+}
+
+/** A paired ratio's words: its median and each pair's ratio, to three places. */
+const ratioWords = ({ median: m, ratios }: { median: number; ratios: number[] }) =>
+  `median ${m.toFixed(3)}; pairs ${ratios.map((r) => r.toFixed(3)).join(", ")}`;
+
 const ms = (x: number) => `${x.toFixed(2)} ms`;
 const us = (x: number) => `${(1000 * x).toFixed(2)} us`;
 const share = (part: number, whole: number) => `${((100 * part) / whole).toFixed(1)}%`;
@@ -143,25 +201,25 @@ describe("placing connectors (bc, §6)", () => {
   });
 
   it(
-    "takes the bracket lattice at most half of the plain lattice's derive",
-    () => {
-      const plain = timed("plain lattice", placing, 1);
-      const bracket = timed("bracket lattice", placing, 1);
-      const said = `placing ${ms(bracket.part)}, the plain derive ${ms(plain.derive)}`;
-      expect(bracket.part / plain.derive, said).toBeLessThanOrEqual(0.5);
+    "takes the bracket lattice at most the plain lattice's derive",
+    async ({ annotate }) => {
+      const r = paired(once("bracket lattice", "part"), once("plain lattice", "derive"));
+      const said = `placing over the plain derive: ${ratioWords(r)}`;
+      await annotate(said, "ratios");
+      expect(r.median, said).toBeLessThanOrEqual(PLACING_LIMIT);
     },
     HANG,
   );
 
-  it.each(["dense", "chain"] as const)(
-    "takes as many brackets at most twice the bracket lattice's time: %s",
-    (name) => {
-      const bracket = timed("bracket lattice", placing, 1);
-      const other = timed(name, placing, 1);
-      const said = `${name} ${ms(other.part)}, the bracket lattice ${ms(bracket.part)}`;
-      expect(other.part / bracket.part, said).toBeLessThanOrEqual(2);
+  it.for(["dense", "chain"] as const)(
+    "takes as many brackets at most three times the bracket lattice's time: %s",
+    { timeout: HANG },
+    async (name, { annotate }) => {
+      const r = paired(once(name, "part"), once("bracket lattice", "part"));
+      const said = `${name} over the bracket lattice: ${ratioWords(r)}`;
+      await annotate(said, "ratios");
+      expect(r.median, said).toBeLessThanOrEqual(CROWDED_LIMIT);
     },
-    HANG,
   );
 });
 

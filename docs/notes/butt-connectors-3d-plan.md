@@ -1092,8 +1092,8 @@ has to be done on an idle machine.
 
 | Budget | Test |
 |---|---|
-| Placement for the bracket lattice, with its members, ≤ 0.5 of the plain lattice's derive (median of 5, same process) | new unit test, as in `batch-cost.test.ts` |
-| A dense case and a 1,344-group chain ≤ 2 × the sparse bracket lattice's placement; record their absolute times on an idle machine | new unit test |
+| Placement for the bracket lattice, with its members, ≤ 0.5 of the plain lattice's derive (median of 5, same process). *Not met at first measurement: the test's limit is 1.0 since 2026-12-02, and meeting 0.5 is a follow-up (`connectors-cost.test.ts`; the note's "Separate findings")* | new unit test, as in `batch-cost.test.ts` |
+| A dense case and a 1,344-group chain ≤ 2 × the sparse bracket lattice's placement; record their absolute times on an idle machine. *Not met at first measurement: the test's limit is 3 since 2026-12-02, and meeting 2 is a follow-up (as above)* | new unit test |
 | Without units, placement builds no index and makes no records | counter in the unit test, not a small time difference |
 | The bracket lattice's full derive **< 50 ms**, measured idle with 5 warm runs and reported with its existing generation cost separated. If it misses, report and fix the cause; don't raise it | release measurement, not a noisy CI timing |
 | Added compact JSON ≤ 400 KB, and its serialization measured | unit test for bytes, with the time in its report |

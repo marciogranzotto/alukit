@@ -879,6 +879,16 @@ review's, on `9c02e38`'s build, with its labels.
   and at 200 % zoom's 640 px; at 200 % only 8 px of a connector's line and its side's list show,
   so neither can be read there (the second re-check, **measured** by the designer; the browser
   tests' click at 200 % measured the list at x 631.8 too).
+- **Placing is slower than the plan's limits.** `connectors-cost.test.ts` first ran in the merge
+  gate on 2026-12-02. Measured in pairs, alone on a quiet machine, placing the bracket lattice
+  took a median of 0.797 of the plain lattice's derive (pairs 0.855, 0.783, 0.691, 0.828, 0.761,
+  0.812; the plan's limit 0.5), the dense case 2.108 times the bracket lattice's placing (2.134,
+  2.034, 1.932, 2.194, 2.081, 2.257) and the chain 2.331 times (2.319, 2.344, 1.708, 2.770,
+  2.182, 2.414; the plan's limit 2) (**measured**). The owner raised the test's limits to 1.0 and
+  3 that day, to ship; making placing faster, to meet 0.5 and 2, is the follow-up, whose cause is
+  found first. Not yet known: whether alternating two models in the pairs makes each run colder
+  than one after the other (the gate's back-to-back run gave 0.544 for the first, under load), so
+  compare the two ways on an idle machine first (**inferred**).
 - **Handles while a pick is armed** (the note's question). Not tested. The review's opinion: hide
   or turn off the handles while a pick is armed, and bring them back on Esc.
 - **Deleting a post and its saved sides** (the note's question). The review says yes, clear them,
