@@ -164,6 +164,11 @@ export interface SideChoice {
   clears?: string;
   /** Why nothing can be chosen yet. */
   waits?: string;
+  /**
+   * The option of a saved side that is none of the listed places, said as the others are
+   * (`sideWords`' `list`, call 172), with that it isn't one of them; only with `UNLISTED`.
+   */
+  unlisted?: string;
   places: { key: string; words: string; taken: boolean }[];
 }
 
@@ -288,6 +293,9 @@ function sideRows(
         : alukitWords(m, rest[index - sides.length]),
       ...(after.length > 0 ? { clears: `AluKit's choice here also clears ${others}.` } : {}),
       ...(index > sides.length ? { waits: `Choose side ${sides.length + 1} first.` } : {}),
+      ...(own && !now
+        ? { unlisted: `${savedWords(m, end, sides[index], true)}, not one of these places` }
+        : {}),
       places: places.map((place) => {
         const by = at.findIndex((x, i) => x === place && i !== index);
         // With what its box would reach there, as the line's places say it (finding 2), and its
@@ -317,11 +325,14 @@ function sideRows(
   return { places, rows };
 }
 
-/** A saved side in words, or as it is written when it is none. */
-function savedWords(m: Model, end: string, side: unknown): string {
-  if (typeof side === "string") return sideWords(m, end, side);
+/**
+ * A saved side in words, or as it is written when it is none; with `list`, as an option of the
+ * side's list says it (`sideWords`).
+ */
+function savedWords(m: Model, end: string, side: unknown, list = false): string {
+  if (typeof side === "string") return sideWords(m, end, side, undefined, list);
   if (isObject(side) && typeof side.face === "string" && typeof side.across_mm === "number") {
-    return sideWords(m, end, side.face, side.across_mm);
+    return sideWords(m, end, side.face, side.across_mm, list);
   }
   return valueWords(side);
 }
@@ -737,9 +748,9 @@ export function ConnectorRows({
                       onChange={(ev) => choose(e, r, ev.currentTarget as HTMLSelectElement)}
                     >
                       <option value="">{c.alukit}</option>
-                      {s && c.value === UNLISTED && (
+                      {c.unlisted !== undefined && (
                         <option value={UNLISTED} disabled>
-                          {`${s.words}, not one of these places`}
+                          {c.unlisted}
                         </option>
                       )}
                       {c.places.map((p) => (

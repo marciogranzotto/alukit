@@ -1284,7 +1284,10 @@ test("a wrong side says so by its list and in Problems, with AluKit's own bracke
   // It is read with the list, which still shows what is saved, and can't choose it again.
   const choose = page.getByTestId("choose-b2.a-0");
   await expect(choose).toHaveAccessibleDescription(/does not face along b1, so it is not used/);
-  await expect(choose.locator("option:checked")).toHaveText(/^\+y .*, not one of these places$/);
+  // Said as the list's other options are (call 172): its world direction first.
+  await expect(choose.locator("option:checked")).toHaveText(
+    /^\+Y face of b2 \(\+y\), not one of these places$/,
+  );
   await expect(choose.locator("option:checked")).toBeDisabled();
   await page.getByRole("tab", { name: "Problems" }).click();
   const problems = page.getByTestId("problems");
@@ -3108,12 +3111,14 @@ test("another writer's edit never leaves the focus on another side's Clear", asy
   const focused = () =>
     page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? "");
 
-  // Moved: the focus goes with its side, whose button is another place's now.
+  // Moved: the focus goes with its side, whose button is another place's now. A button names its
+  // side as its row does, in world words (call 172).
+  const minusX = "world −X face of b2 (−x)";
   await page.getByTestId("clear-b2.a-1").focus();
-  expect(await focused()).toContain("side 2 of 2 at b2.a: -x");
+  expect(await focused()).toContain(`side 2 of 2 at b2.a: ${minusX}`);
   await save([...sides].reverse());
   await waitDrawn(page, 1);
-  await expect.poll(focused).toContain("side 1 of 2 at b2.a: -x");
+  await expect.poll(focused).toContain(`side 1 of 2 at b2.a: ${minusX}`);
   // Removed: it goes to the end's connectors, and never to the side that is left.
   await save(sides.slice(0, 1));
   await waitDrawn(page, 2);

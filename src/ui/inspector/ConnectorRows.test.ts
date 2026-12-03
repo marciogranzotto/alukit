@@ -1448,7 +1448,8 @@ describe("the rows", () => {
       const m = await draw("c1");
       const select = find("choose-b2.a-0");
       const own = options("choose-b2.a-0").find(([value]) => value === select?.value);
-      expect(own?.slice(1)).toEqual([`${PX()}, not one of these places`, false]);
+      // Said as the list's other options say theirs (call 172), so it reads as one of them.
+      expect(own?.slice(1)).toEqual([`${LIST_PX}, not one of these places`, false]);
       const problem = sideProblems(m, "c1")[0];
       expect(problem?.message).toContain("needs an across_mm");
       const said = get("problems-connector_sides/b2.a/0");
