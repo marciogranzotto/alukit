@@ -1180,6 +1180,9 @@ regression and some smaller things ([`notes/butt-connectors-3d.md`](notes/butt-c
   selected**, as the designer saw; the call said it didn't.
 - §8 The hover: **its label keeps clear of the bars its words name, near the joint**, where one
   move can, and of the connector alone where not. Call 178.
+- §8 A label by the pointer **keeps the same 4 px from the view's edges as the places it is moved
+  to**, so one by an edge can still be moved off what it keeps clear of (the designer's second
+  re-check). Call 179.
 
 ### Startup size
 
@@ -5653,6 +5656,12 @@ comparison with the version before, and the rest of the browser and accessibilit
      size of the joint and of its own box, where any place it could take stands. Where no move
      keeps clear of them all, it keeps clear of the connector alone, as before: more to keep clear
      of must never leave it over what it names first (§8).
+179. *New in 2.3, butt connectors in 3D, after the designer's second re-check, open.* A label by
+     the pointer (the hover label, a tool's hint) counts a side of the pointer as fitting only
+     where it lies 4 px (`EDGE_GAP_PX`) from the view's edges, the gap every place it is moved to
+     keeps. With no gap it could start within that 4 px, and then no move off what it keeps clear
+     of was taken. Where neither side fits, the one that moves inside the less is taken, so one
+     that fits without the gap moves at most 4 px and stays off the pointer (§8).
 
 ## 15. Review 1 resolution
 

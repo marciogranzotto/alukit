@@ -36,15 +36,21 @@ export function onPage(b: ViewBox, view: PageBox): PageBox {
  * left (or top) edge, where its start is read. Pure.
  */
 export function nudgeInside(b: PageBox, view: PageBox, gap: number): [number, number] {
-  const axis = (lo: number, hi: number, vlo: number, vhi: number) => {
-    if (lo < vlo + gap || hi - lo > vhi - vlo - 2 * gap) return vlo + gap - lo;
-    if (hi > vhi - gap) return vhi - gap - hi;
-    return 0;
-  };
   return [
-    axis(b.left, b.right, view.left, view.right),
-    axis(b.top, b.bottom, view.top, view.bottom),
+    nudgeAlong(b.left, b.right, view.left, view.right, gap),
+    nudgeAlong(b.top, b.bottom, view.top, view.bottom, gap),
   ];
+}
+
+/**
+ * `nudgeInside` on one axis: how far to move a span from `lo` to `hi` so it lies from `vlo` to
+ * `vhi`, `gap` from both. The label by the pointer places itself on each axis by it (the
+ * designer's second re-check). Pure.
+ */
+export function nudgeAlong(lo: number, hi: number, vlo: number, vhi: number, gap: number): number {
+  if (lo < vlo + gap || hi - lo > vhi - vlo - 2 * gap) return vlo + gap - lo;
+  if (hi > vhi - gap) return vhi - gap - hi;
+  return 0;
 }
 
 const shift = (b: PageBox, dx: number, dy: number): PageBox => ({

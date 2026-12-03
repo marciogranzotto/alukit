@@ -1,6 +1,6 @@
 import { effect, untracked } from "@preact/signals";
 import { useLayoutEffect, useRef } from "preact/hooks";
-import { clearOfFirst, EDGE_GAP_PX, nudgeInside, type PageBox } from "../../viewer/labels.ts";
+import { clearOfFirst, EDGE_GAP_PX, nudgeAlong, type PageBox } from "../../viewer/labels.ts";
 import type { ToolPointer, Viewer } from "../../viewer/scene.ts";
 import { hidden, selection } from "../focus.ts";
 import { model } from "../store.ts";
@@ -29,22 +29,35 @@ export interface Size {
   h: number;
 }
 
-/** Where a label starts on one axis: after the pointer, else before it, where that fits. */
-function beside(at: number, size: number, lo: number, hi: number): number | undefined {
-  const fits = (from: number) => from >= lo && from + size <= hi;
-  return [at + POINTER_GAP_PX, at - POINTER_GAP_PX - size].find(fits);
+/**
+ * Where a label starts on one axis: after the pointer, else before it, where that lies inside the
+ * view `EDGE_GAP_PX` from its edges; else whichever of the two is moved inside the less
+ * (`nudgeAlong`), after the pointer on a tie. The gap is the one every place `clearOf` moves it
+ * to keeps: a label that started within it could be moved nowhere (the designer's second
+ * re-check). Where one side fits without the gap, it is moved by at most the gap, which is less
+ * than `POINTER_GAP_PX`, so it stays off the pointer.
+ */
+function beside(at: number, size: number, lo: number, hi: number): number {
+  const after = at + POINTER_GAP_PX;
+  const before = at - POINTER_GAP_PX - size;
+  const toAfter = nudgeAlong(after, after + size, lo, hi, EDGE_GAP_PX);
+  const toBefore = nudgeAlong(before, before + size, lo, hi, EDGE_GAP_PX);
+  if (toAfter === 0) return after;
+  if (toBefore === 0) return before;
+  return Math.abs(toBefore) < Math.abs(toAfter) ? before + toBefore : after + toAfter;
 }
 
 /**
  * Where a label's top left corner goes, on the page: right of the pointer and below it, or
- * across it on each axis where it would leave the view. An axis on which neither side fits is
- * moved inside (`nudgeInside`, which keeps the start of a label larger than the view), so the
- * label covers the pointer only where none of the four places fits. Then it is moved out of
- * anything in `avoid` that it covers, as the selection's label is (`clearOf`): the hover label
- * keeps off what it names, whose box holds the pointer, so it stays off the pointer too. Where
- * no such move stays in the view, it stays where it was. With `also`, it keeps clear of those as
- * well where one move can, and of `avoid` alone where not (`clearOfFirst`): the hover label and
- * the bars its words name, near the joint (the designer's re-check). Pure.
+ * across it on each axis where it would come within `EDGE_GAP_PX` of the view's edges. An axis on
+ * which neither side fits is moved inside, the side that moves the less (`beside`, `nudgeAlong`,
+ * which keeps the start of a label larger than the view), so the label covers the pointer only
+ * where none of the four places fits. Then it is moved out of anything in `avoid` that it covers,
+ * as the selection's label is (`clearOf`): the hover label keeps off what it names, whose box
+ * holds the pointer, so it stays off the pointer too. Where no such move stays in the view, it
+ * stays where it was. With `also`, it keeps clear of those as well where one move can, and of
+ * `avoid` alone where not (`clearOfFirst`): the hover label and the bars its words name, near the
+ * joint (the designer's re-check). Pure.
  */
 export function pointerLabelAt(
   at: Point,
@@ -53,17 +66,10 @@ export function pointerLabelAt(
   avoid: readonly PageBox[] = [],
   also: readonly PageBox[] = [],
 ): Point {
-  const x = beside(at.x, size.w, view.left, view.right);
-  const y = beside(at.y, size.h, view.top, view.bottom);
-  let p: Point;
-  if (x !== undefined && y !== undefined) p = { x, y };
-  else {
-    const left = x ?? at.x + POINTER_GAP_PX;
-    const top = y ?? at.y + POINTER_GAP_PX;
-    const box = { left, top, right: left + size.w, bottom: top + size.h };
-    const [dx, dy] = nudgeInside(box, view, EDGE_GAP_PX);
-    p = { x: x ?? left + dx, y: y ?? top + dy };
-  }
+  const p = {
+    x: beside(at.x, size.w, view.left, view.right),
+    y: beside(at.y, size.h, view.top, view.bottom),
+  };
   if (avoid.length === 0 && also.length === 0) return p;
   const box = { left: p.x, top: p.y, right: p.x + size.w, bottom: p.y + size.h };
   const lists = also.length > 0 ? [[...avoid, ...also], avoid] : [avoid];

@@ -3506,10 +3506,22 @@ const cornersOf = ([x0, y0, z0]: V3, [x1, y1, z1]: V3): V3[] =>
 // bars its words name. G52's post mid-span with a bar along Y through each place's box, 50 above
 // the rail and 200 long: b4 through +x's (x 350 to 390), b5 through -x's (210 to 250). From the
 // front each is seen end on. The hover names both ("its box reaches b4 at … and b5 at …") and the
-// post, b2, whose joint is at the rail's top.
-test("a hover keeps clear of the bars it names near the joint, as of the bracket", async ({
-  page,
-}) => {
+// post, b2, whose joint is at the rail's top. The second re-check found it still over b5 and the
+// post with the pointer by the bracket's left side, where the label lay by the view's left edge.
+const HOVERED: V3[] = [
+  [370, -19, 70],
+  [330, -19, 30],
+  [330, -19, 110],
+];
+for (const on of HOVERED) {
+  test(`a hover at ${on.join(", ")} keeps clear of the bars it names near the joint, as of the bracket`, async ({
+    page,
+  }) => {
+    await hoverClearOfNamed(page, on);
+  });
+}
+
+async function hoverClearOfNamed(page: Page, on: V3): Promise<void> {
   const through = (x: number) => ({ item: "test-bc:Q40", a: [x, -100, 70], b: [x, 100, 70] });
   const s = await project("G52", T, { bars: { b4: through(370), b5: through(230) } });
   await openTab(page, s);
@@ -3519,10 +3531,11 @@ test("a hover keeps clear of the bars it names near the joint, as of the bracket
     bracket: await screens(page, cornersOf([320, -19, 20], [420, 19, 120])),
     b4: await screens(page, cornersOf([350, -100, 50], [390, 100, 90])),
     b5: await screens(page, cornersOf([210, -100, 50], [250, 100, 90])),
-    // The post from the rail's top to the bracket's.
-    b2: await screens(page, cornersOf([280, -20, 20], [320, 20, 120])),
+    // The post near the joint (design call 178): from the rail's top to the bracket's own size,
+    // its diagonal of about 146 mm, above the bracket's top.
+    b2: await screens(page, cornersOf([280, -20, 20], [320, 20, 266])),
   };
-  await hover(page, [370, -19, 70]);
+  await hover(page, on);
   const label = page.getByTestId("hover-label");
   await expect(label).toContainText("its box reaches b4 at");
   const box = await label.boundingBox();
@@ -3538,7 +3551,7 @@ test("a hover keeps clear of the bars it names near the joint, as of the bracket
   soft(box.y, at).toBeGreaterThanOrEqual(view.y - 0.5);
   soft(box.x + box.width, at).toBeLessThanOrEqual(view.x + view.width + 0.5);
   soft(box.y + box.height, at).toBeLessThanOrEqual(view.y + view.height + 0.5);
-});
+}
 
 test("Fit on a pin's connection frames its joint: the pin, the post's end and the rail there", async ({
   page,

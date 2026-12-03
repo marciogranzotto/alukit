@@ -866,13 +866,19 @@ review's, on `9c02e38`'s build, with its labels.
   in the inspector's text, the designer's re-check measured it at 88 px wide when doubled, where
   431 px of words get 66 px of room: the closed list shows only "Guess" and no side at all, where
   it showed about 10 characters before (**measured** by the designer). The list isn't the fix;
-  the value column is.
+  the value column is. At normal size too, a guessed place's closed list probably shows only
+  "Guessed by AluKit: 20 mm t…", so the direction is cut; the Side line above it says it in full
+  (the second re-check, **inferred** by the designer from text widths).
 - **The item palette under deuteranopia.** Under the browser's simulation, the legend's swatches
   for Q80 and B50 differ by 8 RGB units (dark) and 3 (light), and Q40 and B38 by 22 and 13
   (**measured**). The palette is the existing one, but connectors now take slots in it.
 - **The phone.** At 390 × 844 the page is 501 px wide, so the view and the inspector need
   sideways scrolling, and touch has no hover (**measured**). A tap on the bracket selected `c1`,
-  the side's list chose −x, and a tap on the Connectors toggle turned it off (**measured**).
+  the side's list chose −x, and a tap on the Connectors toggle turned it off (**measured**). The
+  inspector's value column starts at x 631.8, past the window's edge, both at a phone's 390 px
+  and at 200 % zoom's 640 px; at 200 % only 8 px of a connector's line and its side's list show,
+  so neither can be read there (the second re-check, **measured** by the designer; the browser
+  tests' click at 200 % measured the list at x 631.8 too).
 - **Handles while a pick is armed** (the note's question). Not tested. The review's opinion: hide
   or turn off the handles while a pick is armed, and bring them back on Esc.
 - **Deleting a post and its saved sides** (the note's question). The review says yes, clear them,
@@ -1378,7 +1384,9 @@ failed before it, against `30df97a`'s build or its code.
     is in view where both don't fit. Design call 174.
   - **Not done.** At a phone's width the inspector's column is past the window's edge: with the
     app unscrolled the list would start about 632 px across a 390 px window (**computed** from the
-    measurement below). Seeing it there needs the phone layout, a follow-up.
+    measurement below). Seeing it there needs the phone layout, a follow-up. At 200 % it starts
+    there too, x 631.8 in a 640 px window, so the line and the list can't be read at 200 %
+    either (the second re-check, **measured**; "The phone", in "Separate findings").
   - **Tests.** A browser test clicks the bracket at a phone's width and at 200 % (640 × 400 CSS
     pixels), and wants nothing but the inspector scrolled, the header where it was and the list in
     the inspector's view. Against `30df97a`'s build the app scrolled to (350, 0) at the phone's
@@ -1449,14 +1457,46 @@ failed before it, against `30df97a`'s build or its code.
     boxes, hovers the bracket from the front and wants the label clear of the bracket, of b4's and
     b5's ends, and of the post from the rail to the bracket's top. Against `30df97a`'s build the
     label covered the post: it ended at x 625 and y 353, over the post's x 603 to 629 and y 334
-    to 400 (**measured**). It missed b5 by 0.8 px at the test's window size, where the designer's
-    shot shows it over b5 (**computed** from the run's boxes), so the case shows the residual on
-    b2, the bar its side names. A unit test of the placement with the second list failed first,
-    the label going down onto the bar's end (**measured**: 40 passed, 1 failed), and one of
-    `hoverNames` failed as it didn't exist.
+    to 400 (**measured**). It missed b5 by 0.8 px (**computed** from the run's boxes). This said
+    that was the test's window size; it was the pointer's place. The test runs at 1280 × 800, as
+    the designer's scripts do; the designer's pointer was at (330, −19, 30), the test's at (370,
+    −19, 70). So the case showed the residual on b2, the bar its side names, and the fix missed
+    the designer's case (the second re-check, below). A unit test of the placement with the
+    second list failed first, the label going down onto the bar's end (**measured**: 40 passed, 1
+    failed), and one of `hoverNames` failed as it didn't exist.
 - **Corrections (5).** Finding 4's entry above said the pin isn't shown through its bars while
   its joint is selected. The designer saw its amber x-ray outline through the post then
   (**measured** by the designer, G55 in dark); the entry and design call 171 now say so.
 - **The side's list at doubled text (6): no change.** The designer measured it 88 px wide with
   the text doubled, showing only "Guess". The fix is the value column's, a follow-up, whose entry
   ("The inspector at large text", in "Separate findings") now has the measurement.
+
+## The designer's second re-check
+
+The designer checked these fixes again on the build at `666c89c`. Three of the four were good;
+the hover label was only partly fixed (the second re-check, **measured** with the designer's own
+scripts, at 1280 × 800 in both themes). The 200 % and guessed-list findings are in "Separate
+findings" ("The phone", "The inspector at large text").
+
+- **The hover label by the view's edge.** With the pointer at (330, −19, 30) the label still
+  covered b5's end (675 of 676 px²) and about 1,860 px² of the post, though a clear place exists.
+  At (370, −19, 70) it cleared them all.
+  - **Why (read from code; the designer inferred it).** `beside` counted a side as fitting where
+    it touched the view's edge, with no gap, but every place `clearOf` moves a label to keeps
+    `EDGE_GAP_PX` (4 px) from the edges. The label lay 3.6 px from the view's left edge, so no
+    move was taken, not even the one up that keeps its x, and it fell back to keeping clear of
+    the connector alone.
+  - **What changed.** One gap for both: a side fits where it lies `EDGE_GAP_PX` from the edges,
+    and an axis on which neither does takes the side that moves inside the less (`nudgeAlong`,
+    the rule `nudgeInside` already had, now shared). Where one side fits without the gap it is
+    moved by at most 4 px, less than the 14 px it stands off the pointer, so it stays off it.
+    The selection's label, which also uses `clearOf`, is placed by `nudgeInside` as before.
+    Design call 179.
+  - **Tests.** The browser test hovers at the designer's two pointer places as well as the
+    test's own. Against `666c89c`'s build, (330, −19, 30) failed, the label at (282, 282) over
+    b5 and the post (**measured**). (330, −19, 110) passed, the label above the bracket at (282,
+    229): the test's post then went only to the bracket's top. It now takes the post near the
+    joint as call 178 says, to 266 mm, one bracket's diagonal above the bracket, which that label
+    covers by about 1,690 px² (**computed** from that run's boxes). Two unit tests failed first
+    (**measured**: 40 passed, 2 failed): a label ending on the view's edges stayed there, and in
+    the designer's case it stayed over the bar's end at (302, 314) where (304, 256) is clear.

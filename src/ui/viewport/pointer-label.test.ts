@@ -40,15 +40,42 @@ const covers = (b: PageBox, p: Point) =>
   p.x >= b.left && p.x <= b.right && p.y >= b.top && p.y <= b.bottom;
 
 describe("pointerLabelAt", () => {
-  it("leaves a label that fits where it was, right up to the view's edges", () => {
+  const E = EDGE_GAP_PX;
+
+  it("leaves a label that fits where it was, right up to the gap it keeps from the view's edges", () => {
     for (const at of [
       { x: 300, y: 80 },
       { x: 600, y: 300 },
-      // It ends exactly on the right and bottom edges.
-      { x: 1100 - G - SIZE.w, y: 680 - G - SIZE.h },
+      // It ends exactly that gap from the right and bottom edges.
+      { x: 1100 - E - G - SIZE.w, y: 680 - E - G - SIZE.h },
     ]) {
       expect(pointerLabelAt(at, SIZE, VIEW)).toEqual({ x: at.x + G, y: at.y + G });
     }
+    // Ending on the edges themselves is within that gap, so it goes across the pointer, as the
+    // places it is moved to keep that gap too (`clearOf`).
+    const on = { x: 1100 - G - SIZE.w, y: 680 - G - SIZE.h };
+    expect(pointerLabelAt(on, SIZE, VIEW)).toEqual({
+      x: on.x - G - SIZE.w,
+      y: on.y - G - SIZE.h,
+    });
+  });
+
+  // The designer's second re-check: a label placed within that gap of the view's left edge could
+  // be moved nowhere, as every place it was moved to kept the gap and it didn't, so it stayed over
+  // a bar its words name. One gap for both now.
+  it("can still be moved out of what it keeps clear of when it lies by the view's edge", () => {
+    const wide: Size = { w: 390, h: 40 };
+    // Neither side fits the gap: before the pointer is 2 px short of it, after it 14 px past.
+    // The one moved the less goes in, and stays off the pointer.
+    const at = { x: 300 + G + wide.w + 2, y: 300 };
+    expect.soft(pointerLabelAt(at, wide, VIEW)).toEqual({ x: 300 + E, y: 300 + G });
+    // The bracket under the pointer, and a bar's end under the label: up is the shortest way out.
+    const named: PageBox = { left: 700, top: 250, right: 780, bottom: 350 };
+    const end: PageBox = { left: 560, top: 300, right: 620, bottom: 380 };
+    expect.soft(pointerLabelAt(at, wide, VIEW, [named], [end])).toEqual({
+      x: 300 + E,
+      y: 300 - E - wide.h,
+    });
   });
 
   const right = { x: 1090, y: 300 };
