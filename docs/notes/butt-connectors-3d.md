@@ -1510,3 +1510,17 @@ findings" ("The phone", "The inspector at large text").
     covers by about 1,690 px² (**computed** from that run's boxes). Two unit tests failed first
     (**measured**: 40 passed, 2 failed): a label ending on the view's edges stayed there, and in
     the designer's case it stayed over the bar's end at (302, 314) where (304, 256) is clear.
+- **The merge gate's browser failures, on `4a6f0e0`.** Three tests that the narrow runs above
+  left out (**measured** by the gate).
+  - **A saved side that isn't listed** was the one option of the side's list in the row's words,
+    "world +Y face of b2 (+y), not one of these places", where every other option is said as call
+    172 says it (read from code). It is now "+Y face of b2 (+y), not one of these places"; its
+    unit test failed first (**measured**: 133 passed, 1 failed).
+  - **A side's Clear** names its side in the row's world words, "world −X face of b2 (−x)", as
+    call 172 meant; the test still quoted "-x", and now quotes those.
+  - **Measure's snap on the cart's motor** said "end b31.b" for p8's top face centre. Since
+    `987f8c3` the first view frames the parts too, and from it b31.b, about 910 mm nearer the eye
+    (**computed**), is drawn 3.11 px from that centre (**measured**), close enough for an end to
+    win (`findSnap`).
+    The snap is right; the test now looks from the front, without perspective, where they are 274
+    px apart (**measured**).
