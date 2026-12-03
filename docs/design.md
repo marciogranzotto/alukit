@@ -23,7 +23,7 @@ with the version that takes it up. Calls left for the owner's review are marked 
 and calls 31–34; after the second acceptance run, 36–38; after the third, 39; after the fourth,
 40–44; call 6 has since been decided, under "UX redesign, S1" below; the later groups add theirs,
 up to 63–64 after the decided frame's ninth run, 65–67 for the traced sections, 68–71 for the end
-handles and the Move tool, 72–77 in "3D editing, E1", 78–79 in "3D editing, E0", 80–84 in "Gap X11", 85–89 in "3D editing, E2", 90–94 in "3D editing, E3", 95–99 in "3D editing, E4", 100–104 in "3D editing, E5", 105–107 in "3D editing, integration", 108 in "An end a failing joint claims", 109–114 in "Editing polish, core", 115–119 in "Editing polish, app", 120–124 in "Review fixes, joins", 125–129 in "Review fixes, machining and speed", 130–134 in "Review fixes, app", 135–137 in "Re-check fixes, core", 138–140 in "Re-check fixes, app", 141–143 in "The review's last items", 144–146 in "CI on Linux", 147–150 in "A price not given" and 151–158 in "Catalog pictures"). Changed text is marked *2.3*. The build was not changed for this draft, except as the
+handles and the Move tool, 72–77 in "3D editing, E1", 78–79 in "3D editing, E0", 80–84 in "Gap X11", 85–89 in "3D editing, E2", 90–94 in "3D editing, E3", 95–99 in "3D editing, E4", 100–104 in "3D editing, E5", 105–107 in "3D editing, integration", 108 in "An end a failing joint claims", 109–114 in "Editing polish, core", 115–119 in "Editing polish, app", 120–124 in "Review fixes, joins", 125–129 in "Review fixes, machining and speed", 130–134 in "Review fixes, app", 135–137 in "Re-check fixes, core", 138–140 in "Re-check fixes, app", 141–143 in "The review's last items", 144–146 in "CI on Linux", 147–150 in "A price not given", 151–158 in "Catalog pictures", 159–169 in "Butt connectors in 3D" and 170–173 in "Butt connectors in 3D: the designer review"). Changed text is marked *2.3*. The build was not changed for this draft, except as the
 groups below record, from "After acceptance run 2" to "Startup size". Notes are cited by
 name and decision number ("m4a 13" is decision 13 of
 [`notes/m4a-decisions.md`](notes/m4a-decisions.md)).
@@ -1067,9 +1067,122 @@ failed first.
   as the rest of the API, and checks the file each time. The app fetches it with the token and
   shows it from a `blob:` URL (cp 11–14). Call 155.
 - §8: **an item with no photo is drawn from its own data** as a shaded SVG, with no WebGL: a piece
-  of its section, its shape, a standard's sizes or its box, each labelled with how exact it is. No
-  connector is drawn this way. The list keeps a bar's section, and its card shows a picture too.
-  A photo's caption never says how many you get or what comes with it (cp 15–20). Calls 156–158.
+  of its section, its shape, a standard's sizes or its box, each labelled with how exact it is. A
+  connector that can be drawn is too, since "Butt connectors in 3D" (below). The list keeps a bar's
+  section, and its card shows a picture too. A photo's caption never says how many you get or what
+  comes with it (cp 15–20). Calls 156–158.
+
+### Butt connectors in 3D (2026-12-01)
+
+A butt's corner brackets and pins are drawn where they stand
+([`notes/butt-connectors-3d-plan.md`](notes/butt-connectors-3d-plan.md), cited as "bc" with its
+decision; [`notes/butt-connectors-3d.md`](notes/butt-connectors-3d.md) says what was built and how
+it was checked). This is **for display only**: no count, cut, order, machining, head seat or check
+uses where they stand. It adds one optional project field, `connector_sides`, one optional catalog
+field, `shape`, and one catalog check, and no command. **Still to do:** the full gate, the timings,
+the final comparison with the version before, and the rest of the browser and accessibility
+checks. The designer review is done, and its fixes follow below.
+
+- §3.2, §3.4: **a connector's `shape`** is how it's drawn and nothing else. Each item has a level,
+  from `parametric` down to `none`, and a pin is drawn from its own sizes or not at all. `catalog
+  check` refuses a shape that can't be made (`connector-shape`). A recipe can have neither `shape`
+  nor `dims`, and the list of what a recipe can't have had left out `dims`. Where positions are read
+  is unchanged, and drawing a connector turns none of them. Call 166.
+- §4.5, §5.1: **where a butt's connectors stand**: one record for each connector with a body,
+  `placed`, `assumed` or `unplaced` with a reason. Corner brackets go by their mounts, grooves,
+  holes and what's in their way, and pins by their head's seat. Certain places are worked out in
+  rounds, so no guess makes another place look certain. The old limit, "counted, not placed", is
+  rewritten, and the position and sleeve limits stay. Calls 159–161, 163, 164.
+- §4.5, §5.5, §6, §8: **a bracket's side can be saved** (`connector_sides`). The template reports a
+  saved side's errors unless an error on the butt already explains them, and its copies never
+  report any (a known limit, §4.5). Edits keep a saved side on the same physical side of its bar.
+  Call 162.
+- §4.5: **one existing message's words were changed on purpose.** The refusal of a stack with a
+  connector that has its own spacer now ends "nothing says whether its spacer or the stack lies
+  nearer the face". It no longer says that v1 places no connector.
+- §4.6, §12: golden cases G52–G57 and the test catalog `test-bc/`. §12's list of generation cases
+  had also left out G51.
+- §4.9, §4.13, §7.3: `bbox()` leaves connectors out; `derive --json` always has `connectors`, and
+  `revision verify` compares them only when the stored model has them. Calls 164, 165.
+- §8: **the view** draws them (dashed edges where the place is assumed, translucent bodies for
+  boxes), picks them in Select, names them on hover, and shows or hides them with the **Connectors**
+  button. Hide, Fit, the size readout, the section plane, the x-ray and previews each have a rule.
+  The catalog's pictures draw connectors too. Call 156 said that no connector is drawn, and that
+  sentence is corrected. Calls 164, 169.
+- §8: **more of an end's edits are strict**: every edit of its plane, Free, and clearing its cut or
+  extension where that removes the whole end, or all of the bar's `ends`. Clearing a cut, an
+  extension or a plane could remove another field that someone else had just added, and that is
+  older than connectors. A refused clear of an extension goes back to the saved value.
+- §8: **an end's plane can change to another kind in one step**: a face to an end, an end to a face,
+  or one of its own to either, in its row or with a pick. Each was refused, and that is older than
+  connectors: `setBar` merges the new plane into the saved one, so it had the keys of both kinds.
+  The edit now takes out each key that only the saved plane has.
+- §8: **a revision picks the hover again** where the pointer rests. Until the pointer moved, the
+  hover stayed as it was. That is older than connectors for bars and parts, but a connector's
+  record id can be another connector's after a revision, so its label could describe the wrong one.
+- §9: **the GLB** has each placed connector that can be drawn, and no assumed one. Call 167.
+- On a butt, its through body, its connector plates, and the screws, nuts, washers, T-nuts and
+  sleeves of its connectors' fastener sets still aren't drawn (§4.5). A face connection's fasteners
+  and the project's own plates are drawn, as before. Call 168.
+
+### Butt connectors in 3D: the designer review (2026-12-02)
+
+The designer review drove each task and state in the app built at `9c02e38`, through Playwright
+in headless Chromium ([`notes/butt-connectors-3d.md`](notes/butt-connectors-3d.md), "The designer
+review's results" and "The designer review: what was fixed"). Nothing was a blocker. Each fix
+below has a test that failed first.
+
+- §8 Hover: **a connector's hover is three lines that keep off what they name**: the item and its
+  status, then the connection and its side, then the rest, each wrapped at about 45 characters.
+  The label keeps clear of the connector's box on the view, as the selection's label keeps clear
+  of the gizmo.
+- §4.5, §4.6: **each of a bracket's `choices` lists the members its box would reach there**
+  (`reaches`), never a bracket. Six golden cases of G52 and G56 gain it, and nothing else in them
+  moves. Call 170.
+- §8: **no place is said to fit while a box reaches something**, and the hover says what each
+  listed place's box reaches. The inspector says it of each place, in its line and in the side's
+  list. For a sourced shape, the words say that its drawing is exact and to check it there, not
+  that its real shape may clear what its box reaches. Nothing checks the shape itself against a
+  member. Call 170.
+- §8 Fit: **a selected joint's shown pin brings its joint**, the butting end's face and the
+  through bar's section there, so Fit no longer frames the pin from inside its bars. A bracket is
+  framed as before. Call 171.
+- §8 The inspector: **a click on a connector brings its line and its end's sides into view**, and
+  the side list's first option says first whether AluKit's side is a guess: "Guessed by AluKit: …"
+  or "Settled by AluKit: …", where it said "AluKit's choice: …, a guess" or "not a guess".
+- §8 The words: **one with no pose says only that it isn't drawn**; an inspector line lists its
+  places once, under Places; the note that places may not all work together shows only while a
+  bracket at the end is a guess or has no place; a side's problem under its row drops the field's
+  name; and a read-only project's hover asks for no choice.
+- §8 The side words: **a side leads with its world direction**, "world +X face of b2 (+x), 20 mm
+  toward −Y", with the minus sign; the side's list says "-X face of b2 (-x)", which typing "-"
+  still takes. Call 172.
+- §8 Large text: **every list in the inspector is in its text**, so it grows with the text
+  tokens. Call 173.
+
+### Butt connectors in 3D: the designer's re-check (2026-12-02)
+
+The designer checked the fixes above again on their build, at `30df97a`, and found five good, one
+regression and some smaller things ([`notes/butt-connectors-3d.md`](notes/butt-connectors-3d.md),
+"The designer's re-check"). Each fix below has a test that failed first.
+
+- §8 The inspector: **a click on a connector scrolls the inspector's column alone**, its line
+  first and its end's last list last. It scrolled every scrolling ancestor, so at a phone's width
+  and at 200 % the whole app slid sideways under its header. Call 174.
+- §8 The side's list: **where places share a face, an option says how far across first**, "20 mm
+  toward -Y on the +X face of b2 (+x)", so a closed list shows what tells them apart. Call 175.
+- §8 The words: **the sentences that list places use world directions**, "+Y (20 mm toward +X)
+  or +Y (20 mm toward −X) fits", with the minus sign; **a sourced shape says "check its legs
+  against b4 in the view"**; and **the inspector's line says what its box reaches once**. Call 176.
+- §2.3 A connector's reasons: **`no-rule` names no item field**, "a pin's head diameter and a
+  corner's two mounts", not "(dims.dw_mm)". G57's expected words move with it. Call 177.
+- Call 171 corrected: **a pin shows through its bars as an x-ray outline while its joint is
+  selected**, as the designer saw; the call said it didn't.
+- §8 The hover: **its label keeps clear of the bars its words name, near the joint**, where one
+  move can, and of the connector alone where not. Call 178.
+- §8 A label by the pointer **keeps the same 4 px from the view's edges as the places it is moved
+  to**, so one by an edge can still be moved off what it keeps clear of (the designer's second
+  re-check). Call 179.
 
 ### Startup size
 
@@ -1084,14 +1197,21 @@ a test that failed first, or that was shown to fail.
   a module that imports nothing, and the schema behind did-you-mean is its own chunk again. A test
   follows every import from the page's entry and fails, with the import path, if it reaches Zod, a
   module that is to load later, or a field of the inspector (int 28, 29).
-- §8 Code loading: **the inspector's fields load after the first draw**, in one chunk of 67,866
+- §8 Code loading: **the inspector's fields load after the first draw**, in one chunk of 67,920
   bytes. The shell stays at startup: what is selected, its actions and its problems. The entry
-  chunk is 432,677 bytes, and the page loads 1,054,199 bytes of JavaScript at startup, not
+  chunk is 433,651 bytes, and the page loads 1,055,173 bytes of JavaScript at startup, not
   1,233,827 (int 31).
 - §8 Code loading: **a part that does not load offers Try again**, by keyboard too. It was tested
   in Chromium, and in no other browser (int 32).
 - §10: **a build fails if a JavaScript file is over 500,000 bytes**, naming it and its size, with
   nothing to turn that off. Vite's warning stays (int 30).
+- §8 Code loading, after the butt connectors' merge, 2026-12-02: **the merge keeps its size and
+  splits nothing.** The entry chunk is 463,805 bytes, 36,195 under the limit, and the fields'
+  chunk 80,616 (int 33, with every chunk's size). Two moves, of code unchanged, keep startup to
+  what it needs: `num` and `isValuedObject` are in a module that imports types alone, so the
+  catalog overlay's pictures bring no Zod, and `clearSides` is in a module that imports nothing,
+  so the end edits no longer bring the corner batches to startup, which load with the corner
+  inspector again, as on `main` (int 33; [`ux/contracts.md`](ux/contracts.md), "Moved").
 
 ## Draft 2.2 — what changed (2026-11-26)
 
@@ -1349,7 +1469,11 @@ sold. The BOM counts items; the order list chooses offers (§5.4).
 
 **A part item's own frame** (*2.1*): +z points away from the face the part mounts on, and +x runs
 along the bar it mounts on. Its `bbox_mm`, `datums` and mesh are given in that frame, which §4.7
-lands on a station.
+lands on a station. *2.3* (bc): a connector's mounts and `shape` are given in this frame too, and a
+corner bracket on a butt is placed by it, so its pose **is** its item frame (§4.5). A pin's pose
+isn't built from it. It starts at the middle of its head's bearing face, with z toward the butting
+bar. Placing a connector doesn't use its `frame` (§3.4), which only says what its ratings'
+directions mean.
 
 **Every offer:**
 
@@ -1421,7 +1545,7 @@ Fields marked † are needed only by later phases (D5), but the schema has them 
 | Kind | Fields beyond the envelope |
 |---|---|
 | **bar** | `shape`: `tslot`, `tube`, `rhs`, `rod`, `threaded-rod`, `flat`, `angle`, `channel`, `beam` or `rail`. `section` (a section id, §3.5); `system` (T-slot and rail bars); published `area_mm2`, `Ix_mm4`, `Iy_mm4`, `J_mm4`†, `Wx_mm3`†, `Wy_mm3`†; `core` (bore, tap size); tolerances† (straightness, twist; DIN EN 12020-2 / ABNT NBR 8116); `thread` (threaded rod); `rail` { `pitch_mm`, `E_min_mm`, `E_max_mm`, hole spec } (rails) |
-| **connector** | `subtype` (bracket, plate, end-connector, cube, gusset, hinge, splice); `fits` [systems]; `frame` (the connector's own axes, which give the rating directions their meaning; review m7); `mounts` [{ plane, holes, `fasteners` keyed by system: `{ "forseti:s40-c8": [{ item, qty }], "forseti:s45-c10": [ … ] }` }] (review B3); a fastener set may list a sleeve cut from bar stock, `{ "item", "inside": "through", "len_mm": "bore" \| <number> }`, set in the through bar's bore on the mount hole's axis (*2.1*, §4.5); a fastener set is used once per hole of its mount, so its `qty` counts per hole (*2.3*), and may hold a bought connector, which then sits at each of those holes (*2.3*, after the round-3 acceptance, below); `dims` (published dimensions under the standard's letters; one that gives a head diameter, `dk_mm` or `dw_mm`, gives the connector a head of its own, with `d_mm` the shank under it, `k_mm` its height and `rf_mm` a domed top's radius: *2.3*, after the round-3 acceptance, §4.5); `requires` [machining on the joined bars, e.g. an end tap M8 plus an access hole: `{ op, on, thread?, d_mm?, depth_mm?, from_end_mm?, at_mm?, at_holes?, face?, access_mm? }`, `on` naming the butting bar, the through bar or each; `at_mm` or `at_holes` its positions (*2.3*, below); a hole in the butting bar's side may name its `face` and the tool's room in front of its mouth, `access_mm`, and a mount's hole may name the `face` such a hole goes in from at it (*2.3*, after the round-4 acceptance, below; a connection's `hole_faces` names it over both: *2.3*, after the decided frame's ninth run, §4.5)]; `spacer_mm`; `overhang_mm`, how far a butting end face may reach past the face it bears on before a warning (*2.3*, §4.5); `body` (a cube's box); `pivot` { `height_mm`, `end_mm`, `range_deg` } (hinges); `splice` { the stud or plates, the tap it needs, `at_mm`: each stud's core (*2.3*) }; `recipe: true` for a joint recipe (*2.3*, below) |
+| **connector** | `subtype` (bracket, plate, end-connector, cube, gusset, hinge, splice); `fits` [systems]; `frame` (the connector's own axes, which give the rating directions their meaning; review m7); `mounts` [{ plane, holes, `fasteners` keyed by system: `{ "forseti:s40-c8": [{ item, qty }], "forseti:s45-c10": [ … ] }` }] (review B3); a fastener set may list a sleeve cut from bar stock, `{ "item", "inside": "through", "len_mm": "bore" \| <number> }`, set in the through bar's bore on the mount hole's axis (*2.1*, §4.5); a fastener set is used once per hole of its mount, so its `qty` counts per hole (*2.3*), and may hold a bought connector, which then sits at each of those holes (*2.3*, after the round-3 acceptance, below); `dims` (published dimensions under the standard's letters; one that gives a head diameter, `dk_mm` or `dw_mm`, gives the connector a head of its own, with `d_mm` the shank under it, `k_mm` its height and `rf_mm` a domed top's radius: *2.3*, after the round-3 acceptance, §4.5); `requires` [machining on the joined bars, e.g. an end tap M8 plus an access hole: `{ op, on, thread?, d_mm?, depth_mm?, from_end_mm?, at_mm?, at_holes?, face?, access_mm? }`, `on` naming the butting bar, the through bar or each; `at_mm` or `at_holes` its positions (*2.3*, below); a hole in the butting bar's side may name its `face` and the tool's room in front of its mouth, `access_mm`, and a mount's hole may name the `face` such a hole goes in from at it (*2.3*, after the round-4 acceptance, below; a connection's `hole_faces` names it over both: *2.3*, after the decided frame's ninth run, §4.5)]; `spacer_mm`; `overhang_mm`, how far a butting end face may reach past the face it bears on before a warning (*2.3*, §4.5); `body` (a cube's box); `pivot` { `height_mm`, `end_mm`, `range_deg` } (hinges); `splice` { the stud or plates, the tap it needs, `at_mm`: each stud's core (*2.3*) }; `shape`, how it is drawn and nothing else (*2.3*, below); `recipe: true` for a joint recipe (*2.3*, below) |
 | **fastener** | `subtype` (screw, bolt, nut, washer, t-nut, hammer-screw, insert, stud, …; *2.3*), `thread`, `length_mm`, `head` (DIN/ISO), `class`, `material`, `torque_Nm`, `dims` (published dimensions under the standard's letters; *2.3*); T-nuts and hammer screws add `fits` (the systems whose grooves they fit; *2.3*), `groove` and `insertion` (`drop-in` or `slide-in`); `standard` `{ id, src, ref, note }`, the standard it is made to and how that is known (`src`: its maker names it; `est`: read from its type), whose row fills the dimensions it does not state (*2.3*, §3.3, F2a); a blind fastener adds `hole_mm`, the hole its maker states, and `grip_min_mm` and `grip_max_mm`, the thickness it grips (*2.3*, §4.5) |
 | **carriage** | `rail_system`; `dims`; the datum `run` (*2.1*): the point that sits on the rail's running-face centre line (§4.7); usually `clone_of` an item in a reference catalog (§3.2) |
 | **accessory** | feet, casters, handles: a free-text `subtype`, `thread`, `fits`, `dims` |
@@ -1449,10 +1573,42 @@ sleeve derive cleanly, since a tube or an RHS has no system (G30).
 
 **Joint recipes** (*2.3*; gap A2). A connector with `"recipe": true` is a joint with no body of
 its own: studs in tapped cores, a screw into a core, a bush and a sleeve. It has no `mass_kg`,
-`bbox_mm`, `datums`, `body` or `mesh` (the schema refuses them), and no offer or kit sells it
+`bbox_mm`, `datums`, `shape`, `body`, `mesh` or `dims` (the schema refuses them; *2.3*, bc:
+`shape`, and `dims`, which was already refused), and no offer or kit sells it
 (`catalog check` refuses one). It keeps `fits`, `mounts`, `requires` and `splice`: its fastener
 sets, sleeves, splice parts and machining are generated and billed as any connector's; the recipe
 itself is not bought (§5.4). It cannot be a part or a butt's through body, having no box.
+
+**How a connector is drawn** (*2.3*, bc; call 166). `shape` is only for drawing. Derive also reads
+it, for a record's level (below), and `catalog check` validates it. Its one kind so far, `angle`,
+gives the thickness of each leg (`base_mm` and `stand_mm`) and, optionally, the radius of the legs'
+tips (`tip_r_mm`) and a strut between them. The
+legs' lengths and the width come from `bbox_mm`, so an angle also needs that and a corner's two
+mounts (§4.5). Every length is a valued field (§2): a printed one is `src`, and an estimate is
+`est`, with its range and a note of how it was found. A length with no source isn't given. If one
+that the shape needs is missing, the item has no `shape`. `catalog check` reports a shape that can't
+be drawn as an error (`connector-shape`), but derive doesn't report it. That connector is drawn as
+if it had no `shape`: as its box if it has one with room in it, and otherwise not at all. A pin is
+always drawn from its own sizes (below).
+
+An item has one level, its **fidelity**, the first of these that applies:
+
+| Level | When | Drawn as |
+|---|---|---|
+| `partial` | a pin whose sizes make a valid head and neck | its head and as much of its neck as the joint gives, left open where the rest isn't known |
+| `parametric` | a valid `shape` with no estimate | that shape |
+| `estimated` | a valid `shape` with an estimate | the same, marked as estimated |
+| `box` | a `bbox_mm` with room in it, unless the item is a pin | its box, which never stands for its real shape |
+| `none` | anything else | not drawn |
+
+**A pin** is an item whose `dims` give a head (`dk_mm` or `dw_mm`), unless it also has a corner's
+mounts. One whose sizes don't make a valid head and neck is `none`, **even with a `bbox_mm`**,
+because nothing found in the parts read for this says where its pose's point is in its box. An item
+that is both a pin and a corner can be drawn as its box in a catalog picture, but it is `no-rule`
+on a butt (§4.5), so it never has a pose. The level describes the item and not where it stands.
+`src/core/connector-shape.ts` makes each item's shape, and the viewer, the GLB and the catalog's
+drawings all use it. No Forseti connector has a `shape`, and Forseti's four CT100 brackets are drawn
+as boxes.
 
 **Where `requires` machines** (*2.3*). Once per butting end. An end tap goes in the butting end, an
 access hole on the butting bar's `+y` face `from_end_mm` in from that end (*2.3*: with positions,
@@ -1479,10 +1635,10 @@ cores, a `machining` error.
 
 **Positions** (*2.3*; gap A8, G34). A requirement may give `at_mm`, a list of `[x, y]`, or
 `at_holes`, the index of a mount whose holes' x and y are its positions (the mount's plane square to
-the connector's z). It makes one op at each; with none, one op where the paragraph above puts it. v1
-does not place a connector (§4.5), so positions are read in the **butting bar's section**, from its
-box centre, at either end: the frame the cut list states an end tap's or an end hole's place in
-(§5.3); a connector is not turned to suit the end. Positions lie in the joint's plane: an end tap
+the connector's z). It makes one op at each; with none, one op where the paragraph above puts it.
+Positions are read in the **butting bar's section**, from its box centre, at either end: the frame
+the cut list states an end tap's or an end hole's place in (§5.3); a connector is not turned to suit
+the end, and drawing one in 3D turns none of its positions (*2.3*, bc; §4.5). Positions lie in the joint's plane: an end tap
 stands at its position, in the butting end or in the through bar's end; a hole in the through bar
 stands where the line along the butting bar's axis at that position, carried by the spacer, meets
 the face it butts into, or the end face. *2.3* A hole in the butting bar's side (an access hole
@@ -1906,7 +2062,7 @@ default (G20).
 
 | Type | Takes | End planes | Valid when (otherwise an error) |
 |---|---|---|---|
-| `butt` | `through`: a bar; a bar's end, `"b7.b"` (*2.1*); or `{ "body": <item>, "at": <point or pose> }`; `ends`: the butting ends; `connector`, `qty`, `spacer_mm`; `held_by` (*2.3*, below); `stack` (*2.3*, below); `hole_faces` (*2.3*, below; also on a `miter`, `splice` and `pivot`) | each butting end: the first face of the through prism that the butting bar's centre line crosses, travelling from the bar's other end toward this one. Through an end: that end's end face, its normal reversed (G17). Then moved by `spacer_mm` (from the connector, or given) along the through face's outward normal, toward the butting bar: a spacer is a layer of that thickness between the faces (*2.1*). With a `stack`, by its bars' depth instead, and the end bears on the last of them (*2.3*). A butt needs no node: the plane follows the through bar | the centre line crosses a face, not within `tol.len` of an edge. Through an end: it crosses the end face inside that bar's infinite prism, not within `tol.len` of a side face, and that end's provider is a placement provider |
+| `butt` | `through`: a bar; a bar's end, `"b7.b"` (*2.1*); or `{ "body": <item>, "at": <point or pose> }`; `ends`: the butting ends; `connector`, `qty`, `spacer_mm`; `held_by` (*2.3*, below); `stack` (*2.3*, below); `hole_faces` (*2.3*, below; also on a `miter`, `splice` and `pivot`); `connector_sides` (*2.3*, below) | each butting end: the first face of the through prism that the butting bar's centre line crosses, travelling from the bar's other end toward this one. Through an end: that end's end face, its normal reversed (G17). Then moved by `spacer_mm` (from the connector, or given) along the through face's outward normal, toward the butting bar: a spacer is a layer of that thickness between the faces (*2.1*). With a `stack`, by its bars' depth instead, and the end bears on the last of them (*2.3*). A butt needs no node: the plane follows the through bar | the centre line crosses a face, not within `tol.len` of an edge. Through an end: it crosses the end face inside that bar's infinite prism, not within `tol.len` of a side face, and that end's provider is a placement provider |
 | ↳ the through bar's own end | `through_end`: `cover` (default), `node`, `none`; claimed automatically when a through end's design point coincides with a butting end's (a corner), or named: `{ "end": "b", "mode": "cover" }`. Not with an end as `through` | `cover`: the farthest face, along the through bar's axis, of the butting bars' prisms that its centre line crosses (flush outer corner). `node`: square at its design point | `cover` that crosses no prism falls back to `node` with a warning |
 | `miter` | two ends | both on the bisector plane through the crossing point of the two centre lines; a miter is itself the declaration of `cut: "angle"` on both (*2.3*) | the centre lines cross within `tol.len`; same section, and the two placed sections mirror each other across the plane within `tol.len` |
 | `splice` | two ends, end to end; `connector` (a stud in tapped cores, or union plates), `gap_mm` (default 0) | square planes at the shared design point, `gap_mm` apart | collinear within `tol.ang` and `tol.len`; same item and placement |
@@ -1923,12 +2079,172 @@ constraint solver.
 `defaults.butt` supplies it when the connection names none, and may give `overhang_mm`, the
 overhang a butt whose connector gives none allows (below). Its fastener sets, sleeves and
 `requires` machining are generated with it, and it must fit the joined bars by role (§3.4).
-**v1 limit**: a butt's connector is counted, not placed, so it is not drawn, its mount's frame is
-read in the butting bar's section and not turned to suit the end (§3.4, positions; *2.3*), and a
-mount sleeve has no position along the joint's axis: it is cut to its length and drills no wall
-(v1.1 or later, with a rule that places it). *2.3*: a connector a recipe holds in a mount's fastener
-set is placed in the joint's plane, at each of the mount's holes, for its machining and its head
-(§3.4, after the round-3 acceptance).
+*2.3* (bc): derive also works out where its corner brackets and pins stand, but only to draw them
+(below). **v1 limits**: its machining still reads its mount's frame in the butting bar's section,
+not turned to suit the end or the side the connector is drawn on (§3.4, positions; *2.3*), and a
+mount sleeve has no position along the joint's axis: it is cut to its length, drills no wall and is
+not drawn (v1.1 or later, with a rule that places it). *2.3*: a connector a recipe holds in a
+mount's fastener set is placed in the joint's plane, at each of the mount's holes, for its machining
+and its head (§3.4, after the round-3 acceptance).
+
+**Where a butt's connectors stand** (*2.3*, bc; calls 159–161, 163, 164 and 168; G52–G57). This is
+**for drawing only**: no count, cut, order, machining, head seat or check uses it. Each connector
+with a body that a butt counts has one record: its own, `qty` at each butting end, and each one its
+fastener sets hold, per hole and unit. A joint recipe has none, though connectors in its sets do.
+The sets' screws, nuts, washers, T-nuts and sleeves have none either and aren't drawn, and neither
+is a through body (below). Plates and other connectors that are neither a corner bracket nor a pin
+have a record but no pose. **v1 limit:** only butts have records. Connectors on miters, splices,
+pivots and face connections have none and aren't placed. A face connection's fasteners are still
+drawn (§8). [The plan](notes/butt-connectors-3d-plan.md), §2, has the whole rule, and
+[the note](notes/butt-connectors-3d.md) says how it was checked.
+
+A record is `placed` or `assumed`, with a pose, or `unplaced`, with none. A pose doesn't mean that
+the connector can be drawn (§3.4). An unplaced record gives the first reason that applies, in this
+order, with `turned`, `no-side` and `clash` for corner brackets and `counted` and `no-seat` for
+pins:
+
+| Reason | When |
+|---|---|
+| `no-rule` | the item is neither a corner bracket nor a pin, or is both; or it is a corner bracket in a fastener set |
+| `unresolved` | the end has no face to bear on |
+| `body`, `end-face` | the butt is through a body, or through a bar's end: neither has grooves |
+| `fit` | the butt's own corner bracket doesn't fit the system of the through bar or of this butting bar, whatever else holds them; or derive says that a joined bar isn't held |
+| `lifted` | a corner bracket with a spacer or a stack between the faces: nothing says which of them it bears on |
+| `angled` | the butting bar's axis isn't along the through face's normal, within `tol.ang`, whatever its end cut |
+| `turned` | no side of the butting bar faces along the through bar |
+| `no-side`, `clash` | no place is left for the bracket, or its saved side conflicts with another (below) |
+| `counted` | more than one pin in one place, of one item or several |
+| `no-seat` | derive seated no head for the pin, for the reason Problems gives |
+
+*2.3* A record's words, which the app shows as its reason, name no item field: `no-rule` says "a
+head diameter" for `dims.dk_mm` or `dims.dw_mm`, "a box" for `bbox_mm`, and "its first mount" for
+`mounts[0]` (call 177).
+
+**A corner bracket** has exactly two mounts, one facing (0, 0, −1) and one facing (−1, 0, 0), each
+with at least one hole and every hole on its plane, and a `bbox_mm` with room in it. Its places are
+worked out for each side of the butting bar whose normal runs along the through bar, in the order
+`+y`, `-y`, `+x`, `-x`:
+
+- **The pose.** z is the through face's outward normal, x is the side's and y = z × x, so a bracket
+  is turned to suit its joint but never reflected. Both mount planes lie on their faces.
+- **Across.** Every base hole must be on a groove line of the through face, and every standing hole
+  on a groove line of the side, within `tol.len`. Both are read beside the joint. A bracket is never
+  centred by guess. `across_mm` is how far its origin is from the middle of the side's box face,
+  along the station's u (§4.3). A side's places are in order of `across_mm`.
+- **On the bars.** Every hole's whole disc must be on its bar, measured on the face it lies in up to
+  the bar's end planes, and not where the cuts cross the design line.
+- **Clear of members.** Members are the other bars, and the placed parts with a box. Context and
+  `after_assembly` ones count. A member that goes more than `tol.len` into either of the two
+  **pads** (the 0.1 mm of the bracket's box next to each mount plane) takes the place. One that
+  goes only into the rest of the box doesn't. Its id is listed in `reaches`, but that isn't proof of
+  a collision, because the box includes the bracket's empty corner. To find the bars nearby, each
+  one's world box is made from its closed outline, which can go past the box its section declares.
+  That world box may be bigger than the bar's body. It's smaller only by rounding, far less than
+  `tol.len`. Whether the body really goes into a pad or the box is then checked on the body itself.
+  If the outline has fewer than three points, or a value that isn't finite, the world box is made
+  from the declared box.
+
+A side with no place gives the first step that fails, such as `+x: no groove lines up`.
+
+**A pin** (§3.4) stands where derive already seated its head: under the lips, or on the far face.
+Its pose starts at the middle of the head's bearing face, with z toward the butting bar. x is the
+outward normal of the butting bar's face that its cross hole goes in from, or that bar's section +x
+when it has none. `neck_mm` is the length of neck from that point to the through bar's near face.
+The rest of the neck isn't known.
+
+**Which places are certain** (call 161). A **group** is one connection's own brackets at one butting
+end. Two places **meet** when a pad of one goes more than `tol.len` into a pad of the other.
+
+- **Choices.** Saved sides (below) that meet each other are **conflicting**: none of their brackets
+  is drawn, each uses up one of its group's brackets, and no guess stands at a place that meets one.
+  Each other valid saved side is a fact, and removes the free places it meets.
+- **Forced places.** A group is forced when it has free places, no more than the brackets it still
+  needs, and no two places among those and its own conflicting choices meet. Each round makes all
+  forced groups' free places new together. A new place **clashes** if it meets another group's new,
+  held, clashed or conflicting place. If it doesn't, it's **held** when its box reaches a member,
+  and **fit** otherwise. Only facts and fit places remove others, so a guess can't make another
+  place look certain, whatever the ids or the order of the document.
+- **Contradictory sets.** Groups whose places meet, directly or through other groups, are one
+  linked set. A full pass first lets held places remove others too, but only to find contradictory
+  sets. A set is contradictory when it has a conflicting choice or a clash, or when a group that
+  lost a place in this pass has room for fewer brackets than it had with only the facts' places
+  removed. The results then start again, and a contradictory set keeps only its first round. The
+  rule doesn't try every arrangement, so it can miss a set that can't all fit. The aim is that, in a
+  set that can all fit, every `fit` place is in every full arrangement. Generated layouts with no
+  conflicting choice test this, but don't prove it.
+- **Guesses.** Each group then picks from its free places that don't meet a drawn place or a
+  conflicting choice. Groups go by connection id, then in the order of the butt's `ends`. A pick
+  prefers places whose boxes reach no member, as long as that doesn't mean fewer brackets.
+
+| Status | When |
+|---|---|
+| `placed` | by `chosen` (a saved side), `fit`, or `seat` (a pin) |
+| `assumed` | why: `clearance` (held); `conflict` (a pick in a contradictory set whose group had no more free places clear of conflicting choices than brackets it still needed, none of which meet); or `sides` (any other pick, where the rule proves no more) |
+| `unplaced` | a bracket is `clash` when its saved side conflicts; when its place clashed, or one of its group's did; or when it could have stood but for another group's guess or conflicting choice. Any other missing bracket is `no-side` |
+
+`no-side` therefore means that none of the missing brackets can stand while this end's saved sides
+stay as they are. It takes into account this end's certain brackets, the other groups' `fit` places,
+and the valid saved sides of every group, except other groups' conflicting ones. **It doesn't say
+what another choice at this end would allow.** A bracket's `choices`, given when it is assumed or
+chosen, are its group's places that meet no other group's valid saved side or `fit` place. Each can
+be saved as that end's **only** side, and its bracket is then `placed` by `chosen`. With `qty` above
+1, two of them can meet, so they can't always be saved together, and a choice can still reach a
+member or meet another group's guess. A choice
+says `several` when its side has other places, even ones another connector blocks, so a saved side
+needs its `across_mm`; `several` is never saved. *2.3* A choice lists in `reaches` the members its
+box goes into there, as a record standing there lists them, but never another bracket: which
+brackets stand near it depends on what is chosen (call 170). Any two drawn **brackets** whose boxes
+go into each other, when their pads don't, list each other in `reaches`, which changes no status.
+
+**A bracket's side, chosen** (*2.3*, bc; call 162). A butt, and no other connection, may say which
+sides its own brackets stand on, per end: `"connector_sides": { "b2.a": ["-x"] }`, or
+`[{ "face": "+x", "across_mm": 20 }]`. The canonical form is the face alone when it has one place,
+and the object when it has more. The app saves a side it sets that way, but `fmt` changes neither
+form, since only derive knows how many places a face has. Each entry is for one bracket, and the
+rule above places any others, so with no entries it places them all. A valid one's bracket is
+`placed` by `chosen`, unless it conflicts (above). It can still list `reaches`, because the person
+chose its pose and not its clearance. If a butt lists an end twice, only the first group uses the
+sides saved for it. Edits keep a saved side on the same physical side of its bar (§6), which they
+don't do for `hole_faces`.
+
+An entry that can't be used isn't, and the rule chooses as if it weren't there. **Conflicting sides
+are the exception:** none of their brackets is drawn, but each still uses up one of its end's
+brackets and keeps its place from any guess (above). On the template, either is a `connection`
+error, **unless an error on the butt already explains it**. A pattern's copies report none (a known
+limit, below). Each error is at what it's about:
+
+- **`connector_sides`**, the whole field: the butt has no connector, or one that takes no side.
+  Derive then doesn't also report ends that aren't the butt's. If the item can't be found, derive's
+  own error is enough. This error has no `refs`. An empty field (`{}`) names no side, so it's the
+  same as no field, and gives no error.
+- **`connector_sides/<end>`**: the end isn't one of the butt's, its brackets take no side there, or
+  the end has no face to bear on. A wrong end's error lists that end's own bar.
+- **`connector_sides/<end>/<index>`**: the face's normal isn't along the through bar; the face has
+  no place, with the step that failed; `across_mm` matches no place within `tol.len`; a face saved
+  alone has several places, which are listed; the entry repeats another; there are more entries
+  than `qty`, of which only the first `qty` are read; or its place meets another chosen place. The
+  index counts from 0 in the saved list, unused entries included. Errors about one of the butt's
+  ends, or an entry there, list that end's bar first.
+
+Where derive says on the butt that a joined bar isn't held, that explains an end whose reason is
+`fit`. When an end has no face to bear on, these errors on the butt already explain it:
+
+- any error under `through/`, except `through/at/rot_deg`;
+- an `expr` error on `spacer_mm`;
+- a `butt-miss` whose `refs` include that end;
+- a `ref` error whose `refs` include the end's bar, the through bar or a stack bar;
+- a `connection` error on `stack`, if it has no `refs`. If it has some, it counts only when the end
+  has no separate cause: its bar derived, and the end has no `two-providers`, `angled-end` or
+  `plane` error.
+
+**A known limit** (**read** from the code, not run): nothing reports an error in a saved side that
+only a copy has. A copy's surroundings can differ from its template's, so a side that works on the
+template can fail on a copy alone. If the entry is wrong there, it isn't used. The rule chooses as
+if it weren't there, so the bracket may stand on another side, even `placed` by `fit`, or be left
+out. If it's `placed` and has a drawing, it's in the GLB (§9). If the entry conflicts there, its
+bracket isn't drawn and its record is `clash`. The copy doesn't report it, though another saved side
+that it meets can still report its own error, unless that one is on a copy too. Because connectors
+are for display only, none of this changes a count, cut, order or any machining.
 
 **A cross hole's face, named on the connection** (*2.3*, after the decided frame's ninth run; gap
 F12, G50; call 64). A connection with butting ends (`butt`, `miter`, `splice`, `pivot`) may name
@@ -1973,7 +2289,7 @@ line crosses it: its two faces square to the face's normal (within `tol.ang`), t
 the face and each on the one before (within `tol.len`). The end then bears on the last one's far
 face, so the stack's depth lifts the end plane as a spacer would, and the end's seat is measured on
 that face. A stack is the spacer: one with `spacer_mm`, or with a connector that has its own, is a
-`connection` error, since v1 places no connector and cannot say which lies nearer the face. Stage
+`connection` error, since nothing says which lies nearer the face (*2.3*, bc). Stage
 4 drills each stack bar, through, where the axis of each hole the connector makes in the through
 bar crosses it (a `through-hole`'s diameter, or its thread's ISO 273 medium clearance, as for an
 end tap's screw), square to its face: an axis off square, or one that meets the bar off its face
@@ -2198,8 +2514,8 @@ through bar's lips, is seated at its place, the butt's own connector at the end'
 a recipe's fastener set at each hole of its mount (§3.4). Its shank is `d_mm`, its bearing annulus
 runs from the shank out, and where it requires a `through-hole` at its place it comes through the
 bar and bears on the far face instead. A headed connector counted by `qty` above one is a
-`connection` error and its head is not seated: a butt's connector is counted, not placed, so every
-one would stand in one place; a recipe places them. **v1 limit**: a butt through a bar's end
+`connection` error and its head is not seated: a butt's own ones would all stand at the end's
+centre, and so in one place (*2.3*, bc); a recipe places them. **v1 limit**: a butt through a bar's end
 is not seat-checked, since an end face's material is its section, which no seat reads yet (call
 49).
 
@@ -2266,7 +2582,10 @@ side), and the overhang warning appears where the end faces really reach past th
 G17 and its two cases, G27 with n1 at z = 100, G31's three cases and G35's. A row's expected
 diagnostics are its errors; warnings are listed where they are the case. G38 (*2.3*) came with
 gap X4 the same way, and no value of G1–G37 moved with it (*verified*: the golden tests, and a
-scan of every fixture's spans, x4).
+scan of every fixture's spans, x4). G52–G57 (*2.3*) came with butt connectors in 3D (bc), and their
+hand scripts use no AluKit code. Not everything in them is independent of the build:
+[the note](notes/butt-connectors-3d.md) says what isn't. Their connectors are the test catalog's
+(`test-bc`).
 
 | # | Setup | Rule exercised | Expected |
 |---|---|---|---|
@@ -2348,6 +2667,12 @@ marked context).
 | G49 | 40x40 rail b1 (0,0,0)→(600,0,0), hooked lips (opening 8.18, lip 3.79, hooks 13.6); 40x40 post b2 (300,0,20)→(300,0,520), `butt` through b1 with a quick connector (dk 18, d 7.8, k 4.48, rf 17.5, a Ø18 cross hole 28 deep 25 up); a 40x40 b3 (200,40,45)→(400,40,45) against the post's +y face | a cross hole's mouth clear of the other members; a head on the lips' underside; a profile's own groove (*2.3*, gaps X9, F8, F9) | +y is covered (100 %): the hole on −y, the next in tie order, "Ø18.00 hole 25.00 mm from end a on face -y, 28.00 deep"; the head on the lips' underside from 4.09 to 6.80 off the centre line: 37.22 % (54.41 % on the face), a `fit` warning; room 1.72 and 2.01. +y named by the requirement: kept, a `connection` error naming b3. b3 2 mm off: −y; with `access_mm: 1`, +y. All four faces covered: +y, an error naming b3–b6. A mount's hole naming −x: −x. A rail whose own groove gives opening 8.1, lip 4, hooks 14.3: 41.69 %, 1.51 deep. One whose drawing leaves the hooks out: no seat, an info |
 | G50 | 80x80 sill b1 (0,0,0)→(340,0,0); 80x80 post b2 (300,0,40)→(300,0,640), `butt` through b1 with a recipe holding a quick connector at (−20, −20) and (20, 20) (each a Ø18 cross hole 28 deep 25 up); a 40x40 b3 (320,62,40)→(320,62,300) 2 off the post's +y face; a wall placeholder p1 24.5 off its +x face, `after_assembly: true` | a member placed after assembly; a cross hole's face named on the connection (*2.3*, gaps F11, F12) | at (−20, −20): −y, clear, "Ø18.00 hole 25.00 mm from end a on face -y, -20.00 across, 28.00 deep"; at (20, 20): +y under b3 (100 %), +x under the wall alone: +x, a `connection` warning naming p1. The wall placed with the frame: no face clear, +y, an error naming b3 and p1. `hole_faces` +x at (20, 20): the warning; with the wall placed with the frame, an error naming p1. +y named: an error naming b3. −x named for the end: −x at (−20, −20); at (20, 20) 60 from the core, deeper than the hole: an error, no hole. The wall turned to stand 24.5 off +y, b3 gone: +x, clear for good, over +y. A 40x40 fitted last 2 off +x for the wall: the warning names it. The post fitted after assembly: its joint is made then, an error naming b3 and p1. Each head 37.22 % under the sill's lips, a `fit` warning |
 | G51 | 40x40 posts b1 (0,0,0)→(0,0,1000) and b2 (400,0,0)→(400,0,1000), a bracket p1 on b1 +x at 500; context: a bench post b3 (−300,0,0)→(−300,0,1200) with a Ø8.5 hole on +x 500 from end a, its rail b4 (−1000,500,900)→(−500,500,900) and b5 on to (0,500,900) spliced by c1 (SPL-40), a floor placeholder p2 3000 × 3000 × 30 at (−1000,−1000,−30) and a wall placeholder p3 at (−1000,600,0) | context: drawn and checked against, not cut, counted, bought or weighed, nor in `bbox()`; a context connection; machining made in place (*2.3*, gap X11) | cut list 2 × 1000; BOM TS40 2 × 1000, 2.986 kg, and BRK-40, 0.15 kg: 3.136 kg; b3, b4, b5, p2, p3 listed apart; order TS40-c7 253.00 + BRK-40 8.90 = 261.90, READY; `bbox()` 440 × 40 × 1000; in place: b3 "Ø8.50 hole 500.00 mm from end a on face +x". Nothing marked: 6 BOM lines, 6.486 kg, `bbox()` 3000 × 3000 × 2530, blocked. Only the floor unmarked: `bbox()` 3000 × 3000 × 1030, blocked by its line. b4 built: c1 the build's, SPL-40 and its stud bought, TS40 3 pieces, 2500 mm, 3.948 kg, `bbox()` 1420 × 540 × 1000, b5's tap in place. b1 marked: TS40 1 × 1000, the bracket still bought, 1.643 kg, `bbox()` 400 × 40 × 1000, 135.40, READY |
+| G52 | 40x40 rail b1 (0,0,0)→(600,0,0); 40x40 post b2 (20,0,0)→(20,0,520); `butt` through b1, ends [b2.a], with B100 (a 38 wide corner bracket, its legs 100, with Ø9 holes 35 and 90 from its heel along each) | a corner bracket's places, pads and box (*2.3*, bc) | (40, 0, 20) on +x, `fit`; −x's hole is past b1's end. The post rolled 90°: the same pose, on −y. The rail rolled 90°: the same pose, on +x. The post at 300: `sides` at (320, 0, 20), listing +x and −x; with `qty` 2, that and (280, 0, 20), both `fit`; with −x chosen, (280, 0, 20), `chosen`. The post 5 off the rail's groove: `no-side`, "no groove lines up" on both sides. An upright at 100 on the bracket's leg: `no-side`, "+x: under b3"; one at 160 that only touches the leg's tip: `fit`. A 40x40 bar b4 through the bracket's empty corner: `clearance`, reaching b4, and its one choice lists b4 too (*2.3*), also when b4 is context or placed after assembly |
+| G53 | 40x40 rail b1 (0,0,0)→(360,480,0); 40x40 post b2 (12,16,0)→(12,16,520), rolled 53.130102°; `butt` as G52's | which joints are square, which sides face along the rail, and holes at a slanted cut (*2.3*, bc) | (24, 32, 20) on +x, `fit`, its y (−0.8, 0.6, 0). Not rolled: `turned`, 36.87°. A 45° brace with `cut: "angle"`: `angled`, 45.00°. With b1 (0,0,0)→(600,0,0) cut at 45° through (0,0,0), its top from x = 20, and B38 (28 wide, its legs 38, one Ø9 hole 25 from its heel along each): the post at 67 gives (87, 0, 20), `fit`, as −x's hole is 1.77 past the cut; at 70, (90, 0, 20), `sides`. That hole's rim on the cut plane: (89.5, 0, 20), `sides`; 0.005 past it: (89.49, 0, 20), `sides`; 0.02 past: (89.47, 0, 20), `fit` |
+| G54 | 40x40 rail b1 (0,0,0)→(600,0,0); 40x40 post b2 (20,0,−520)→(20,0,0) under it; `butt` through b1, ends [b2.b], with B100 | the pose is a rotation at any end; places across a wide face; a handed bracket; mount planes off the origin (*2.3*, bc) | (40, 0, −20) on +x, `fit`, its z −Z and y −Y. Mirrored across x = 300, above the rail: (560, 0, 20) on −x. On 80x80 bars (grooves 20 either side of the centre), B38 has two places on +x: (80, −20, 40), `sides`; (80, 20, 40) when 20 is chosen; with `qty` 2, both `fit`; from below, (80, −20, −40), `sides`. A 78 wide bracket with two rows 40 apart: (80, 0, 40), `fit`. A bracket like B38 whose standing hole is 10 off its base hole's row: `no-side`. A handed bracket: (80, −20, 40); at the mirrored joint, (520, 20, 40); from below, (80, 20, −40). On the 40x40 bars, a bracket whose mount planes are at x = 3 and z = 5: (37, 0, 15), `fit` |
+| G55 | 40x40 rail b1 (0,0,0)→(600,0,0); 40x40 post b2 (300,0,0)→(300,0,520) above it and b3 (300,0,−520)→(300,0,0) below; a `butt` through b1 for each (c1 at b2.a, c2 at b3.b), with the quick connector QC40 (dk 18, d 7.8, k 4.48, rf 17.5, a Ø18 cross hole 28 deep 25 from the end) | a pin stands at its head's seat (*2.3*, bc) | (300, 0, 16.21) and (300, 0, −16.21), under the lips and 3.79 below each rail face, z up and down, x +Y, `neck_mm` 3.79; cross holes on +y at 45 and 475. A recipe's two pins in an 80x80 post: (280, −20, 36.21), x −Y, and (320, 20, 36.21), x +Y; from below, both at z = −36.21; with the second's cross hole named on +x, only its x and y turn. A head on the far face: (300, 0, −20), neck 40; a pin there with no head height and no cross hole: the same point, x +X, `none`. With no cross hole: (300, 0, 16.21), x the post's +x, which turns with its roll. A 4 mm spacer moves no head. A 45° brace: `angled`, 45.00°, although its head is seated. The post 12 off the groove: `no-seat`. Two in one place: both `counted` |
+| G56 | 40x40 rail b1 (0,0,0)→(600,0,0); 40x40 posts b2 (100,0,0)→(100,0,520) and b3 (250,0,0)→(250,0,520), each with a `butt` through b1 and B100 (c1 at b2.a, c2 at b3.a) | brackets of different joints that meet (*2.3*, bc) | (120, 0, 20) and (270, 0, 20), both `fit`, also with the ids exchanged. On a rail of 320: both `clash`. Posts at 250 and 400 on a rail of 700: `sides` at (270, 0, 20) and (420, 0, 20); both inner sides chosen, on two butts or on one butt's two ends: both `clash`, with an error at each entry. On 80x80 bars, two 50 wide brackets on the one side that fits: (80, −20, 40), `sides`, and `no-side`; both places chosen: both `clash`. **A conflicting choice beside its own place: its bracket is `clash` and the joint's second bracket is `no-side`**, since the choice keeps its place; the other joint's is `clash`. Posts at 20, 190 and 360 on a rail of 380, with a box in the first bracket's corner: (40, 0, 20), `clearance`; `clash`; and (340, 0, 20), `fit`. Without the box: `fit`, `no-side`, `fit`. Beside a clash of two joints on one rail, two joints under another: (240, 0, 180), `conflict`, and (40, 0, 180), `fit`. A 120x120 face with three grooves and a box in each outer place's corner: one 50 wide bracket at (120, 0, 60); two at (120, −40, 60) and (120, 40, 60); all `sides`, and each outer choice lists the box it reaches (*2.3*). Two brackets where only one fits whatever the other joint does: (140, −20, 40) and (210, 20, 40), `sides`, then `no-side`. A guess that takes the room: (220, −40, 60) and (290, 40, 60), `sides`, then `clash` |
+| G57 | G52's bars; `butt` through b1 with B38 (c1 at b2.a) | one record for each connector with a body, the order of the reasons, each level, and what is billed (*2.3*, bc) | (40, 0, 20), `fit`. Every reason, though `angled` only together with another, and pairs of reasons, which give the first in their order. `no-rule`: no mounts, one mount, a hole off its mount's plane, both a pin and a corner, and a bracket in a set. A rail of another system that another butt's fastener holds: no error, and the bracket below has the reason `fit` and no pose; on a rail of its system, it's at (40, 0, −20), `placed` by `fit`. Two brackets where one fits: one `fit`, one `no-side`. A recipe's two pins on 80x80 bars: (20, −20, 36.21) and (60, 20, 36.21), under the lips. A recipe's set of two pins in one place, four plates and two brackets: eight records, none with a pose. A `held_by` pair: (40, 0, 20) and (40, 0, −20). Only the bracket with fasteners brings screws and T-nuts. Shapes: `parametric`, `estimated`, and `box` for one that can't be made; pins: `partial`, and `none` at (20, 0, −20) for one with no head height, which still has a pose. On 80x80 bars, the post at 300: (340, −20, 40), `sides`, with four places listed, each with `several` |
 
 ### 4.7 Parts, rails and patterns (D14)
 
@@ -2508,7 +2833,8 @@ A small, safe language; no JS `eval`.
   name, not draft 2's `cost("high")`). A total that leaves something out (an item with no mass, a
   line with no price, a cost line with no rate) makes the check one that cannot be evaluated, an
   error naming what is missing, never a pass on a partial sum.
-- `bbox()` is the extent of every body the viewer draws and the GLB holds (*2.3*): the bars, each
+- `bbox()` is the extent of every body the viewer draws and the GLB holds (*2.3*), **except a butt's
+  connectors**, which are for display only (*2.3*, bc; §4.5; call 164): the bars, each
   its section's box swept between its end planes; the placed parts, a project plate or bent
   angle by its shape, a placeholder and any other part by its item's box, each in its frame on its
   station; and the face connections' fasteners, as the rods drawn through their layers. It reads
@@ -2674,7 +3000,9 @@ the folder never changes the next stamp (*2.3*).
 - `alukit revision verify <name>` re-derives with the current tool, from the stored document and
   lock and no catalog, and reports any drift, a broken hash, and a tool-version difference as a
   note. Each stored output carries its stamp (§5.4); a stamp field the stored output does not
-  have, saved before that output was stamped, is not drift (*2.3*).
+  have, saved before that output was stamped, is not drift (*2.3*). A stored derived model with no
+  `connectors` was saved before that key was added, so it isn't compared on it. A stored list is
+  compared, even an empty one (*2.3*, bc; call 165).
 - Old schema versions are read through migrations kept forever; stored outputs are never
   migrated.
 
@@ -2708,7 +3036,9 @@ which gives its stored outputs (*2.3*).
    and a butt held by another's through-fastener (*2.3*, §3.4, §4.5); fastening stacks, their walk,
    their grip and their heads' seats (*2.3*). Last, ops of one bar of the same kind and size at one place, one op made twice,
    are a `machining` error (*2.3*, §5.5), and so is a tap into a bar's end on none of its
-   section's cores, or on one its thread does not fit (*2.3*, §5.5).
+   section's cores, or on one its thread does not fit (*2.3*, §5.5). After all of that, derive works
+   out where the butts' corner brackets and pins stand (*2.3*, bc; §4.5). This is for display only,
+   so nothing later in the pipeline uses it.
 5. **Collect.** Cut list (each piece ordered and nested at its span, *2.3*), BOM (joint recipes
    apart), machining sheet, order list (offers, packs, kits), costs and totals (§5.3, §5.4).
 6. **Check.** Built-in and project checks, then the order rules (§5.5).
@@ -2879,7 +3209,7 @@ sleeve). What the build machines on a context bar is on the machining sheet, mad
 | Check | What it catches | Default severity |
 |---|---|---|
 | Schema and references | invalid documents, missing items, cycles; two equally specific price bands; a line covered twice (§4.11) | error |
-| Ends and connections | the validation column of §4.5, two providers, an undeclared angled cut, a chain of end providers, a station on a run's joint, a run not spliced in order; a `held_by` that does not hold, a connector position that falls off its end or face (*2.3*); an end hole whose screw leaves the block by a side, or whose wall breaks out of one; a screw into a butting end that meets a side face at an angle; a butting bar that goes into the body it bears on beyond the face (*2.3*, after acceptance run 4); a blind hole in the butting bar's side that does not reach its position; a connector in a fastener set whose mount's plane is not the joint's, or that has fastener sets of its own; a headed connector counted by `qty` above one (*2.3*, after the round-3 acceptance, X7, X8) | error |
+| Ends and connections | the validation column of §4.5, two providers, an undeclared angled cut, a chain of end providers, a station on a run's joint, a run not spliced in order; a `held_by` that does not hold, a connector position that falls off its end or face (*2.3*); an end hole whose screw leaves the block by a side, or whose wall breaks out of one; a screw into a butting end that meets a side face at an angle; a butting bar that goes into the body it bears on beyond the face (*2.3*, after acceptance run 4); a blind hole in the butting bar's side that does not reach its position; a connector in a fastener set whose mount's plane is not the joint's, or that has fastener sets of its own; a headed connector counted by `qty` above one (*2.3*, after the round-3 acceptance, X7, X8); a wrong or conflicting `connector_sides` entry, on the template alone and unless an error on the butt already explains it (§4.5). The reasons in the `connectors` records add no diagnostic (*2.3*, bc) | error |
 | Ends and connections (*2.3*) | a butting end face that reaches past the face it bears on by more than the connector's `overhang_mm`, else `defaults.butt.overhang_mm`, else 0 (§4.5) | warn |
 | Unconnected ends | a point shared by two or more bar ends with no connection; an end a provider claims is connected even when the claim fails, which is its own error (*2.3*, E1.2); *2.3* a free end that lies on another bar, on its face or inside it, where a butt through that bar would bear on it (§4.5, the default connection's rule; not an end a butt bears on, nor between two context bars): "b13.a lies on b3's +x face with no connection", or "runs 40 mm into b5, past its +x face" (review fixes, joins; call 123) | warn |
 | Two bars in one place (*2.3*, re-check N5) | a bar standing where another of its section stands: on the same line, its design points the other's either way within `tol.len`, and the same body, its placed outline on the other's within the section's tolerance (§3.5); on the later id, naming the first: "b13 stands where b9 does: the same section on the same line, one body in one place, so the BOM counts it twice; remove one of them" ([xc](ux/recheck-fixes-core-decisions.md) 12; call 136) | warn |
@@ -3053,6 +3383,33 @@ the answer and the next snapshot (§7.1). A state whose lock pins what it names 
   (`exprNames`), the names that field binds besides: `bore` in a sleeve's `len_mm` (§4.5), and
   nowhere else (*2.3*, [e5](ux/e5-decisions.md) 29; every edit of a face joint with such a
   sleeve was refused before).
+- **A butt's saved sides** (`connector_sides`, §4.5; *2.3*, bc; call 162) are set by
+  `setConnection`, like any other field. Setting an end to `null` removes it, and setting the field
+  to `null` removes it all. Only a plain `setConnection` that sets the last entry to `null` leaves
+  `{}`: any other edit that removes the last entry, a cascade or a variant included, removes the
+  field too.
+  - **They follow their bar.** An entry moves with a bar only when its key is exactly end a or b of
+    a bar that has an end in the butt's valid `ends`, and the key then follows that bar as `ends`
+    does. Each valid side turns with the bar's section, its `across_mm` changes sign if that
+    direction is reversed, and it keeps the form it was saved in. Only a valid face, with no
+    `across_mm` or a finite one, can be changed. Any other key or side stays as written, and its
+    bar is never looked up, so the schema can still refuse what is broken. An edit can list a joint
+    whose only change is that a wrong entry's key followed its bar.
+  - **A wrong entry is dropped** when its new key would be one of the butt's rewritten ends. A copy
+    leaves it out and the original keeps it, but an edit in place, such as `splitBar`, removes it
+    from the joint itself. If two wrong entries end up with the same key, the first one stays. The
+    field goes with its last entry, but one that was already empty stays. Dropping an invalid entry
+    drops its schema error too.
+  - **Other edits:** a live pattern's copies, `array` and `explodePattern` keep the template's
+    sides, under the copies' own ends. Turning the joint in the world leaves them as they are. So
+    does changing only a bar's `roll_deg`, because a bar's faces turn with it. If a chosen side no
+    longer fits, derive says so.
+  - **A key for a bar that doesn't exist is a reference**, so any edit that writes the joint, or a
+    copy of it, is refused with code `ref` at that key:
+    `connector_sides/b9.a: there is no bar b9`. Setting that end or the whole field to `null`
+    works, and so does setting every missing end to `null` in one `set`. Clearing several missing
+    ends one at a time is refused, even in one batch, because the first command leaves another. So
+    is removing only some of a missing end's sides. The errors' order isn't fixed.
 - `autoConnect` takes `optional: true`, doing nothing where nothing butts, so the draw tool sends
   one per end without repeating §4.5's rule (*2.3*). *2.3* (the editing round, E1.2): it declares
   `cut: "angle"` on an angled end it makes, never over a cut the end declares, and lists those
@@ -3334,7 +3691,7 @@ source in the log.
 | `alukit problems <dir> [--variant v] [--as-of d] [--json]` (*2.3*) | the problem list (§5.5); non-zero exit when one blocks the order or is an error |
 | `alukit arrangements <dir> --at x,y,z [--at …] [--rule r]… [--json]` (*2.3*) | a corner's arrangements (§7.1, §8): per corner rule, the bar that runs through, the cut lengths that move and the batch that applies it, or why the rule is refused; then a miter's and a splice's, or why derive refuses each (`--rule miter`, `--rule splice`; E1.4); writes nothing; exit 1 when the project cannot be read |
 | `alukit cutlist` / `bom` / `machining` / `order` / `costs <dir> [--variant v] [--format md\|csv\|json]` | the outputs; `machining` (*2.3*) has no CSV; `order` and `costs` take `--as-of YYYY-MM-DD` (*2.3*); `order` exits non-zero when blocked |
-| `alukit derive <dir> --json [--select <paths>]` | the derived model, for report builders (`alukit.derived/1`, with its own JSON Schema). `--select` (*2.3*) takes dotted paths, `*` for every member, commas to merge (`bars.*.cut_mm,params`), and keeps the model's shape; a path the model lacks is an error |
+| `alukit derive <dir> --json [--select <paths>]` | the derived model, for report builders (`alukit.derived/1`, with its own JSON Schema). `--select` (*2.3*) takes dotted paths, `*` for every member, commas to merge (`bars.*.cut_mm,params`), and keeps the model's shape; a path the model lacks is an error. *2.3* (bc; call 165): `connectors` is always there, even when it's empty, after `recipes` (when there are any) and before `diagnostics`. It says where each butt's connectors stand, or why they don't (§4.5). `alukit derive <dir> --json --select connectors` prints that list. As with any `--select`, it also keeps `schema`, `variant` and `lock`, when the model has them. A record's id, `<connection>.k<n>`, can change when a side is chosen, so nothing should store it |
 | `alukit query <dir> <selector> [--fields a,b] [--limit n] [--summary]` | e.g. `tag:leg`, `b7`, `connections of b2`; bounded output for an agent's context. *2.3* (E1.5): `like:b1`, the entities of b1's kind with its item and options (a bar's or part's as derived, a connection's of its type too), and `like:b1 by tag`, those carrying every tag b1 carries (E2.2); `connected:b1,c3`, the bars a connection joins to them (through bar, ends, base, layers, a run's bars), and `connected*:b1`, the whole assembly they belong to; the app's "select similar" and "select connected" read the same functions (`similarTo`, `connectedTo` in `src/core/query.ts`) |
 | `alukit do <dir> -f batch.json` (or `-f -` for stdin) | edits from a file or stdin, one process per batch; inline JSON also works. `--dry-run` (*2.3*) says what the batch would do and writes nothing (§6) |
 | `alukit add bar --item … --a n1 --b 0,0,900`, … | sugar over `do`; `alukit add frame <dir> --size W,D,H` (*2.3*) is `addFrame` (§6) |
@@ -3436,14 +3793,17 @@ As built (*2.3*):
   shows it at 56 px, whole, in a box of its full size from the start, and fetches only the photos
   near its window, four at a time. Beside the name the picture is decorative, and the row says
   "product photo", "drawing", "drawn as its box" or "no picture"; only this item's own photo needs
-  no word. A bar keeps its section there, and its card shows its photo, or a piece of it, beside
+  no word. A connector's drawing says "drawn from its sizes", "drawn with some sizes estimated",
+  "only its head is drawn" (then ", some sizes estimated" when they are) or "drawn as its box"
+  (*2.3*, bc). A bar keeps its section there, and its card shows its photo, or a piece of it, beside
   the section. The card shows the picture at 160 px, with a caption and a text alternative: "Photo
   of this item.", or "The shop's photo for this product. It may show another size, colour or
   version". A photo says neither how many you get nor what comes with it, and the source often
   does not say either, so each photo's caption adds that it may show more or less than you get. A
   drawing's caption says how exact it is. It is a shaded SVG computed from only the
-  lengths the data gives, with no WebGL, context or shader program; no connector is drawn this way.
-  A photo is on white in both themes, and a drawing's outline is at least 3:1 on its ground. The
+  lengths the data gives, with no WebGL, context or shader program. A connector that can be drawn
+  (§3.4) has one too, made from the same shape as in the 3D view; a pin's shows its head alone
+  (*2.3*, bc). A photo is on white in both themes, and a drawing's outline is at least 3:1 on its ground. The
   start card keeps its sections; the bin and the sheets keep their colour swatches, which are not
   pictures. Calls 156–158.
 - **The sheets** settle on the revision the scene shows; Order & costs and Machining fetch when
@@ -3473,7 +3833,8 @@ As built (*2.3*):
 - **The look** (s4): design tokens for a dark and a light theme, the light one when the system
   asks unless chosen (snapshots dark; D-UX-21); IBM Plex bundled as files under the CSP
   (D-UX-22); numbers in the CLI's digits, thousands grouped with a narrow space, units in the
-  column head.
+  column head. *2.3* The inspector's lists are in its text, as its inputs and buttons are, so they
+  grow with the text tokens (call 173).
 - **Read-only** lists every error with its entity and field, and a did-you-mean for a field the
   format does not know; restore asks first and names the copy it keeps (D-UX-15; s2 23, 24).
 - **Code loading** (int 1–12, 28–32; *2.3*): until a frame has drawn the model, the page loads the
@@ -3498,7 +3859,9 @@ step: the revision does not move.
 
 - **The context menu** (E-UX-2): a right-click that does not move (within 4 px, the click's
   threshold) opens it in the view, in Select, on what is under the pointer, selected first when it
-  is not, else on the selection; a right-drag still pans. A right-click on an outline row opens it
+  is not, else on the selection; a right-drag still pans. *2.3* (bc): whatever the tool, what the
+  view finds under a right-click can be a butt's connector, and it stands for its joint. But the
+  menu opens only in Select, with no drag in progress. A right-click on an outline row opens it
   about that row, and on a group's head about its members, in any tool (the outline has no
   gesture to interrupt, and a greyed entry says why it cannot run now). Shift+F10 and the Menu key
   open it about the selection: by the focused row, else at the selection's middle in the view. It
@@ -3533,8 +3896,10 @@ step: the revision does not move.
   Ctrl or Cmd adding them; its twisty still opens and closes it (e2 5–10). *2.3*: §8 said Select
   works "or by tag" before this was true (the audit's D6). Calls 75, 86, 87, 89.
 - **Hide, isolate, show all** (E-UX-9): H hides what draws the selection (a corner its bars, a
-  joint its fasteners and bars, a pattern its template and copies) and takes it out of the
-  selection; Shift+H isolates it, hiding every other drawn body; Alt+H shows all. They are in the
+  joint its fasteners, its connectors (*2.3*, bc) and its bars, a pattern its template and copies)
+  and takes it out of the selection; Shift+H isolates it, hiding every other drawn body; Alt+H
+  shows all. A joint's connectors are hidden with the joint, and not with its bars, so hiding only
+  a bar leaves them drawn (*2.3*, bc). They are in the
   menu too. It is view state, per tab, like the section plane: a hidden body is not drawn,
   picked, hovered, boxed, snapped to or framed, and hiding changes visibility only, never a
   material, so it links no shader program. While anything is hidden the status bar says
@@ -3547,7 +3912,8 @@ step: the revision does not move.
   still frames what it is about. In the outline, Shift + ↑ or ↓ extends the selection (rfa 16).
 - **The size readout**: the bounding box, in world axes, of what draws the selection, or of every
   body when nothing is selected, as W × D × H in millimetres in the status bar; while Alt is held
-  the same box is drawn in the view with W, D and H by its edges (e2 16, 17).
+  the same box is drawn in the view with W, D and H by its edges (e2 16, 17). *2.3* (bc; call 164):
+  a selected joint's box includes its shown connectors, but the box of every body includes none.
 - **Navigation** is a preference in the help, per browser: **Mouse** (the default: drag orbits,
   right-drag pans, the wheel zooms) or **Trackpad** (two fingers pan). A pinch, or Ctrl + wheel,
   dollies in perspective and zooms in orthographic, in both: **built otherwise than E-UX-17**,
@@ -3808,7 +4174,13 @@ overwritten.
   end from its joint in the same step and declares `cut: "angle"` when it is angled. **Free from
   c9** drops the end from the joint that claims it, one step (the joint goes when it was its last
   end). *2.3*: before this, a failed claim read as an open end, with a Join that `autoConnect`
-  refused (the audit's D2) (e4 1–6). Calls 95, 96. *2.3* (the review fixes, app): an end reads
+  refused (the audit's D2) (e4 1–6). Calls 95, 96. *2.3* (bc): these are **strict**, from the
+  revision shown, so a step since then refuses them: every edit of the plane, Free, and clearing
+  the cut or the extension where that removes the whole end, or all of the bar's `ends`. A cut or
+  an extension that only changes its own field isn't. A refusal's reason is below its end (a
+  pick's is in a toast). A refused clear of the extension goes back to the value saved by then,
+  unless something has been typed since, and any other refused extension stays as typed. A new
+  plane replaces a saved one of any kind, in one step. *2.3* (the review fixes, app): an end reads
   "open" only where the check's `unconnected` finds an unjoined corner; one a face joint holds by
   its bar reads "held by c36 (face joint)", one a through bar carries "b1.b and b7.a butt on it
   here (c1)", one that meets nothing "nothing joins it". **Join** is offered where the problem
@@ -3848,6 +4220,41 @@ overwritten.
   (e5 1–3, 14–16). **The face each butting end's cross holes go in from** (§4.5 `hole_faces`): one
   face per end, or AluKit's choice; a face per hole, written by hand or the CLI, shows in words,
   and derive judges a face as it judges the catalog's (e5 17, 18). Calls 102, 104.
+- **A butt's connectors** (*2.3*, bc; §4.5; call 162) have a line each under their end: the id,
+  item, status, how it's drawn, and its side or why it has no pose. *2.3* A side is said by the
+  world direction it faces first, then its bar and the face the document saves, and an offset by
+  how far and which way it goes in the world: "world +X face of b2 (+x), 20 mm toward −Y" (across
+  runs along §4.3's u); a face along no world axis is "+x face of b3", and its offset goes
+  "toward its −y". A face's or a direction's minus is the minus sign (U+2212), after which no line
+  breaks. One with no pose isn't drawn, so its line says just that ("not drawn, as it isn't
+  placed"), whatever its item's shape. Its listed places are given once, under Places, so the
+  reason for a guess doesn't list them again: "each listed place fits" where the hover says "+x
+  or −x fits", and nothing where the list was the reason. Where brackets share an end, a note
+  says that its places may not all work together, but only while one of them is a guess or has no
+  place. A side's problem under its row is in derive's words without the field's name, which the
+  row already says. An end whose brackets list any places has a control for each bracket (just
+  one when `qty` is 1). Its first option leaves the side to AluKit. On a saved side it says
+  "AluKit will choose", then ", and clear …" when there are later sides, and choosing it clears
+  that side and any after it. On a side that isn't saved, it says *2.3* whether AluKit's side is
+  a guess first, so a closed list too narrow for the rest still shows it, "Guessed by AluKit: …"
+  or "Settled by AluKit: …", or that there's none because it can't be placed now, or just
+  "AluKit will choose". Each place follows, *2.3* its world direction's sign first and with a
+  hyphen, "-X face of b2 (-x)": an option is one line, and a closed list takes the option that
+  starts with what is typed, so typing "-" takes it (call 172). Where places share a face, how
+  far across comes first, "20 mm toward -Y on the +X face of b2 (+x)", "the middle of the +X face
+  of b2 (+x)", as a closed list shows only an option's start (call 175). The first option says
+  its side the same way. *2.3* A click on a connector in the view brings its line and its end's
+  sides into the inspector's view, once for the selection it made: the inspector's column
+  scrolls, and nothing else on the page does, the line first and the end's last list last, so
+  the list is in view where both don't fit (call 174). Only a listed place can be chosen, and
+  each only once. Side N can be chosen only after the sides before it. **Clear** removes one
+  side. The app saves the face alone, or the face and its `across_mm` when the choice says
+  `several`. Every saved side has a row, including sides that aren't used, aren't listed, or are
+  for an end that isn't the butt's. Each error shows at its own row, or for the whole field. At a
+  missing bar's end there is no choice and no Clear for each side, only one button that clears
+  every missing bar's sides at once (§6). Each change is one strict `setConnection`, built from
+  the revision shown and refused if the project has changed since. A pin has no choice, and a
+  pattern copy's lines are read-only.
 - **A face joint** is edited in the Connect tool's own form, filled from the joint (E-UX-14): its
   fastening, fastener, stack and stations; **Apply** sends the difference between what the form
   wrote when filled and what it writes now, as one `setConnection`, so a field the form cannot
@@ -3890,13 +4297,14 @@ added two commands, `moveEnd` and `transform`. An agent makes the same edit with
 | Split here, Split at… | `splitBar` |
 | Reverse | `reverseBar` |
 | A hole row, Add a hole | `setBar { ops }`, the whole list; a new hole `"from": "a.cut"` (*2.3*, review M3) |
-| An end's cut, extension | `setBar { ends }` |
-| An end's plane, Free | `setBar { ends }` with `setConnection` or `removeEntity` of the joint it leaves |
+| An end's cut, extension | `setBar { ends }`; *2.3* (bc): strict, from the revision shown, when it removes the whole end or all of `ends` |
+| An end's plane, Free | `setBar { ends }` with `setConnection` or `removeEntity` of the joint it leaves; *2.3* (bc): strict, from the revision shown. A new plane sets to `null` each key that only the saved one has |
 | Length, offset, anchor, roll, options, Replace, Context | `setBar` (several selected: one per bar); a quarter roll writes `roll_deg` with the turned `anchor` and `off_mm` |
 | Pattern's Draw the bar to repeat | the draw step's batch, then `addPattern` of the bar it makes, strict |
 | Label, tags (several) | `label`, `tag` |
 | A node's fields | `moveNode` |
 | A connection's fields, a face joint's Apply | `setConnection` |
+| A bracket's side: choosing, clearing, or clearing every missing bar's (*2.3*, bc) | `setConnection { connector_sides }`, strict, from the revision shown |
 | A pattern's fields; Explode | `setPattern`; `explodePattern` |
 | A part's fields, Replace part | `setPart` |
 | A corner's Apply | `removeEntity` of its joint, then `autoConnect` by the rule, or `addConnection` of the mitre or splice |
@@ -3931,7 +4339,10 @@ selection; fitting keeps the view's direction, since `fitToBox` turns it to the 
   into a gradient background, in both themes; bodies drawn behind their edges by a polygon
   offset. A selection cannot hide: its bodies take the selection's tint keeping their shading,
   and its outline is drawn again with no depth test. Hover picks once a frame, joint markers
-  first (s3 12, 13).
+  first (s3 12, 13). *2.3* (bc): after a revision, Select picks once more where the pointer rests
+  on the view, when no button is down, no gesture is on and the camera is still. Until then, and
+  when the pointer has left or a tool is armed, nothing in the view hovers. A revision after any
+  drag but the camera's or a box's hovers nothing either, until the pointer moves.
 - *2.3*: joint markers (a disc joined, a ring open, a cross failed) and problem badges (an octagon
   for what blocks or errs, a triangle for a warning) are screen-sized points lifted toward the
   eye, so a corner inside its bars still shows; snap glyphs have a shape per meaning, in the
@@ -3949,8 +4360,76 @@ selection; fitting keeps the view's direction, since `fitToBox` turns it to the 
   drag, hide and show (e0 16; e2 11; e3 11).
 - Holes are markers, not booleans, in v1: a rod of the drill's diameter through the material,
   with a wider one for a countersink or counterbore. Hardware uses simple parametric meshes, or a
-  GLB per item where one exists. A face connection's fasteners are drawn on their axes; a butt's
-  connectors are not, since derive counts them without placing them (§4.5).
+  GLB per item where one exists. A face connection's fasteners are drawn on their axes.
+- *2.3* (bc; calls 164, 166, 168 and 169): **a butt's corner brackets and pins** are drawn at their
+  records' poses, when their item can be drawn (§3.4, §4.5). Their sets' screws, nuts, washers,
+  T-nuts and sleeves aren't.
+  - **How they look.** A body is translucent when it's a box, assumed or context, and opaque
+    otherwise. Edges are solid for a placed connector and dashed for an
+    assumed one, and the ring where a pin's known neck stops is dashed too. A body is hatched when a
+    value it's drawn from is estimated, or when it's a partial pin with no open ring. Edges are
+    drawn opaque, except on a ghosted connector, where they fade. An edge takes the first of the
+    theme's colours that stands out from its body by 3:1, or, if none does, the one that stands out
+    most. The colours are theme tokens (`body.connector`, `edge.connector`, `edge.assumed` and
+    `edge.otherInk`). The hover and the inspector say in words how certain the place is and how
+    exact the drawing is.
+  - **Picking.** A click on one in Select selects its joint. The other tools pass through
+    connectors, so a click gives a tool the same target whether they're shown or not. Joint markers
+    still come first. No connector is a snap target, and none changes how its joint is marked.
+  - **Hover.** Select's hover names the connector, its side, how certain its place is and how exact
+    its drawing is. *2.3* It is three lines: the item and its status, short; the connection and
+    its side; then the rest, each line wrapped at about 45 characters (`45ch`). The label keeps
+    clear of the connector's box on the view (`Viewer.onView`), as the selection's label keeps
+    clear of the gizmo, and is placed again after each frame. *2.3* Where one move can, it keeps
+    clear as well of the bars and parts its words name, near the joint (`Viewer.onViewNear`): its
+    end's bar and what its box reaches, at any place it lists (call 178). Its side is said as the
+    inspector's line says it, "world +X face of b2 (+x)"; *2.3* the places in its sentences are
+    their world directions, or the bar's own faces where they look along no world axis, with how
+    far across as the side says it, "+X (20 mm toward −Y)", and with the minus sign (call 176).
+    For an assumed place, it says why. With `sides`, it gives just the place when one is listed,
+    and says "no places are listed for it" when none is. Otherwise, it says "its choices are …"
+    when brackets share the end, *2.3* or when its box or a listed place's reaches something, and
+    which places fit ("+X or −X fits") only when neither is so (call 170). Either gives a count
+    when there are more than three. With `clearance` and `conflict`, it says instead
+    what's in doubt. It adds "choose it in the inspector", or "confirm it" when one place
+    is listed, only if a place is listed and the joint isn't a pattern's copy, *2.3* and not while
+    the project is read-only, when the inspector's list is off. One with no pose says it isn't
+    drawn, and nothing of how it would be.
+    *2.3* Where it lists places, it says what each one's box reaches: "its box reaches b4 at +X and
+    b5 at −X". At its own place that is what its box reaches now, brackets too; at another, the
+    members its box would reach there. Places that reach nothing are named after the others, or
+    counted when there are more than three. A sourced shape is drawn as it is where it stands, so
+    its words say to check its legs against what its box reaches there in the view, "check its
+    legs against b4 in the view"; any other's, or one whose box reaches something only at a place
+    where it isn't drawn, that its real shape may clear what its box reaches. The inspector gives
+    each listed place, in its line and in the side's list, with what its box would reach there:
+    "world +X face of b2 (+x), its box reaches b4", and in the list "+X face of b2 (+x), its box
+    reaches b4" (call 170). *2.3* Its line then doesn't say again what its own place has said its
+    box reaches: "its real shape may clear b4" (call 176).
+  - **The Connectors button,** in the Show group between Joints and Problems, draws them or not. It
+    changes nothing in the document, the selection or any status. It's on when the page loads and
+    stays as it's set until the page reloads, when it's on again. Connectors it hides aren't drawn
+    or picked, and don't count in a selection's box.
+  - **Hiding, the x-ray and the section plane.** A connector is hidden only with its joint, as a
+    fastener is. The x-ray draws a placed one's edges solid and an assumed one's dashed, and the
+    section plane clips faces and edges of both kinds. Colour by item gives each connector its
+    item's colour and lists it in the legend; context keeps its own tone.
+  - **Fit** (call 164). With nothing selected or hidden, it frames the model's box, which leaves
+    connectors out. If something is hidden, it frames the bars and parts that still show; if none
+    do, the connectors that show; and if none of those do, the model's box. A selection's box
+    includes its joints' shown connectors. *2.3* A joint's shown pin brings its joint too: the
+    butting end's face and the through bar's section where that end's design point is, since the
+    pin stands inside them (call 171). If that box is empty, Fit does what it does with nothing
+    selected. The standard views frame the same as Fit with nothing selected, and the document's
+    named views keep their saved camera. `Show` frames what it's asked to show, and a joint's box
+    includes its connectors that are shown. The ground and the section plane's range leave connectors
+    out.
+  - **Previews.** A live preview shows no new connector, and those already drawn stay where the last
+    drawn revision put them. The browser never works out a place itself.
+  - **Programs.** The layer's materials last as long as it does: `opaque`, `translucent` (boxes,
+    assumed places and context), `solidEdge`, `dashedEdge` and `dashedXray`. Hidden objects that use
+    them are there from the start, so that the programs link before the first frame and neither
+    showing connectors nor a new revision links any. No browser check of this has been run.
 - Placeholders render translucent and hatched; `parametric` and `box` sections show their
   fidelity on hover. **v1 limit** (*2.3*): placeholders are translucent and outlined, without
   hatching, which waits for a texture (v1.1).
@@ -3961,7 +4440,8 @@ selection; fitting keeps the view's direction, since `fitToBox` turns it to the 
   scene and kept as the opaque pair is; an angled context bar and a context part take materials
   whose parameters the translucent parts already use. So marking or unmarking context links no
   shader program (`view.spec.ts`). The camera fits everything drawn, context included, so a frame
-  shows in its room.
+  shows in its room. A butt's connectors are the exception, with rules of their own (Fit, above;
+  *2.3*, bc).
 - The scene renders on demand (a camera move, a model, a selection, a resize), and fits the
   camera to the first model only (*2.3*). *2.3*: a revision's old model is disposed after the
   frame that draws the new one, so no shader program is released and linked again; on
@@ -3991,9 +4471,11 @@ hand edit today unless it says otherwise.
   neighbours while moving, command search, saved views (`saveView`), pasting into another project.
 - **Records**: costs, price bands, offers, variants and checks have no path in the app (a
   records-and-order audit's), nor project items (a plate or bent-angle editor).
-- **Owner calls** (the audit's §11, defaults taken): a butt's connectors are not drawn in 3D
-  (v1.1; joint markers stay the joint's sign), and an entity's variant scope (`only_in`,
-  `not_in`) is not edited in the app.
+- **Owner calls** (the audit's §11, defaults taken): an entity's variant scope (`only_in`,
+  `not_in`) is not edited in the app. *2.3* (bc): the audit's other default was that a butt's
+  connectors aren't drawn in 3D. Corner brackets and pins now are (above, Rendering), and joint
+  markers are still the joint's sign. Their sets' screws, nuts, washers, T-nuts and sleeves still
+  aren't (call 168), and neither is a through body (§4.5).
 - *2.3* (the editing polish): the stretch, the mirror onto another bar and the log's arguments,
   which this list held, are built (§6, §7.1, §8 Move; [pe](ux/polish-editing-decisions.md)).
 
@@ -4010,14 +4492,24 @@ hand edit today unless it says otherwise.
     about X and scales by 0.001, so every node under it reads in the model's millimetres (*2.3*).
     The export scene has one node per bar, part or fastener, named `<id> <label|item>`, sharing
     one mesh per distinct geometry; a project plate's or bent angle's holes are its node's
-    children, `<part>.<hole> <rod>` (*2.3*). It is not the render scene. What does not derive is
-    not in the file.
+    children, `<part>.<hole> <rod>` (*2.3*). Then comes one node per placed connector that can be
+    drawn (*2.3*, bc, below). It is not the render scene. What does not derive is not in the file.
   - `extras`: kind, id, item, SKU, options, cut length; a fastener's connection (*2.3*).
+  - **A butt's connectors** (§4.5; *2.3*, bc; call 167) are in the file only when they're `placed`
+    and have a drawing (§3.4), so chosen sides are included. An assumed one never is, since a GLB
+    can't show that its place is a guess. Their nodes are in order of connection and then number,
+    named `<id> <item>`, with the pose as the node's matrix. One mesh per item, neck and material is
+    shared, and only a pin's mesh uses the neck. The material is `context, translucent` for
+    context, `connector, translucent` for a box, and `connector` for anything else, in the
+    export's own connector colour. The `extras` are `kind: "connector"`, `id`, `connection`, `item`,
+    `fidelity`, `placed_by`, and the `sku` when there is one or, for context, `context: true` and no
+    SKU. The ring where a pin's known neck stops is an edge, so it isn't in the file, and
+    `fidelity: "partial"` says that the rest isn't known. `bbox()` leaves connectors out (§4.9).
   - Context (§4.4; *2.3*, gap X11; call 84) is kept where it stands, so the frame exports in its
     room: its nodes carry `extras.context: true` and no SKU or cut length (it is not bought or
     cut), in one material of their own, `context, translucent`. A reader that wants the build
     alone drops the flagged nodes. `derive --json` flags context on its bars, parts, face
-    connections, pieces, hardware and recipes.
+    connections, pieces, hardware, recipes and connector records (the last: *2.3*, bc).
   - `asset.extras` stamp: AluKit version, the content hash of document + lock + tool version,
     revision, variant, and the git commit and dirty flag as a second field (review M5). This
     answers the "published page traced to no commit" lesson.
@@ -4222,9 +4714,10 @@ needs:
   `test-order/` and `test-order-eu/` (the order rules), `test-joint/` and `test-open/` (the
   acceptance gaps), `test-stud/` (the second run's), `test-seat/` (the fourth run's), `test-span/`
   (gap X4), `test-x/` (the alternative frame's gaps), `test-qc/` (the round-3 acceptance's gaps),
-  `test-cover/` (the round-4 acceptance's gaps; the decided frame's ninth run's reuse it unchanged).
+  `test-cover/` (the round-4 acceptance's gaps; the decided frame's ninth run's reuse it unchanged),
+  `test-bc/` (butt connectors in 3D).
 - `golden-ends/`: the end cases of §4.6 (G1–G21; G27 and G28 since 2.2 and 2.3).
-- `golden-gen/`: the generation and cost cases of §4.6 (G22–G26; G29–G34, G35–G37, G38, G39–G45, G46–G48, G49 and G50 since 2.3).
+- `golden-gen/`: the generation and cost cases of §4.6 (G22–G26; G29–G34, G35–G37, G38, G39–G45, G46–G48 and G49 to G57 since 2.3).
 - `order/` (*2.3*): two suppliers, both READY as written, for the order rules: each test patches
   one condition in, so each rule has a case that blocks and one that does not.
 - `base-frame/` (*2.3*): the cart's base frame built by the CLI from an empty project, the oracle
@@ -4364,6 +4857,12 @@ copy of the run's document in each variant: `bbox()` 4900 × 1420.61 × 2230, th
 not 70; the four placeholder lines and their four `placeholder` reasons gone; derive's diagnostics
 identical, every cross hole's cover and warning included. The order stays blocked by its own other
 reasons. Marking the room is the run's own change, in its project.
+
+**Butt connectors in 3D, 2026-12-01** (*2.3*, bc; G52–G57). This is not an acceptance run.
+[The note](notes/butt-connectors-3d.md) says what has been checked. *2.3* The designer review has
+been done on the build at `9c02e38`, and its important findings are fixed (calls 170–173); the
+designer is to check those cases again. Still to do are the full gate, the timings, the final
+comparison with the version before, and the rest of the browser and accessibility checks.
 
 ## 14. Calls made without asking (veto any)
 
@@ -5025,8 +5524,9 @@ reasons. Marking the room is the run's own change, in its project.
      its address, so the browser may keep it for that token. Only a built-in catalog's live items
      have photos (cp 11–14).
 156. *New in 2.3, catalog pictures, open.* A drawing uses only lengths the data gives: a missing one
-     means no drawing. A bounding box is drawn as a box and labelled as only that. No connector is
-     drawn from this, even with a box, so their shapes can be designed on their own (cp 15, 16).
+     means no drawing. A bounding box is drawn as a box and labelled as only that. A connector is
+     drawn from the same shape as in the 3D view, when it has one (§3.4; *2.3*, bc, call 166)
+     (cp 15, 16).
 157. *New in 2.3, catalog pictures, open.* Drawings are shaded SVGs, not WebGL: no second context,
      no more shader programs and no first drawing that can stall the page, and the stylesheet colours
      them. Faces are sorted by which hides which, not by their middles, which paints slots wrong
@@ -5036,6 +5536,132 @@ reasons. Marking the room is the run's own change, in its project.
      px in the list and 160 px on the card, on white for photos, never cropped, with their words
      beside them. Every photo's caption says that it may show more or less than you get, rather
      than a list of the photos that do. The start card keeps its sections (cp 14, 18–20).
+159. *New in 2.3, butt connectors in 3D, open.* A butt's connector is placed by its item's own
+     geometry, not its `subtype` or `frame`. A corner bracket stands by its two mounts, always as a
+     rotation and never a reflection. Grooves say where it stands across its faces, and it's never
+     centred by guess. Each hole must be wholly on its bar, measured on the face it lies in. A pin
+     stands at its head's seat. Anything else, such as a plate, has a reason and no pose (bc 1–3).
+160. *New in 2.3, butt connectors in 3D, open.* A member in either of a bracket's pads, the 0.1 mm
+     of its box next to each mount plane, takes the place. A member only in the rest of the box
+     adds a `reaches` note, because the box includes the bracket's empty corner. Members are the
+     other bars and the placed parts with a box, context and members placed after assembly included
+     (bc 4).
+161. *New in 2.3, butt connectors in 3D, open.* Rounds over all the joints' brackets together decide
+     which places are certain. Only saved sides that don't conflict, and places already certain,
+     remove others, so no guess makes another place look certain. The most brackets that can stand
+     together is worked out exactly, but not every arrangement is tried. A bracket whose place
+     isn't certain is still drawn, with dashed edges and the reason in words. Saved sides that
+     conflict aren't drawn, and each uses up one of its end's brackets (bc 5, 6).
+162. *New in 2.3, butt connectors in 3D, open.* A saved side, `connector_sides`, is a face of the
+     butting bar, with `across_mm` where that face has several places. It follows its bar through
+     edits. An entry that can't be used isn't, and the template reports it unless an error on the
+     butt already explains it. A pattern's copies never report one, so an error that only a copy
+     has isn't reported (§4.5, a known limit). An edit that would move a wrong entry onto one of
+     the butt's ends drops it, and its schema error goes with it. An entry for a bar that doesn't
+     exist is a reference, so edits that write the joint are refused until it's cleared (bc 7).
+163. *New in 2.3, butt connectors in 3D, open.* A pin stands where derive already seated its head,
+     which isn't worked out again. Whether a joint is square is judged by the butting bar's axis,
+     not its end cut. So a pin on a 45° brace has no pose (`angled`), even where derive seated its
+     head (bc 8).
+164. *New in 2.3, butt connectors in 3D, open.* Connectors are for display only. Derive works out
+     where they stand, and everything else only reads its records. No count, cut, machining, head
+     seat, mass, cost or order uses them, and `bbox()` leaves them out, because a bracket can reach
+     past a bar's end and change a size check or whether an order is READY. The ground, the section
+     plane's range and the default Fit leave them out too. A selected joint's box includes those
+     that are shown. If something is hidden and no bar or part still shows, Fit can frame the
+     connectors that do (bc 9; §4.9, §8).
+165. *New in 2.3, butt connectors in 3D, open.* `derive --json` always has `connectors`, even when
+     it's empty, so a stored derived model without it was saved before the key was added.
+     `revision verify` doesn't compare the key then, but it does compare a stored list, even `[]`
+     (bc 10; §4.13).
+166. *New in 2.3, butt connectors in 3D, open.* A connector's shape comes only from its item's own
+     data, in which each length has its source, and an estimate gives its range and a note. A
+     length that isn't known isn't filled in. An item whose `shape` can't be made is drawn as if it
+     had none: as its box if it has one with room in it, and otherwise not at all. A pin is always
+     drawn from its own sizes, so one without valid sizes isn't drawn. Its level (how exact the
+     drawing is) is separate from its status (how certain its place is). The 3D view, the GLB and
+     the catalog's pictures all use the same shape (bc 13; §3.4).
+167. *New in 2.3, butt connectors in 3D, open.* The GLB has only `placed` connectors, chosen sides
+     included, and only those with a drawing. It has no assumed ones, because it can't show that
+     their place is a guess. Each node's `extras` say how exact its shape is and how it was placed
+     (§9).
+168. *New in 2.3, butt connectors in 3D, open.* A connector's screws, nuts, washers, T-nuts and
+     sleeves aren't drawn. Nothing gives the screws' lengths and engagement, the T-nuts' places
+     along their grooves, or the sleeves' places along their axes (bc 11).
+169. *New in 2.3, butt connectors in 3D, open.* Select picks connectors, and the other tools pass
+     through them, so showing or hiding connectors never changes what those tools pick. A
+     right-click can hit a connector with any tool, but the app's menu opens only in Select, with no
+     drag in progress (§8).
+170. *New in 2.3, butt connectors in 3D, after the designer review, open.* Each of a bracket's
+     `choices` lists the members its box would reach there, so the words can say it of every place
+     a person may choose, and never call a place one that "fits" while a box reaches something. It
+     lists no bracket, since which stand near it depends on what is chosen. Nothing checks a
+     sourced shape against what its box reaches, so for one the words say that the drawing is exact
+     and to check it there; for any other, that its real shape may clear it (§4.5, §8).
+171. *New in 2.3, butt connectors in 3D, after the designer review, open.* Fit on a joint frames a
+     shown pin with its joint: the butting end's face and the through bar's section at that end's
+     design point, whose through bar is the joint marker's. A pin stands inside those bars, so
+     framed alone it filled the view from inside them. A bracket stands outside its bars and is
+     still framed alone, as close as it fits. While its joint is selected, the pin shows through
+     its bars as an x-ray outline, as the designer's re-check saw (§8).
+172. *New in 2.3, butt connectors in 3D, after the designer review, open.* A side is said by its
+     world direction first, then its bar and the face the document saves, and an offset by how far
+     and which world direction it goes: "world +X face of b2 (+x), 20 mm toward −Y", with the
+     minus sign (U+2212), after which no line breaks. The side's list says it without "world" and
+     with a hyphen, "-X face of b2 (-x)": an option is one line and never wraps, and a closed list
+     takes the option that starts with what is typed, so typing "-" or "+" still takes a side in
+     one step, as it did before. The sentences that list places ("+x or −x fits", "its box reaches
+     b4 at +x") kept the bar's own faces, with the minus sign, as they had no model to read world
+     directions from; since call 176 they say world directions too (§8).
+173. *New in 2.3, butt connectors in 3D, after the designer review, open.* Every list in the
+     inspector is in the inspector's text, as its inputs and buttons are, so it grows with the
+     text tokens. A browser draws a list in its own font otherwise (13.33 px in the tests'
+     Chromium), which stayed put when the text doubled. At 1× a list now draws in the body's 13 px
+     font, at the same 24 px height: a small change of look, which the rest of the inspector
+     already had (§8).
+174. *New in 2.3, butt connectors in 3D, after the designer's re-check, open.* What a click on a
+     connector brings into view is scrolled into the inspector's column alone, the nearest
+     ancestor that scrolls up and down, and not with `scrollIntoView`, which scrolls every
+     scrolling ancestor: the app clips the page, and where its columns are wider than the window
+     it moved the whole app sideways. The line comes first and the end's last list last, so the
+     list is in view where both don't fit. At a phone's width the inspector's column is still past
+     the window's edge, as the page's layout is the desktop's (a follow-up, §8).
+175. *New in 2.3, butt connectors in 3D, after the designer's re-check, open.* Where places share
+     a face, the side's list says how far across first, "20 mm toward -Y on the +X face of b2
+     (+x)", and "the middle of the +X face of b2 (+x)" at its middle: the face doesn't tell them
+     apart, and a closed list too narrow for the rest showed the same words for each. Typing a
+     sign then takes a side whose face has no other place (call 172); one that shares its face
+     starts with its distance. The sentences and the inspector's lines keep the face first (§8).
+176. *New in 2.3, butt connectors in 3D, after the designer's re-check, open.* The sentences
+     that list places say each by the world direction it faces, as a side is named, or by the
+     bar's own face where that is along no world axis, and how far across as a side's offset is
+     said: "+Y (20 mm toward +X) or +Y (20 mm toward −X) fits", with the minus sign. They were in
+     the bar's words with a hyphen, "+x (-20 mm across)", beside a side in world words. A sourced
+     shape's words say "check its legs against b4 in the view", naming what its box reaches where
+     it is drawn: "check the drawing" could mean the catalog's. At a place where it isn't drawn,
+     its words are any shape's, that its real shape may clear what its box would reach. The
+     inspector's line doesn't say again what its box reaches where its own place, under Places,
+     has said it (§8).
+177. *New in 2.3, butt connectors in 3D, after the designer's re-check, open.* A `no-rule`
+     record's words name no item field: "a pin's head diameter" for `dims.dk_mm` or `dims.dw_mm`,
+     "a box" for `bbox_mm`, "its first mount" or "its second" for `mounts[0]` or `mounts[1]`. The
+     app shows them as the connector's reason, where a field's name means nothing. The same words
+     are the CLI's, and so are the errors of `connector_sides` that quote them. A side's own error
+     still says "needs an across_mm": that names the document's own field, which a side is
+     written with (§2.3).
+178. *New in 2.3, butt connectors in 3D, after the designer's re-check, open.* A connector's hover
+     label keeps clear, where one move can, of the bars and parts its words name: its end's bar
+     and what its box reaches, at its own place and at any other listed. It keeps clear of the
+     part of each near the joint only, not of whole bars: the part within the connector's own
+     size of the joint and of its own box, where any place it could take stands. Where no move
+     keeps clear of them all, it keeps clear of the connector alone, as before: more to keep clear
+     of must never leave it over what it names first (§8).
+179. *New in 2.3, butt connectors in 3D, after the designer's second re-check, open.* A label by
+     the pointer (the hover label, a tool's hint) counts a side of the pointer as fitting only
+     where it lies 4 px (`EDGE_GAP_PX`) from the view's edges, the gap every place it is moved to
+     keeps. With no gap it could start within that 4 px, and then no move off what it keeps clear
+     of was taken. Where neither side fits, the one that moves inside the less is taken, so one
+     that fits without the gap moves at most 4 px and stays off the pointer (§8).
 
 ## 15. Review 1 resolution
 

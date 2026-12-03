@@ -1,6 +1,7 @@
 import { signal } from "@preact/signals";
 import { compareIds } from "#core/ids.ts";
 import type { Ref } from "#core/problems/types.ts";
+import { drawnConnectors } from "../viewer/pick.ts";
 import type { CrossedEnds, SelectMode } from "../viewer/scene.ts";
 import { extendHook } from "./hook.ts";
 import type { Model } from "./model.ts";
@@ -25,7 +26,16 @@ export const selection = signal<ReadonlySet<string>>(new Set());
 /** What the pointer is over, and where: the 3D view, a table row, a chip, the outline. */
 export interface Hover {
   ids: readonly string[];
-  from: "view" | "row" | "chip" | "tree";
+  /**
+   * `pick`: the body a click would take for an end's plane (wire/ends.ts). It is tinted as any
+   * hover is, but has no hover label: the label of the pick says what the click does.
+   */
+  from: "view" | "row" | "chip" | "tree" | "pick";
+  /**
+   * The record of the connector the view's pointer is on (bc), for the hover label's words
+   * alone. It is no ref: nothing selects, hides, shows or stores it.
+   */
+  connector?: string;
 }
 export const hover = signal<Hover | undefined>(undefined);
 
@@ -68,10 +78,29 @@ export function crossedEnds(sel: ReadonlySet<string> = selection.peek()): Crosse
 }
 
 /**
- * Selects ids. A box gives `crossed` (empty for a window): an added box keeps what the boxes
- * before it held in part, except a bar it holds whole, or one that was selected whole already.
+ * The connector record a click in the view selected its joint by (bc; the designer review's
+ * finding 6), so that the inspector brings that connector's line and its end's sides into view. It
+ * belongs to the selection that click made, by identity, as `crossing` does: any other change of
+ * the selection leaves it behind.
  */
-export function select(ids: readonly string[], mode: SelectMode, crossed?: CrossedEnds): void {
+let pickedBy: { of: ReadonlySet<string>; connector: string } | undefined;
+
+/** The connector a click selected the selection's joint by, or undefined. */
+export function pickedConnector(sel: ReadonlySet<string> = selection.peek()): string | undefined {
+  return pickedBy && pickedBy.of === sel ? pickedBy.connector : undefined;
+}
+
+/**
+ * Selects ids. A box gives `crossed` (empty for a window): an added box keeps what the boxes
+ * before it held in part, except a bar it holds whole, or one that was selected whole already. A
+ * click on a connector gives its record, `picked` (`pickedConnector`).
+ */
+export function select(
+  ids: readonly string[],
+  mode: SelectMode,
+  crossed?: CrossedEnds,
+  picked?: string,
+): void {
   const before = selection.peek();
   if (mode === "replace") selection.value = new Set(ids);
   else {
@@ -82,6 +111,7 @@ export function select(ids: readonly string[], mode: SelectMode, crossed?: Cross
     }
     selection.value = next;
   }
+  pickedBy = picked === undefined ? undefined : { of: selection.peek(), connector: picked };
   if (!crossed) return;
   const prior = mode === "replace" ? undefined : crossedEnds(before);
   const ends = new Map(prior ?? []);
@@ -119,23 +149,28 @@ export function clearShow(): void {
 /**
  * What the view hides and isolates (docs/ux/editing-audit.md E-UX-9, E2.4): view state, like the
  * section plane, never a step, per tab. `hidden` are the bodies not drawn (bars, parts, pattern
- * copies, a connection's fasteners, by id); picks and snaps pass them over (the tools give it as
- * their `skip`, and the viewer's own pick reads it through `setHidden`). `isolated` is what
- * Isolate keeps, the rest being in `hidden`; undefined when nothing is isolated. Isolate writes
- * the rest into `hidden` rather than keeping a second set, so every reader of `hidden` (the
- * tools' snaps, the viewer) passes over it with no change (e2 6).
+ * copies, a connection's fasteners and connectors, by id); picks and snaps pass them over (the
+ * tools give it as their `skip`, and the viewer's own pick reads it through `setHidden`).
+ * `isolated` is what Isolate keeps, the rest being in `hidden`; undefined when nothing is
+ * isolated. Isolate writes the rest into `hidden` rather than keeping a second set, so every
+ * reader of `hidden` (the tools' snaps, the viewer) passes over it with no change (e2 6).
  */
 export const hidden = signal<ReadonlySet<string>>(new Set());
 export const isolated = signal<ReadonlySet<string> | undefined>(undefined);
 
 /**
  * The bodies the view draws for a model: every derived bar and placed part (pattern copies
- * included) and every connection that draws fasteners.
+ * included) and every connection that draws fasteners or connectors, once. Connectors count
+ * whether they are shown or not (bc): showing them again must not bring back one that was
+ * hidden, or isolated away.
  */
 export function drawnBodies(m: Model): string[] {
   const out = new Set<string>(Object.keys(m.derived.bars));
   for (const [id, p] of Object.entries(m.derived.parts)) if (!p.unplaced) out.add(id);
   for (const f of m.display.fasteners) out.add(f.connection);
+  for (const { record } of drawnConnectors(m.derived.connectors, m.display.connectors)) {
+    out.add(record.connection);
+  }
   return [...out];
 }
 

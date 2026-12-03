@@ -4,7 +4,6 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
-  DoubleSide,
   EdgesGeometry,
   Float32BufferAttribute,
   FrontSide,
@@ -17,8 +16,7 @@ import {
   type Material,
   Matrix4,
   Mesh,
-  MeshLambertMaterial,
-  type Object3D,
+  type MeshLambertMaterial,
   OrthographicCamera,
   PerspectiveCamera,
   Plane,
@@ -32,10 +30,12 @@ import {
   Vector4,
   WebGLRenderer,
 } from "three";
+import { TOL } from "#core/tolerances.ts";
 import {
   angledGeometry,
   appendEdges,
   barCorners,
+  jointCorners,
   sectionEdgeSets,
   sectionGeometry,
   squareEnds,
@@ -47,9 +47,11 @@ import type { BarJson, MeshInput, V3, ViewSection } from "../mesh/model.ts";
 import { fastenerMatrix, holeMatrix, partShape } from "../mesh/place.ts";
 import { rodMesh } from "../mesh/solids.ts";
 import { finishTone, partTone } from "../mesh/style.ts";
+import { ConnectorLayer, type DrawnConnector } from "./connectors.ts";
 import { Ground } from "./ground.ts";
-import { Labels, type PageBox } from "./labels.ts";
+import { Labels, type PageBox, type ViewBox } from "./labels.ts";
 import {
+  bodyMaterial,
   edgeColour,
   fogColour,
   GHOST_EDGES,
@@ -59,6 +61,7 @@ import {
   MIX,
   mix,
   THREE_UP,
+  TRANSLUCENT,
 } from "./look.ts";
 import { CORNER_PREFIX, MarkerLayer, type MarkerPoint } from "./markers.ts";
 
@@ -75,8 +78,9 @@ import {
   mmPerPx,
 } from "./gizmo.ts";
 import { Overlay, type OverlayState } from "./overlay.ts";
-import { boxTakes, hitOn, type ScreenRect } from "./pick.ts";
+import { boxTakes, hitOn, type Pickable, reach, type ScreenRect } from "./pick.ts";
 import type { P2, Ray } from "./snap.ts";
+import { staleMatrices } from "./stale-matrices.ts";
 import type { Hex, ViewTheme } from "./theme.ts";
 import { type DocView, fromThree, isStandard, viewFrom } from "./views.ts";
 
@@ -104,6 +108,8 @@ export interface ViewerStats {
   /** Holes marked on the plates and bent angles drawn. */
   holes: number;
   fasteners: number;
+  /** Butt connectors drawn (bc), by how sure their places are, and their triangles. */
+  connectors: { placed: number; assumed: number; context: number; triangles: number };
   /** Edge segments drawn on bars: outline and detail together. */
   edgeSegments: number;
   /** Of them, the outline's (ends and silhouettes) and the detail's (slot lips, chambers). */
@@ -186,7 +192,16 @@ export interface Grab {
   move(e: ToolPointer, held: boolean): void;
   /** The button came up after a taken press. */
   release(e: ToolPointer): void;
-  /** While true (a gesture on), nothing hovers in Select. */
+  /**
+   * The view lost a taken press without its release (a `pointercancel`): what the press began
+   * ends with no step, as Esc ends a drag (`Gestures.cancel`).
+   */
+  cancel(): void;
+  /**
+   * While true (a gesture on, or a plane being picked for an end), nothing hovers in Select: what
+   * a press would take is the grab's to say. Asked as the pointer moves with no button down, and
+   * before a revision picks the hover again.
+   */
   busy(): boolean;
 }
 
@@ -198,6 +213,13 @@ export interface Grab {
  */
 export interface Hit {
   id: string;
+  /**
+   * The connector's record, when a right-click hits one (its `id` is the connection). A
+   * right-click picks as Select does, whatever the tool; only the app's menu is limited to
+   * Select, with no drag on. Only for saying what was hit: nothing selects, hides or stores it.
+   * A tool's pick never has one, because it goes through connectors (`reach`).
+   */
+  connector?: string;
   p: V3;
   normal: V3;
   face?: "+x" | "-x" | "+y" | "-y" | "a" | "b";
@@ -249,8 +271,11 @@ export interface Viewer {
    * Called with the entities a click or a box picked, and how they combine with the selection.
    * A crossing box also gives, for each bar it took without holding it whole, the ends of it that
    * lie inside the box (`crossed`, the bars Move stretches: docs/ux/polish-editing-decisions.md).
+   * A click on a connector selects its connection and gives its record, `connector` (bc).
    */
-  onSelect(cb: (ids: string[], mode: SelectMode, crossed?: CrossedEnds) => void): void;
+  onSelect(
+    cb: (ids: string[], mode: SelectMode, crossed?: CrossedEnds, connector?: string) => void,
+  ): void;
   setTool(tool: ToolHandler | undefined): void;
   /** What the active tool draws over the model. */
   setOverlay(state: OverlayState): void;
@@ -258,7 +283,8 @@ export interface Viewer {
   setGrab(g: Grab | undefined): void;
   /**
    * The gizmo (src/viewer/gizmo.ts): axes at a point, or grips (a selected bar's end handles),
-   * drawn over every body, built once; undefined takes it away. One at a time.
+   * drawn over every body, built once; undefined takes it away. One at a time. Axes taken away
+   * during a drag of them (undefined, or grips) abort the drag: its users hear `cancel`.
    */
   setGizmo(spec: GizmoSpec | undefined): void;
   /** The gizmo shown now. */
@@ -268,6 +294,22 @@ export interface Viewer {
    * none. The labels over the view keep clear of it, so a press on a part reaches it (E2).
    */
   gizmoFootprint(): readonly PageBox[];
+  /**
+   * Where something the pointer can be over is on the view, as the camera shows it now: the box
+   * round a bar's corners, a part's box or a connection's connectors, or with `connector` that
+   * drawn connector alone. Fractions of the view (`ViewBox`), so that saying it lays nothing of
+   * the page out. Undefined for anything else, or when none of it is in front of the camera.
+   */
+  onView(id: string, connector?: string): ViewBox | undefined;
+  /**
+   * Where on the view, as `onView` says it, each of some members (bars, parts, or connectors by
+   * their records' ids) is near a drawn connector's joint: the part of its box within reach of
+   * any place the connector could take there. That is the joint, the butting end's face and the
+   * through bar's section (`jointCorners`), with the connector's own box, widened all round by
+   * that box's diagonal. The hover label keeps clear of those that its words name (the designer's
+   * re-check). One not near it, not drawn, or not in front of the camera is left out.
+   */
+  onViewNear(ids: readonly string[], connector: string): ViewBox[];
   /**
    * Calls back while an axes gizmo's part is dragged: at the press (`start`), as the pointer
    * moves, and as it comes up (`end`), with how far along the part and, on a ring, how far
@@ -282,24 +324,27 @@ export interface Viewer {
   /**
    * The entity under the pointer, where its body was hit, in world coordinates, and on a bar the
    * face and station there (`Hit`). What `skip` holds (hidden entities, by id) is passed over:
-   * the ray goes on to what is behind it.
+   * the ray goes on to what is behind it. This is the tools' pick: it goes through connectors,
+   * shown or not (bc).
    */
   pickAt(clientX: number, clientY: number, skip?: ReadonlySet<string>): Hit | undefined;
   /**
    * Calls back on a right-click that did not move (4 px or less, as a click), with what is under
-   * the pointer (a joint marker as `corner:<key>`, else a body) and where; a right-drag still
-   * pans. Returns the undo.
+   * the pointer (a joint marker as `corner:<key>`, else a body or a connector) and where; a
+   * right-drag still pans. A connector's `Hit` has its connection as `id` and its record as
+   * `connector` (bc). Returns the undo.
    */
   onContextMenu(cb: (hit: Hit | undefined, client: readonly [number, number]) => void): () => void;
   /**
    * The bodies hidden from the view (E-UX-9), by id (a bar, a part, a pattern copy, a connection's
    * fasteners): not drawn, not picked, left out of a box select, the x-ray, the badges, and the
-   * joint markers whose bars are all hidden; the camera fits what is left. No material changes.
+   * joint markers whose bars are all hidden. A connection's connectors are hidden with it (bc): not
+   * drawn, not picked and left out of the x-ray. The camera fits `shownBox`. No material changes.
    */
   setHidden(ids: ReadonlySet<string>): void;
   /**
    * Looks from a standard view (iso, top, front, right or side, left, back, bottom), fitted to
-   * the model, or from one of the document's named views (§4.2). False for an unknown name.
+   * `shownBox`, or from one of the document's named views (§4.2). False for an unknown name.
    */
   setView(name: string, views?: Readonly<Record<string, DocView>>, animate?: boolean): boolean;
   setProjection(p: Projection): void;
@@ -307,7 +352,10 @@ export interface Viewer {
   /** How the camera takes a wheel: Mouse (it zooms) or Trackpad (it pans); a pinch zooms in both. */
   setNavigation(n: Navigation): void;
   fitView(): void;
-  /** Fits the camera to the given entities, or to the whole model when there are none. */
+  /**
+   * Fits the camera to the given entities. With none, or when their box is empty, it fits the same
+   * box as a standard view (`shownBox`).
+   */
   fitSelection(ids: ReadonlySet<string>): void;
   /** Renders now, whatever changed: a snapshot reads the canvas right after. */
   renderNow(): void;
@@ -323,9 +371,23 @@ export interface Viewer {
   setHover(ids: ReadonlySet<string>): void;
   /**
    * Called with what is under the pointer in Select (an entity, or `corner:<key>` on a joint
-   * marker), or undefined off everything. At most once a frame, and only when it changes.
+   * marker), or undefined off everything; on a connector, its connection and, for the words
+   * alone, its record (bc). At most once a frame, and only when either changes. A revision picks
+   * once more where the pointer rests, when no button is down, the grab isn't busy and the camera
+   * is still; until then, nothing hovers.
    */
-  onHover(cb: (id?: string) => void): void;
+  onHover(cb: (id?: string, connector?: string) => void): void;
+  /** Forgets what Select's pointer is on, and says so: the next move of it hovers afresh. */
+  clearHover(): void;
+  /** The axes gizmo's part under the pointer, which a press takes before anything else. */
+  gizmoPartAt(clientX: number, clientY: number): GizmoPart | undefined;
+  /**
+   * Shows or hides the butts' connectors (bc): what is drawn, picked in Select and counted in a
+   * selection's box. What is hidden of them stays hidden.
+   */
+  setConnectorsShown(on: boolean): void;
+  /** Each butt connector the view has, as it draws it, for tests and scripts. */
+  connectors(): DrawnConnector[];
   /** Ghosts every body but `keep`, sinking it toward the fog; undefined ends it. */
   setGhost(keep: ReadonlySet<string> | undefined): void;
   /** Pulses the bodies three times over a second, to draw the eye to them. */
@@ -414,22 +476,6 @@ function emptyGeometry(): BufferGeometry {
   return g;
 }
 
-/**
- * A translucent body's material options (a placeholder, a marker, context): both sides drawn and
- * no depth written, so what stands behind shows through; its opacity is the theme's.
- */
-const TRANSLUCENT = { transparent: true, depthWrite: false, side: DoubleSide } as const;
-
-/** A body's material: Lambert (cheapest on SwiftShader), pushed back so its edges always win. */
-function bodyMaterial(opts: ConstructorParameters<typeof MeshLambertMaterial>[0] = {}) {
-  return new MeshLambertMaterial({
-    polygonOffset: true,
-    polygonOffsetFactor: 1,
-    polygonOffsetUnits: 1,
-    ...opts,
-  });
-}
-
 /** An instanced mesh's matrices as placed, kept to put a hidden instance back, none hidden. */
 function placedOf(mesh: InstancedMesh): { placed: Float32Array; off: boolean[] } {
   return {
@@ -480,6 +526,10 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
   const content = new Group();
   content.name = "model";
   world.add(content);
+  // Beside the model's group, not in it: the model's box, which the ground, the camera and the
+  // section plane's range follow, never counts a connector (bc).
+  const connectors = new ConnectorLayer(theme, dpr);
+  world.add(connectors.group, connectors.primers, connectors.xray);
   const glyphs = new Glyphs(theme.overlay.ring);
   const overlay = new Overlay(theme, glyphs, dpr);
   world.add(overlay.group);
@@ -655,6 +705,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     context: 0,
     holes: 0,
     fasteners: 0,
+    connectors: connectors.counts(),
     edgeSegments: 0,
     outlineSegments: 0,
     detailSegments: 0,
@@ -749,6 +800,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     ]) {
       m.clippingPlanes = planes;
     }
+    connectors.setClipping(planes);
     joints.setClipping(planes);
     badges.setClipping(planes);
   }
@@ -850,6 +902,13 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       ranges,
     };
   }
+
+  /**
+   * The world matrices of the model's bodies and of the connectors, which a build leaves out of
+   * date until a pick or a frame (src/viewer/stale-matrices.ts): `build` marks them, `pickFor`
+   * brings them up to date before its ray, and a frame clears the mark.
+   */
+  const matrices = staleMatrices([content, connectors.group]);
 
   function build(m: MeshInput): void {
     clear();
@@ -957,8 +1016,14 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       const frame = placed.matrix;
       const mesh = new Mesh(geometry, material);
       mesh.name = id;
+      // Its frame, set by hand. For an object that doesn't update its own matrix, three.js works
+      // out the world matrix again only when `matrixWorldNeedsUpdate` says so, or when an update
+      // above it is forced (`Object3D.updateWorldMatrix`). The flag says so: whatever asks this
+      // body alone for its world matrix before a frame, as a box does, finds it where it is, not
+      // at the scene's origin.
       mesh.matrixAutoUpdate = false;
       mesh.matrix.fromArray(frame);
+      mesh.matrixWorldNeedsUpdate = true;
       content.add(mesh);
       owned.push(geometry, material);
       // Colouring by item keeps context's tone: it is no item of the build.
@@ -975,6 +1040,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
         lines.name = `${id} edges`;
         lines.matrixAutoUpdate = false;
         lines.matrix.fromArray(frame);
+        lines.matrixWorldNeedsUpdate = true;
         lines.raycast = () => {};
         lines.userData.placeholder = !shape && !placed.context;
         content.add(lines);
@@ -1053,6 +1119,11 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       if (ctx) context += rods.length;
     }
 
+    // The butts' connectors (bc), in their own group; they keep their own buffers and materials.
+    connectors.set(m);
+    // Every body and connector is new: their world matrices wait for the first pick or frame.
+    matrices.built();
+
     clipMaterials();
     const segs = (b: EdgeBuffer | undefined) =>
       b ? (b.lines.geometry.getAttribute("position") as BufferAttribute).count / 2 : 0;
@@ -1068,6 +1139,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       context,
       holes,
       fasteners: fs.length,
+      connectors: connectors.counts(),
       outlineSegments: segs(outline),
       detailSegments: segs(detail),
       edgeSegments: segs(outline) + segs(detail),
@@ -1212,6 +1284,12 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       upload(outline, changed.outline);
       upload(detail, changed.detail);
     }
+    connectors.paint({
+      own: toneOf,
+      shade: (id, own) => shade(id, own, false, beat),
+      selected: (id) => selection.has(id),
+      ghosted: (id) => ghost !== undefined && !ghost.has(id),
+    });
     invalidate();
   }
 
@@ -1240,6 +1318,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       s.mesh.visible = on;
       if (s.edges) s.edges.visible = on;
     }
+    connectors.setHidden(hiddenIds);
     paint();
     buildXray();
     drawCorners();
@@ -1270,6 +1349,9 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
         );
       }
     }
+    // A selected connection's connectors: solid edges here, dashed ones in their own x-ray.
+    for (const x of connectors.solidXray(selection)) pts.push(x);
+    connectors.setXray(selection);
     xray.geometry.dispose();
     const g = new BufferGeometry();
     g.setAttribute("position", new Float32BufferAttribute(pts, 3));
@@ -1286,7 +1368,8 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
 
   /**
    * The box of what is drawn now, in three's frame, which the camera fits: the model's, less what
-   * is hidden (an isolated corner is framed alone); the model's when nothing is shown.
+   * is hidden (an isolated corner is framed alone). With no bar or part shown, the connectors
+   * that are (an isolated connection); the model's when nothing is shown.
    */
   function shownBox(): Box3 {
     if (hiddenIds.size === 0 || !model) return modelBox();
@@ -1294,10 +1377,52 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       [...Object.keys(model.bars), ...Object.keys(model.parts)].filter((id) => !hiddenIds.has(id)),
     );
     const box = boxOf(ids);
-    return box.isEmpty() ? modelBox() : box;
+    if (!box.isEmpty()) return box;
+    const shown = connectors.box().applyMatrix4(world.matrixWorld);
+    return shown.isEmpty() ? modelBox() : shown;
   }
 
-  /** The box of some entities in three's frame: bars by their corners, parts by their meshes. */
+  /**
+   * The joint of each of a connection's pins that is shown (the designer review's finding 4): the
+   * butting end's face and the through bar's section there (`jointCorners`). A pin is a posed
+   * connector with no side, and stands inside those bars. The through bar is the one the joint
+   * marker at that end names.
+   */
+  function pinJoints(id: string): V3[] {
+    if (!model) return [];
+    const out: V3[] = [];
+    for (const r of model.connectors) {
+      if (r.connection !== id || r.status === "unplaced" || r.side !== undefined) continue;
+      if (!connectors.cornersOf(r.id)) continue;
+      out.push(...jointOf(r.end));
+    }
+    return out;
+  }
+
+  /**
+   * A butting end's joint (`jointCorners`): its face, and the section there of the through bar
+   * that the joint marker at that end names.
+   */
+  function jointOf(end: string): V3[] {
+    if (!model) return [];
+    const bar = end.slice(0, end.lastIndexOf("."));
+    const ends = model.bars[bar];
+    const point = ends && (end.endsWith(".a") ? ends.a : ends.b);
+    const marker =
+      point &&
+      corners.find(
+        (c) =>
+          c.through !== undefined &&
+          c.bars?.includes(bar) &&
+          Math.hypot(c.at[0] - point[0], c.at[1] - point[1], c.at[2] - point[2]) <= TOL.len,
+      );
+    return jointCorners(model, end, marker ? marker.through : undefined);
+  }
+
+  /**
+   * The box of some entities in three's frame: bars by their corners, parts by their meshes, and
+   * a connection by its connectors, where they are shown, with a shown pin's joint (`pinJoints`).
+   */
   function boxOf(ids: ReadonlySet<string>): Box3 {
     const box = new Box3();
     if (!model) return box;
@@ -1311,8 +1436,9 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
           box.expandByPoint(new Vector3(...c).applyMatrix4(toThree));
       }
       for (const s of single) if (s.id === id && model.parts[id]) box.expandByObject(s.mesh);
+      for (const p of pinJoints(id)) box.expandByPoint(new Vector3(...p).applyMatrix4(toThree));
     }
-    return box;
+    return box.union(connectors.box(ids).applyMatrix4(toThree));
   }
 
   /**
@@ -1464,8 +1590,13 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
   // ---------------------------------------------------------------------------------------------
   // Picking: click, hover, and box select with Shift held
 
-  let selectCb: (ids: string[], mode: SelectMode, crossed?: CrossedEnds) => void = () => {};
-  let hoverCb: (id?: string) => void = () => {};
+  let selectCb: (
+    ids: string[],
+    mode: SelectMode,
+    crossed?: CrossedEnds,
+    connector?: string,
+  ) => void = () => {};
+  let hoverCb: (id?: string, connector?: string) => void = () => {};
   const raycaster = new Raycaster();
   const ndc = new Vector2();
   const rectEl = document.createElement("div");
@@ -1488,6 +1619,98 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     return [...scope.querySelectorAll<HTMLElement>("[data-keep-clear]")]
       .filter((el) => el.style.visibility !== "hidden" && el.offsetParent !== null)
       .map((el) => el.getBoundingClientRect());
+  }
+
+  /**
+   * The points to box something the pointer can be over, in three's frame: a bar's corners, a
+   * part's mesh's box, a connection's connectors' box, or one drawn connector's corners.
+   */
+  function cornersOf(id: string, connector?: string): Vector3[] {
+    const toThree = world.matrixWorld;
+    if (connector !== undefined) {
+      return (connectors.cornersOf(connector) ?? []).map((c) =>
+        new Vector3(...c).applyMatrix4(toThree),
+      );
+    }
+    const bar = model?.bars[id];
+    const view = model?.display.bars[id];
+    const section = view ? model?.display.sections[view.section] : undefined;
+    if (bar && view && section) {
+      return barCorners(bar, section, view).map((c) => new Vector3(...c).applyMatrix4(toThree));
+    }
+    const box = new Box3();
+    for (const s of single) {
+      if (s.id !== id || !model?.parts[id]) continue;
+      s.mesh.geometry.computeBoundingBox();
+      box.copy(s.mesh.geometry.boundingBox as Box3).applyMatrix4(s.mesh.matrix);
+    }
+    if (box.isEmpty()) box.copy(connectors.box(new Set([id])));
+    if (box.isEmpty()) return [];
+    const out: Vector3[] = [];
+    for (const x of [box.min.x, box.max.x])
+      for (const y of [box.min.y, box.max.y])
+        for (const z of [box.min.z, box.max.z])
+          out.push(new Vector3(x, y, z).applyMatrix4(toThree));
+    return out;
+  }
+
+  function onView(id: string, connector?: string): ViewBox | undefined {
+    return viewBoxOf(cornersOf(id, connector));
+  }
+
+  function onViewNear(ids: readonly string[], connector: string): ViewBox[] {
+    const r = model?.connectors.find((x) => x.id === connector);
+    const own = cornersOf(r?.connection ?? "", connector);
+    if (!r || own.length === 0) return [];
+    // Every place it could take stands against the butting end, within its own size of the joint.
+    const toThree = world.matrixWorld;
+    const near = new Box3().setFromPoints(own);
+    const reach = near.getSize(new Vector3()).length();
+    for (const p of jointOf(r.end)) near.expandByPoint(new Vector3(...p).applyMatrix4(toThree));
+    near.expandByScalar(reach);
+    const out: ViewBox[] = [];
+    for (const id of ids) {
+      const drawn = model?.connectors.find((x) => x.id === id);
+      const points = drawn ? cornersOf(drawn.connection, id) : cornersOf(id);
+      if (points.length === 0) continue;
+      const part = new Box3().setFromPoints(points).intersect(near);
+      if (part.isEmpty()) continue;
+      const box = viewBoxOf(boxCorners(part));
+      if (box) out.push(box);
+    }
+    return out;
+  }
+
+  /** The eight corners of a box. */
+  function boxCorners(b: Box3): Vector3[] {
+    const out: Vector3[] = [];
+    for (const x of [b.min.x, b.max.x])
+      for (const y of [b.min.y, b.max.y])
+        for (const z of [b.min.z, b.max.z]) out.push(new Vector3(x, y, z));
+    return out;
+  }
+
+  /** Where `viewBoxOf` projects each point, so a frame's labels make no vectors for it. */
+  const projected = new Vector3();
+
+  /** The box round some points in three's frame, as the camera shows them now (`onView`). */
+  function viewBoxOf(points: readonly Vector3[]): ViewBox | undefined {
+    let box: ViewBox | undefined;
+    for (const point of points) {
+      const v = projected.copy(point).project(camera);
+      if (!(v.z >= -1 && v.z <= 1)) continue;
+      const x = (v.x + 1) / 2;
+      const y = (1 - v.y) / 2;
+      box = box
+        ? {
+            left: Math.min(box.left, x),
+            top: Math.min(box.top, y),
+            right: Math.max(box.right, x),
+            bottom: Math.max(box.bottom, y),
+          }
+        : { left: x, top: y, right: x, bottom: y };
+    }
+    return box;
   }
 
   /** The shown gizmo's footprint on the page, which the labels keep clear of. */
@@ -1515,40 +1738,61 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     return fromThree([n.x, n.y, n.z]);
   }
 
-  function pickAt(clientX: number, clientY: number, skip?: ReadonlySet<string>): Hit | undefined {
+  /** The model's bodies, and the entity each stands for. */
+  const bodies: Pickable = {
+    pickable: () => content.children,
+    at(object, instance) {
+      const g = instanced.find((x) => x.mesh === object);
+      const s = single.find((x) => x.mesh === object);
+      const id = g && instance !== undefined ? g.ids[instance] : s?.id;
+      return id ? { id } : undefined;
+    },
+  };
+
+  /**
+   * What the pointer is on, for Select (connectors too) or for a tool (through them). What the
+   * section plane or the view hides is not there to pick: the ray goes on to what is behind it.
+   */
+  function pickFor(
+    by: "select" | "tool",
+    clientX: number,
+    clientY: number,
+    skip?: ReadonlySet<string>,
+  ): Hit | undefined {
+    matrices.fresh();
     castFrom(clientX, clientY);
-    const hits = raycaster.intersectObjects(content.children as Object3D[], false);
-    for (const h of hits) {
-      // What the section plane hides is not there to pick: the ray goes on to what is drawn.
-      if (hiddenThree(h.point)) continue;
-      const g = instanced.find((x) => x.mesh === h.object);
-      const s = single.find((x) => x.mesh === h.object);
-      const id = g && h.instanceId !== undefined ? g.ids[h.instanceId] : s?.id;
-      // What is hidden is not there to pick either: the ray goes on to what is behind it.
-      if (!id || skip?.has(id) || hiddenIds.has(id)) continue;
-      const r = raycaster.ray;
-      const ray: Ray = {
-        o: fromThree([r.origin.x, r.origin.y, r.origin.z]),
-        d: fromThree([r.direction.x, r.direction.y, r.direction.z]),
-      };
-      const p = fromThree([h.point.x, h.point.y, h.point.z]);
-      return hitOn(model?.bars ?? {}, id, ray, p, worldNormal(h));
-    }
-    return undefined;
+    const found = reach(raycaster, { bodies, connectors }, by, {
+      clipped: hiddenThree,
+      hidden: (id) => skip?.has(id) === true || hiddenIds.has(id),
+    });
+    if (!found) return undefined;
+    const { id, connector, hit: h } = found;
+    const r = raycaster.ray;
+    const ray: Ray = {
+      o: fromThree([r.origin.x, r.origin.y, r.origin.z]),
+      d: fromThree([r.direction.x, r.direction.y, r.direction.z]),
+    };
+    const p = fromThree([h.point.x, h.point.y, h.point.z]);
+    const hit = hitOn(model?.bars ?? {}, id, ray, p, worldNormal(h));
+    return connector === undefined ? hit : { ...hit, connector };
   }
 
-  /** What a click or a hover in Select takes: a joint marker first, else a body. */
-  function pick(clientX: number, clientY: number): string | undefined {
+  /** The tools' pick: never a connector. */
+  const pickAt = (clientX: number, clientY: number, skip?: ReadonlySet<string>) =>
+    pickFor("tool", clientX, clientY, skip);
+
+  /** What a click or a hover in Select takes: a joint marker first, else a body or a connector. */
+  function pick(clientX: number, clientY: number): { id: string; connector?: string } | undefined {
     const corner = joints.pickAt(clientX, clientY, project, hiddenWorld);
-    if (corner !== undefined) return `${CORNER_PREFIX}${corner}`;
-    return pickAt(clientX, clientY)?.id;
+    if (corner !== undefined) return { id: `${CORNER_PREFIX}${corner}` };
+    return pickFor("select", clientX, clientY);
   }
 
-  /** What a right-click is on: a joint marker, facing the camera, else a body. */
+  /** What a right-click is on: a joint marker, facing the camera, else a body or a connector. */
   function hitUnder(clientX: number, clientY: number): Hit | undefined {
     const corner = joints.pickAt(clientX, clientY, project, hiddenWorld);
     const at = corner !== undefined ? corners.find((c) => c.key === corner)?.at : undefined;
-    if (corner === undefined || !at) return pickAt(clientX, clientY);
+    if (corner === undefined || !at) return pickFor("select", clientX, clientY);
     const d = ray(clientX, clientY).d;
     return { id: `${CORNER_PREFIX}${corner}`, p: at, normal: [-d[0], -d[1], -d[2]] };
   }
@@ -1648,18 +1892,39 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
   /** A press the grab took: until the button comes up, the pointer is the grab's alone. */
   let grabbing = false;
   let down: { x: number; y: number; box: boolean } | undefined;
-  /** The pointer to hover-pick at the next frame, in Select with no button held. */
+  /**
+   * Where a hover is picked: where Select's pointer last moved over the canvas with no button
+   * down, or where a left press came up that was neither the grab's nor the gizmo's. It is kept
+   * after the pick, so that a revision can pick there again while the pointer rests.
+   */
   let hoverAt: { x: number; y: number } | undefined;
-  let hoverId: string | undefined;
-  const reportHover = (id: string | undefined) => {
-    if (id === hoverId) return;
-    hoverId = id;
-    hoverCb(id);
+  /** What a pick there is due for, if one is: the pointer, at the next frame, or a revision. */
+  let hoverDue: "pointer" | "revision" | undefined;
+  const hoverFrom = (e: PointerEvent) => {
+    hoverAt = { x: e.clientX, y: e.clientY };
+    hoverDue = "pointer";
+  };
+  /** Whether any button was down at the canvas's last pointer event. */
+  let pressed = false;
+  let hoverNow: { id: string; connector?: string } | undefined;
+  /** Tells of a hover when it changes: between two connectors of one connection too. */
+  const reportHover = (at: { id: string; connector?: string } | undefined) => {
+    if (at?.id === hoverNow?.id && at?.connector === hoverNow?.connector) return;
+    hoverNow = at;
+    hoverCb(at?.id, at?.connector);
   };
   /** A right press, until it comes up: a click there opens the context menu, a drag pans. */
   let rightDown: { x: number; y: number } | undefined;
-  /** An axes gizmo's part being dragged: which, through which point, and the press's ray. */
-  let gizmoDragging: { part: GizmoPart; at: V3; from: Ray } | undefined;
+  /** Where a pointer is on the page, and whether Shift was held there. */
+  type PointerAt = { clientX: number; clientY: number; shiftKey?: boolean };
+  /**
+   * An axes gizmo's part being dragged: which, through which point, and the press's ray; the
+   * pointer the view holds for it, and where that pointer was last, for an ending that comes with
+   * no event of its own (the gizmo taken away under it, `setGizmo`).
+   */
+  let gizmoDragging:
+    | { part: GizmoPart; at: V3; from: Ray; pointerId: number; last: PointerAt }
+    | undefined;
   const gizmoCbs = new Set<(e: GizmoDrag) => void>();
   /** Millimetres per CSS pixel at a world point (Z up), as the camera sees it now. */
   function mmPerPxAt(at: V3): number {
@@ -1688,17 +1953,18 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       mmPerPx: mmPerPxAt(g.at),
     });
   }
+  /** Tells the gizmo's users of drag `d`, at the pointer `e`. */
   function emitGizmo(
+    d: NonNullable<typeof gizmoDragging>,
     phase: GizmoDrag["phase"],
-    e: { clientX: number; clientY: number; shiftKey?: boolean },
+    e: PointerAt,
   ): void {
-    const d = gizmoDragging;
-    if (!d) return;
     const r = gizmoDrag(d.part, d.at, d.from, ray(e.clientX, e.clientY));
     for (const cb of gizmoCbs) cb({ part: d.part, phase, ...r, shift: e.shiftKey === true });
   }
   const el = renderer.domElement;
   const onDown = (e: PointerEvent) => {
+    pressed = true;
     if (e.button === 2) {
       rightDown = { x: e.clientX, y: e.clientY };
       return;
@@ -1708,11 +1974,20 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     const part = gizmoPartUnder(e.clientX, e.clientY);
     const shown = gizmo.shown();
     if (part && shown && "parts" in shown) {
-      gizmoDragging = { part, at: shown.at, from: ray(e.clientX, e.clientY) };
+      const d = {
+        part,
+        at: shown.at,
+        from: ray(e.clientX, e.clientY),
+        pointerId: e.pointerId,
+        last: e,
+      };
+      gizmoDragging = d;
       down = undefined;
+      // The drag's moves are the gizmo's alone, so this is no longer where the pointer is.
+      hoverAt = undefined;
       controls.enabled = false;
       el.setPointerCapture(e.pointerId);
-      emitGizmo("start", e);
+      emitGizmo(d, "start", e);
       invalidate();
       return;
     }
@@ -1730,14 +2005,18 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     // A tool owns the click; Shift is its modifier (a free line), not a box.
     const box = e.shiftKey && !tool;
     down = { x: e.clientX, y: e.clientY, box };
-    if (box) {
-      controls.enabled = false;
-      el.setPointerCapture(e.pointerId);
-    }
+    // The canvas holds the pointer until the press ends, so its release comes here wherever it
+    // is let go (W3C Pointer Events, `setPointerCapture`). A camera drag let go off the view, whose
+    // controls listen on the document, left the press recorded: nothing hovered after it, and a
+    // tool's move never came. The controls still get the events, as they bubble to the document.
+    el.setPointerCapture(e.pointerId);
+    if (box) controls.enabled = false;
   };
   const onMove = (e: PointerEvent) => {
+    pressed = e.buttons !== 0;
     if (gizmoDragging) {
-      emitGizmo("move", e);
+      gizmoDragging.last = e;
+      emitGizmo(gizmoDragging, "move", e);
       invalidate();
       return;
     }
@@ -1761,7 +2040,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       tool.move?.(e);
       return;
     }
-    if (!tool && e.buttons === 0) hoverAt = { x: e.clientX, y: e.clientY };
+    if (!tool && e.buttons === 0) hoverFrom(e);
     // Dragging the camera or a box: nothing is under the pointer for long, so nothing hovers.
     if (!tool && e.buttons !== 0) {
       hoverAt = undefined;
@@ -1777,7 +2056,39 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     rectEl.style.width = `${Math.abs(e.clientX - down.x)}px`;
     rectEl.style.height = `${Math.abs(e.clientY - down.y)}px`;
   };
+  /**
+   * How a drag ends: released, by the release's event, or aborted, with the pointer the view held
+   * for it.
+   */
+  type DragEnd = { how: "release"; e: PointerEvent } | { how: "abort"; pointerId: number };
+  /**
+   * Ends a drag of the gizmo or of the grab, if one is on, as `end` says. A release (`onUp`)
+   * commits it where its event is: the gizmo's drag ends there, or the grab is let go there. An
+   * abort ends it with no step, as Esc does during a drag: the gizmo's users hear `cancel`, where
+   * the pointer was last, and the grab `cancel()`. The view aborts when it lost the pointer without
+   * a release (`onLost`: a cancelled pointer), and when the gizmo is taken away under its drag
+   * (`setGizmo`). Either way the camera is on again and the canvas lets go of the pointer. The drag
+   * is over before its users hear of it, so nothing they do then can end it again. Whether one was
+   * on.
+   */
+  const endDrag = (end: DragEnd): boolean => {
+    const d = gizmoDragging;
+    if (!d && !grabbing) return false;
+    if (d) gizmoDragging = undefined;
+    else grabbing = false;
+    controls.enabled = true;
+    const id = end.how === "release" ? end.e.pointerId : end.pointerId;
+    if (el.hasPointerCapture(id)) el.releasePointerCapture(id);
+    if (end.how === "release") {
+      if (d) emitGizmo(d, "end", end.e);
+      else grab?.release(end.e);
+    } else if (d) emitGizmo(d, "cancel", d.last);
+    else grab?.cancel();
+    invalidate();
+    return true;
+  };
   const onUp = (e: PointerEvent) => {
+    pressed = e.buttons !== 0;
     if (e.button === 2) {
       const r = rightDown;
       rightDown = undefined;
@@ -1788,32 +2099,21 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       }
       return;
     }
-    if (gizmoDragging) {
-      emitGizmo("end", e);
-      gizmoDragging = undefined;
-      controls.enabled = true;
-      if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
-      invalidate();
-      return;
-    }
-    if (grabbing) {
-      grabbing = false;
-      controls.enabled = true;
-      if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
-      grab?.release(e);
-      invalidate();
-      return;
-    }
+    if (endDrag({ how: "release", e })) return;
     if (!down) return;
     const d = down;
     down = undefined;
+    if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+    // The canvas holds the pointer from the press, so a release let go off it comes here too, at a
+    // point that isn't on the view: a pick there would take a part drawn past the view's edge, or
+    // under a control. A box still takes its rectangle, wherever it is let go.
+    const onView = document.elementFromPoint(e.clientX, e.clientY) === el;
     // Pick again where the drag ended, without waiting for the pointer to move.
-    if (!tool) hoverAt = { x: e.clientX, y: e.clientY };
+    if (!tool && onView) hoverFrom(e);
     const additive = e.ctrlKey || e.metaKey;
     if (d.box) {
       rectEl.hidden = true;
       controls.enabled = true;
-      if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
       if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) {
         const { ids, crossed } = boxed(
           {
@@ -1828,24 +2128,44 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
         return;
       }
     }
-    // A click, not a drag of the camera.
-    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return;
+    // A click, not a drag of the camera, let go on the view.
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4 || !onView) return;
     if (tool) {
       tool.click?.(e);
       return;
     }
-    const id = pick(e.clientX, e.clientY);
-    selectCb(id ? [id] : [], additive ? "toggle" : "replace");
+    // What is selected is a connector's connection; its record goes with it, for the inspector to
+    // bring that connector into view, and is no ref.
+    const hit = pick(e.clientX, e.clientY);
+    selectCb(hit ? [hit.id] : [], additive ? "toggle" : "replace", undefined, hit?.connector);
   };
   const onLeave = () => {
     tool?.leave?.();
     hoverAt = undefined;
     reportHover(undefined);
   };
+  /**
+   * The canvas lost a press it held without its release reaching `onUp` (a cancelled pointer,
+   * say): the browser took the pointer, so a drag of the gizmo or the grab is aborted with no step
+   * (`endDrag`), the press is no longer recorded, and a box's drag gives the camera back. After a
+   * release, `onUp` has already done this, and there is nothing left to do.
+   */
+  const onLost = (e: PointerEvent) => {
+    if (endDrag({ how: "abort", pointerId: e.pointerId })) return;
+    const d = down;
+    if (!d) return;
+    down = undefined;
+    if (d.box) {
+      rectEl.hidden = true;
+      controls.enabled = true;
+    }
+  };
   el.addEventListener("pointerdown", onDown);
   el.addEventListener("pointermove", onMove);
   el.addEventListener("pointerup", onUp);
   el.addEventListener("pointerleave", onLeave);
+  el.addEventListener("lostpointercapture", onLost);
+  el.addEventListener("pointercancel", onLost);
 
   // ---------------------------------------------------------------------------------------------
   // Markers: the joints and the problem badges
@@ -1949,14 +2269,16 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     // Pixels per millimetre at the target, as a 40 mm face sees them.
     const h = Math.max(container.clientHeight, 1);
     let opacity: number;
+    let ppm = ortho.zoom;
     if (camera === ortho) opacity = theme.edge.opacity;
     else {
       const d = eye.distanceTo(target);
-      const ppm = h / (2 * d * Math.tan(((persp.fov / 2) * Math.PI) / 180));
+      ppm = h / (2 * d * Math.tan(((persp.fov / 2) * Math.PI) / 180));
       const face = RAMP.face_mm * ppm;
       const k = Math.min(1, Math.max(0, (face - RAMP.from_px) / (RAMP.to_px - RAMP.from_px)));
       opacity = k * theme.edge.detail;
     }
+    connectors.setDashScale(ppm);
     detailMaterial.opacity = opacity;
     if (detail) detail.lines.visible = opacity > 0.004;
     // The axes keep their size on the screen wherever the camera goes.
@@ -1969,6 +2291,8 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     beforeRender();
     const t0 = performance.now();
     renderer.render(scene, camera);
+    // The render brought every world matrix up to date (three's `scene.updateMatrixWorld`).
+    matrices.drawn();
     stats.renderMs += performance.now() - t0;
     stats.frames++;
     // The model drawn has taken its programs; the generation it replaced can go.
@@ -1980,6 +2304,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       release(retired);
       retired = [];
     }
+    connectors.drawn();
     labels.update();
     for (const cb of renderCbs) cb();
   }
@@ -1989,15 +2314,30 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
   const tick = (now: number) => {
     const moved = controls.update((now - last) / 1000);
     last = now;
-    // One hover pick a frame, at the pointer's last place.
-    if (hoverAt && !tool && !down && model) {
-      const at = hoverAt;
-      hoverAt = undefined;
-      const t0 = performance.now();
-      const id = pick(at.x, at.y);
-      stats.hoverMs += performance.now() - t0;
-      stats.hovers++;
-      reportHover(id);
+    // At most one hover pick a frame. The pointer's is made at once. A revision makes one, once no
+    // button is down, the grab isn't busy and the camera is still, so what it finds stays there.
+    // Until then, or with nowhere to pick, nothing hovers: what did may be gone, and its
+    // connector's record id may be another's now.
+    if (hoverDue === "revision" && (!hoverAt || down || pressed || moved || grab?.busy())) {
+      reportHover(undefined);
+    } else if (hoverDue && hoverAt && !tool && !down && model) {
+      // A box's drag can end off the canvas, whose pointer it holds. Only a revision asks, as only
+      // it picks where the pointer was some time ago.
+      const revision = hoverDue === "revision";
+      const off = revision && document.elementFromPoint(hoverAt.x, hoverAt.y) !== el;
+      hoverDue = undefined;
+      if (off) {
+        hoverAt = undefined;
+        reportHover(undefined);
+      } else {
+        const t0 = performance.now();
+        // Before the frame that draws a revision's new bodies: the pick brings their world
+        // matrices up to date first (`matrices.fresh`).
+        const on = pick(hoverAt.x, hoverAt.y);
+        stats.hoverMs += performance.now() - t0;
+        stats.hovers++;
+        reportHover(on);
+      }
     }
     if (pulsing) {
       paint(now);
@@ -2034,6 +2374,8 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       }
       // The outline spans the model's box, which a revision may change.
       placeSection();
+      // What is under a resting pointer may have changed too (`tick`).
+      hoverDue = "revision";
     },
     setSelection(ids) {
       selection = ids;
@@ -2066,11 +2408,17 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     },
     setGizmo(spec) {
       gizmo.set(spec);
-      if (!spec || !("parts" in spec)) gizmoDragging = undefined;
+      // A drag of the axes taken away under it is aborted, as a lost pointer's is (`endDrag`): the
+      // camera comes back and the canvas lets go. The gizmo is set first, so one its users set
+      // again as they hear `cancel` is the one that stays.
+      const d = gizmoDragging;
+      if (d && (!spec || !("parts" in spec))) endDrag({ how: "abort", pointerId: d.pointerId });
       invalidate();
     },
     gizmo: () => gizmo.shown(),
     gizmoFootprint: gizmoBoxes,
+    onView,
+    onViewNear,
     onGizmoDrag(cb) {
       gizmoCbs.add(cb);
       return () => gizmoCbs.delete(cb);
@@ -2107,7 +2455,13 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       const was = section !== undefined;
       section = s ? { ...s } : undefined;
       // Turning it on or off changes which materials clip; moving it only moves the plane.
-      if (was !== (section !== undefined)) clipMaterials();
+      if (was !== (section !== undefined)) {
+        clipMaterials();
+        // Link every lasting object's clipped program now, those not shown yet included, as the
+        // startup's compile did the unclipped ones: a revision that brings the first connector
+        // or selection while the plane is on then links nothing (bc).
+        if (section) renderer.compile(scene, camera);
+      }
       placeSection();
       invalidate();
     },
@@ -2118,7 +2472,20 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       const i = AXIS_INDEX[axis];
       return [b.min.getComponent(i), b.max.getComponent(i)];
     },
-    stats: () => ({ ...counts, joints: { ...counts.joints } }),
+    stats: () => ({
+      ...counts,
+      joints: { ...counts.joints },
+      connectors: { ...counts.connectors },
+    }),
+    setConnectorsShown(on) {
+      connectors.setShown(on);
+      buildXray();
+      // What was under the pointer may have gone, or come: the next move says so, and until then
+      // no words are left about a connector that isn't drawn.
+      if (!on && hoverNow?.connector !== undefined) reportHover(undefined);
+      invalidate();
+    },
+    connectors: () => connectors.list(),
     setHover(ids) {
       hovered = ids;
       paint();
@@ -2127,6 +2494,11 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
     onHover(cb) {
       hoverCb = cb;
     },
+    clearHover() {
+      hoverAt = undefined;
+      reportHover(undefined);
+    },
+    gizmoPartAt: gizmoPartUnder,
     setGhost(keep) {
       ghost = keep;
       const fade = keep ? GHOST_EDGES.outline / theme.edge.outline : 1;
@@ -2172,6 +2544,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       glyphs.setRing(t.overlay.ring);
       sectionMaterial.color.setHex(t.tool);
       applyThemeMaterials();
+      connectors.setTheme(t);
       if (model) {
         build(model);
         applyHidden();
@@ -2242,10 +2615,13 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       el.removeEventListener("pointermove", onMove);
       el.removeEventListener("pointerup", onUp);
       el.removeEventListener("pointerleave", onLeave);
+      el.removeEventListener("lostpointercapture", onLost);
+      el.removeEventListener("pointercancel", onLost);
       el.removeEventListener("wheel", onPinch, { capture: true });
       clear();
       release(owned);
       release(retired);
+      connectors.dispose();
       overlay.dispose();
       gizmo.dispose();
       joints.dispose();
@@ -2257,7 +2633,15 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       xray.geometry.dispose();
       dimensions.geometry.dispose();
       dimensionMaterial.dispose();
-      for (const m of [capMaterial, sideMaterial, outlineMaterial, detailMaterial, xrayMaterial]) {
+      for (const m of [
+        capMaterial,
+        sideMaterial,
+        contextCapMaterial,
+        contextSideMaterial,
+        outlineMaterial,
+        detailMaterial,
+        xrayMaterial,
+      ]) {
         m.dispose();
       }
       sectionLine.geometry.dispose();

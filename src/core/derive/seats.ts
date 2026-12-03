@@ -1,4 +1,4 @@
-import { num } from "#catalog/schema/common.ts";
+import { num } from "#catalog/schema/valued.ts";
 import { compareIds } from "../ids.ts";
 import { TOL } from "../tolerances.ts";
 import { add, addScaled, cross, dot, neg, scale, sub, unit, type V3 } from "../vec.ts";

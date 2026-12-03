@@ -4,7 +4,7 @@ import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
  * Serving a project for a test the way a person does: `alukit serve <dir>` on a scratch copy of
@@ -296,16 +296,43 @@ export async function docOf(dir: string): Promise<Record<string, unknown>> {
 }
 
 /**
+ * Brings an id's rows onto the page, if none is there: a joint's can be in a group under Joints
+ * that is closed, so this opens them, one at a time, until a row comes. Every selection asks, as
+ * a corner's group is closed again once its corner moves. Only the twisty opens a group: a click on
+ * the rest of a corner's head selects the corner.
+ */
+async function reveal(tree: Locator, rows: Locator, id: string): Promise<void> {
+  // Only Joints has groups in it.
+  const closed = tree.locator('[aria-level="2"][aria-expanded="false"]');
+  while ((await rows.count()) === 0) {
+    // With nothing left to open, the row may still be coming: wait for it, but not for long.
+    await rows
+      .or(closed)
+      .first()
+      .waitFor({ state: "attached", timeout: 2000 })
+      .catch((cause: unknown) => {
+        throw new Error(`the outline has no row for ${id}`, { cause });
+      });
+    if ((await rows.count()) > 0) return;
+    // The outline adds to the groups it last drew open, so each is open on the page, its rows
+    // with it, before the next click.
+    const key = JSON.stringify(await closed.first().getAttribute("data-key"));
+    await tree.locator(`[data-key=${key}] .twisty`).click();
+    await tree.locator(`[data-key=${key}][aria-expanded="true"]`).waitFor({ state: "attached" });
+  }
+}
+
+/**
  * Selects entities by id, from the outline: a click on the first one's row, Ctrl+click on the
- * others', as a person would. Waits until the selection is exactly them.
+ * others', as a person would, opening a joint's group first when its row isn't there. Waits until
+ * the selection is exactly them.
  */
 export async function selectByIds(page: Page, ids: readonly string[]): Promise<void> {
   const tree = page.getByTestId("tree");
   for (const [i, id] of ids.entries()) {
-    await tree
-      .locator(`[data-id="${id}"]`)
-      .first()
-      .click(i > 0 ? { modifiers: ["ControlOrMeta"] } : {});
+    const rows = tree.locator(`[data-id="${id}"]`);
+    await reveal(tree, rows, id);
+    await rows.first().click(i > 0 ? { modifiers: ["ControlOrMeta"] } : {});
   }
   const want = [...ids].sort();
   await page.waitForFunction(

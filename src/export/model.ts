@@ -3,10 +3,11 @@ import { compareIds } from "#core/ids.ts";
 import type { ItemSource } from "#core/items.ts";
 import type { Outputs } from "#core/revision/outputs.ts";
 import { angledGeometry, sectionGeometry, squareEnds, squareMatrix } from "../mesh/bars.ts";
-import { type Mat4, type MeshData, meshData } from "../mesh/data.ts";
+import { connectorMesh } from "../mesh/connectors.ts";
+import { frameMatrix, type Mat4, type MeshData, meshData } from "../mesh/data.ts";
 import { meshDisplay } from "../mesh/display.ts";
 import { HOLE_SEGMENTS, holeMarks, partMesh } from "../mesh/items.ts";
-import type { BarJson, PartJson, ViewSection } from "../mesh/model.ts";
+import type { BarJson, ConnectorJson, PartJson, ViewSection } from "../mesh/model.ts";
 import { fastenerId, fastenerMatrix, holeMatrix, partShape } from "../mesh/place.ts";
 import { rodMesh } from "../mesh/solids.ts";
 import { barColour, COLOURS, partColour, TRANSLUCENT_OPACITY } from "../mesh/style.ts";
@@ -28,9 +29,15 @@ import type { GltfMaterial, GltfMesh, GltfNode, GltfScene } from "./glb.ts";
  * - Each node's `extras`: what it is, its id, item, SKU (what to order: the cut list's offer
  *   for a bar or a piece cut from stock, the order's lines for an item), options and cut length;
  *   a project shape's kind, or that a part is a placeholder; a hole's part, id, type and rod.
- * - Context (X11), a bar, a part or a context connection's fastener, is exported where it stands
- *   so the frame shows in its room: `extras.context`, one translucent material of its own, and no
- *   SKU or cut length, since it is not bought or cut.
+ * - After the fasteners, one node per **placed** connector of a butt that has a drawing (bc),
+ *   named `<id> <item>`, with the connector's pose as its matrix. One mesh per item, neck and
+ *   material. An assumed or unplaced connector is left out: a GLB has no dashed edge to show that
+ *   a pose is a guess. They are not bodies, so `bbox()` leaves them out (`extent.ts`). `extras`
+ *   says how much of the shape is sourced (`fidelity`) and how it was placed (`placed_by`); a
+ *   `partial` pin's neck is not known past its end.
+ * - Context (X11), a bar, a part, a context connection's fastener or connector, is exported where
+ *   it stands so the frame shows in its room: `extras.context`, one translucent material of its
+ *   own, and no SKU or cut length, since it is not bought or cut.
  */
 
 export interface ExportInput {
@@ -109,6 +116,7 @@ export function glbScene(input: ExportInput): GltfScene {
     bars?: Record<string, BarJson>;
     parts?: Record<string, PartJson>;
     pieces?: { source: string; len_mm: number }[];
+    connectors?: ConnectorJson[];
   };
   const display = meshDisplay(derived, input.items);
   const sku = skus(input);
@@ -305,6 +313,56 @@ export function glbScene(input: ExportInput): GltfScene {
         item: f.item,
         ...(code !== undefined ? { sku: code } : {}),
         ...(cut !== undefined ? { cut_mm: cut } : {}),
+        ...(context ? { context: true } : {}),
+      },
+    });
+  }
+
+  // The butts' connectors (bc): only placed ones that have a drawing. A pose AluKit only assumes
+  // would look certain in another program. By connection, then by number, as derive orders them.
+  const number = (id: string) => Number(id.slice(id.lastIndexOf(".k") + 2));
+  const placed = (json.connectors ?? [])
+    .filter((c) => c.status === "placed")
+    .sort((a, b) => compareIds(a.connection, b.connection) || number(a.id) - number(b.id));
+  for (const c of placed) {
+    const drawing = display.connectors[c.item];
+    if (!drawing) continue;
+    const { shape, fidelity } = drawing;
+    const context = c.context === true;
+    const box = shape.kind === "box";
+    const matName = context ? "context, translucent" : box ? "connector, translucent" : "connector";
+    const mat = context
+      ? contextMaterial()
+      : material(matName, () => ({
+          color: linear(COLOURS.connector, box ? TRANSLUCENT_OPACITY : 1),
+          metallic: 0.4,
+          roughness: 0.5,
+          ...(box ? { translucent: true } : {}),
+        }));
+    // Only a pin's mesh depends on its neck.
+    const neck = shape.kind === "pin" ? (c.neck_mm ?? 0) : 0;
+    const m = mesh(
+      `connector ${c.item} ${neck} ${matName}`,
+      `${c.item} (${shape.kind}${neck > 0 ? `, neck ${neck}` : ""}${context ? ", context" : ""})`,
+      mat,
+      () => connectorMesh(shape, neck),
+    );
+    // A butt counts its connectors, its own and its sets', without options (§4.5).
+    const code = context ? undefined : sku.ofItem(c.item, {});
+    top.push(nodes.length);
+    nodes.push({
+      name: `${c.id} ${c.item}`,
+      mesh: m,
+      matrix: matrixOf(frameMatrix(c.pose.x, c.pose.y, c.pose.z, c.pose.origin)),
+      extras: {
+        kind: "connector",
+        id: c.id,
+        connection: c.connection,
+        item: c.item,
+        // How much of the drawn shape is sourced. A pin's unfinished neck shows nowhere else.
+        fidelity,
+        placed_by: c.by,
+        ...(code !== undefined ? { sku: code } : {}),
         ...(context ? { context: true } : {}),
       },
     });

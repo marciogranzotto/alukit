@@ -38,8 +38,9 @@ export interface ViewTheme {
   /**
    * Bodies: a bar by its finish's tone (src/mesh/style.ts's `finishTone`), a part by its tone
    * (`partTone`), the holes marked on the project's plates, the fasteners of face connections,
-   * `neutral`, an item's colour when the view is coloured by item and it has no swatch, and
-   * `context`, a member that is context, not part of the build (X11), drawn translucent.
+   * `neutral`, an item's colour when the view is coloured by item and it has no swatch,
+   * `context`, a member that is context, not part of the build (X11), drawn translucent, and
+   * `connector`, a butt's connector (bc).
    */
   body: {
     anodised: Hex;
@@ -51,6 +52,7 @@ export interface ViewTheme {
     fastener: Hex;
     neutral: Hex;
     context: Hex;
+    connector: Hex;
   };
   /** A bar's cut faces (its ends), as factors on its side colour: a shade brighter, like sawn metal. */
   cut: readonly [number, number, number];
@@ -61,7 +63,10 @@ export interface ViewTheme {
    * profile), so a silhouette shows against the body and the background alike. Outline edges
    * (ends, silhouettes) at `outline` opacity; detail edges (slot lips, chambers) fade in with
    * zoom up to `detail` in perspective, and stay at `opacity` in orthographic views. A
-   * placeholder's outline; a selected body's outline, and the x-ray of its hidden part.
+   * placeholder's outline; a selected body's outline, and the x-ray of its hidden part. A butt's
+   * connector (bc): `connector` along a placed one's solid edges, `assumed` along an assumed
+   * one's dashes, and `otherInk` for either where its own colour would not stand 3:1 off the body
+   * as it is painted then (`connectorInk` in look.ts).
    */
   edge: {
     colour: Hex;
@@ -72,6 +77,9 @@ export interface ViewTheme {
     placeholder: Hex;
     selected: Hex;
     xray: number;
+    connector: Hex;
+    assumed: Hex;
+    otherInk: Hex;
   };
   /** The selection. */
   selection: Hex;

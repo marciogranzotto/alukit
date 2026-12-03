@@ -8,6 +8,7 @@ import {
   type Cut,
   detachBatch,
   type End,
+  type EndEdit,
   endFields,
   endPatch,
   endStopsNear,
@@ -63,9 +64,11 @@ function EndRow({ m, id, e }: { m: Model; id: string; e: End }) {
   const ref = `${id}.${e}`;
   const join = w.open ? joinVerdict(m, ref, problems.value) : undefined;
   const frees = free ? ` (frees it from ${free.from.join(", ")})` : "";
+  /** Sends an edit of this end as the edit itself says to. */
+  const sendEdit = (edit: EndEdit, what: string) => send(edit.commands, what, edit.how);
 
   const sendPlane = (plane: Record<string, unknown>, angled: boolean, words: string) =>
-    void send(planeBatch(m, id, e, plane, angled), `${ref} ${words}`).then((o) => {
+    void sendEdit(planeBatch(m, id, e, plane, angled), `${ref} ${words}`).then((o) => {
       if (o.ok) setWant(undefined);
     });
 
@@ -112,7 +115,7 @@ function EndRow({ m, id, e }: { m: Model; id: string; e: End }) {
               data-testid={`end-detach-${e}`}
               disabled={off}
               title="Leave the end where it is, joined to nothing: its plane is then its own default, square at its point"
-              onClick={() => void send(free.commands, `free ${ref} from ${free.from.join(", ")}`)}
+              onClick={() => void sendEdit(free, `free ${ref} from ${free.from.join(", ")}`)}
             >
               Free from {free.from.join(", ")}
             </button>
@@ -128,8 +131,8 @@ function EndRow({ m, id, e }: { m: Model; id: string; e: End }) {
               disabled={off}
               onChange={(ev) => {
                 const v = (ev.currentTarget as HTMLSelectElement).value as "" | Cut;
-                void send(
-                  [endPatch(m, id, e, { cut: v === "" ? null : v })],
+                void sendEdit(
+                  endPatch(m, id, e, { cut: v === "" ? null : v }),
                   `${v === "" ? "undeclare" : "declare"} ${ref}'s cut`,
                 );
               }}
@@ -148,22 +151,19 @@ function EndRow({ m, id, e }: { m: Model; id: string; e: End }) {
               testid={`end-extend-${e}`}
               size={7}
               value={f.extend === undefined ? "0" : String(f.extend)}
-              onCommit={(text) => {
-                const src = text.trim().replace(/^=\s*/, "");
-                setBad(undefined);
-                if (src === "" || src === "0") {
-                  void send([endPatch(m, id, e, { extend_mm: null })], `extend ${ref}`);
-                  return;
-                }
-                const t = typedNumber(src, m.derived.params);
+              onCommit={(text, back) => {
+                const t = typedNumber(text.trim().replace(/^=\s*/, "") || "0", m.derived.params);
                 if ("why" in t) {
+                  clear();
                   setBad(t.why);
                   return;
                 }
-                void send(
-                  [endPatch(m, id, e, { extend_mm: t.written === 0 ? null : t.written })],
-                  `extend ${ref}`,
-                );
+                setBad(undefined);
+                const extend_mm = t.written === 0 ? null : t.written;
+                void sendEdit(endPatch(m, id, e, { extend_mm }), `extend ${ref}`).then((o) => {
+                  // It would look cleared. Any other refused value stays, to be corrected.
+                  if (extend_mm === null && !o.ok) back();
+                });
               }}
             />{" "}
             mm
@@ -184,8 +184,8 @@ function EndRow({ m, id, e }: { m: Model; id: string; e: End }) {
                 else if (v === "joint") {
                   setWant(undefined);
                   if (written !== "joint") {
-                    void send(
-                      [endPatch(m, id, e, { plane: null })],
+                    void sendEdit(
+                      endPatch(m, id, e, { plane: null }),
                       `${ref} takes its joint's plane`,
                     );
                   }
@@ -276,7 +276,9 @@ function EndRow({ m, id, e }: { m: Model; id: string; e: End }) {
           </div>
         )}
       </Row>
-      <RowErrors outcome={bad !== undefined ? { ok: false, why: bad, errors: [] } : outcome} />
+      {/* Each has its own line: the text can still be there when another edit is refused. */}
+      <RowErrors outcome={bad === undefined ? undefined : { ok: false, why: bad, errors: [] }} />
+      <RowErrors outcome={outcome} />
     </>
   );
 }

@@ -159,21 +159,25 @@ function resolveImport(file: string, spec: string): string {
 }
 
 describe("the layout's import rules (design §10)", () => {
-  /** The modules a source file imports, resolved to files; bare package names as they are. */
+  /** `import … from` and `export … from`, then `import "…"`, then `import("…")`. */
+  const FORMS = [
+    /^\s*(?:import|export)\b[^"']*?from\s+["']([^"']+)["']/gm,
+    /^\s*import\s+["']([^"']+)["']/gm,
+    /\bimport\s*\(\s*["']([^"']+)["']/g,
+  ];
+
+  /** The modules a source file loads, resolved to files; bare package names as they are. */
   function imports(file: string): string[] {
     const text = readFileSync(file, "utf8");
     const out: string[] = [];
-    for (const m of text.matchAll(/^\s*(?:import|export)\b[^"']*?from\s+["']([^"']+)["']/gm)) {
+    for (const m of FORMS.flatMap((re) => [...text.matchAll(re)])) {
       out.push(resolveImport(file, m[1] as string));
     }
     return out;
   }
 
-  it("keeps three.js and .tsx out of everything src/core and src/catalog reach", () => {
-    const roots = (dir: string): string[] =>
-      readdirSync(dir, { recursive: true, encoding: "utf8" })
-        .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && f !== "testing.ts")
-        .map((f) => join(dir, f));
+  /** Every file the roots reach, as paths under src/, and each way one reaches three.js or .tsx. */
+  function walkFrom(files: readonly string[]): { seen: string[]; bad: string[] } {
     const seen = new Set<string>();
     const bad: string[] = [];
     const walk = (file: string, from: string) => {
@@ -185,11 +189,37 @@ describe("the layout's import rules (design §10)", () => {
         } else if (dep.endsWith(".ts")) walk(dep, from);
       }
     };
-    for (const f of [...roots(join(SRC, "core")), ...roots(join(SRC, "catalog"))]) walk(f, f);
+    for (const f of files) walk(f, f);
+    return { seen: [...seen].map((f) => relative(SRC, f)), bad };
+  }
+
+  it("keeps three.js and .tsx out of everything src/core and src/catalog reach", () => {
+    const roots = (dir: string): string[] =>
+      readdirSync(dir, { recursive: true, encoding: "utf8" })
+        .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && f !== "testing.ts")
+        .map((f) => join(dir, f));
+    const { seen, bad } = walkFrom([...roots(join(SRC, "core")), ...roots(join(SRC, "catalog"))]);
     expect(bad).toEqual([]);
-    // bbox() reads the bodies from src/mesh's three-free modules: the walk went there.
-    expect([...seen].some((f) => f.endsWith(join("mesh", "extent.ts")))).toBe(true);
+    // bbox() reads the bodies from src/mesh's three-free modules: the walk went there, through
+    // extent.ts to the display model, which derive's connectors share their shapes with (bc).
+    for (const f of ["mesh/extent.ts", "mesh/display.ts", "core/derive/derive.ts"]) {
+      expect(seen, f).toContain(f);
+    }
+    // A connector's triangles may be made with three.js, so nothing here may reach them, also
+    // while that file does not import it (bc).
+    expect(seen).not.toContain("mesh/connectors.ts");
   });
+
+  // Type-only imports count too: each of these is whole without src/mesh and src/ui.
+  it.each(["core/connector-shape.ts", "core/derive/derive.ts", "core/derive/output.ts"])(
+    "keeps a connector's shape, derive and its JSON out of src/mesh and src/ui (bc): %s",
+    (root) => {
+      const { seen, bad } = walkFrom([join(SRC, root)]);
+      expect(bad).toEqual([]);
+      expect(seen).toContain("core/connector-shape.ts");
+      expect(seen.filter((f) => !/^(core|catalog)\//.test(f))).toEqual([]);
+    },
+  );
 });
 
 describe("what the page loads at startup (design §8, Code loading)", () => {

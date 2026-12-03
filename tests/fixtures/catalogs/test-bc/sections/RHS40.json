@@ -1,0 +1,8 @@
+{
+  "schema": "alukit.section/1",
+  "id": "RHS40",
+  "fidelity": "parametric",
+  "props_ok": false,
+  "generator": "rhs",
+  "params": { "b_mm": 40, "h_mm": 40, "t_mm": 3, "ro_mm": 4 }
+}

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { type BufferAttribute, Vector3 } from "three";
@@ -9,6 +10,8 @@ import {
   angledGeometry,
   barCorners,
   barMapper,
+  barSectionAt,
+  jointCorners,
   sectionEdgeSets,
   sectionEdges,
   sectionGeometry,
@@ -40,11 +43,11 @@ let root: string;
 const models: Record<string, MeshInput> = {};
 beforeAll(async () => {
   root = await scratchFixtures();
-  for (const p of ["cart", "golden-ends/G27"]) {
+  for (const p of ["cart", "golden-ends/G27", "golden-gen/G55"]) {
     const h = await ProjectHost.open({ dir: join(root, p), watch: false });
     const m = viewModel(h.snapshot());
-    const d = m.derived as { bars: MeshInput["bars"]; parts: MeshInput["parts"] };
-    models[p] = { bars: d.bars, parts: d.parts, display: m.display };
+    const d = m.derived as unknown as Pick<MeshInput, "bars" | "parts" | "connectors">;
+    models[p] = { bars: d.bars, parts: d.parts, connectors: d.connectors, display: m.display };
     await h.close();
   }
 });
@@ -225,6 +228,53 @@ describe("bar meshes (§8)", () => {
     );
     expect(Math.max(...zs)).toBeCloseTo(20 + 75, 1);
   });
+
+  /** The box round some points, each bound to 0.01: [lowest, highest] along X, Y and Z. */
+  const boxOf = (ps: readonly (readonly number[])[]) =>
+    [0, 1, 2].map((k) => {
+      const v = ps.map((p) => p[k] as number);
+      return [Math.min(...v), Math.max(...v)].map((x) => Math.round(x * 100) / 100 + 0);
+    });
+
+  it("give a bar's section where a plane square to its axis cuts it, past its ends too", () => {
+    const m = models["golden-gen/G55"] as MeshInput;
+    const bar = m.bars.b1 as BarJson;
+    const view = m.display.bars.b1;
+    if (!view) throw new Error("b1");
+    const section = m.display.sections[view.section] as ViewSection;
+    // G55's rail runs along X from 0 to 600, 40 x 40 on its line.
+    expect(boxOf(barSectionAt(bar, section, view, [300, 7, -3]))).toEqual([
+      [300, 300],
+      [-20, 20],
+      [-20, 20],
+    ]);
+    expect(barSectionAt(bar, section, view, [700, 0, 0])).toHaveLength(4);
+    expect(boxOf(barSectionAt(bar, section, view, [700, 0, 0]))[0]).toEqual([700, 700]);
+  });
+
+  // The designer review's finding 4: a pin inside its post, which Fit framed from inside the bars.
+  it("box a joint by its butting end's face and the through bar's section there", () => {
+    const m = models["golden-gen/G55"] as MeshInput;
+    // The post above the rail, cut on its top, and the one below, cut on its underside.
+    expect(boxOf(jointCorners(m, "b2.a", "b1"))).toEqual([
+      [280, 320],
+      [-20, 20],
+      [-20, 20],
+    ]);
+    expect(boxOf(jointCorners(m, "b3.b", "b1"))).toEqual([
+      [280, 320],
+      [-20, 20],
+      [-20, 20],
+    ]);
+    // With no through bar known, the end's face alone; nothing for a bar that isn't drawn.
+    expect(boxOf(jointCorners(m, "b2.a"))).toEqual([
+      [280, 320],
+      [-20, 20],
+      [20, 20],
+    ]);
+    expect(jointCorners(m, "b9.a", "b1")).toEqual([]);
+    expect(boxOf(jointCorners(m, "b2.a", "b9"))).toEqual(boxOf(jointCorners(m, "b2.a")));
+  });
 });
 
 type P3 = [number, number, number];
@@ -335,6 +385,56 @@ describe("project items (§4.8): the cart's plate, bent angle and placeholder", 
     const cw = plateMesh({ ...s, outline: [...s.outline].reverse() });
     expect(volume(cw)).toBeCloseTo(15_550 * 8, 6);
     woundWithNormals(cw);
+  });
+
+  it("keep their bytes, now that their prism can have openings (bc)", () => {
+    // Recorded from the prism that had none. A plate's corners, its winding, and a bent angle's
+    // arcs all show in them.
+    const bytes = (m: MeshData) => {
+      const h = createHash("sha256");
+      for (const a of [m.positions, m.normals, m.indices as Uint32Array]) {
+        h.update(`${a.constructor.name}:${a.length};`);
+        h.update(new Uint8Array(a.buffer, a.byteOffset, a.byteLength));
+      }
+      return h.digest("hex");
+    };
+    const plate = (thickness: number, outline: [number, number][]) =>
+      plateMesh({ kind: "plate", thickness, outline, holes: [] });
+    const bent = (radius: number) =>
+      angleMesh({
+        kind: "bent-angle",
+        thickness: 3,
+        legs: [40, 60],
+        length: 80,
+        radius,
+        holes: [],
+      });
+    const L: [number, number][] = [
+      [0, 0],
+      [60, 0],
+      [60, 20],
+      [20, 20],
+      [20, 50],
+      [0, 50],
+    ];
+    const [first] = L as [[number, number]];
+    const lPlate = "d30d84bef7f5ebc894340a8f838ef781e062855d50f953ed3f61371c1cf4e8bd";
+    expect(
+      bytes(
+        plate(8, [
+          [0, 0],
+          [160, 0],
+          [160, 100],
+          [0, 100],
+        ]),
+      ),
+    ).toBe("b3f912148558b1822517182e13651689d29151bcbbe2be022ba55160b929004e");
+    expect(bytes(plate(3.5, [...L].reverse()))).toBe(lPlate);
+    expect(bytes(plate(3.5, [first, ...L, first]))).toBe(lPlate);
+    expect(bytes(bent(0))).toBe("a6a68c5116772044eb2cd75cd05b055d958826d633a1f4755971bcf100df615e");
+    expect(bytes(bent(2.5))).toBe(
+      "7d0d31b47203709293bae119f8daab824e405b6e0b1b8f0eefca7f9334df674f",
+    );
   });
 
   it("draw a bent angle as two legs and a bend, in its own frame", () => {

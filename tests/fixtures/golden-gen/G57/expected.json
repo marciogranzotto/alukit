@@ -1,0 +1,1808 @@
+{
+  "case": "G57",
+  "rule": "every connector with a body that a butt brings has one record, as many of each item as are billed. A joint recipe has none, though what its fastener sets hold does. One with no pose gives the first reason that applies, in one order: no rule for its item, an end with no face, a body, a bar's end, a system that does not fit, something between the faces (a corner bracket only), a joint off square, and then its kind's own. A corner bracket's two legs must each fit their own bar's system, whatever else holds the through bar. What a connector is drawn from is its item's alone, so it says nothing of its pose, and adding mounts without fasteners to an item brings nothing else (a butt's connectors in 3D, bc 1, bc 4, bc 5, bc 8 and bc 13)",
+  "design": "A 40x40 rail 600 long and a 40x40 post flush with its end, with B38 (legs 38): only +x takes it, settled at (40, 0, 20). Each reason by itself, except angled, which is tested only together with another, then joints where two apply, which give the first. A rail of another system that another butt's fastener holds: no error, and the bracket on the post below has no pose; on a rail of its own system it is settled at (40, 0, -20). A held_by pair with a pose each, at (40, 0, 20) and (40, 0, -20), z up and down. Two brackets where one place fits: one settled, one without. A recipe's two pins on 80x80 bars, heads under the lips, their bearing faces 3.79 in from the rail's top, at (20, -20, 36.21) and (60, 20, 36.21); one whose set holds two pins in one place, four plates and two brackets: eight records, none with a pose. The bracket with no mounts, with mounts, and with mounts and fasteners: only the last brings screws and T-nuts. A shape from its source is parametric, one with an estimate estimated, one whose base is thicker than its other leg is long a box; a pin is partial, and one whose head's height is not given is none, though it has a pose. On 80x80 bars, mid-span, two places on each side: assumed at (340, -20, 40), each of the four choices one of several on its side",
+  "expect": {
+    "connectors": [
+      {
+        "id": "c1.k1",
+        "connection": "c1",
+        "item": "test-bc:B38",
+        "end": "b2.a",
+        "fidelity": "box",
+        "pose": {
+          "origin": [40, 0, 20],
+          "x": [1, 0, 0],
+          "y": [0, 1, 0],
+          "z": [0, 0, 1]
+        },
+        "side": {
+          "face": "+x",
+          "across_mm": 0
+        },
+        "status": "placed",
+        "by": "fit"
+      }
+    ],
+    "hardware": {
+      "test-bc:B38": 1,
+      "test-bc:SCR-M8x16": 0,
+      "test-bc:TNUT-M8": 0
+    },
+    "bom_lines": [
+      {
+        "item": "test-bc:Q40",
+        "qty": 2
+      },
+      {
+        "item": "test-bc:B38",
+        "qty": 1
+      }
+    ],
+    "errors": []
+  },
+  "cases": [
+    {
+      "name": "no rule: no mounts",
+      "patch": {
+        "connections": {
+          "c1": {
+            "connector": "test-bc:B38-BARE"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38-BARE",
+            "end": "b2.a",
+            "fidelity": "none",
+            "status": "unplaced",
+            "reason": "no-rule",
+            "text": "test-bc:B38-BARE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a box, but it has no mounts; a pin has a head diameter"
+          }
+        ],
+        "hardware": {
+          "test-bc:B38-BARE": 1,
+          "test-bc:SCR-M8x16": 0,
+          "test-bc:TNUT-M8": 0
+        },
+        "bom_lines": [
+          {
+            "item": "test-bc:Q40",
+            "qty": 2
+          },
+          {
+            "item": "test-bc:B38-BARE",
+            "qty": 1
+          }
+        ],
+        "errors": []
+      }
+    },
+    {
+      "name": "no rule: one mount",
+      "patch": {
+        "connections": {
+          "c1": {
+            "connector": "test-bc:PLATE"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:PLATE",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "no-rule",
+            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a box, but it has 1 mount; a pin has a head diameter"
+          }
+        ],
+        "hardware": {
+          "test-bc:PLATE": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "no rule: a hole off its mount's plane",
+      "patch": {
+        "connections": {
+          "c1": {
+            "connector": "test-bc:B38-STRAY"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38-STRAY",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "no-rule",
+            "text": "test-bc:B38-STRAY has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a box, but a hole of its first mount is off its plane; a pin has a head diameter"
+          }
+        ],
+        "hardware": {
+          "test-bc:B38-STRAY": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "no rule: a corner with part of a pin's head",
+      "patch": {
+        "connections": {
+          "c1": {
+            "connector": "test-bc:B38-HEAD"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38-HEAD",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "no-rule",
+            "text": "test-bc:B38-HEAD has a pin's head diameter and a corner's two mounts, and it can't be both"
+          }
+        ],
+        "hardware": {
+          "test-bc:B38-HEAD": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "unresolved: the post misses the rail",
+      "patch": {
+        "bars": {
+          "b2": {
+            "a": [20, 50, 0],
+            "b": [20, 50, 520]
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "unresolved",
+            "text": "b2.a has no face to bear on, and Problems says why",
+            "refs": ["b2"]
+          }
+        ],
+        "hardware": {
+          "test-bc:B38": 1
+        },
+        "errors": [
+          {
+            "code": "butt-miss",
+            "entity": "c1",
+            "refs": ["b2.a"]
+          }
+        ]
+      }
+    },
+    {
+      "name": "body: a cube",
+      "patch": {
+        "bars": {
+          "b1": null
+        },
+        "connections": {
+          "c1": {
+            "through": {
+              "body": "test-bc:CUBE",
+              "at": [20, 0, 0]
+            }
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "body",
+            "text": "the joint is through test-bc:CUBE, a body, which has no grooves"
+          }
+        ],
+        "hardware": {
+          "test-bc:B38": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "end-face: on a bar's end",
+      "patch": {
+        "bars": {
+          "b2": {
+            "a": [600, 0, 0],
+            "b": [1120, 0, 0]
+          }
+        },
+        "connections": {
+          "c1": {
+            "through": "b1.b"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "end-face",
+            "text": "the joint is through b1.b, a bar's end, which has no grooves",
+            "refs": ["b1"]
+          }
+        ],
+        "hardware": {
+          "test-bc:B38": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "fit: the post is of another system",
+      "patch": {
+        "bars": {
+          "b2": {
+            "item": "test-bc:O40"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "fit",
+            "text": "test-bc:B38 fits test-bc:s40q, and each leg is fixed in its own bar's grooves: b2 is a test-bc:s40o",
+            "refs": ["b2"]
+          }
+        ],
+        "hardware": {
+          "test-bc:B38": 1
+        },
+        "errors": [
+          {
+            "code": "fit",
+            "entity": "c1",
+            "refs": ["b2"]
+          }
+        ]
+      }
+    },
+    {
+      "name": "fit: another butt's fastener holds a rail of another system",
+      "patch": {
+        "bars": {
+          "b1": {
+            "item": "test-bc:O40"
+          },
+          "b3": {
+            "item": "test-bc:Q40",
+            "a": [20, 0, -520],
+            "b": [20, 0, 0]
+          }
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:R-HOLD"
+          },
+          "c2": {
+            "type": "butt",
+            "through": "b1",
+            "ends": ["b3.b"],
+            "connector": "test-bc:B38",
+            "held_by": "c1"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c2.k1",
+            "connection": "c2",
+            "item": "test-bc:B38",
+            "end": "b3.b",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "fit",
+            "text": "test-bc:B38 fits test-bc:s40q, and each leg is fixed in its own bar's grooves: b1 is a test-bc:s40o",
+            "refs": ["b1"]
+          }
+        ],
+        "hardware": {
+          "test-bc:B38": 1
+        },
+        "recipes": {
+          "test-bc:R-HOLD": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "the same, with a rail of its system",
+      "patch": {
+        "bars": {
+          "b1": {
+            "item": "test-bc:Q40"
+          },
+          "b3": {
+            "item": "test-bc:Q40",
+            "a": [20, 0, -520],
+            "b": [20, 0, 0]
+          }
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:R-HOLD"
+          },
+          "c2": {
+            "type": "butt",
+            "through": "b1",
+            "ends": ["b3.b"],
+            "connector": "test-bc:B38",
+            "held_by": "c1"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c2.k1",
+            "connection": "c2",
+            "item": "test-bc:B38",
+            "end": "b3.b",
+            "fidelity": "box",
+            "pose": {
+              "origin": [40, 0, -20],
+              "x": [1, 0, 0],
+              "y": [0, -1, 0],
+              "z": [0, 0, -1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "status": "placed",
+            "by": "fit"
+          }
+        ],
+        "hardware": {
+          "test-bc:B38": 1
+        },
+        "recipes": {
+          "test-bc:R-HOLD": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "fit: a pin in a rail of another system",
+      "patch": {
+        "bars": {
+          "b1": {
+            "item": "test-bc:O40"
+          }
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:QC40"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:QC40",
+            "end": "b2.a",
+            "fidelity": "partial",
+            "status": "unplaced",
+            "reason": "fit",
+            "text": "test-bc:QC40 does not fit the bars it joins, and Problems says why"
+          }
+        ],
+        "hardware": {
+          "test-bc:QC40": 1
+        },
+        "errors": [
+          {
+            "code": "fit",
+            "entity": "c1",
+            "refs": ["b1"]
+          }
+        ]
+      }
+    },
+    {
+      "name": "lifted: a spacer",
+      "patch": {
+        "connections": {
+          "c1": {
+            "spacer_mm": 5
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "lifted",
+            "text": "a spacer lies between b1 and b2.a, and nothing says which of them the bracket bears on",
+            "refs": ["b1", "b2"]
+          }
+        ],
+        "hardware": {
+          "test-bc:B38": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "lifted: a stack",
+      "patch": {
+        "bars": {
+          "b3": {
+            "item": "test-bc:Q40",
+            "a": [20, -100, 40],
+            "b": [20, 100, 40]
+          }
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:B38-SCREW",
+            "stack": ["b3"]
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38-SCREW",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "lifted",
+            "text": "b3 lies between b1 and b2.a, and nothing says which of them the bracket bears on",
+            "refs": ["b1", "b2", "b3"]
+          }
+        ],
+        "hardware": {
+          "test-bc:B38-SCREW": 1,
+          "test-bc:SCR-M16x60": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "angled, before turned: a 45 degree brace",
+      "patch": {
+        "bars": {
+          "b2": {
+            "b": [520, 0, 500],
+            "ends": {
+              "a": {
+                "cut": "angle"
+              }
+            }
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "angled",
+            "text": "b2 is 45.00° off square to b1's face +y",
+            "refs": ["b1", "b2"]
+          }
+        ],
+        "hardware": {
+          "test-bc:B38": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "turned: the post rolled 30 degrees",
+      "patch": {
+        "bars": {
+          "b2": {
+            "roll_deg": 30
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "turned",
+            "text": "no side of b2 faces along b1: the nearest is 30.00° off",
+            "refs": ["b1", "b2"]
+          }
+        ],
+        "hardware": {
+          "test-bc:B38": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "no-side: two brackets where one fits",
+      "patch": {
+        "connections": {
+          "c1": {
+            "qty": 2
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [40, 0, 20],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "status": "placed",
+            "by": "fit"
+          },
+          {
+            "id": "c1.k2",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "no-side",
+            "text": "+x: its own bracket is there; -x: a hole is past b1's end",
+            "refs": ["b1"]
+          }
+        ],
+        "hardware": {
+          "test-bc:B38": 2
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "clash: two posts whose only places meet",
+      "patch": {
+        "bars": {
+          "b1": {
+            "b": [140, 0, 0]
+          },
+          "b3": {
+            "item": "test-bc:Q40",
+            "a": [120, 0, 0],
+            "b": [120, 0, 520]
+          }
+        },
+        "connections": {
+          "c2": {
+            "type": "butt",
+            "through": "b1",
+            "ends": ["b3.a"],
+            "connector": "test-bc:B38"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "clash",
+            "text": "+x: one would meet c2's at b3.a; -x: a hole is past b1's end",
+            "refs": ["b1", "b3", "c2"]
+          },
+          {
+            "id": "c2.k1",
+            "connection": "c2",
+            "item": "test-bc:B38",
+            "end": "b3.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "clash",
+            "text": "+x: a hole is past b1's end; -x: one would meet c1's at b2.a",
+            "refs": ["b1", "b2", "c1"]
+          }
+        ],
+        "hardware": {
+          "test-bc:B38": 2
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "no-seat: a recipe whose holes are no place in the joint",
+      "patch": {
+        "connections": {
+          "c1": {
+            "connector": "test-bc:R-QC2-TILTED"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:QC40",
+            "end": "b2.a",
+            "at_mm": [0, -20],
+            "fidelity": "partial",
+            "status": "unplaced",
+            "reason": "no-seat",
+            "text": "derive seats no head for test-bc:QC40 at b2.a (0.00, -20.00), and Problems says why",
+            "refs": ["b2"]
+          },
+          {
+            "id": "c1.k2",
+            "connection": "c1",
+            "item": "test-bc:QC40",
+            "end": "b2.a",
+            "at_mm": [0, 20],
+            "fidelity": "partial",
+            "status": "unplaced",
+            "reason": "no-seat",
+            "text": "derive seats no head for test-bc:QC40 at b2.a (0.00, 20.00), and Problems says why",
+            "refs": ["b2"]
+          }
+        ],
+        "hardware": {
+          "test-bc:QC40": 2
+        },
+        "recipes": {
+          "test-bc:R-QC2-TILTED": 1
+        },
+        "errors": [
+          {
+            "code": "connection",
+            "entity": "c1"
+          }
+        ]
+      }
+    },
+    {
+      "name": "no-rule before unresolved",
+      "patch": {
+        "bars": {
+          "b2": {
+            "a": [20, 50, 0],
+            "b": [20, 50, 520]
+          }
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:PLATE"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:PLATE",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "no-rule",
+            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a box, but it has 1 mount; a pin has a head diameter"
+          }
+        ],
+        "hardware": {
+          "test-bc:PLATE": 1
+        },
+        "errors": [
+          {
+            "code": "butt-miss",
+            "entity": "c1",
+            "refs": ["b2.a"]
+          }
+        ]
+      }
+    },
+    {
+      "name": "unresolved before body",
+      "patch": {
+        "bars": {
+          "b1": null
+        },
+        "connections": {
+          "c1": {
+            "through": {
+              "body": "test-bc:CUBE",
+              "at": [300, 0, 0]
+            }
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "unresolved",
+            "text": "b2.a has no face to bear on, and Problems says why",
+            "refs": ["b2"]
+          }
+        ],
+        "hardware": {
+          "test-bc:B38": 1
+        },
+        "errors": [
+          {
+            "code": "butt-miss",
+            "entity": "c1",
+            "refs": ["b2.a"]
+          }
+        ]
+      }
+    },
+    {
+      "name": "body before fit",
+      "patch": {
+        "bars": {
+          "b1": null,
+          "b2": {
+            "item": "test-bc:O40"
+          }
+        },
+        "connections": {
+          "c1": {
+            "through": {
+              "body": "test-bc:CUBE",
+              "at": [20, 0, 0]
+            }
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "body",
+            "text": "the joint is through test-bc:CUBE, a body, which has no grooves"
+          }
+        ],
+        "hardware": {
+          "test-bc:B38": 1
+        },
+        "errors": [
+          {
+            "code": "fit",
+            "entity": "c1",
+            "refs": ["b2"]
+          }
+        ]
+      }
+    },
+    {
+      "name": "end-face before fit",
+      "patch": {
+        "bars": {
+          "b2": {
+            "a": [600, 0, 0],
+            "b": [1120, 0, 0],
+            "item": "test-bc:O40"
+          }
+        },
+        "connections": {
+          "c1": {
+            "through": "b1.b"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "end-face",
+            "text": "the joint is through b1.b, a bar's end, which has no grooves",
+            "refs": ["b1"]
+          }
+        ],
+        "hardware": {
+          "test-bc:B38": 1
+        },
+        "errors": [
+          {
+            "code": "fit",
+            "entity": "c1",
+            "refs": ["b2"]
+          }
+        ]
+      }
+    },
+    {
+      "name": "fit before lifted",
+      "patch": {
+        "bars": {
+          "b2": {
+            "item": "test-bc:O40"
+          }
+        },
+        "connections": {
+          "c1": {
+            "spacer_mm": 5
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "fit",
+            "text": "test-bc:B38 fits test-bc:s40q, and each leg is fixed in its own bar's grooves: b2 is a test-bc:s40o",
+            "refs": ["b2"]
+          }
+        ],
+        "hardware": {
+          "test-bc:B38": 1
+        },
+        "errors": [
+          {
+            "code": "fit",
+            "entity": "c1",
+            "refs": ["b2"]
+          }
+        ]
+      }
+    },
+    {
+      "name": "lifted before angled",
+      "patch": {
+        "bars": {
+          "b2": {
+            "b": [520, 0, 500],
+            "ends": {
+              "a": {
+                "cut": "angle"
+              }
+            }
+          }
+        },
+        "connections": {
+          "c1": {
+            "spacer_mm": 5
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "lifted",
+            "text": "a spacer lies between b1 and b2.a, and nothing says which of them the bracket bears on",
+            "refs": ["b1", "b2"]
+          }
+        ],
+        "hardware": {
+          "test-bc:B38": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "no-rule before fit, and fit before counted",
+      "patch": {
+        "bars": {
+          "b1": {
+            "item": "test-bc:O40"
+          }
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:R-MIXED"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:QC40",
+            "end": "b2.a",
+            "at_mm": [0, 0],
+            "fidelity": "partial",
+            "status": "unplaced",
+            "reason": "fit",
+            "text": "c1's connector does not fit the bars it joins, and Problems says why",
+            "refs": ["c1"]
+          },
+          {
+            "id": "c1.k2",
+            "connection": "c1",
+            "item": "test-bc:QC40",
+            "end": "b2.a",
+            "at_mm": [0, 0],
+            "fidelity": "partial",
+            "status": "unplaced",
+            "reason": "fit",
+            "text": "c1's connector does not fit the bars it joins, and Problems says why",
+            "refs": ["c1"]
+          },
+          {
+            "id": "c1.k3",
+            "connection": "c1",
+            "item": "test-bc:PLATE",
+            "end": "b2.a",
+            "at_mm": [-10, 0],
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "no-rule",
+            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a box, but it has 1 mount; a pin has a head diameter"
+          },
+          {
+            "id": "c1.k4",
+            "connection": "c1",
+            "item": "test-bc:PLATE",
+            "end": "b2.a",
+            "at_mm": [-10, 0],
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "no-rule",
+            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a box, but it has 1 mount; a pin has a head diameter"
+          },
+          {
+            "id": "c1.k5",
+            "connection": "c1",
+            "item": "test-bc:PLATE",
+            "end": "b2.a",
+            "at_mm": [10, 0],
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "no-rule",
+            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a box, but it has 1 mount; a pin has a head diameter"
+          },
+          {
+            "id": "c1.k6",
+            "connection": "c1",
+            "item": "test-bc:PLATE",
+            "end": "b2.a",
+            "at_mm": [10, 0],
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "no-rule",
+            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a box, but it has 1 mount; a pin has a head diameter"
+          },
+          {
+            "id": "c1.k7",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "at_mm": [-10, 0],
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "no-rule",
+            "text": "test-bc:B38 is a corner bracket in a fastener set, and only a butt's own connector is given a side"
+          },
+          {
+            "id": "c1.k8",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "at_mm": [10, 0],
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "no-rule",
+            "text": "test-bc:B38 is a corner bracket in a fastener set, and only a butt's own connector is given a side"
+          }
+        ],
+        "hardware": {
+          "test-bc:QC40": 2,
+          "test-bc:PLATE": 4,
+          "test-bc:B38": 2,
+          "test-bc:SCR-M8x16": 3
+        },
+        "recipes": {
+          "test-bc:R-MIXED": 1
+        },
+        "bom_lines": [
+          {
+            "item": "test-bc:O40",
+            "qty": 1
+          },
+          {
+            "item": "test-bc:Q40",
+            "qty": 1
+          },
+          {
+            "item": "test-bc:B38",
+            "qty": 2
+          },
+          {
+            "item": "test-bc:PLATE",
+            "qty": 4
+          },
+          {
+            "item": "test-bc:QC40",
+            "qty": 2
+          },
+          {
+            "item": "test-bc:SCR-M8x16",
+            "qty": 3
+          }
+        ],
+        "errors": [
+          {
+            "code": "fit",
+            "entity": "c1",
+            "refs": ["b1"]
+          }
+        ]
+      }
+    },
+    {
+      "name": "counted before no-seat",
+      "patch": {
+        "connections": {
+          "c1": {
+            "connector": "test-bc:QC40",
+            "qty": 2
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:QC40",
+            "end": "b2.a",
+            "fidelity": "partial",
+            "status": "unplaced",
+            "reason": "counted",
+            "text": "2 x test-bc:QC40 stand in one place at b2.a, where one fits",
+            "refs": ["b2"]
+          },
+          {
+            "id": "c1.k2",
+            "connection": "c1",
+            "item": "test-bc:QC40",
+            "end": "b2.a",
+            "fidelity": "partial",
+            "status": "unplaced",
+            "reason": "counted",
+            "text": "2 x test-bc:QC40 stand in one place at b2.a, where one fits",
+            "refs": ["b2"]
+          }
+        ],
+        "hardware": {
+          "test-bc:QC40": 2
+        },
+        "errors": [
+          {
+            "code": "connection",
+            "entity": "c1"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a recipe's two pins",
+      "patch": {
+        "bars": {
+          "b1": {
+            "item": "test-bc:Q80"
+          },
+          "b2": {
+            "item": "test-bc:Q80",
+            "a": [40, 0, 0],
+            "b": [40, 0, 640]
+          }
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:R-QC2"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:QC40",
+            "end": "b2.a",
+            "at_mm": [-20, -20],
+            "fidelity": "partial",
+            "pose": {
+              "origin": [20, -20, 36.21],
+              "x": [0, -1, 0],
+              "y": [1, 0, 0],
+              "z": [0, 0, 1]
+            },
+            "neck_mm": 3.79,
+            "status": "placed",
+            "by": "seat"
+          },
+          {
+            "id": "c1.k2",
+            "connection": "c1",
+            "item": "test-bc:QC40",
+            "end": "b2.a",
+            "at_mm": [20, 20],
+            "fidelity": "partial",
+            "pose": {
+              "origin": [60, 20, 36.21],
+              "x": [0, 1, 0],
+              "y": [-1, 0, 0],
+              "z": [0, 0, 1]
+            },
+            "neck_mm": 3.79,
+            "status": "placed",
+            "by": "seat"
+          }
+        ],
+        "hardware": {
+          "test-bc:QC40": 2
+        },
+        "recipes": {
+          "test-bc:R-QC2": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "a recipe's set with two pins, plates and brackets",
+      "patch": {
+        "connections": {
+          "c1": {
+            "connector": "test-bc:R-MIXED"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:QC40",
+            "end": "b2.a",
+            "at_mm": [0, 0],
+            "fidelity": "partial",
+            "status": "unplaced",
+            "reason": "counted",
+            "text": "2 x test-bc:QC40 stand in one place at b2.a, where one fits",
+            "refs": ["b2"]
+          },
+          {
+            "id": "c1.k2",
+            "connection": "c1",
+            "item": "test-bc:QC40",
+            "end": "b2.a",
+            "at_mm": [0, 0],
+            "fidelity": "partial",
+            "status": "unplaced",
+            "reason": "counted",
+            "text": "2 x test-bc:QC40 stand in one place at b2.a, where one fits",
+            "refs": ["b2"]
+          },
+          {
+            "id": "c1.k3",
+            "connection": "c1",
+            "item": "test-bc:PLATE",
+            "end": "b2.a",
+            "at_mm": [-10, 0],
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "no-rule",
+            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a box, but it has 1 mount; a pin has a head diameter"
+          },
+          {
+            "id": "c1.k4",
+            "connection": "c1",
+            "item": "test-bc:PLATE",
+            "end": "b2.a",
+            "at_mm": [-10, 0],
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "no-rule",
+            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a box, but it has 1 mount; a pin has a head diameter"
+          },
+          {
+            "id": "c1.k5",
+            "connection": "c1",
+            "item": "test-bc:PLATE",
+            "end": "b2.a",
+            "at_mm": [10, 0],
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "no-rule",
+            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a box, but it has 1 mount; a pin has a head diameter"
+          },
+          {
+            "id": "c1.k6",
+            "connection": "c1",
+            "item": "test-bc:PLATE",
+            "end": "b2.a",
+            "at_mm": [10, 0],
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "no-rule",
+            "text": "test-bc:PLATE has no rule to place it: a corner bracket has two mounts, facing (0, 0, -1) and (-1, 0, 0), each with its holes on its own plane, and a box, but it has 1 mount; a pin has a head diameter"
+          },
+          {
+            "id": "c1.k7",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "at_mm": [-10, 0],
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "no-rule",
+            "text": "test-bc:B38 is a corner bracket in a fastener set, and only a butt's own connector is given a side"
+          },
+          {
+            "id": "c1.k8",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "at_mm": [10, 0],
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "no-rule",
+            "text": "test-bc:B38 is a corner bracket in a fastener set, and only a butt's own connector is given a side"
+          }
+        ],
+        "hardware": {
+          "test-bc:QC40": 2,
+          "test-bc:PLATE": 4,
+          "test-bc:B38": 2,
+          "test-bc:SCR-M8x16": 3
+        },
+        "recipes": {
+          "test-bc:R-MIXED": 1
+        },
+        "bom_lines": [
+          {
+            "item": "test-bc:Q40",
+            "qty": 2
+          },
+          {
+            "item": "test-bc:B38",
+            "qty": 2
+          },
+          {
+            "item": "test-bc:PLATE",
+            "qty": 4
+          },
+          {
+            "item": "test-bc:QC40",
+            "qty": 2
+          },
+          {
+            "item": "test-bc:SCR-M8x16",
+            "qty": 3
+          }
+        ],
+        "errors": []
+      }
+    },
+    {
+      "name": "a held_by pair, each with its own pose",
+      "patch": {
+        "bars": {
+          "b1": {
+            "item": "test-bc:Q40"
+          },
+          "b3": {
+            "item": "test-bc:Q40",
+            "a": [20, 0, -520],
+            "b": [20, 0, 0]
+          }
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:B38-SCREW"
+          },
+          "c2": {
+            "type": "butt",
+            "through": "b1",
+            "ends": ["b3.b"],
+            "connector": "test-bc:B38",
+            "held_by": "c1"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38-SCREW",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [40, 0, 20],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "status": "placed",
+            "by": "fit"
+          },
+          {
+            "id": "c2.k1",
+            "connection": "c2",
+            "item": "test-bc:B38",
+            "end": "b3.b",
+            "fidelity": "box",
+            "pose": {
+              "origin": [40, 0, -20],
+              "x": [1, 0, 0],
+              "y": [0, -1, 0],
+              "z": [0, 0, -1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "status": "placed",
+            "by": "fit"
+          }
+        ],
+        "hardware": {
+          "test-bc:B38-SCREW": 1,
+          "test-bc:SCR-M16x60": 1,
+          "test-bc:B38": 1
+        },
+        "bom_lines": [
+          {
+            "item": "test-bc:Q40",
+            "qty": 3
+          },
+          {
+            "item": "test-bc:B38",
+            "qty": 1
+          },
+          {
+            "item": "test-bc:B38-SCREW",
+            "qty": 1
+          },
+          {
+            "item": "test-bc:SCR-M16x60",
+            "qty": 1
+          }
+        ],
+        "errors": []
+      }
+    },
+    {
+      "name": "the bracket with its fasteners",
+      "patch": {
+        "connections": {
+          "c1": {
+            "connector": "test-bc:B38-SET"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38-SET",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [40, 0, 20],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "status": "placed",
+            "by": "fit"
+          }
+        ],
+        "hardware": {
+          "test-bc:B38-SET": 1,
+          "test-bc:SCR-M8x16": 2,
+          "test-bc:TNUT-M8": 2
+        },
+        "bom_lines": [
+          {
+            "item": "test-bc:Q40",
+            "qty": 2
+          },
+          {
+            "item": "test-bc:B38-SET",
+            "qty": 1
+          },
+          {
+            "item": "test-bc:SCR-M8x16",
+            "qty": 2
+          },
+          {
+            "item": "test-bc:TNUT-M8",
+            "qty": 2
+          }
+        ],
+        "errors": []
+      }
+    },
+    {
+      "name": "parametric: a shape from its source",
+      "patch": {
+        "connections": {
+          "c1": {
+            "connector": "test-bc:B38-SHAPE"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38-SHAPE",
+            "end": "b2.a",
+            "fidelity": "parametric",
+            "pose": {
+              "origin": [40, 0, 20],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "status": "placed",
+            "by": "fit"
+          }
+        ],
+        "hardware": {
+          "test-bc:B38-SHAPE": 1,
+          "test-bc:SCR-M8x16": 0,
+          "test-bc:TNUT-M8": 0
+        },
+        "bom_lines": [
+          {
+            "item": "test-bc:Q40",
+            "qty": 2
+          },
+          {
+            "item": "test-bc:B38-SHAPE",
+            "qty": 1
+          }
+        ],
+        "errors": []
+      }
+    },
+    {
+      "name": "estimated: a shape with an estimate",
+      "patch": {
+        "connections": {
+          "c1": {
+            "connector": "test-bc:B38-EST"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38-EST",
+            "end": "b2.a",
+            "fidelity": "estimated",
+            "pose": {
+              "origin": [40, 0, 20],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "status": "placed",
+            "by": "fit"
+          }
+        ],
+        "hardware": {
+          "test-bc:B38-EST": 1,
+          "test-bc:SCR-M8x16": 0,
+          "test-bc:TNUT-M8": 0
+        },
+        "bom_lines": [
+          {
+            "item": "test-bc:Q40",
+            "qty": 2
+          },
+          {
+            "item": "test-bc:B38-EST",
+            "qty": 1
+          }
+        ],
+        "errors": []
+      }
+    },
+    {
+      "name": "box: a shape that can't be made",
+      "patch": {
+        "connections": {
+          "c1": {
+            "connector": "test-bc:B38-BAD"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38-BAD",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [40, 0, 20],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "status": "placed",
+            "by": "fit"
+          }
+        ],
+        "hardware": {
+          "test-bc:B38-BAD": 1,
+          "test-bc:SCR-M8x16": 0,
+          "test-bc:TNUT-M8": 0
+        },
+        "bom_lines": [
+          {
+            "item": "test-bc:Q40",
+            "qty": 2
+          },
+          {
+            "item": "test-bc:B38-BAD",
+            "qty": 1
+          }
+        ],
+        "errors": []
+      }
+    },
+    {
+      "name": "partial: a pin",
+      "patch": {
+        "connections": {
+          "c1": {
+            "connector": "test-bc:QC40"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:QC40",
+            "end": "b2.a",
+            "fidelity": "partial",
+            "pose": {
+              "origin": [20, 0, 16.21],
+              "x": [0, 1, 0],
+              "y": [-1, 0, 0],
+              "z": [0, 0, 1]
+            },
+            "neck_mm": 3.79,
+            "status": "placed",
+            "by": "seat"
+          }
+        ],
+        "hardware": {
+          "test-bc:QC40": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "none: a pin whose head's height is not given",
+      "patch": {
+        "connections": {
+          "c1": {
+            "connector": "test-bc:QC40-FAR-NOK"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:QC40-FAR-NOK",
+            "end": "b2.a",
+            "fidelity": "none",
+            "pose": {
+              "origin": [20, 0, -20],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "neck_mm": 40,
+            "status": "placed",
+            "by": "seat"
+          }
+        ],
+        "hardware": {
+          "test-bc:QC40-FAR-NOK": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "four places, two on each side",
+      "patch": {
+        "bars": {
+          "b1": {
+            "item": "test-bc:Q80"
+          },
+          "b2": {
+            "item": "test-bc:Q80",
+            "a": [300, 0, 0],
+            "b": [300, 0, 640]
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [340, -20, 40],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": -20
+            },
+            "status": "assumed",
+            "why": "sides",
+            "choices": [
+              {
+                "face": "+x",
+                "across_mm": -20,
+                "several": true
+              },
+              {
+                "face": "+x",
+                "across_mm": 20,
+                "several": true
+              },
+              {
+                "face": "-x",
+                "across_mm": -20,
+                "several": true
+              },
+              {
+                "face": "-x",
+                "across_mm": 20,
+                "several": true
+              }
+            ]
+          }
+        ],
+        "hardware": {
+          "test-bc:B38": 1
+        },
+        "errors": []
+      }
+    }
+  ]
+}

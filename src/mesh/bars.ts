@@ -9,7 +9,7 @@ import {
   Shape,
   Vector2,
 } from "three";
-import type { BarJson, V3, ViewBar, ViewSection } from "./model.ts";
+import type { BarJson, MeshInput, V3, ViewBar, ViewSection } from "./model.ts";
 
 /**
  * Bar meshes (design §8, Rendering). Node-safe: three's geometry classes only, no renderer, so
@@ -334,4 +334,51 @@ export function barCorners(
     ] as const)
       out.push(map(x, y, z));
   return out;
+}
+
+/**
+ * The four corners of a bar's section box in the plane square to its axis through `p`, in the
+ * order `barCorners` gives an end's: the bar's section at a point along it, which needn't lie
+ * between its ends.
+ */
+export function barSectionAt(
+  bar: BarJson,
+  view: ViewSection,
+  onBar: ViewBar,
+  p: V3,
+): [number, number, number][] {
+  const f = frameOf(bar, onBar);
+  const s = dot([p[0] - f.A[0], p[1] - f.A[1], p[2] - f.A[2]], f.t);
+  const [[x0, y0], [x1, y1]] = view.bbox;
+  return (
+    [
+      [x0, y0],
+      [x1, y0],
+      [x1, y1],
+      [x0, y1],
+    ] as const
+  ).map(([x, y]) => place(f, x, y, s));
+}
+
+/**
+ * The points that box a joint (the designer review's finding 4): the face of a butting end
+ * (`b2.a`), and the section of the bar it bears on (`through`) where the end's design point is.
+ * A pin stands inside these bars, so Fit frames them with it. Without a drawn through bar, the
+ * end's face alone; nothing for a bar that isn't drawn.
+ */
+export function jointCorners(m: MeshInput, end: string, through?: string): V3[] {
+  const drawn = (id: string) => {
+    const bar = m.bars[id];
+    const onBar = m.display.bars[id];
+    const view = onBar ? m.display.sections[onBar.section] : undefined;
+    return bar && onBar && view ? { bar, onBar, view } : undefined;
+  };
+  const own = drawn(end.slice(0, end.lastIndexOf(".")));
+  if (!own) return [];
+  const atA = end.endsWith(".a");
+  const corners = barCorners(own.bar, own.view, own.onBar);
+  const face = atA ? corners.slice(0, 4) : corners.slice(4);
+  const on = through === undefined ? undefined : drawn(through);
+  const point = atA ? own.bar.a : own.bar.b;
+  return on ? [...face, ...barSectionAt(on.bar, on.view, on.onBar, point)] : face;
 }

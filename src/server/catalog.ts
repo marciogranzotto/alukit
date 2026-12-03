@@ -1,7 +1,7 @@
 import type { CatalogSet } from "#catalog/link.ts";
 import { BUILTIN_DIR, builtinIds } from "#catalog/open.ts";
-import { isValuedObject, num } from "#catalog/schema/common.ts";
 import type { Item } from "#catalog/schema/items.ts";
+import { isValuedObject, num } from "#catalog/schema/valued.ts";
 import { type CatalogEntry, localId, sellsTslot } from "#catalog/search.ts";
 import { compareIds } from "#core/ids.ts";
 import { catalogItems, type ItemSource, type OfferInfo } from "#core/items.ts";

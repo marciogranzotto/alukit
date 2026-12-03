@@ -12,7 +12,7 @@ import {
   setAt,
   type Tree,
 } from "./merge.ts";
-import { isValuedObject, num, type Prov, type Valued } from "./schema/common.ts";
+import type { Prov, Valued } from "./schema/common.ts";
 import {
   CatalogEnvelope,
   FamilyEnvelope,
@@ -31,6 +31,7 @@ import {
 import { Item } from "./schema/items.ts";
 import { Offer } from "./schema/offers.ts";
 import { SectionFile } from "./schema/section.ts";
+import { isValuedObject, num } from "./schema/valued.ts";
 
 /**
  * Loading one catalog folder (design §3.1): parse its files, merge the three layers field by

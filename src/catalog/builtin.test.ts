@@ -14,7 +14,7 @@ import { basisPrice } from "#core/order/price.ts";
 import { run } from "../cli/cli.ts";
 import { checkCatalog } from "./check.ts";
 import { BUILTIN_DIR, builtinIds, openCatalog } from "./open.ts";
-import { isValuedObject } from "./schema/common.ts";
+import { isValuedObject } from "./schema/valued.ts";
 
 const snapshot = process.env.FORSETI_SNAPSHOT;
 const pdf = process.env.FORSETI_PDF;

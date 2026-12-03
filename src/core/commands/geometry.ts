@@ -19,7 +19,7 @@ import type { V3 } from "../vec.ts";
 import { allIds, getEntity, isObject, type Kind, kindOf, nextId, withEntity } from "./doc.ts";
 import { failed, requireEntity, withDoc } from "./helpers.ts";
 import { planJoin } from "./join.ts";
-import { type BarMap, mapBarFields, mapOps, mapStation, swapEnd } from "./maps.ts";
+import { type BarMap, mapBarFields, mapOps, mapSide, mapStation, swapEnd } from "./maps.ts";
 import { len, minus, negate, plus } from "./numbers.ts";
 import { Refusal, type Rewriter, refusal, rewriteEntity } from "./rewrite.ts";
 import { flipsU, hasSymmetry, mapFace, type Sym, symmetries } from "./sections.ts";
@@ -220,6 +220,7 @@ function reverse(ctx: CommandContext, id: string): Outcome {
       return bm ? mapStation(st, bm, where) : st;
     },
     face: (bar, face) => (maps.has(bar) ? mapFace(sym, face) : face),
+    side: (bar, side) => (maps.has(bar) ? mapSide(sym, side) : side),
     entity: (kind, eid, v) => {
       if (kind === "bars" && maps.has(eid)) {
         const bm = maps.get(eid) as BarMap;

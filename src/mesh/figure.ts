@@ -1,3 +1,4 @@
+import { type ConnectorDrawing, pinHead } from "#core/connector-shape.ts";
 import { cosDeg, sinDeg } from "#core/trig.ts";
 import type { V3, ViewHole, ViewShape } from "./model.ts";
 import type { P2 } from "./outline.ts";
@@ -15,18 +16,22 @@ import { type Axis, area2, cleanRing, shapePrism } from "./shapes.ts";
  * from that view; inside one solid, `drawing.ts` finds the order itself. Nothing here uses
  * three.js, and the 3D view draws none of it.
  *
- * How exact a figure is follows from its kind:
+ * How exact a figure is follows from its kind, and for a connector from its drawing's `fidelity`:
  *
  * - `bar`: a short piece of a bar's own section, as exact as the section (§3.5);
  * - `shape`: a project plate or bent angle, as the view and the GLB draw it (§4.8);
  * - `turned`: a screw, nut or washer as layers about its axis, from its standard's sizes, with no
  *   threads, chamfers, or socket depth, which its sizes do not give;
+ * - `connector`: what `connectorDrawing` gives, which the 3D view and the GLB draw too, with none
+ *   of a pin's neck, since no joint says how much of it there is
+ *   (docs/notes/butt-connectors-3d-plan.md §4, "bc");
  * - `box`: the item's bounding box, and no more.
  */
 export type Figure =
   | { kind: "bar"; section: { outline: P2[]; holes: P2[][] }; length: number }
   | { kind: "shape"; shape: ViewShape }
   | { kind: "turned"; slabs: Slab[] }
+  | { kind: "connector"; drawing: ConnectorDrawing }
   | { kind: "box"; box: readonly [V3, V3] };
 
 /** One layer of a turned part, between two planes square to its axis, z. */
@@ -51,7 +56,10 @@ export interface Mark {
   fill: boolean;
 }
 
-/** A prism to draw: its rings in the (u, v) plane, from `from` to `to` along w (`Prism`, §4.8). */
+/**
+ * A prism to draw: its rings in the (u, v) plane, from `from` to `to` along w (`Prism`, §4.8).
+ * `to` is the end nearer the eye, and may be the lower of the two, as down a pin's head.
+ */
 export interface Solid {
   /** Counter-clockwise. */
   ring: P2[];
@@ -60,7 +68,7 @@ export interface Solid {
   from: number;
   to: number;
   axes: readonly [Axis, Axis, Axis];
-  /** How much smaller the ring is at `to`, about the axis (1: the same). */
+  /** How much smaller the ring is at `to`, about the axis (1: the same; 0: a point). */
   taper: number;
   /** Whether its near end is a face, and not covered by the next solid. */
   cap: boolean;
@@ -144,6 +152,62 @@ function holeMarks(s: ViewShape): Mark[] {
   });
 }
 
+type ConnectorShape = ConnectorDrawing["shape"];
+
+/** How far an outline must turn for its edge to be drawn, as everywhere else. */
+const SHARP_COS = cosDeg(30);
+
+/**
+ * A pin's head: each step of `pinHead` turned about the axis, from its bearing face to its top. A
+ * step that stays level is a flat top, which is the end of the layer before it.
+ */
+function headSolids(shape: Extract<ConnectorShape, { kind: "pin" }>): Solid[] {
+  const points = pinHead(shape);
+  const steps = points.flatMap((to, i) => {
+    const from = points[i - 1];
+    return from && from[1] !== to[1] ? [{ from, to }] : [];
+  });
+  return steps.map(({ from, to }, i) => {
+    const before = steps[i - 1];
+    return {
+      ...plain,
+      ring: ringOf("round", 2 * from[0]),
+      holes: [],
+      from: from[1],
+      to: to[1],
+      axes: UPRIGHT,
+      taper: to[0] / from[0],
+      cap: i === steps.length - 1 && to[0] > 0,
+      foot: !before || turnCos(before.from, from, to) < SHARP_COS,
+    };
+  });
+}
+
+/** The cosine of how far an outline turns at `p`. */
+function turnCos(before: P2, p: P2, after: P2): number {
+  const [ax, ay] = [p[0] - before[0], p[1] - before[1]];
+  const [bx, by] = [after[0] - p[0], after[1] - p[1]];
+  return (ax * bx + ay * by) / Math.sqrt((ax * ax + ay * ay) * (bx * bx + by * by));
+}
+
+function connectorSolids(shape: ConnectorShape): Solid[] {
+  switch (shape.kind) {
+    case "box":
+      return figureSolids(shape);
+    case "pin":
+      return headSolids(shape);
+    case "angle": {
+      // Its points are [x, z], swept along y, toward the eye at −y. z × x = y, so z is u and x is
+      // v, which turns each ring the other way: they are read backwards.
+      const zx = (ring: readonly P2[]) => ring.map(([x, z]) => [z, x] as P2).reverse();
+      const { ring, holes, y0, y1 } = shape;
+      return [
+        { ...plain, ring: zx(ring), holes: holes.map(zx), from: y1, to: y0, axes: [2, 0, 1] },
+      ];
+    }
+  }
+}
+
 /** A figure's solids, in the order they are painted (above). */
 export function figureSolids(f: Figure): Solid[] {
   switch (f.kind) {
@@ -164,6 +228,8 @@ export function figureSolids(f: Figure): Solid[] {
     }
     case "turned":
       return turnedSolids(f.slabs);
+    case "connector":
+      return connectorSolids(f.drawing.shape);
     case "box": {
       const [[x0, y0, z0], [x1, y1, z1]] = f.box;
       const ring: P2[] = [

@@ -23,6 +23,8 @@ export const COLOURS = {
   /** Context (X11): a wall, a floor, a bench the frame stands beside; drawn, not built. */
   context: 0xa7adb4,
   fastener: 0xc9a227,
+  /** A bought connector, drawn from its data (bc). A box of one is translucent in the same tone. */
+  connector: 0x4f9d98,
   edge: 0x15181c,
   selected: 0xff9f1c,
   /** What a tool has picked (a connection's bars): the viewer's only, as the selection is. */

@@ -1,3 +1,4 @@
+import { computed } from "@preact/signals";
 import { idList } from "#core/commands/words.ts";
 import type { V3 } from "../../../mesh/model.ts";
 import type { GizmoPart, GizmoSpec } from "../../../viewer/gizmo.ts";
@@ -11,6 +12,7 @@ import { chord, describeKeys, onKey } from "../../keys.ts";
 import type { Model } from "../../model.ts";
 import { modifierWord } from "../../platform.ts";
 import { model } from "../../store.ts";
+import { checkPointer } from "../../viewport/pointer-label.ts";
 import type { GestureSpec, Gestures } from "../drag.ts";
 import { type MoveSet, moveSet, moveWords } from "../moves.ts";
 import { createPreviewer } from "../preview.ts";
@@ -95,6 +97,54 @@ export function createRotateTool(viewer: Viewer, gestures: Gestures, deps: Rotat
   function setOf(m: Model, ids: Iterable<string>): MoveSet | { why: string } {
     const set = moveSet(m, ids);
     return "why" in set ? { why: set.why.replace("to move", "to turn") } : set;
+  }
+
+  /** A centre a press would take: the point, the gesture's label for it, and it in words. */
+  interface Centre {
+    p: V3;
+    label: string;
+    words: string;
+    /** The snap's own label, when it is on one. */
+    snap?: string;
+  }
+
+  /** The centre a press takes from what is there: the snap, else the body. */
+  function centreAt(e: ToolPointer): Centre | undefined {
+    const sn = deps.snap(e);
+    if (sn) return { p: sn.p, label: sn.label, words: sn.tip ?? sn.label, snap: sn.label };
+    const hit = deps.pick(e);
+    return hit && { p: hit.p, label: `on ${hit.id}`, words: `on ${hit.id}` };
+  }
+
+  /**
+   * What a press does with no turn on. With nothing selected it selects the body there
+   * (`selects`), or nothing. With a selection it starts a turn about a centre: what is there,
+   * else a point on the work plane, if there is one. The press and the label each ask it, at
+   * their own place.
+   */
+  function pressAt(e: ToolPointer): { selects?: string } | { centre: Centre | undefined } {
+    if (selection.peek().size === 0) {
+      const hit = deps.pick(e);
+      return hit ? { selects: hit.id } : {};
+    }
+    const there = centreAt(e);
+    if (there) return { centre: there };
+    const p = rayPlane(viewer.ray(e.clientX, e.clientY), workPlane.peek());
+    return { centre: p && { p, label: "free", words: "on the work plane" } };
+  }
+
+  /** The words of a press with no turn on. */
+  function pressWords(m: Model, at: ReturnType<typeof pressAt>): string {
+    if (!("centre" in at)) {
+      return at.selects === undefined
+        ? "nothing here to turn · click a bar or a part to turn it"
+        : `selects ${at.selects}, to turn it · click`;
+    }
+    const other = "Enter for the selection's centre, or drag a ring";
+    if (!at.centre) return `nothing here for a centre · ${other}`;
+    const set = setOf(m, selection.peek());
+    if ("why" in set) return `can't turn it: ${set.why}`;
+    return `centre: ${at.centre.words} · click it, ${other}`;
   }
 
   /** At rest (no turn on): the rings at the selection's centre, in Rotate, with a selection. */
@@ -184,12 +234,10 @@ export function createRotateTool(viewer: Viewer, gestures: Gestures, deps: Rotat
       },
       press(e) {
         // A click on a snap or a body moves the centre there; the rings take their own presses.
-        const sn = deps.snap(e);
-        const hit = sn ? undefined : deps.pick(e);
-        const p = sn?.p ?? hit?.p;
-        if (p) {
-          centre = p;
-          label = sn?.label ?? `on ${hit?.id}`;
+        const there = centreAt(e);
+        if (there) {
+          centre = there.p;
+          label = there.label;
         }
         return "taken";
       },
@@ -241,6 +289,11 @@ export function createRotateTool(viewer: Viewer, gestures: Gestures, deps: Rotat
       live?.ring(k, 0);
       return;
     }
+    // The view lost the pointer without a release: the turn ends with no step, as Esc ends a drag.
+    if (g.phase === "cancel") {
+      gestures.cancel();
+      return;
+    }
     live?.ring(k, deg);
     // The release commits a turn; a ring clicked without a turn leaves it on, to type the angle.
     if (g.phase === "end" && deg !== 0) gestures.enter();
@@ -249,18 +302,12 @@ export function createRotateTool(viewer: Viewer, gestures: Gestures, deps: Rotat
   const grab: Grab = {
     press(e) {
       if (gestures.live()) return gestures.press(e);
-      const sel = selection.peek();
-      const sn = deps.snap(e);
-      const hit = deps.pick(e);
-      if (sel.size === 0) {
-        // Nothing to turn yet: a click on a body selects it.
-        if (!hit) return false;
-        select([hit.id], "replace");
-        return true;
-      }
-      const p = sn?.p ?? hit?.p ?? rayPlane(viewer.ray(e.clientX, e.clientY), workPlane.peek());
-      if (!p) return false;
-      return begin(p, sn?.label ?? (hit ? `on ${hit.id}` : "free"));
+      const at = pressAt(e);
+      if ("centre" in at) return at.centre ? begin(at.centre.p, at.centre.label) : false;
+      // Nothing to turn yet: a click on a body selects it.
+      if (at.selects === undefined) return false;
+      select([at.selects], "replace");
+      return true;
     },
     move(e, held) {
       if (gestures.live()) gestures.pointer(e, held);
@@ -268,27 +315,52 @@ export function createRotateTool(viewer: Viewer, gestures: Gestures, deps: Rotat
     release(e) {
       gestures.release(e);
     },
+    cancel: () => gestures.cancel(),
     busy: () => gestures.live(),
   };
 
-  const handler: ToolHandler = {
-    move(e) {
-      if (gestures.live()) return;
-      const sn = deps.snap(e);
-      hint.value = {
-        x: e.clientX,
-        y: e.clientY,
-        text:
-          selection.peek().size > 0
-            ? `click the centre${sn ? `: ${sn.label}` : ""}, Enter for the selection's centre, or drag a ring`
-            : "click a bar or a part to turn it",
-        ...(sn ? { snap: sn.label } : {}),
+  // What a press would do, by the pointer, with a turn on or not. A ring takes a press first.
+  const turning = computed(() => gesture.value?.kind);
+  const offLabel = checkPointer(viewer, {
+    on: () =>
+      activeTool.value === "rotate" && (turning.value === undefined || turning.value === "rotate"),
+    check(e) {
+      const m = model.peek();
+      if (!m) return;
+      const say = (text: string, snap?: string) => {
+        hint.value = {
+          x: e.clientX,
+          y: e.clientY,
+          text,
+          ...(snap !== undefined ? { snap } : {}),
+        };
       };
+      const part = viewer.gizmoPartAt(e.clientX, e.clientY);
+      if (part?.startsWith("ring-")) {
+        const axis = part.slice("ring-".length).toUpperCase();
+        say(`drag the ring to turn about ${axis}, or click it and type the angle`);
+        return;
+      }
+      if (live) {
+        const there = centreAt(e);
+        say(
+          there
+            ? `moves the centre: ${there.words} · click`
+            : "nothing here: the centre stays · click a snap or a body to move it",
+          there?.snap,
+        );
+        return;
+      }
+      const at = pressAt(e);
+      say(pressWords(m, at), "centre" in at ? at.centre?.snap : undefined);
     },
-    leave() {
-      if (!gestures.live()) hint.value = undefined;
+    clear() {
+      hint.value = undefined;
     },
-  };
+  });
+
+  // Rotate draws nothing at the pointer, so its moves are its label's alone.
+  const handler: ToolHandler = {};
 
   const startKey = (e: KeyboardEvent): boolean =>
     !chord(e) &&
@@ -337,6 +409,7 @@ export function createRotateTool(viewer: Viewer, gestures: Gestures, deps: Rotat
     grab,
     enter: () => !gestures.live() && selection.peek().size > 0 && begin(undefined, ""),
     dispose() {
+      offLabel();
       offGizmo();
       for (const off of offs) off();
       preview.reset();

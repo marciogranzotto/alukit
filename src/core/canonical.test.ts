@@ -51,6 +51,30 @@ describe("canonical form (design §2)", () => {
     );
   });
 
+  it("sorts connector_sides by end and keeps each list as written (bc 7)", () => {
+    const text = projectText({
+      schema: "alukit.project/1",
+      connections: {
+        c1: {
+          connector: "x:Y",
+          connector_sides: {
+            "b10.a": ["-x", "+x"],
+            "b2.b": [{ across_mm: 19.999999999999996, face: "+y" }, "-y"],
+            "b2.a": ["+x"],
+          },
+          hole_faces: { "b2.a": "+x" },
+          ends: ["b2.a", "b2.b", "b10.a"],
+          through: "b1",
+          type: "butt",
+        },
+      },
+    });
+    expect(text).toContain(
+      '    "c1": { "type": "butt", "through": "b1", "ends": ["b2.a", "b2.b", "b10.a"], "hole_faces": { "b2.a": "+x" }, "connector_sides": { "b2.a": ["+x"], "b2.b": [{ "face": "+y", "across_mm": 20 }, "-y"], "b10.a": ["-x", "+x"] }, "connector": "x:Y" }\n',
+    );
+    expect(projectText(JSON.parse(text))).toBe(text);
+  });
+
   it("picks the union branch by its discriminator for key order", () => {
     const text = projectText({
       schema: "alukit.project/1",

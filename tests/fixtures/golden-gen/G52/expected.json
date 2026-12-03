@@ -1,0 +1,522 @@
+{
+  "case": "G52",
+  "rule": "a corner bracket stands where its two mount planes meet the through face and a side of the butting bar that faces along the through bar, with every screw hole over a groove and wholly on its bar: placed when no more sides fit than there are brackets to place, assumed and named as assumed when more do, placed where the connection says when it names a side. A member on a leg's pad takes the side; one that only goes into the bracket's box leaves it, assumed for its clearance and naming the member (a butt's connectors in 3D, bc 1 to 7)",
+  "design": "A 40x40 rail 600 long and a 40x40 post 20 from its end, flush, with B100 (legs 100, 38 wide, Ø9 holes at 35 and 90). Only the side along the rail takes it: placed on +x at (40, 0, 20), with the other side's holes past the rail's end. The post rolled 90°: the same pose, on -y. The rail rolled 90°: the same pose on its +x. The post mid-span: two sides fit, so +x is assumed at (320, 0, 20) and both are listed; with two brackets both are placed, -x at (280, 0, 20) turned half a turn about Z; with -x chosen, that one is. The post 5 off the rail's groove: no side. An upright at x = 100 stands on the bracket's leg, 0.5 mm past its hole's edge, and takes the side; at 160 it only touches the leg's tip. A 40x40 bar through the empty corner misses both pads and goes into the box: assumed, naming it, also when that bar is context or placed after assembly",
+  "expect": {
+    "connectors": [
+      {
+        "id": "c1.k1",
+        "connection": "c1",
+        "item": "test-bc:B100",
+        "end": "b2.a",
+        "fidelity": "box",
+        "pose": {
+          "origin": [40, 0, 20],
+          "x": [1, 0, 0],
+          "y": [0, 1, 0],
+          "z": [0, 0, 1]
+        },
+        "side": {
+          "face": "+x",
+          "across_mm": 0
+        },
+        "status": "placed",
+        "by": "fit"
+      }
+    ],
+    "hardware": {
+      "test-bc:B100": 1
+    },
+    "errors": []
+  },
+  "cases": [
+    {
+      "name": "the post rolled 90 degrees",
+      "patch": {
+        "bars": {
+          "b2": {
+            "roll_deg": 90
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B100",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [40, 0, 20],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "-y",
+              "across_mm": 0
+            },
+            "status": "placed",
+            "by": "fit"
+          }
+        ],
+        "hardware": {
+          "test-bc:B100": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "the rail rolled 90 degrees",
+      "patch": {
+        "bars": {
+          "b1": {
+            "roll_deg": 90
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B100",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [40, 0, 20],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "status": "placed",
+            "by": "fit"
+          }
+        ],
+        "hardware": {
+          "test-bc:B100": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "the post mid-span",
+      "patch": {
+        "bars": {
+          "b2": {
+            "a": [300, 0, 0],
+            "b": [300, 0, 520]
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B100",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [320, 0, 20],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "status": "assumed",
+            "why": "sides",
+            "choices": [
+              {
+                "face": "+x",
+                "across_mm": 0
+              },
+              {
+                "face": "-x",
+                "across_mm": 0
+              }
+            ]
+          }
+        ],
+        "hardware": {
+          "test-bc:B100": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "the post mid-span, two brackets",
+      "patch": {
+        "bars": {
+          "b2": {
+            "a": [300, 0, 0],
+            "b": [300, 0, 520]
+          }
+        },
+        "connections": {
+          "c1": {
+            "qty": 2
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B100",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [320, 0, 20],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "status": "placed",
+            "by": "fit"
+          },
+          {
+            "id": "c1.k2",
+            "connection": "c1",
+            "item": "test-bc:B100",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [280, 0, 20],
+              "x": [-1, 0, 0],
+              "y": [0, -1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "-x",
+              "across_mm": 0
+            },
+            "status": "placed",
+            "by": "fit"
+          }
+        ],
+        "hardware": {
+          "test-bc:B100": 2
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "the post mid-span, -x chosen",
+      "patch": {
+        "bars": {
+          "b2": {
+            "a": [300, 0, 0],
+            "b": [300, 0, 520]
+          }
+        },
+        "connections": {
+          "c1": {
+            "connector_sides": {
+              "b2.a": ["-x"]
+            }
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B100",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [280, 0, 20],
+              "x": [-1, 0, 0],
+              "y": [0, -1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "-x",
+              "across_mm": 0
+            },
+            "status": "placed",
+            "by": "chosen",
+            "choices": [
+              {
+                "face": "+x",
+                "across_mm": 0
+              },
+              {
+                "face": "-x",
+                "across_mm": 0
+              }
+            ]
+          }
+        ],
+        "hardware": {
+          "test-bc:B100": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "the post 5 off the rail's groove",
+      "patch": {
+        "bars": {
+          "b2": {
+            "a": [20, 5, 0],
+            "b": [20, 5, 520]
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B100",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "no-side",
+            "text": "+x: no groove lines up; -x: no groove lines up"
+          }
+        ],
+        "hardware": {
+          "test-bc:B100": 1
+        },
+        "warnings": [
+          {
+            "code": "connection",
+            "entity": "c1",
+            "refs": ["b2", "b1"]
+          }
+        ],
+        "errors": []
+      }
+    },
+    {
+      "name": "an upright on the bracket's leg",
+      "patch": {
+        "bars": {
+          "b3": {
+            "item": "test-bc:Q40",
+            "a": [100, 0, 20],
+            "b": [100, 0, 520]
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B100",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "no-side",
+            "text": "+x: under b3; -x: a hole is past b1's end",
+            "refs": ["b1", "b3"]
+          }
+        ],
+        "hardware": {
+          "test-bc:B100": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "an upright that only touches the bracket",
+      "patch": {
+        "bars": {
+          "b3": {
+            "item": "test-bc:Q40",
+            "a": [160, 0, 20],
+            "b": [160, 0, 520]
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B100",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [40, 0, 20],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "status": "placed",
+            "by": "fit"
+          }
+        ],
+        "hardware": {
+          "test-bc:B100": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "a bar through the empty corner",
+      "patch": {
+        "bars": {
+          "b4": {
+            "item": "test-bc:Q40",
+            "a": [90, -100, 70],
+            "b": [90, 100, 70]
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B100",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [40, 0, 20],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "reaches": ["b4"],
+            "status": "assumed",
+            "why": "clearance",
+            "choices": [
+              {
+                "face": "+x",
+                "across_mm": 0,
+                "reaches": ["b4"]
+              }
+            ]
+          }
+        ],
+        "hardware": {
+          "test-bc:B100": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "the bar through the corner is context",
+      "patch": {
+        "bars": {
+          "b4": {
+            "item": "test-bc:Q40",
+            "a": [90, -100, 70],
+            "b": [90, 100, 70],
+            "context": true
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B100",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [40, 0, 20],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "reaches": ["b4"],
+            "status": "assumed",
+            "why": "clearance",
+            "choices": [
+              {
+                "face": "+x",
+                "across_mm": 0,
+                "reaches": ["b4"]
+              }
+            ]
+          }
+        ],
+        "hardware": {
+          "test-bc:B100": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "the bar through the corner is placed after assembly",
+      "patch": {
+        "bars": {
+          "b4": {
+            "item": "test-bc:Q40",
+            "a": [90, -100, 70],
+            "b": [90, 100, 70],
+            "after_assembly": true
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B100",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [40, 0, 20],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "reaches": ["b4"],
+            "status": "assumed",
+            "why": "clearance",
+            "choices": [
+              {
+                "face": "+x",
+                "across_mm": 0,
+                "reaches": ["b4"]
+              }
+            ]
+          }
+        ],
+        "hardware": {
+          "test-bc:B100": 1
+        },
+        "errors": []
+      }
+    }
+  ]
+}

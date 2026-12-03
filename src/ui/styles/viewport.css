@@ -192,8 +192,19 @@
   box-shadow: var(--shadow-float);
   color: var(--text-2);
   font-size: var(--fs-small);
-  white-space: pre;
+  /* As wide as its words wherever it stands, up to the view's width, which pointer-label.ts
+     sets as its max-width; then it wraps, inside a word too long for a line */
+  width: max-content;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
   pointer-events: none;
+}
+
+/* Each line wraps at about 45 characters, so a long one stays beside the pointer (the review's
+   finding 1): the label is as wide as its widest line, up to that */
+.hover-label > div {
+  max-width: 45ch;
 }
 
 .hover-label .first {

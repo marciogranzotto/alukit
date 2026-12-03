@@ -1,7 +1,8 @@
 import { snapInt } from "#core/quantum.ts";
-import { num, type Valued } from "./schema/common.ts";
+import type { Valued } from "./schema/common.ts";
 import type { BarItem } from "./schema/items.ts";
 import type { Offer } from "./schema/offers.ts";
+import { num } from "./schema/valued.ts";
 
 /**
  * Rails sold in stock lengths (design 2.1, §3.2, §4.7). A stock offer may state `factory_E_mm`, the

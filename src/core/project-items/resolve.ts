@@ -1,5 +1,5 @@
 import type { Src } from "#catalog/schema/common.ts";
-import { isValuedObject, num } from "#catalog/schema/common.ts";
+import { isValuedObject, num } from "#catalog/schema/valued.ts";
 import type { Diagnostic, DiagnosticCode } from "../diagnostics.ts";
 import type { ItemSource, MassInfo, PriceField, ProjectItemView } from "../items.ts";
 import type {

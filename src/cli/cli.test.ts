@@ -212,6 +212,26 @@ describe("alukit derive, cutlist and bom", () => {
     expect(d.params).toEqual(whole.params);
     expect(Object.keys(d.bars)).toEqual(Object.keys(whole.bars));
     expect(d.bars.b14).toEqual({ cut_mm: whole.bars.b14.cut_mm });
+    // A butt's connectors are always written. The cart bills one with a body, a plate, whose item
+    // has no mounts to place it by (bc).
+    const only = await capture(["derive", project("cart"), "--json", "--select", "connectors"]);
+    expect(only.err).toEqual([]);
+    expect(only.code).toBe(0);
+    expect(JSON.parse(only.out.join("\n"))).toEqual({
+      schema: "alukit.derived/1",
+      lock: whole.lock,
+      connectors: whole.connectors,
+    });
+    expect(whole.connectors).toEqual([
+      expect.objectContaining({
+        id: "c33.k1",
+        connection: "c33",
+        item: "test-geo:PLT-8",
+        end: "b32.b",
+        status: "unplaced",
+        reason: "no-rule",
+      }),
+    ]);
     const missing = await capture(["derive", project("cart"), "--select", "bars.b999"]);
     expect(missing.code).toBe(1);
     expect(missing.err.join("\n")).toBe("alukit derive: the derived model has no bars.b999");

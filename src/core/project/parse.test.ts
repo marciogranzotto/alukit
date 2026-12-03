@@ -102,6 +102,73 @@ describe("reading a document leniently (design §5.1)", () => {
     expect(diagnostics).toEqual([]);
   });
 
+  it("takes connector_sides on a butt, per butting end, and on no other connection (bc 7)", () => {
+    const butt = { type: "butt", through: "b1", ends: ["b2.a", "b3.b"], connector: "test:BRK-40" };
+    const read = (c: Record<string, unknown>) =>
+      parseProject({ ...base, connections: { c1: c } }) as {
+        doc: { connections: Record<string, unknown> };
+        diagnostics: { code: string; entity?: string; message: string }[];
+      };
+    for (const sides of [
+      { "b2.a": ["-x"] },
+      { "b2.a": ["+x", "+y"], "b3.b": ["-y"] },
+      { "b2.a": [{ face: "+x", across_mm: -20 }] },
+      { "b2.a": ["+x", { face: "+x", across_mm: 20 }] },
+    ]) {
+      const { doc, diagnostics } = read({ ...butt, connector_sides: sides });
+      expect(diagnostics, JSON.stringify(sides)).toEqual([]);
+      expect(doc.connections.c1).toEqual({ ...butt, connector_sides: sides });
+    }
+    // Absent, it stays absent: nothing fills it in.
+    expect(read(butt)).toMatchObject({ doc: { connections: { c1: butt } }, diagnostics: [] });
+    expect(read(butt).doc.connections.c1).not.toHaveProperty("connector_sides");
+
+    for (const bad of [
+      [],
+      "+x",
+      { "b2.a": [] },
+      { "b2.a": "+x" },
+      { "b2.a": ["+z"] },
+      { b2: ["+x"] },
+      { "b2.c": ["+x"] },
+      { "b2.a": [{ face: "+x" }] },
+      { "b2.a": [{ across_mm: 20 }] },
+      { "b2.a": [{ face: "+x", across_mm: "W / 2" }] },
+      { "b2.a": [{ face: "+x", across_mm: 20, along_mm: 1 }] },
+    ]) {
+      const { doc, diagnostics } = read({ ...butt, connector_sides: bad });
+      expect(doc.connections, JSON.stringify(bad)).toEqual({});
+      expect(
+        diagnostics.every((d) => d.code === "schema" && d.entity === "c1"),
+        JSON.stringify(bad),
+      ).toBe(true);
+      expect(diagnostics.length, JSON.stringify(bad)).toBeGreaterThan(0);
+    }
+
+    const sides = { "b2.a": ["+x"] };
+    const ends = ["b2.a", "b3.b"];
+    for (const other of [
+      { type: "miter", ends },
+      { type: "splice", ends },
+      {
+        type: "pivot",
+        base: { bar: "b1", at_mm: 0, face: "+y" },
+        axis: "along",
+        ends: ["b2.a"],
+        connector: "test:HNG",
+      },
+      { type: "face", bars: ["b1", "b2"], fastening: "none" },
+    ]) {
+      expect(read(other).diagnostics, other.type).toEqual([]);
+      const { doc, diagnostics } = read({ ...other, connector_sides: sides });
+      expect(doc.connections, other.type).toEqual({});
+      expect(
+        diagnostics.map((d) => [d.code, d.entity, d.message]),
+        other.type,
+      ).toEqual([["schema", "c1", 'unknown field "connector_sides"']]);
+    }
+  });
+
   it("validates project items one by one, each named project:<id> (§4.8)", () => {
     const box = {
       kind: "placeholder",

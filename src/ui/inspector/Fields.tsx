@@ -7,6 +7,7 @@ import { focusOnArrival } from "../lazy.tsx";
 import type { Model } from "../model.ts";
 import { busy, type CommandOutcome, readOnly, sendCommands } from "../store.ts";
 import { resolveTargets } from "../targets.ts";
+import { useFocusBack } from "./focus-back.ts";
 import type { Command } from "./remove.ts";
 import { valueWords } from "./words.ts";
 
@@ -87,11 +88,16 @@ export function Row({
 
 /**
  * Sending from a field: one step, its refusal kept for the row to show under itself (`inline`,
- * so no toast repeats it). Each new send forgets the last outcome.
+ * so no toast repeats it). Each new send forgets the last outcome. `strict` and `baseRev` are
+ * `sendCommands`' own.
  */
 export function useSend(): {
   outcome: CommandOutcome | undefined;
-  send: (commands: Command[], what: string, opts?: { strict?: boolean }) => Promise<CommandOutcome>;
+  send: (
+    commands: Command[],
+    what: string,
+    opts?: { strict?: boolean; baseRev?: number },
+  ) => Promise<CommandOutcome>;
   clear: () => void;
 } {
   const [outcome, setOutcome] = useState<CommandOutcome>();
@@ -121,7 +127,13 @@ export function RowErrors({ outcome }: { outcome: CommandOutcome | undefined }) 
 
 /**
  * A text field that commits on Enter (or on leaving it, when changed) and goes back to the value
- * as written on Esc. The value follows the document while the field is not being typed in.
+ * as written on Esc. The value follows the document while the field is not being typed in. A
+ * refused text stays as typed, unless `onCommit` calls `back`, which it is given with the text.
+ * That does nothing if something has been typed since. Otherwise the field goes back to the value
+ * as written by then. A browser can take the focus from a field that is off until the answer, and
+ * doesn't return it: after `back`, the field has it again once it is on, if the browser took it
+ * and the person hasn't pressed anywhere, pressed a key or moved the focus since
+ * (`useFocusBack`). Without `back`, the focus stays where the browser left it.
  */
 export function CommitInput({
   value,
@@ -133,7 +145,7 @@ export function CommitInput({
   placeholder,
 }: {
   value: string;
-  onCommit: (text: string) => void;
+  onCommit: (text: string, back: () => void) => void;
   label: string;
   testid?: string;
   size?: number;
@@ -142,15 +154,37 @@ export function CommitInput({
 }) {
   const [text, setText] = useState(value);
   const typing = useRef(false);
+  const input = useRef<HTMLInputElement>(null);
+  /** How many times something has been typed: a commit's answer leaves later typing alone. */
+  const typed = useRef(0);
+  /** The value as written now, which can have changed since a commit. */
+  const latest = useRef(value);
+  latest.current = value;
   useEffect(() => {
     if (!typing.current) setText(value);
   }, [value]);
+  // A browser takes the focus from the field while it is off until the answer. `back` asks for it.
+  const kept = useFocusBack<true>({
+    mark: (el) => (el === input.current ? true : undefined),
+    to: () => {
+      const el = input.current;
+      return el?.isConnected && !el.disabled ? el : undefined;
+    },
+    onlyAsked: true,
+  });
   const commit = () => {
     typing.current = false;
-    if (text.trim() !== value.trim()) onCommit(text);
+    if (text.trim() === value.trim()) return;
+    const then = typed.current;
+    onCommit(text, () => {
+      if (typed.current !== then) return;
+      setText(latest.current);
+      kept.ask();
+    });
   };
   return (
     <input
+      ref={input}
       class="insp-input"
       aria-label={label}
       value={text}
@@ -160,6 +194,7 @@ export function CommitInput({
       {...(testid ? { "data-testid": testid } : {})}
       onInput={(e) => {
         typing.current = true;
+        typed.current++;
         setText((e.currentTarget as HTMLInputElement).value);
       }}
       onKeyDown={(e) => {

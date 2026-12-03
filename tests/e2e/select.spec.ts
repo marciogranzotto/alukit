@@ -110,8 +110,29 @@ test("a box right to left takes what it touches, left to right only what lies in
   await atRest(page);
   // A box round the frame's right side, from the front: x 940 to 1030, z −15 to 765 (the posts
   // and side rails stand at x 960 to 1000, z 0 to 750; the view's margin holds the box).
-  const a = await screen(page, [940, -20, 765]);
-  const b = await screen(page, [1030, -20, -15]);
+  const [left, right] = [940, 1030];
+  const [bottom, top] = [-15, 765];
+  const at = (x: number, z: number) => screen(page, [x, -20, z]);
+  // What a box takes is its rectangle, and which way it is drawn across: not the corner it starts
+  // from. So each starts at a corner on its side that the view's own controls don't cover, as a
+  // press on one of them is no box.
+  const onView = (p: [number, number]) =>
+    page.evaluate(
+      ([x, y]) =>
+        document.elementFromPoint(x, y) ===
+        document.querySelector('[data-testid="viewport"] canvas'),
+      p,
+    );
+  const box = async (from: number, to: number) => {
+    for (const [z0, z1] of [
+      [bottom, top],
+      [top, bottom],
+    ] as const) {
+      const start = await at(from, z0);
+      if (await onView(start)) return [start, await at(to, z1)] as const;
+    }
+    throw new Error(`the view's controls cover both corners at x ${from}`);
+  };
   const drag = async (from: [number, number], to: [number, number], dashed: boolean) => {
     await page.keyboard.down("Shift");
     await page.mouse.move(from[0], from[1]);
@@ -123,12 +144,12 @@ test("a box right to left takes what it touches, left to right only what lies in
     await page.keyboard.up("Shift");
   };
   // Left to right, a window: the right posts and the side rails seen end on, wholly inside.
-  await drag(a, b, false);
+  await drag(...(await box(left, right)), false);
   const window = (await selection(page)) ?? [];
   expect(window).toEqual(["b2", "b4", "b8", "b12"]);
   // Right to left, a crossing: those, and the front and back rails that reach into the box.
   await page.keyboard.press("Escape");
-  await drag(b, a, true);
+  await drag(...(await box(right, left)), true);
   const crossing = (await selection(page)) ?? [];
   expect(crossing).toEqual(["b2", "b4", "b5", "b6", "b8", "b9", "b10", "b12"]);
 });

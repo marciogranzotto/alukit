@@ -1,6 +1,6 @@
-import { num } from "#catalog/schema/common.ts";
 import type { GrooveDim } from "#catalog/schema/groove.ts";
 import type { ConnectorItem, FastenerItem } from "#catalog/schema/items.ts";
+import { num } from "#catalog/schema/valued.ts";
 import type { DiagnosticCode } from "../diagnostics.ts";
 import { compareIds } from "../ids.ts";
 import { type BarItemInfo, fullRef } from "../items.ts";
@@ -23,6 +23,7 @@ import {
 import { boxCentre, faceLocal, facePlane, grooveOffsets, onBar, resolveStation } from "./place.ts";
 import type {
   ButtHead,
+  ConnectorUnit,
   Copy,
   HardwareUse,
   HeadSeat,
@@ -51,6 +52,10 @@ import type {
  *   of that mount: its own `requires` are made there, and its own head seated there (X7, X8);
  * - a splice's parts, and its taps in both spliced ends: one per stud, at the cores its item
  *   gives (`at_mm`), else at the centre.
+ *
+ * Each connector a butt counts is handed over too (`GenOut.units`, bc), with what was found about
+ * it on the way: whether it fits, and where its head was seated. Where each stands is for
+ * `connectors.ts`: nothing here decides it, and nothing here reads what it decides.
  *
  * Fit is judged by role: a butting bar by its system, the through bar by its system, by the
  * sleeve a chosen fastener set puts in its bore, or, for a butt `held_by` another, by that
@@ -105,9 +110,9 @@ type Pos = readonly [number, number] | undefined;
 /**
  * A connector in the joint, as its machining and its own head are placed (after the round-3
  * acceptance, X7): the butt's own connector, whose positions are read as written in the butting
- * bar's section (v1 does not place a connector), or a connector in a mount's fastener set, at one
- * of that mount's holes, every position of it moved by the hole's x and y (one with none at the
- * hole).
+ * bar's section, or a connector in a mount's fastener set, at one of that mount's holes, every
+ * position of it moved by the hole's x and y (one with none at the hole). Any pose a connector has
+ * is only for display (bc), and neither its machining nor its head's seat uses it.
  */
 interface Placed {
   id: string;
@@ -118,6 +123,31 @@ interface Placed {
   face?: Face;
   /** How its requirements are named in messages: `connector`, or `connector mounts[0] <id>`. */
   label: string;
+}
+
+/**
+ * A connector in a mount's fastener set, at one of the mount's holes (bc): every one that is
+ * counted, with its place in the joint when its machining and head are made there.
+ */
+interface InSet {
+  id: string;
+  item: ConnectorItem;
+  at: readonly [number, number];
+  /** How many of it the set puts at this hole. */
+  qty: number;
+  placed?: Placed;
+}
+
+/** Where a head's bearing face is centred, and how far that is from the near face (bc). */
+interface PinSeat {
+  point: V3;
+  neck: number;
+}
+
+/** A head's seat, as it is reported, and where it stands when that is known (bc). */
+interface Seated<S extends HeadSeat = HeadSeat> {
+  seat: S;
+  pin?: PinSeat;
 }
 
 function endOf(ref: string): { bar: string; end: "a" | "b" } {
@@ -299,6 +329,12 @@ function connectorItem(
   const found = ctx.items.item(ref);
   if (!found.ok || found.item.kind !== "connector") return undefined;
   return { id: found.id, item: found.item, home: found.id.slice(0, found.id.indexOf(":")) };
+}
+
+/** Whether a bar's system is one of those a connector fits, as full ids. One with none isn't. */
+function fitsSystem(fits: readonly string[], b: DerivedBar): boolean {
+  const { system } = b.placed.item;
+  return system !== undefined && fits.includes(system);
 }
 
 /** The joined bars, through bar first. */
@@ -527,6 +563,10 @@ class ConnectorGen {
   private readonly sideAt = new Map<string, (readonly [number, number])[]>();
   /** The bar that makes the joint one made after assembly, or null; undefined until asked (F11). */
   private lateBy: string | null | undefined;
+  /** Where each pin's head is seated, by the connector in the joint and the butting end (bc). */
+  private readonly pinAt = new Map<Placed, Map<string, PinSeat>>();
+  /** The face each connector's own access hole goes in from, in the same way (bc). */
+  private readonly crossAt = new Map<Placed, Map<string, Face>>();
 
   constructor(
     ctx: Ctx,
@@ -666,18 +706,19 @@ class ConnectorGen {
     const home = found.id.slice(0, found.id.indexOf(":"));
     const fits = item.fits.map((s) => fullRef(s, home));
     const sets = this.spec.type === "face" ? [] : this.chosenSets(item, home);
-    this.fit(found.id, item, home, fits, sets);
+    const fitted = this.fit(found.id, item, home, fits, sets);
     if (this.spec.type === "face") return;
     this.mounts(sets, home);
     const own: Placed = { id: found.id, item, label: "connector" };
     this.requires(own);
-    const nested = this.nested(item, home, sets);
+    const inSets = this.nested(item, home, sets);
+    const nested = inSets.flatMap((c) => (c.placed ? [c.placed] : []));
     for (const c of nested) this.requires(c);
     this.checkHoleFaces(found.id);
     if (item.splice) this.splice(item, home);
-    // A headed connector counted by qty (X8): a butt's connector is counted, not placed, so every
-    // one of them would stand at the end's centre, one head in one place; its machining is made
-    // once per end, as any connector's is. Placing them is a recipe's work.
+    // A headed connector counted by qty (X8): its head is seated at the end's centre, so every one
+    // of them would stand there, one head in one place; its machining is made once per end, as any
+    // connector's is. Placing them is a recipe's work: any pose is only for display (bc).
     const perEnd = this.spec.type === "butt" ? this.roles.units / this.spec.ends.length : 1;
     const crowded = ownHead(item) && perEnd > 1;
     if (crowded) {
@@ -688,6 +729,60 @@ class ConnectorGen {
       );
     }
     this.seats(item, home, sets, [...(crowded ? [] : [own]), ...nested]);
+    if (this.spec.type === "butt") this.units(this.spec.ends, perEnd, fitted, fits, own, inSets);
+  }
+
+  /**
+   * Hands over what the butt counts, for its placement (bc): at each butting end, in the order of
+   * its ends, its own connector and then each one its sets hold, by mount, entry and hole. A joint
+   * recipe has no body, so it is left out; what its sets hold isn't. An end whose bar did not
+   * derive is counted on the order, so its connectors are here too.
+   *
+   * `fitted` is what `fit` reports: whether each bar is held. Beside it goes the one system check
+   * that `fit` starts from, for the through bar and each end's own bar, without its exceptions for
+   * a bar that something else holds.
+   */
+  private units(
+    ends: readonly string[],
+    perEnd: number,
+    fitted: boolean,
+    fits: readonly string[],
+    own: Placed,
+    inSets: readonly InSet[],
+  ): void {
+    const lifted =
+      Math.abs(this.roles.spacer) > TOL.len ||
+      (this.spec.type === "butt" && this.spec.stack !== undefined);
+    const misfits = (end: string) => {
+      const butting = this.roles.butting.find((b) => `${b.bar.placed.id}.${b.end}` === end)?.bar;
+      return [this.roles.through?.bar, butting].flatMap((b) => {
+        if (!b || fitsSystem(fits, b)) return [];
+        const { id, system } = b.placed.item;
+        return [{ bar: b.placed.id, item: id, ...(system ? { system } : {}) }];
+      });
+    };
+    const add = (end: string, c: Omit<InSet, "at"> & Partial<Pick<InSet, "at">>) => {
+      if (c.item.recipe === true) return;
+      const pin = c.placed && this.pinAt.get(c.placed)?.get(end);
+      const cross = c.placed && this.crossAt.get(c.placed)?.get(end);
+      const unit: ConnectorUnit = {
+        connection: this.id,
+        report: this.report,
+        end,
+        item: c.id,
+        ...(c.at ? { at: c.at } : {}),
+        qty: perEnd * c.qty,
+        fits: fitted,
+        ...(c.at ? {} : { systems: { fits, misfits: misfits(end) } }),
+        lifted,
+        ...(pin ? { seat: { ...pin, ...(cross ? { cross } : {}) } } : {}),
+      };
+      this.out.units.push(unit);
+    };
+    for (const end of ends) {
+      add(end, { id: own.id, item: own.item, qty: 1, placed: own });
+      for (const c of inSets) add(end, c);
+    }
   }
 
   /**
@@ -697,10 +792,11 @@ class ConnectorGen {
    * the joint's, square to the connector's z (as `at_holes` needs), for its holes to be places in
    * the butting bar's section; a mount with no holes puts it at the origin. Its own fastener sets
    * are not brought (a v1 limit), so a connector in a set that has some is a `connection` error
-   * rather than parts left off the order. Each is billed with the set, as before.
+   * rather than parts left off the order. Each is billed with the set, as before, so each is
+   * listed (bc): one whose machining and head are not made has no place in the joint (`placed`).
    */
-  private nested(item: ConnectorItem, home: string, sets: readonly ChosenSet[]): Placed[] {
-    const out: Placed[] = [];
+  private nested(item: ConnectorItem, home: string, sets: readonly ChosenSet[]): InSet[] {
+    const out: InSet[] = [];
     for (const s of sets) {
       const m = item.mounts?.[s.mount];
       const label = `connector mounts[${s.mount}]`;
@@ -708,15 +804,32 @@ class ConnectorGen {
         if ("inside" in e) continue;
         const c = connectorItem(this.ctx, fullRef(e.item, home));
         if (!c) continue;
+        const holes = m?.holes && m.holes.length > 0 ? m.holes : [{ at_mm: [0, 0, 0] }];
+        const list = (place?: (h: (typeof holes)[number], at: InSet["at"]) => Placed) => {
+          for (const h of holes) {
+            const at = [h.at_mm[0], h.at_mm[1]] as const;
+            out.push({
+              id: c.id,
+              item: c.item,
+              at,
+              qty: e.qty,
+              ...(place ? { placed: place(h, at) } : {}),
+            });
+          }
+        };
         if ((c.item.mounts ?? []).some((x) => Object.keys(x.fasteners ?? {}).length > 0)) {
           this.error(
             "connection",
             `${label}: ${c.id} in its fastener set has fastener sets of its own, which v1 does not bring for a connector in a set: write its parts into the outer connector's set`,
             { field: "connector" },
           );
+          list();
           continue;
         }
-        if ((c.item.requires ?? []).length === 0 && !ownHead(c.item)) continue;
+        if ((c.item.requires ?? []).length === 0 && !ownHead(c.item)) {
+          list();
+          continue;
+        }
         const [nx = 0, ny = 0, nz = 0] = m?.plane.normal ?? [0, 0, -1];
         if (nx !== 0 || ny !== 0 || nz === 0) {
           this.error(
@@ -724,18 +837,16 @@ class ConnectorGen {
             `${label}: ${c.id} in its fastener set sits at each of its holes, but the mount's plane is not square to the connector's z, so its holes are no place in the joint's plane: ${c.id}'s machining and head are not placed`,
             { field: "connector" },
           );
+          list();
           continue;
         }
-        const holes = m?.holes && m.holes.length > 0 ? m.holes : [{ at_mm: [0, 0, 0] }];
-        for (const h of holes) {
-          out.push({
-            id: c.id,
-            item: c.item,
-            at: [h.at_mm[0], h.at_mm[1]] as const,
-            ...("face" in h && h.face ? { face: h.face } : {}),
-            label: `${label} ${c.id}`,
-          });
-        }
+        list((h, at) => ({
+          id: c.id,
+          item: c.item,
+          at,
+          ...("face" in h && h.face ? { face: h.face } : {}),
+          label: `${label} ${c.id}`,
+        }));
       }
     }
     return out;
@@ -808,13 +919,13 @@ class ConnectorGen {
         const at = p[0] === 0 && p[1] === 0 ? undefined : p;
         const where = `into ${end}'s tap${at ? ` at ${posText(at)}` : ""}`;
         const hole = holes.find((r) => requirementPositions(item, r).some((q) => samePlace(p, q)));
-        let seat: HeadSeat | undefined;
+        let seated: Seated | undefined;
         if (hole) {
           const line = this.made.get(madeKey(end, p));
           if (!line) continue; // F2 made no hole here, and said why
-          seat = this.farSeat(T, near, line, screw, washer, hole, where);
+          seated = this.farSeat(T, near, line, screw, washer, hole, where);
         } else {
-          seat = this.slotSeat(
+          seated = this.slotSeat(
             T,
             near,
             this.jointPoint(b.bar, b.end, at),
@@ -824,7 +935,7 @@ class ConnectorGen {
             },
           );
         }
-        if (seat) heads.push({ end, ...(at ? { at } : {}), ...seat });
+        if (seated) heads.push({ end, ...(at ? { at } : {}), ...seated.seat });
       }
     }
     return heads;
@@ -855,15 +966,17 @@ class ConnectorGen {
         const hole = throughHoles(c.item).find((r) =>
           placedPositions(c.item, r, c.at).some((q) => samePlace(p, q)),
         );
-        let seat: HeadSeat | undefined;
+        let seated: Seated | undefined;
         if (hole) {
           const line = this.made.get(madeKey(end, p));
           if (!line) continue;
-          seat = this.headOnFarFace(T, near, line, head, hole, where);
+          seated = this.headOnFarFace(T, near, line, head, hole, where);
         } else {
-          seat = this.slotSeat(T, near, this.jointPoint(b.bar, b.end, at), head, {});
+          seated = this.slotSeat(T, near, this.jointPoint(b.bar, b.end, at), head, {});
         }
-        if (seat) heads.push({ end, ...(at ? { at } : {}), ...seat });
+        if (!seated) continue;
+        heads.push({ end, ...(at ? { at } : {}), ...seated.seat });
+        if (seated.pin) byEnd(this.pinAt, c).set(end, seated.pin);
       }
     }
     return heads;
@@ -886,7 +999,7 @@ class ConnectorGen {
     washer: SetPart | undefined,
     hole: NonNullable<ConnectorItem["requires"]>[number],
     where: string,
-  ): HeadSeat | undefined {
+  ): Seated | undefined {
     if (!washer) return this.headOnFarFace(T, near, line, screwHead(screw, where), hole, where);
     const out = dimOf(washer.item, "d2_mm");
     if (out === undefined) {
@@ -914,7 +1027,7 @@ class ConnectorGen {
     head: Head,
     hole: NonNullable<ConnectorItem["requires"]>[number],
     where: string,
-  ): HeadSeat | undefined {
+  ): Seated | undefined {
     if (head.bearing === undefined) {
       this.notChecked(head.id, BEARING);
       return undefined;
@@ -944,7 +1057,7 @@ class ConnectorGen {
     out: number,
     din: number,
     what: string,
-  ): HeadSeat {
+  ): Seated {
     const far = OPPOSITE[near];
     const pl = facePlane(T.placed, far);
     const { Q, u } = line;
@@ -958,7 +1071,9 @@ class ConnectorGen {
       bearing: barFaceBearing(T, far, X, out, din),
     };
     this.reportSeat(seat, what, `${T.placed.id}'s face ${far}`, T.placed.id);
-    return seat;
+    // The neck runs from there through the bar to its near face.
+    const face = facePlane(T.placed, near);
+    return { seat, pin: { point: X, neck: dot(sub(face.p, X), face.n) } };
   }
 
   /**
@@ -973,7 +1088,7 @@ class ConnectorGen {
     Q: V3,
     head: Head,
     seatOn: { tnut?: SetPart | undefined },
-  ): (HeadSeat & Pick<ButtHead, "room">) | undefined {
+  ): Seated<HeadSeat & Pick<ButtHead, "room">> | undefined {
     const { tnut } = seatOn;
     const tid = T.placed.id;
     const g = grooveAt(T, face, Q);
@@ -1062,7 +1177,10 @@ class ConnectorGen {
       ...(room ? { room } : {}),
     };
     this.reportSeat(seat, head.what, `the lips of ${tid}'s face ${face}`, tid);
-    return seat;
+    if (lip === undefined) return { seat };
+    // Its bearing face is the lip's depth in from the near face, where Q is.
+    const point = addScaled(Q, facePlane(T.placed, face).n, -lip);
+    return { seat, pin: { point, neck: lip } };
   }
 
   /** A seat on nothing is a `fit` error; on less than SEAT_MIN of its annulus, a `fit` warning. */
@@ -1126,7 +1244,8 @@ class ConnectorGen {
    * none, no fastener set can apply, every butting bar has failed, and that is the error to fix.
    * A `held_by` that fails has its own error, so the through bar is not judged again. A solid
    * through bar is also held by a screw through it into the butting end (`screwThrough`; after
-   * the alternative frame's acceptance, X3).
+   * the alternative frame's acceptance, X3). Returns whether every joined bar is held (bc): a
+   * stack's bar that isn't is its own error.
    */
   private fit(
     itemId: string,
@@ -1134,13 +1253,11 @@ class ConnectorGen {
     home: string,
     fits: readonly string[],
     sets: readonly ChosenSet[],
-  ): void {
+  ): boolean {
+    let held = true;
     const through = this.roles.through?.bar;
     const sleeved = sets.some((s) => s.entries.some((e) => "inside" in e));
-    const fitted = (b: DerivedBar) => {
-      const sys = b.placed.item.system;
-      return sys !== undefined && fits.includes(sys);
-    };
+    const fitted = (b: DerivedBar) => fitsSystem(fits, b);
     const joined = joinedBars(this.roles);
     const anyFitted = joined.some(fitted);
     for (const b of joined) {
@@ -1156,6 +1273,7 @@ class ConnectorGen {
       const how = isThrough
         ? `, and no fastener set of the connector sets a sleeve in it${screw ? `, nor does a screw through it hold it: ${screw.why}` : ""}`
         : "";
+      held = false;
       this.error("fit", `${itemId} fits ${fits.join(", ")}; ${b.placed.id} is ${what}${how}`, {
         field: "connector",
         refs: [b.placed.id],
@@ -1164,7 +1282,7 @@ class ConnectorGen {
     // A stack's bars (X2) are clamped between the through bar and the butting end, by a screw
     // that passes them; their system does not hold them. Judged, as the through bar is, only when
     // some fastener set can apply.
-    if (!anyFitted) return;
+    if (!anyFitted) return held;
     const T = through?.placed.id ?? "the through body";
     for (const S of this.roles.stack?.bars ?? []) {
       const screw = screwThrough(this.ctx, item, home, sets, S, T);
@@ -1178,6 +1296,7 @@ class ConnectorGen {
         { field: "stack", refs: [S.placed.id] },
       );
     }
+    return held;
   }
 
   private mounts(sets: readonly ChosenSet[], home: string): void {
@@ -1293,8 +1412,14 @@ class ConnectorGen {
             here.push(...at.map((p) => p ?? ([0, 0] as const)));
             this.sideAt.set(ref, here);
             const names = at.map((p, i) => this.holeFace(ref, p) ?? named[i]);
-            if (!positioned) this.centreHole(bar, end, names[0], fromEnd, hole, access, field);
-            else this.sideHoles(bar, end, at, names, fromEnd, hole, access, field);
+            const faces = positioned
+              ? this.sideHoles(bar, end, at, names, fromEnd, hole, access, field)
+              : [this.centreHole(bar, end, names[0], fromEnd, hole, access, field)];
+            const cross = byEnd(this.crossAt, placed);
+            if (req.op === "access-hole" && !cross.has(ref)) {
+              const face = faces.find((f, i) => f && samePlace(at[i] ?? [0, 0], placed.at));
+              if (face) cross.set(ref, face);
+            }
           }
           continue;
         }
@@ -1463,6 +1588,8 @@ class ConnectorGen {
    * tightened: of the faces no member covers at all, the nearest wins; with none, the nearest that
    * only such members cover, a `connection` warning naming them (the joint cannot be re-tightened
    * once they are in place); and a named face that only they cover is that warning, not the error.
+   *
+   * Returns the face each position's hole goes in from, none where it is not made (bc).
    */
   private sideHoles(
     bar: DerivedBar,
@@ -1473,9 +1600,10 @@ class ConnectorGen {
     hole: Pick<HoleOp, "d" | "thread" | "depth">,
     access: number,
     field: string,
-  ): void {
+  ): (Face | undefined)[] {
     const s = end === "a" ? bar.lengths.sa + fromEnd : bar.lengths.sb - fromEnd;
     const box = bar.placed.box;
+    const faces: (Face | undefined)[] = at.map(() => undefined);
     const off: string[] = [];
     const what = hole.d !== undefined ? `Ø${mm(hole.d)} hole` : `tap ${hole.thread}`;
     const ref = `${bar.placed.id}.${end}`;
@@ -1537,6 +1665,7 @@ class ConnectorGen {
           );
         }
         bar.ops.push(op(f.face));
+        faces[i] = f.face;
         return;
       }
       const reaching = sides.filter(reaches);
@@ -1569,6 +1698,7 @@ class ConnectorGen {
         );
       }
       bar.ops.push(op((choice ?? nearest).face));
+      faces[i] = (choice ?? nearest).face;
     });
     if (off.length > 0) {
       this.error(
@@ -1577,6 +1707,7 @@ class ConnectorGen {
         { field: "connector", refs: [bar.placed.id] },
       );
     }
+    return faces;
   }
 
   /**
@@ -1590,6 +1721,8 @@ class ConnectorGen {
    *
    * A member placed after assembly (F11) is weighed as for a positioned hole (`sideHoles`): a face
    * no member covers first, in the same order; then one only such members cover, a warning.
+   *
+   * Returns the face the hole goes in from (bc).
    */
   private centreHole(
     bar: DerivedBar,
@@ -1599,7 +1732,7 @@ class ConnectorGen {
     hole: Pick<HoleOp, "d" | "thread" | "depth">,
     access: number,
     field: string,
-  ): void {
+  ): Face {
     const s = end === "a" ? bar.lengths.sa + fromEnd : bar.lengths.sb - fromEnd;
     const op = (face: Face): HoleOp => ({
       op: "hole",
@@ -1631,7 +1764,7 @@ class ConnectorGen {
         );
       }
       bar.ops.push(op(name.face));
-      return;
+      return name.face;
     }
     // +y first, as draft 2.3 put it; then the faces that take the hole as far toward the centre,
     // computed only when +y is not clear.
@@ -1659,7 +1792,7 @@ class ConnectorGen {
         );
       }
       bar.ops.push(op(choice.face));
-      return;
+      return choice.face;
     }
     const all = order.map((f) => `${f}, where ${coverText(covered(f).block, access)}`);
     const block = order.flatMap((f) => covered(f).block);
@@ -1670,6 +1803,7 @@ class ConnectorGen {
       { field: "connector", refs: [id, ...by] },
     );
     bar.ops.push(op("+y"));
+    return "+y";
   }
 
   /**
@@ -2558,8 +2692,18 @@ function spliceStuds(ctx: Ctx, sp: NonNullable<ConnectorItem["splice"]>, home: s
 const zero = (v: number) => Math.abs(v) <= TOL.len / 100;
 const deg = (a: number) => (Math.round(a * 100) / 100).toFixed(2);
 
+/** What a map holds for a connector in the joint, by butting end: made when first asked for. */
+function byEnd<T>(map: Map<Placed, Map<string, T>>, c: Placed): Map<string, T> {
+  let m = map.get(c);
+  if (!m) {
+    m = new Map();
+    map.set(c, m);
+  }
+  return m;
+}
+
 /** Two positions in a section are one place, within tol.len; none is the centre. */
-function samePlace(q: readonly [number, number], p: Pos): boolean {
+export function samePlace(q: readonly [number, number], p: Pos): boolean {
   return Math.hypot(q[0] - (p?.[0] ?? 0), q[1] - (p?.[1] ?? 0)) <= TOL.len;
 }
 

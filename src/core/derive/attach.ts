@@ -1,4 +1,5 @@
 import { compareIds } from "../ids.ts";
+import { placeConnectors } from "./connectors.ts";
 import type { Ctx } from "./context.ts";
 import { coreTaps } from "./cores.ts";
 import { Covers } from "./cover.ts";
@@ -10,8 +11,11 @@ import { connectorHardware } from "./hardware.ts";
 import { holesOnPiece } from "./on-piece.ts";
 import { placeParts } from "./parts.ts";
 import { layoutRails } from "./rails.ts";
+import type { ButtSeats } from "./seats.ts";
 import type {
+  ButtFace,
   ButtHead,
+  ConnectorInstance,
   DerivedPart,
   FaceResult,
   HardwareUse,
@@ -30,7 +34,9 @@ import type {
  * 4. connectors' hardware sets by system and their machining (§3.4), a hole in a butting bar's
  *    side from a face no other member covers (X9);
  * 5. coincident machining: one op made twice at one place is an error (acceptance gap A8); so
- *    is a hole whose material is not all on its piece (review M3).
+ *    is a hole whose material is not all on its piece (review M3);
+ * 6. last, for display only: where the connectors the butts count stand (bc), from all of the
+ *    above. Nothing reads it.
  *
  * Generated machining is appended to each bar's `ops`, after the holes a person wrote, in a fixed
  * order: by connection id, then station. Nothing here moves a bar or changes a cut.
@@ -44,13 +50,24 @@ export interface Attached {
   recipes: HardwareUse[];
   /** Per butt, its connector's screw heads, seated (F2b). */
   heads: ReadonlyMap<string, ButtHead[]>;
+  /** The connectors the butts count, each with its pose or why it has none (bc). */
+  connectors: ConnectorInstance[];
+}
+
+/** What stage 3 found at the butts, and which entities are context (X11). */
+export interface AttachInput {
+  stacks: ReadonlyMap<string, ReadonlyMap<string, readonly StackLayer[]>>;
+  /** Each butting end's seat, and the face it bears on. */
+  butts: ReadonlyMap<string, ButtSeats>;
+  faces: ReadonlyMap<string, ReadonlyMap<string, ButtFace>>;
+  context: ReadonlySet<string>;
 }
 
 export function attach(
   ctx: Ctx,
   bars: ReadonlyMap<string, DerivedBar>,
   runs: ReadonlyMap<string, PlacedRun>,
-  stacks: ReadonlyMap<string, ReadonlyMap<string, readonly StackLayer[]>> = new Map(),
+  { stacks, butts, faces, context }: AttachInput,
 ): Attached {
   layoutRails(ctx, bars);
   const parts = placeParts(ctx, bars, runs);
@@ -60,13 +77,24 @@ export function attach(
     hardware: [],
     recipes: [],
     heads: new Map(),
+    units: [],
   };
   generateFaces(ctx, bars, runs, parts, out);
-  connectorHardware(ctx, bars, out, stacks, new Covers(ctx, bars, parts));
+  const covers = new Covers(ctx, bars, parts);
+  connectorHardware(ctx, bars, out, stacks, covers);
   duplicateOps(ctx, bars);
   coreTaps(ctx, bars);
   faceTaps(ctx, bars);
   holesOnPiece(ctx, bars);
+  const connectors = placeConnectors({
+    ctx,
+    bars,
+    units: out.units,
+    butts,
+    faces,
+    context,
+    covers,
+  });
   return {
     parts,
     fastenings: out.fastenings,
@@ -74,5 +102,6 @@ export function attach(
     hardware: out.hardware,
     recipes: out.recipes,
     heads: out.heads,
+    connectors,
   };
 }

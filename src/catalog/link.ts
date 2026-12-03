@@ -3,11 +3,12 @@ import type { Diagnostic } from "./diagnostics.ts";
 import { type LoadedCatalog, type LoadedItem, type LoadedSection, splitRef } from "./load.ts";
 import type { Source } from "./merge.ts";
 import { factoryE } from "./rails.ts";
-import { type Face, isValuedObject, num, type Src } from "./schema/common.ts";
+import type { Face, Src } from "./schema/common.ts";
 import type { GrooveType, Material, Standard, System } from "./schema/files.ts";
 import { type GrooveGeometry, type OwnGroove, ownGroove } from "./schema/groove.ts";
 import type { FastenerItem, Item } from "./schema/items.ts";
 import type { Offer } from "./schema/offers.ts";
+import { isValuedObject, num } from "./schema/valued.ts";
 import {
   GENERATORS,
   type GeneratorContext,

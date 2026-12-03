@@ -208,6 +208,164 @@ test("a typed offset over a param, from the keyboard: the param is kept; Esc can
   expect(await lastStepWords(served.dir)).toBe("move b3 by [0, D, 0], keeping b3.a y: 600 + D");
 });
 
+/**
+ * Keeps the pointer id of the next press on the view's canvas, for `sendPointer`, and counts the
+ * steps the page sends from now on (`stepsSent`): requests to `/api/commands` that aren't a
+ * preview's dry run, which goes there too. A step's request leaves as it is committed, in the same
+ * task (`sendCommands` calls `fetch` before it first waits), so a count read after an event says
+ * whether that event sent one.
+ */
+async function notePress(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const w = window as unknown as { __pressed: number; __steps: number };
+    const canvas = document.querySelector('[data-testid="viewport"] canvas') as HTMLElement;
+    const keep = (e: PointerEvent) => {
+      w.__pressed = e.pointerId;
+    };
+    canvas.addEventListener("pointerdown", keep, { once: true });
+    w.__steps = 0;
+    const send = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      const body = typeof init?.body === "string" ? (JSON.parse(init.body) as object) : {};
+      if (String(input).includes("/api/commands") && !("dryRun" in body)) w.__steps++;
+      return send(input, init);
+    };
+  });
+}
+
+/** The steps the page has sent since `notePress`. */
+const stepsSent = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __steps: number }).__steps);
+
+/**
+ * Sends the view's canvas an event of the pointer that `notePress` saw pressed, at a point of the
+ * page. A `pointercancel` is what a browser sends when it takes a pointer for itself, a touch it
+ * scrolls with, say, and it comes where that pointer's last event was (W3C Pointer Events 3,
+ * "The pointercancel event"). A mouse can't make the browser send one, so the test does. A
+ * `pointermove` here has no button down.
+ */
+async function sendPointer(
+  page: Page,
+  type: "pointercancel" | "pointermove",
+  [x, y]: readonly [number, number],
+): Promise<void> {
+  await page.evaluate(
+    ([type, clientX, clientY]) => {
+      const canvas = document.querySelector('[data-testid="viewport"] canvas') as HTMLElement;
+      const pointerId = (window as unknown as { __pressed: number }).__pressed;
+      const how = { pointerId, pointerType: "mouse", clientX, clientY, buttons: 0, bubbles: true };
+      canvas.dispatchEvent(new PointerEvent(type, how));
+    },
+    [type, x, y] as const,
+  );
+}
+
+/** How far the camera is from what it looks at, which the wheel changes. */
+const reach = (page: Page) =>
+  page.evaluate(() => {
+    const c = window.__alukit?.camera();
+    if (!c) throw new Error("no camera");
+    return Math.hypot(...c.position.map((x, k) => x - (c.target[k] as number)));
+  });
+
+/**
+ * After a drag that the view held the pointer for is cancelled: it ended as Esc ends a drag, with
+ * no step sent and the project as it was; the wheel moves the camera again; and a move with no
+ * button down drives nothing. Soft, so each is checked whatever the others find.
+ */
+async function abortedByCancel(page: Page, at: readonly [number, number], project: string) {
+  const soft = expect.configure({ soft: true });
+  soft(await stepsSent(page), "no step sent").toBe(0);
+  soft(await page.evaluate(() => window.__alukit?.gesture()), "the drag is over").toBeUndefined();
+  const far = await reach(page);
+  await page.mouse.wheel(0, -240);
+  await soft.poll(() => reach(page), "the wheel moves the camera").toBeLessThan(far);
+  await sendPointer(page, "pointermove", [at[0] + 80, at[1]]);
+  const gesture = await page.evaluate(() => window.__alukit?.gesture());
+  soft(gesture, "a move with no button down drives nothing").toBeUndefined();
+  // The button the test still holds comes up, which a cancelled pointer's never does.
+  await page.mouse.up();
+  soft(await stepsSent(page), "still no step sent").toBe(0);
+  soft(await page.evaluate(() => window.__alukit?.rev()), "the first revision still").toBe(0);
+  const now = await readFile(join(served.dir, "alukit.json"), "utf8");
+  soft(now, "what was dragged is where it started").toBe(project);
+}
+
+/** Select's arrow on p1, and the screen points 40 px out along it and 150 mm further. */
+async function arrowOfP1(page: Page): Promise<{ press: [number, number]; end: [number, number] }> {
+  await selectByIds(page, ["p1"]);
+  const gizmo = () => page.evaluate(() => window.__alukit?.gizmo() as { at: V3 } | undefined);
+  await expect.poll(gizmo).toMatchObject({ parts: ["move-x"] });
+  const { at } = (await gizmo()) as { at: V3 };
+  const [o, ten] = [await screen(page, at), await screen(page, [at[0] + 10, at[1], at[2]])];
+  const out = 400 / Math.hypot(ten[0] - o[0], ten[1] - o[1]);
+  return {
+    press: await screen(page, [at[0] + out, at[1], at[2]]),
+    end: await screen(page, [at[0] + out + 150, at[1], at[2]]),
+  };
+}
+
+test("a cancelled pointer aborts a drag of a part's arrow, as Esc does", async ({ page }) => {
+  test.setTimeout(120_000);
+  served = await serve("ux/move");
+  await openTab(page, served, 0);
+  const project = await readFile(join(served.dir, "alukit.json"), "utf8");
+  const { press, end } = await arrowOfP1(page);
+  await notePress(page);
+  await page.mouse.move(press[0], press[1]);
+  await page.mouse.down();
+  await page.mouse.move(end[0], end[1], { steps: 12 });
+  await expect.poll(() => page.evaluate(() => window.__alukit?.gesture()?.kind)).toBe("move");
+  const [dx] = await offset(page);
+  expect(dx).toBeGreaterThan(100);
+  await sendPointer(page, "pointercancel", end);
+  await abortedByCancel(page, end, project);
+});
+
+test("a cancelled pointer aborts a Move tool's drag, as Esc does", async ({ page }) => {
+  test.setTimeout(120_000);
+  served = await serve("ux/move");
+  await openTab(page, served, 0);
+  const project = await readFile(join(served.dir, "alukit.json"), "utf8");
+  await pick(page, "b3");
+  await moveTool(page);
+  const from = await screen(page, [500, 450, 0]);
+  await notePress(page);
+  await page.mouse.move(from[0], from[1]);
+  await page.mouse.down();
+  await page.mouse.move(from[0] + 10, from[1], { steps: 2 });
+  await page.keyboard.press("ArrowRight");
+  const to = await screen(page, [720, 450, 0]);
+  await page.mouse.move(to[0], to[1], { steps: 10 });
+  await expect.poll(() => page.evaluate(() => window.__alukit?.gesture()?.kind)).toBe("move");
+  const [dx] = await offset(page);
+  expect(dx).toBeGreaterThan(150);
+  await sendPointer(page, "pointercancel", to);
+  await abortedByCancel(page, to, project);
+});
+
+test("a tool chosen during a drag of a part's arrow gives the camera back", async ({ page }) => {
+  test.setTimeout(120_000);
+  served = await serve("ux/move");
+  await openTab(page, served, 0);
+  const { press, end } = await arrowOfP1(page);
+  await notePress(page);
+  await page.mouse.move(press[0], press[1]);
+  await page.mouse.down();
+  await page.mouse.move(end[0], end[1], { steps: 12 });
+  await expect.poll(() => page.evaluate(() => window.__alukit?.gesture()?.kind)).toBe("move");
+  // D, with the button still held: Move takes over, and Select's arrow, which was being
+  // dragged, goes.
+  await page.keyboard.press("d");
+  await expect(page.getByTestId("tool-move")).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => page.evaluate(() => window.__alukit?.gizmo())).toBeUndefined();
+  await page.mouse.up();
+  const far = await reach(page);
+  await page.mouse.wheel(0, -240);
+  await expect.poll(() => reach(page), "the wheel moves the camera").toBeLessThan(far);
+  expect(await stepsSent(page)).toBe(0);
+});
+
 test("on the 1,008-bar lattice a Move's preview and its step each answer within 500 ms at the server (review M6)", async ({
   page,
 }) => {

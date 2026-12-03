@@ -1,7 +1,7 @@
 import type { BuiltSection } from "#catalog/link.ts";
 import type { Expr, Face } from "../project/schema.ts";
 import { ang, minus, negate } from "./numbers.ts";
-import { refusal } from "./rewrite.ts";
+import { refusal, type Side } from "./rewrite.ts";
 import {
   flipsU,
   type Map2,
@@ -62,6 +62,14 @@ export function mapStation(st: O, bm: BarMap, where: string): O {
     const [u, v] = st.off_mm as [Expr, Expr];
     out.off_mm = face ? [flipsU(bm.m, face) ? negate(u) : u, v] : mapOffset(bm.m, [u, v]);
   }
+  return out;
+}
+
+/** A side of a bar (bc 7) under the map of its section: its face, and its across if written. */
+export function mapSide(m: Map2, side: Side): Side {
+  const out = { ...side, face: mapFace(m, side.face) };
+  // Subtracted rather than negated, so that 0 stays 0 and is never written as -0.
+  if (side.across_mm !== undefined && flipsU(m, side.face)) out.across_mm = 0 - side.across_mm;
   return out;
 }
 

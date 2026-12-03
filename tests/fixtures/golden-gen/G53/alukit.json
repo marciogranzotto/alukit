@@ -1,0 +1,15 @@
+{
+  "schema": "alukit.project/1",
+  "name": "G53",
+  "catalogs": ["../../catalogs/test-bc"],
+  "defaults": {
+    "cutting": { "kerf_mm": 3, "trim_mm": 0 }
+  },
+  "bars": {
+    "b1": { "item": "test-bc:Q40", "a": [0, 0, 0], "b": [360, 480, 0], "label": "a 40x40 rail, 600 long, turned 53.13° about Z" },
+    "b2": { "item": "test-bc:Q40", "a": [12, 16, 0], "b": [12, 16, 520], "roll_deg": 53.130102, "label": "a 40x40 post 20 along it, rolled to match" }
+  },
+  "connections": {
+    "c1": { "type": "butt", "through": "b1", "ends": ["b2.a"], "connector": "test-bc:B100" }
+  }
+}

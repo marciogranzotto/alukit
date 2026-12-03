@@ -3,8 +3,10 @@ import {
   CanvasTexture,
   Color,
   DirectionalLight,
+  DoubleSide,
   Fog,
   HemisphereLight,
+  MeshLambertMaterial,
   type Object3D,
   type Scene,
   SRGBColorSpace,
@@ -32,6 +34,23 @@ export const MIX = {
 
 /** Edge opacities of a ghosted body (C §5.3): its outline, its detail. */
 export const GHOST_EDGES = { outline: 0.18, detail: 0.12 } as const;
+
+/**
+ * A translucent body's material options (a placeholder, a marker, context, a connector that is a
+ * box or whose side is assumed): both sides drawn and no depth written, so what stands behind
+ * shows through; its opacity is the theme's.
+ */
+export const TRANSLUCENT = { transparent: true, depthWrite: false, side: DoubleSide } as const;
+
+/** A body's material: Lambert (cheapest on SwiftShader), pushed back so its edges always win. */
+export function bodyMaterial(opts: ConstructorParameters<typeof MeshLambertMaterial>[0] = {}) {
+  return new MeshLambertMaterial({
+    polygonOffset: true,
+    polygonOffsetFactor: 1,
+    polygonOffsetUnits: 1,
+    ...opts,
+  });
+}
 
 /** A body darker than this relative luminance gets light edges (a black profile, §5.2). */
 const DARK_BODY = 0.15;
@@ -64,6 +83,45 @@ export function contrast(a: Hex, b: Hex): number {
 /** The edge colour for a body: mid-tone on a light body, light on a dark one. */
 export function edgeColour(t: ViewTheme, body: Hex): Hex {
   return luminance(body) < DARK_BODY ? t.edge.onDark : t.edge.colour;
+}
+
+/**
+ * The opacity of a butt's connector's edges, solid and dashed (bc). Whole, unlike a bar's outline:
+ * on a translucent body in the item colour 0xd8cf72, in the dark theme, the best ink stands only
+ * 2.6970:1 (solid) and 2.6670:1 (dashed) off it at a bar's 0.85, and 3.1126:1 and 3.0706:1 whole.
+ * These are `connectorInk`'s own counts, with its rounded blends (theme.test.ts).
+ */
+export const CONNECTOR_EDGE_ALPHA = 1;
+
+/** The least contrast a line that says something may have (WCAG 2.2, 1.4.11). */
+const LEGIBLE = 3;
+
+/**
+ * The colour of a connector's edges (bc): the first of `inks` that stands 3:1 or more off its body
+ * as it is painted now, as blended, else the theme's other ink where that stands out more. A
+ * selected, hovered or item-coloured body is light in the dark theme, where its own pale edges
+ * would not show, nor whether they are dashed. A translucent body shows the background through it,
+ * and three draws its back faces and then its front ones, so it counts as one layer and as two.
+ */
+export function connectorInk(
+  t: ViewTheme,
+  inks: readonly Hex[],
+  painted: Hex,
+  translucent: boolean,
+): Hex {
+  const under = translucent
+    ? t.background.flatMap((bg) => {
+        const one = mix(bg, painted, t.translucent);
+        return [one, mix(one, painted, t.translucent)];
+      })
+    : [painted];
+  const least = (ink: Hex) =>
+    Math.min(...under.map((u) => contrast(mix(u, ink, CONNECTOR_EDGE_ALPHA), u)));
+  const all = [...inks, t.edge.otherInk];
+  return (
+    all.find((ink) => least(ink) >= LEGIBLE) ??
+    all.reduce((best, ink) => (least(ink) > least(best) ? ink : best))
+  );
 }
 
 /** The fog's colour, or the background's middle when there is no fog. */

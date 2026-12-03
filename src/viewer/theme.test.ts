@@ -1,12 +1,31 @@
 import { describe, expect, it } from "vitest";
 import { COLOURS as EXPORT } from "../mesh/style.ts";
-import { viewTheme } from "../ui/theme/tokens.ts";
-import { contrast, edgeColour, luminance, mix } from "./look.ts";
+import type { Model } from "../ui/model.ts";
+import { itemSwatches, viewTheme } from "../ui/theme/tokens.ts";
+import {
+  CONNECTOR_EDGE_ALPHA,
+  connectorInk,
+  contrast,
+  edgeColour,
+  luminance,
+  MIX,
+  mix,
+} from "./look.ts";
+import type { ViewTheme } from "./theme.ts";
 
 /**
  * The 3D view's colours (C §5.1, §5.2), as numbers: what the rendering spec asks of them, in
  * both themes. The export keeps its own palette (D-UX-24): glb.test.ts holds its bytes.
  */
+
+/** Every colour an item can have when the view is coloured by item: eight hues and the neutral. */
+const SWATCHES = Object.fromEntries(
+  (["dark", "light"] as const).map((t) => {
+    const lines = Array.from({ length: 9 }, (_, i) => ({ item: `x:${i}`, qty: 9 - i }));
+    const bom = { groups: [{ kind: "bar", lines }] };
+    return [t, [...itemSwatches({ bom } as unknown as Model, t).values()]];
+  }),
+) as Record<"dark" | "light", number[]>;
 
 describe("the view's theme", () => {
   for (const t of ["dark", "light"] as const) {
@@ -43,6 +62,195 @@ describe("the view's theme", () => {
       expect(luminance(f)).toBeLessThanOrEqual(hi);
     });
   }
+
+  /**
+   * A butt's connectors (bc, the plan's §5): what WCAG 1.4.11 asks of the lines that say how sure
+   * a place is. Blended here as the canvas blends them, with nothing rounded: source over
+   * destination in sRGB, and a translucent body twice, since three draws its back faces and then
+   * its front ones.
+   */
+  describe("a butt's connectors", () => {
+    type RGB = readonly [number, number, number];
+    const rgb = (c: number): RGB => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+    const over = (under: RGB, c: RGB, a: number): RGB => [
+      under[0] + (c[0] - under[0]) * a,
+      under[1] + (c[1] - under[1]) * a,
+      under[2] + (c[2] - under[2]) * a,
+    ];
+    const lum = (c: RGB) => {
+      const ch = (v: number) => {
+        const x = v / 255;
+        return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * ch(c[0]) + 0.7152 * ch(c[1]) + 0.0722 * ch(c[2]);
+    };
+    const ratio = (a: RGB, b: RGB) =>
+      (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+    /** The least contrast a line of this ink has with what it is drawn over. */
+    const least = (ink: number, under: readonly RGB[]) =>
+      Math.min(...under.map((u) => ratio(over(u, rgb(ink), CONNECTOR_EDGE_ALPHA), u)));
+
+    for (const t of ["dark", "light"] as const) {
+      const v = viewTheme(t);
+      /** A painted body as it shows: opaque, or one and two translucent layers over each stop. */
+      const bodies = (painted: number, translucent: boolean): RGB[] =>
+        translucent
+          ? v.background.flatMap((bg) => {
+              const one = over(rgb(bg), rgb(painted), v.translucent);
+              return [one, over(one, rgb(painted), v.translucent)];
+            })
+          : [rgb(painted)];
+
+      it(`${t}: has a colour for the body, the solid edge, the dashed one and its other ink`, () => {
+        for (const c of [v.body.connector, v.edge.connector, v.edge.assumed, v.edge.otherInk]) {
+          expect(c).toBeTypeOf("number");
+        }
+        expect(v.edge.assumed).not.toBe(v.edge.connector);
+      });
+
+      it.each([
+        ["solid", "connector"],
+        ["dashed", "assumed"],
+      ] as const)(`${t}: a %s edge stands 3:1 off both backgrounds and its body`, (_, edge) => {
+        const own = v.edge[edge];
+        expect(least(own, v.background.map(rgb))).toBeGreaterThanOrEqual(3);
+        for (const translucent of [false, true]) {
+          expect(least(own, bodies(v.body.connector, translucent))).toBeGreaterThanOrEqual(3);
+          // So at rest the view draws it in its own colour, never the other ink.
+          expect(connectorInk(v, [own], v.body.connector, translucent)).toBe(own);
+        }
+      });
+
+      // Not every state: hover over an item's colour is in the dark theme's own test below.
+      it(`${t}: its edges stand 3:1 off its body selected or hovered in its own colour, picked by a tool, as context, with no swatch, and at rest in each item's colour`, () => {
+        const swatches = [...SWATCHES[t]];
+        expect(swatches.length).toBe(9);
+        const painted: Record<string, number> = {
+          selected: mix(v.body.connector, v.selection, MIX.selected),
+          hovered: mix(v.body.connector, v.hover, MIX.hover),
+          picked: v.tool,
+          context: v.body.context,
+          "no swatch": v.body.neutral,
+          ...Object.fromEntries(swatches.map((c, i) => [`by item ${i}`, c])),
+        };
+        for (const [state, colour] of Object.entries(painted)) {
+          for (const translucent of [false, true]) {
+            for (const own of [v.edge.connector, v.edge.assumed]) {
+              const inks = state === "selected" ? [v.edge.selected, own] : [own];
+              const ink = connectorInk(v, inks, colour, translucent);
+              expect(
+                least(ink, bodies(colour, translucent)),
+                `${state}, ${translucent ? "translucent" : "opaque"}`,
+              ).toBeGreaterThanOrEqual(3);
+            }
+          }
+        }
+      });
+    }
+
+    /**
+     * The least contrast an ink has with a painted body as the app counts it (`connectorInk`):
+     * with its own `mix` and `contrast`, which round each blend to a colour.
+     */
+    const appLeast = (
+      v: ViewTheme,
+      ink: number,
+      painted: number,
+      translucent: boolean,
+      alpha = CONNECTOR_EDGE_ALPHA,
+    ): number => {
+      const under = translucent
+        ? v.background.flatMap((bg) => {
+            const one = mix(bg, painted, v.translucent);
+            return [one, mix(one, painted, v.translucent)];
+          })
+        : [painted];
+      return Math.min(...under.map((u) => contrast(mix(u, ink, alpha), u)));
+    };
+
+    it("dark: hovered in any colour, its edges take the first ink that reaches 3:1, or else the best", () => {
+      // The inks the app offers a hovered edge are its own, then the other ink. Hover over an
+      // item's colour can leave both short of 3:1 (the note's known limits).
+      const v = viewTheme("dark");
+      const tones = [v.body.connector, v.body.context, v.body.neutral, ...SWATCHES.dark];
+      let first = 0;
+      let best = 0;
+      for (const tone of tones) {
+        const painted = mix(tone, v.hover, MIX.hover);
+        for (const translucent of [false, true]) {
+          for (const [edge, own] of [
+            ["solid", v.edge.connector],
+            ["dashed", v.edge.assumed],
+          ] as const) {
+            const inks = [own, v.edge.otherInk];
+            const counts = inks.map((ink) => appLeast(v, ink, painted, translucent));
+            const reaches = counts.findIndex((c) => c >= 3);
+            const expected =
+              reaches >= 0 ? inks[reaches] : inks[counts.indexOf(Math.max(...counts))];
+            if (reaches >= 0) first++;
+            else best++;
+            const what = `${tone.toString(16)}, ${translucent ? "translucent" : "opaque"}, ${edge}`;
+            expect(connectorInk(v, [own], painted, translucent), what).toBe(expected);
+          }
+        }
+      }
+      // Both paths are taken, so each is tested: 12 colours, opaque and translucent, two edges.
+      expect(first + best).toBe(48);
+      expect(first).toBeGreaterThan(0);
+      expect(best).toBeGreaterThan(0);
+    });
+
+    it("dark: draws its edges whole, which an item's colour on a translucent body needs", () => {
+      // connectorInk's own count, at rest in an item's colour: at a bar's outline opacity, 0.85,
+      // the best ink falls short of 3:1; whole, it reaches it.
+      const v = viewTheme("dark");
+      const painted = 0xd8cf72;
+      expect(SWATCHES.dark).toContain(painted);
+      for (const [own, at85, whole] of [
+        [v.edge.connector, 2.697, 3.1126],
+        [v.edge.assumed, 2.667, 3.0706],
+      ] as const) {
+        const best = (alpha: number) =>
+          Math.max(...[own, v.edge.otherInk].map((ink) => appLeast(v, ink, painted, true, alpha)));
+        expect(best(0.85)).toBeCloseTo(at85, 4);
+        expect(best(1)).toBeCloseTo(whole, 4);
+        const ink = connectorInk(v, [own], painted, true);
+        expect(appLeast(v, ink, painted, true)).toBeGreaterThanOrEqual(3);
+      }
+    });
+
+    it("tries its own ink first, so on a body that both inks stand 3:1 off, it takes its own", () => {
+      // A synthetic body colour, a mid grey: no theme paints one. The theme's bodies in the tests
+      // above never let both inks reach 3:1, so they can't show which is tried first. The own ink
+      // tells a connector from an assumed one, so it comes first. Opaque only: on a translucent
+      // body no colour tried, in steps of 3 per channel, lets both reach 3:1.
+      const body = 0x757575;
+      const v = viewTheme("dark");
+      for (const own of [v.edge.connector, v.edge.assumed]) {
+        // The case pins the order only while both inks reach 3:1.
+        expect(appLeast(v, own, body, false)).toBeGreaterThanOrEqual(3);
+        expect(appLeast(v, v.edge.otherInk, body, false)).toBeGreaterThanOrEqual(3);
+        expect(connectorInk(v, [own], body, false)).toBe(own);
+      }
+    });
+
+    it("counts a translucent body as one layer and as two, where only two change the ink", () => {
+      // A synthetic body colour, nearly white: no theme paints one. Today's colours give the same
+      // ink with one layer as with both, so none of them can show that both are counted.
+      const body = 0xf0f0f0;
+      const v = viewTheme("dark");
+      const { connector: pale, otherInk: dark } = v.edge;
+      const one = v.background.map((bg) => over(rgb(bg), rgb(body), v.translucent));
+      const two = one.map((under) => over(under, rgb(body), v.translucent));
+      // Its own pale edges show on every one-layer body, but not on every two-layer one.
+      expect(least(pale, one)).toBeGreaterThanOrEqual(3);
+      expect(least(pale, two)).toBeLessThan(3);
+      // The other ink shows on them all, so it is the one to draw with.
+      expect(least(dark, one)).toBeGreaterThanOrEqual(3);
+      expect(least(dark, two)).toBeGreaterThanOrEqual(3);
+      expect(connectorInk(v, [pale], body, true)).toBe(dark);
+    });
+  });
 
   it("leaves the export's palette as it was (D-UX-24)", () => {
     expect(EXPORT).toMatchObject({

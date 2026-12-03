@@ -1,0 +1,1427 @@
+{
+  "case": "G56",
+  "rule": "corner brackets of different joints that meet: only a certain place removes another's, so no guess makes another place look certain, whatever the ids and the order of the document. Chosen places that meet are drawn nowhere and use up their brackets, with an error at each entry. Where not everything can fit, only each joint's own places and the choices decide what is certain. Picks keep room for the most brackets a joint can stand, and a bracket left over is blamed on a guess only where the guess took its room (a butt's connectors in 3D, bc 5)",
+  "design": "Two 40x40 posts on a 40x40 rail, 600 long, with B100 on each. The first, at x = 100, has only its +x side, and its base pad (120 to 220) goes into the second's on -x (130 to 230), so the second, at x = 250, has only +x left: both placed, the second at (270, 0, 20), with the ids exchanged too. On a 320 rail, the second's +x is off it, and the two only places clash. With posts at 250 and 400 on a 700 rail, both have two sides and only the inner ones meet: both assumed at +x, with both sides to choose. Choosing both inner sides, on two butts or one, draws neither, with an error at each entry, and uses neither outer side. Two 50 wide brackets on one side with grooves 40 apart: one is assumed and the other has no side; choosing both places draws neither. Posts at 20, 190 and 360 on a 380 rail: a box in the first's empty corner makes its only place a guess, so the middle post's bracket clashes with it and not with nothing; without the box it has no side. On 80x80 bars, a conflicting choice keeps its place, so the joint's second bracket can't stand beside it and has no side. Beside a clash on one rail, a certain bracket on another leaves a third one place, which is a conflict and not certain. On 120x120 bars with three grooves a face and a box in each outer place's corner, one 50 wide bracket takes the clear middle and two take the outer places. A guess is blamed only where it took the room: not for a bracket whose own two places meet, and so when the two outer places of three would have fitted",
+  "expect": {
+    "connectors": [
+      {
+        "id": "c1.k1",
+        "connection": "c1",
+        "item": "test-bc:B100",
+        "end": "b2.a",
+        "fidelity": "box",
+        "pose": {
+          "origin": [120, 0, 20],
+          "x": [1, 0, 0],
+          "y": [0, 1, 0],
+          "z": [0, 0, 1]
+        },
+        "side": {
+          "face": "+x",
+          "across_mm": 0
+        },
+        "status": "placed",
+        "by": "fit"
+      },
+      {
+        "id": "c2.k1",
+        "connection": "c2",
+        "item": "test-bc:B100",
+        "end": "b3.a",
+        "fidelity": "box",
+        "pose": {
+          "origin": [270, 0, 20],
+          "x": [1, 0, 0],
+          "y": [0, 1, 0],
+          "z": [0, 0, 1]
+        },
+        "side": {
+          "face": "+x",
+          "across_mm": 0
+        },
+        "status": "placed",
+        "by": "fit"
+      }
+    ],
+    "hardware": {
+      "test-bc:B100": 2
+    },
+    "errors": []
+  },
+  "cases": [
+    {
+      "name": "the ids exchanged",
+      "patch": {
+        "connections": {
+          "c1": {
+            "ends": ["b3.a"]
+          },
+          "c2": {
+            "ends": ["b2.a"]
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B100",
+            "end": "b3.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [270, 0, 20],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "status": "placed",
+            "by": "fit"
+          },
+          {
+            "id": "c2.k1",
+            "connection": "c2",
+            "item": "test-bc:B100",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [120, 0, 20],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "status": "placed",
+            "by": "fit"
+          }
+        ],
+        "hardware": {
+          "test-bc:B100": 2
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "a rail that ends at 320",
+      "patch": {
+        "bars": {
+          "b1": {
+            "b": [320, 0, 0]
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B100",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "clash",
+            "text": "+x: one would meet c2's at b3.a; -x: a hole is past b1's end",
+            "refs": ["b1", "b3", "c2"]
+          },
+          {
+            "id": "c2.k1",
+            "connection": "c2",
+            "item": "test-bc:B100",
+            "end": "b3.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "clash",
+            "text": "+x: a hole is past b1's end; -x: one would meet c1's at b2.a",
+            "refs": ["b1", "b2", "c1"]
+          }
+        ],
+        "hardware": {
+          "test-bc:B100": 2
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "a longer rail, with room on both sides",
+      "patch": {
+        "bars": {
+          "b1": {
+            "b": [700, 0, 0]
+          },
+          "b2": {
+            "item": "test-bc:Q40",
+            "a": [250, 0, 0],
+            "b": [250, 0, 520]
+          },
+          "b3": {
+            "item": "test-bc:Q40",
+            "a": [400, 0, 0],
+            "b": [400, 0, 520]
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B100",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [270, 0, 20],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "status": "assumed",
+            "why": "sides",
+            "choices": [
+              {
+                "face": "+x",
+                "across_mm": 0
+              },
+              {
+                "face": "-x",
+                "across_mm": 0
+              }
+            ]
+          },
+          {
+            "id": "c2.k1",
+            "connection": "c2",
+            "item": "test-bc:B100",
+            "end": "b3.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [420, 0, 20],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "status": "assumed",
+            "why": "sides",
+            "choices": [
+              {
+                "face": "+x",
+                "across_mm": 0
+              },
+              {
+                "face": "-x",
+                "across_mm": 0
+              }
+            ]
+          }
+        ],
+        "hardware": {
+          "test-bc:B100": 2
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "the inner sides chosen on two butts",
+      "patch": {
+        "bars": {
+          "b1": {
+            "b": [700, 0, 0]
+          },
+          "b2": {
+            "item": "test-bc:Q40",
+            "a": [250, 0, 0],
+            "b": [250, 0, 520]
+          },
+          "b3": {
+            "item": "test-bc:Q40",
+            "a": [400, 0, 0],
+            "b": [400, 0, 520]
+          }
+        },
+        "connections": {
+          "c1": {
+            "connector_sides": {
+              "b2.a": ["+x"]
+            }
+          },
+          "c2": {
+            "connector_sides": {
+              "b3.a": ["-x"]
+            }
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B100",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "clash",
+            "text": "+x meets c2's at b3.a, which is chosen too",
+            "refs": ["b3", "c2"]
+          },
+          {
+            "id": "c2.k1",
+            "connection": "c2",
+            "item": "test-bc:B100",
+            "end": "b3.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "clash",
+            "text": "-x meets c1's at b2.a, which is chosen too",
+            "refs": ["b2", "c1"]
+          }
+        ],
+        "errors": [
+          {
+            "code": "connection",
+            "entity": "c1",
+            "refs": ["b2", "b3", "c2"],
+            "field": "connector_sides/b2.a/0"
+          },
+          {
+            "code": "connection",
+            "entity": "c2",
+            "refs": ["b3", "b2", "c1"],
+            "field": "connector_sides/b3.a/0"
+          }
+        ],
+        "hardware": {
+          "test-bc:B100": 2
+        }
+      }
+    },
+    {
+      "name": "the inner sides chosen on one butt's two ends",
+      "patch": {
+        "bars": {
+          "b1": {
+            "b": [700, 0, 0]
+          },
+          "b2": {
+            "item": "test-bc:Q40",
+            "a": [250, 0, 0],
+            "b": [250, 0, 520]
+          },
+          "b3": {
+            "item": "test-bc:Q40",
+            "a": [400, 0, 0],
+            "b": [400, 0, 520]
+          }
+        },
+        "connections": {
+          "c1": {
+            "ends": ["b2.a", "b3.a"],
+            "connector_sides": {
+              "b2.a": ["+x"],
+              "b3.a": ["-x"]
+            }
+          },
+          "c2": null
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B100",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "clash",
+            "text": "+x meets c1's at b3.a, which is chosen too",
+            "refs": ["b3", "c1"]
+          },
+          {
+            "id": "c1.k2",
+            "connection": "c1",
+            "item": "test-bc:B100",
+            "end": "b3.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "clash",
+            "text": "-x meets c1's at b2.a, which is chosen too",
+            "refs": ["b2", "c1"]
+          }
+        ],
+        "errors": [
+          {
+            "code": "connection",
+            "entity": "c1",
+            "refs": ["b2", "b3", "c1"],
+            "field": "connector_sides/b2.a/0"
+          },
+          {
+            "code": "connection",
+            "entity": "c1",
+            "refs": ["b3", "b2", "c1"],
+            "field": "connector_sides/b3.a/0"
+          }
+        ],
+        "hardware": {
+          "test-bc:B100": 2
+        }
+      }
+    },
+    {
+      "name": "two wide brackets on one side",
+      "patch": {
+        "bars": {
+          "b1": {
+            "item": "test-bc:Q80",
+            "a": [0, 0, 0],
+            "b": [600, 0, 0]
+          },
+          "b2": {
+            "item": "test-bc:Q80",
+            "a": [40, 0, 0],
+            "b": [40, 0, 640]
+          },
+          "b3": null
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:B50",
+            "qty": 2
+          },
+          "c2": null
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B50",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [80, -20, 40],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": -20
+            },
+            "status": "assumed",
+            "why": "sides",
+            "choices": [
+              {
+                "face": "+x",
+                "across_mm": -20,
+                "several": true
+              },
+              {
+                "face": "+x",
+                "across_mm": 20,
+                "several": true
+              }
+            ]
+          },
+          {
+            "id": "c1.k2",
+            "connection": "c1",
+            "item": "test-bc:B50",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "no-side",
+            "text": "+x: its own bracket is there, and two of its own places meet; -x: a hole is past b1's end",
+            "refs": ["b1"]
+          }
+        ],
+        "hardware": {
+          "test-bc:B50": 2
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "two wide brackets on one side, both chosen",
+      "patch": {
+        "bars": {
+          "b1": {
+            "item": "test-bc:Q80",
+            "a": [0, 0, 0],
+            "b": [600, 0, 0]
+          },
+          "b2": {
+            "item": "test-bc:Q80",
+            "a": [40, 0, 0],
+            "b": [40, 0, 640]
+          },
+          "b3": null
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:B50",
+            "qty": 2,
+            "connector_sides": {
+              "b2.a": [
+                {
+                  "face": "+x",
+                  "across_mm": -20
+                },
+                {
+                  "face": "+x",
+                  "across_mm": 20
+                }
+              ]
+            }
+          },
+          "c2": null
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B50",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "clash",
+            "text": "+x at -20.00 meets its own on +x at 20.00, which is chosen too"
+          },
+          {
+            "id": "c1.k2",
+            "connection": "c1",
+            "item": "test-bc:B50",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "clash",
+            "text": "+x at 20.00 meets its own on +x at -20.00, which is chosen too"
+          }
+        ],
+        "errors": [
+          {
+            "code": "connection",
+            "entity": "c1",
+            "refs": ["b2"],
+            "field": "connector_sides/b2.a/0"
+          },
+          {
+            "code": "connection",
+            "entity": "c1",
+            "refs": ["b2"],
+            "field": "connector_sides/b2.a/1"
+          }
+        ],
+        "hardware": {
+          "test-bc:B50": 2
+        }
+      }
+    },
+    {
+      "name": "a held bracket takes nothing",
+      "patch": {
+        "bars": {
+          "b1": {
+            "b": [380, 0, 0]
+          },
+          "b2": {
+            "item": "test-bc:Q40",
+            "a": [20, 0, 0],
+            "b": [20, 0, 520]
+          },
+          "b3": {
+            "item": "test-bc:Q40",
+            "a": [190, 0, 0],
+            "b": [190, 0, 520]
+          },
+          "b4": {
+            "item": "test-bc:Q40",
+            "a": [360, 0, 0],
+            "b": [360, 0, 520]
+          }
+        },
+        "connections": {
+          "c3": {
+            "type": "butt",
+            "through": "b1",
+            "ends": ["b4.a"],
+            "connector": "test-bc:B100"
+          }
+        },
+        "parts": {
+          "p1": {
+            "item": "test-bc:BOX40",
+            "at": {
+              "pos": [45, 0, 50]
+            }
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B100",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [40, 0, 20],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "reaches": ["p1"],
+            "status": "assumed",
+            "why": "clearance",
+            "choices": [
+              {
+                "face": "+x",
+                "across_mm": 0,
+                "reaches": ["p1"]
+              }
+            ]
+          },
+          {
+            "id": "c2.k1",
+            "connection": "c2",
+            "item": "test-bc:B100",
+            "end": "b3.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "clash",
+            "text": "+x: one would meet c3's at b4.a; -x: one would meet c1's at b2.a",
+            "refs": ["b2", "b4", "c1", "c3"]
+          },
+          {
+            "id": "c3.k1",
+            "connection": "c3",
+            "item": "test-bc:B100",
+            "end": "b4.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [340, 0, 20],
+              "x": [-1, 0, 0],
+              "y": [0, -1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "-x",
+              "across_mm": 0
+            },
+            "status": "placed",
+            "by": "fit"
+          }
+        ],
+        "hardware": {
+          "test-bc:B100": 3
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "without the box, it is certain",
+      "patch": {
+        "bars": {
+          "b1": {
+            "b": [380, 0, 0]
+          },
+          "b2": {
+            "item": "test-bc:Q40",
+            "a": [20, 0, 0],
+            "b": [20, 0, 520]
+          },
+          "b3": {
+            "item": "test-bc:Q40",
+            "a": [190, 0, 0],
+            "b": [190, 0, 520]
+          },
+          "b4": {
+            "item": "test-bc:Q40",
+            "a": [360, 0, 0],
+            "b": [360, 0, 520]
+          }
+        },
+        "connections": {
+          "c3": {
+            "type": "butt",
+            "through": "b1",
+            "ends": ["b4.a"],
+            "connector": "test-bc:B100"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B100",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [40, 0, 20],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "status": "placed",
+            "by": "fit"
+          },
+          {
+            "id": "c2.k1",
+            "connection": "c2",
+            "item": "test-bc:B100",
+            "end": "b3.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "no-side",
+            "text": "+x: one would meet c3's at b4.a; -x: one would meet c1's at b2.a",
+            "refs": ["b2", "b4", "c1", "c3"]
+          },
+          {
+            "id": "c3.k1",
+            "connection": "c3",
+            "item": "test-bc:B100",
+            "end": "b4.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [340, 0, 20],
+              "x": [-1, 0, 0],
+              "y": [0, -1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "-x",
+              "across_mm": 0
+            },
+            "status": "placed",
+            "by": "fit"
+          }
+        ],
+        "hardware": {
+          "test-bc:B100": 3
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "a conflicting choice beside its own place",
+      "patch": {
+        "bars": {
+          "b1": {
+            "item": "test-bc:Q80",
+            "a": [0, 0, 0],
+            "b": [600, 0, 0]
+          },
+          "b2": {
+            "item": "test-bc:Q80",
+            "a": [40, 0, 0],
+            "b": [40, 0, 640]
+          },
+          "b3": {
+            "item": "test-bc:Q80",
+            "a": [180, 0, 0],
+            "b": [180, 0, 640]
+          }
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:B50",
+            "qty": 2,
+            "connector_sides": {
+              "b2.a": [
+                {
+                  "face": "+x",
+                  "across_mm": -20
+                }
+              ]
+            }
+          },
+          "c2": {
+            "connector": "test-bc:B38",
+            "connector_sides": {
+              "b3.a": [
+                {
+                  "face": "-x",
+                  "across_mm": -20
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B50",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "clash",
+            "text": "+x at -20.00 meets c2's at b3.a, which is chosen too",
+            "refs": ["b3", "c2"]
+          },
+          {
+            "id": "c1.k2",
+            "connection": "c1",
+            "item": "test-bc:B50",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "no-side",
+            "text": "+x: a place chosen there meets another, and two of its own places meet; -x: a hole is past b1's end",
+            "refs": ["b1"]
+          },
+          {
+            "id": "c2.k1",
+            "connection": "c2",
+            "item": "test-bc:B38",
+            "end": "b3.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "clash",
+            "text": "-x at -20.00 meets c1's at b2.a, which is chosen too",
+            "refs": ["b2", "c1"]
+          }
+        ],
+        "errors": [
+          {
+            "code": "connection",
+            "entity": "c1",
+            "refs": ["b2", "b3", "c2"],
+            "field": "connector_sides/b2.a/0"
+          },
+          {
+            "code": "connection",
+            "entity": "c2",
+            "refs": ["b3", "b2", "c1"],
+            "field": "connector_sides/b3.a/0"
+          }
+        ],
+        "hardware": {
+          "test-bc:B50": 2,
+          "test-bc:B38": 1
+        }
+      }
+    },
+    {
+      "name": "a place beside a clash, after round 1",
+      "patch": {
+        "bars": {
+          "b1": {
+            "item": "test-bc:Q40",
+            "a": [200, 0, 0],
+            "b": [420, 0, 0]
+          },
+          "b2": {
+            "item": "test-bc:Q40",
+            "a": [220, 0, 0],
+            "b": [220, 0, 200]
+          },
+          "b3": {
+            "item": "test-bc:Q40",
+            "a": [400, 0, 0],
+            "b": [400, 0, 150]
+          },
+          "b4": {
+            "item": "test-bc:Q40",
+            "a": [0, 0, 200],
+            "b": [420, 0, 200]
+          },
+          "b5": {
+            "item": "test-bc:Q40",
+            "a": [20, 0, -20],
+            "b": [20, 0, 200]
+          }
+        },
+        "connections": {
+          "c3": {
+            "type": "butt",
+            "through": "b4",
+            "ends": ["b2.b"],
+            "connector": "test-bc:B100"
+          },
+          "c4": {
+            "type": "butt",
+            "through": "b4",
+            "ends": ["b5.b"],
+            "connector": "test-bc:B100"
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B100",
+            "end": "b2.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "clash",
+            "text": "+x: one would meet c2's at b3.a; -x: a hole is past b1's end",
+            "refs": ["b1", "b3", "c2"]
+          },
+          {
+            "id": "c2.k1",
+            "connection": "c2",
+            "item": "test-bc:B100",
+            "end": "b3.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "clash",
+            "text": "+x: a hole is past b1's end; -x: one would meet c1's at b2.a",
+            "refs": ["b1", "b2", "c1"]
+          },
+          {
+            "id": "c3.k1",
+            "connection": "c3",
+            "item": "test-bc:B100",
+            "end": "b2.b",
+            "fidelity": "box",
+            "pose": {
+              "origin": [240, 0, 180],
+              "x": [1, 0, 0],
+              "y": [0, -1, 0],
+              "z": [0, 0, -1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "status": "assumed",
+            "why": "conflict",
+            "choices": [
+              {
+                "face": "+x",
+                "across_mm": 0
+              }
+            ]
+          },
+          {
+            "id": "c4.k1",
+            "connection": "c4",
+            "item": "test-bc:B100",
+            "end": "b5.b",
+            "fidelity": "box",
+            "pose": {
+              "origin": [40, 0, 180],
+              "x": [1, 0, 0],
+              "y": [0, -1, 0],
+              "z": [0, 0, -1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "status": "placed",
+            "by": "fit"
+          }
+        ],
+        "hardware": {
+          "test-bc:B100": 4
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "three grooves, one bracket",
+      "patch": {
+        "bars": {
+          "b1": {
+            "item": "test-bc:Q120",
+            "a": [0, 0, 0],
+            "b": [600, 0, 0]
+          },
+          "b2": {
+            "item": "test-bc:Q120",
+            "a": [60, 0, 0],
+            "b": [60, 0, 640]
+          },
+          "b3": null
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:B50",
+            "qty": 1
+          },
+          "c2": null
+        },
+        "parts": {
+          "p1": {
+            "item": "test-bc:BOX20",
+            "at": {
+              "pos": [140, -50, 80]
+            }
+          },
+          "p2": {
+            "item": "test-bc:BOX20",
+            "at": {
+              "pos": [140, 50, 80]
+            }
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B50",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [120, 0, 60],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 0
+            },
+            "status": "assumed",
+            "why": "sides",
+            "choices": [
+              {
+                "face": "+x",
+                "across_mm": -40,
+                "several": true,
+                "reaches": ["p1"]
+              },
+              {
+                "face": "+x",
+                "across_mm": 0,
+                "several": true
+              },
+              {
+                "face": "+x",
+                "across_mm": 40,
+                "several": true,
+                "reaches": ["p2"]
+              }
+            ]
+          }
+        ],
+        "hardware": {
+          "test-bc:B50": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "three grooves, two brackets",
+      "patch": {
+        "bars": {
+          "b1": {
+            "item": "test-bc:Q120",
+            "a": [0, 0, 0],
+            "b": [600, 0, 0]
+          },
+          "b2": {
+            "item": "test-bc:Q120",
+            "a": [60, 0, 0],
+            "b": [60, 0, 640]
+          },
+          "b3": null
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:B50",
+            "qty": 2
+          },
+          "c2": null
+        },
+        "parts": {
+          "p1": {
+            "item": "test-bc:BOX20",
+            "at": {
+              "pos": [140, -50, 80]
+            }
+          },
+          "p2": {
+            "item": "test-bc:BOX20",
+            "at": {
+              "pos": [140, 50, 80]
+            }
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B50",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [120, -40, 60],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": -40
+            },
+            "reaches": ["p1"],
+            "status": "assumed",
+            "why": "sides",
+            "choices": [
+              {
+                "face": "+x",
+                "across_mm": -40,
+                "several": true,
+                "reaches": ["p1"]
+              },
+              {
+                "face": "+x",
+                "across_mm": 0,
+                "several": true
+              },
+              {
+                "face": "+x",
+                "across_mm": 40,
+                "several": true,
+                "reaches": ["p2"]
+              }
+            ]
+          },
+          {
+            "id": "c1.k2",
+            "connection": "c1",
+            "item": "test-bc:B50",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [120, 40, 60],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": 40
+            },
+            "reaches": ["p2"],
+            "status": "assumed",
+            "why": "sides",
+            "choices": [
+              {
+                "face": "+x",
+                "across_mm": -40,
+                "several": true,
+                "reaches": ["p1"]
+              },
+              {
+                "face": "+x",
+                "across_mm": 0,
+                "several": true
+              },
+              {
+                "face": "+x",
+                "across_mm": 40,
+                "several": true,
+                "reaches": ["p2"]
+              }
+            ]
+          }
+        ],
+        "hardware": {
+          "test-bc:B50": 2
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "no room anyway, whatever the guess",
+      "patch": {
+        "bars": {
+          "b1": {
+            "item": "test-bc:Q80",
+            "a": [0, 0, 0],
+            "b": [300, 0, 0]
+          },
+          "b2": {
+            "item": "test-bc:Q80",
+            "a": [100, 0, 0],
+            "b": [100, 0, 640]
+          },
+          "b3": {
+            "item": "test-bc:Q80",
+            "a": [250, 0, 0],
+            "b": [250, 0, 640]
+          }
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:B38"
+          },
+          "c2": {
+            "connector": "test-bc:B50",
+            "qty": 2
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B38",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [140, -20, 40],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": -20
+            },
+            "status": "assumed",
+            "why": "sides",
+            "choices": [
+              {
+                "face": "+x",
+                "across_mm": -20,
+                "several": true
+              },
+              {
+                "face": "+x",
+                "across_mm": 20,
+                "several": true
+              },
+              {
+                "face": "-x",
+                "across_mm": -20,
+                "several": true
+              },
+              {
+                "face": "-x",
+                "across_mm": 20,
+                "several": true
+              }
+            ]
+          },
+          {
+            "id": "c2.k1",
+            "connection": "c2",
+            "item": "test-bc:B50",
+            "end": "b3.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [210, 20, 40],
+              "x": [-1, 0, 0],
+              "y": [0, -1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "-x",
+              "across_mm": 20
+            },
+            "status": "assumed",
+            "why": "sides",
+            "choices": [
+              {
+                "face": "-x",
+                "across_mm": -20,
+                "several": true
+              },
+              {
+                "face": "-x",
+                "across_mm": 20,
+                "several": true
+              }
+            ]
+          },
+          {
+            "id": "c2.k2",
+            "connection": "c2",
+            "item": "test-bc:B50",
+            "end": "b3.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "no-side",
+            "text": "+x: a hole is past b1's end; -x: its own bracket is there, and two of its own places meet",
+            "refs": ["b1"]
+          }
+        ],
+        "hardware": {
+          "test-bc:B38": 1,
+          "test-bc:B50": 2
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "a guess takes the room",
+      "patch": {
+        "bars": {
+          "b1": {
+            "item": "test-bc:Q120",
+            "a": [0, 0, 0],
+            "b": [420, 0, 0]
+          },
+          "b2": {
+            "item": "test-bc:Q120",
+            "a": [160, 0, 0],
+            "b": [160, 0, 640]
+          },
+          "b3": {
+            "item": "test-bc:Q120",
+            "a": [350, 0, 0],
+            "b": [350, 0, 640]
+          }
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:B50"
+          },
+          "c2": {
+            "connector": "test-bc:B50",
+            "qty": 2
+          }
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:B50",
+            "end": "b2.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [220, -40, 60],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "+x",
+              "across_mm": -40
+            },
+            "status": "assumed",
+            "why": "sides",
+            "choices": [
+              {
+                "face": "+x",
+                "across_mm": -40,
+                "several": true
+              },
+              {
+                "face": "+x",
+                "across_mm": 0,
+                "several": true
+              },
+              {
+                "face": "+x",
+                "across_mm": 40,
+                "several": true
+              },
+              {
+                "face": "-x",
+                "across_mm": -40,
+                "several": true
+              },
+              {
+                "face": "-x",
+                "across_mm": 0,
+                "several": true
+              },
+              {
+                "face": "-x",
+                "across_mm": 40,
+                "several": true
+              }
+            ]
+          },
+          {
+            "id": "c2.k1",
+            "connection": "c2",
+            "item": "test-bc:B50",
+            "end": "b3.a",
+            "fidelity": "box",
+            "pose": {
+              "origin": [290, 40, 60],
+              "x": [-1, 0, 0],
+              "y": [0, -1, 0],
+              "z": [0, 0, 1]
+            },
+            "side": {
+              "face": "-x",
+              "across_mm": 40
+            },
+            "status": "assumed",
+            "why": "sides",
+            "choices": [
+              {
+                "face": "-x",
+                "across_mm": -40,
+                "several": true
+              },
+              {
+                "face": "-x",
+                "across_mm": 0,
+                "several": true
+              },
+              {
+                "face": "-x",
+                "across_mm": 40,
+                "several": true
+              }
+            ]
+          },
+          {
+            "id": "c2.k2",
+            "connection": "c2",
+            "item": "test-bc:B50",
+            "end": "b3.a",
+            "fidelity": "box",
+            "status": "unplaced",
+            "reason": "clash",
+            "text": "+x: a hole is past b1's end; -x: its own bracket is there, two of its own places meet, and one would meet c1's at b2.a",
+            "refs": ["b1", "b2", "c1"]
+          }
+        ],
+        "hardware": {
+          "test-bc:B50": 3
+        },
+        "errors": []
+      }
+    }
+  ]
+}

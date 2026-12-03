@@ -1,5 +1,6 @@
 import type { Bom } from "#core/bom/bom.ts";
 import type { CheckResult } from "#core/check/check.ts";
+import type { ConnectorDrawing } from "#core/connector-shape.ts";
 import type { CutList } from "#core/cutlist/cutlist.ts";
 import type { Diagnostic } from "#core/diagnostics.ts";
 import type {
@@ -80,6 +81,8 @@ export interface Model {
     parts: Record<string, PartJson>;
     fastenings: Record<string, { fastening: string; layers: string[]; stations: unknown[] }>;
     hardware: { item: string; opt: Record<string, string>; source: string; qty: number }[];
+    /** The butts' connectors: where each stands, or why it has no pose (bc). */
+    connectors: MeshInput["connectors"];
     diagnostics: Diagnostic[];
   };
   /**
@@ -93,6 +96,8 @@ export interface Model {
     sections: Record<string, ViewSection>;
     parts: Record<string, ViewPart>;
     fasteners: ViewFastener[];
+    /** What each connector item that has a drawing is drawn from, by full item id (bc). */
+    connectors: Record<string, ConnectorDrawing>;
   };
   /** Catalog items the model uses, as the lock pins them. */
   items: Record<string, Record<string, unknown>>;
@@ -103,5 +108,10 @@ export interface Model {
 }
 
 export function meshInput(m: Model): MeshInput {
-  return { bars: m.derived.bars, parts: m.derived.parts, display: m.display };
+  return {
+    bars: m.derived.bars,
+    parts: m.derived.parts,
+    connectors: m.derived.connectors,
+    display: m.display,
+  };
 }

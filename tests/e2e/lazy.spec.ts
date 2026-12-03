@@ -1034,8 +1034,11 @@ test("fields with nothing to show: the focus goes to what holds them and takes u
   served = await serve("cart");
   const asked = await standBefore(page, "SelectedFields", "fail");
   await openTab(page, served, 0);
-  // A pattern's copy of a connection, which has no fields and derives nothing of its own: the
-  // corner inspector, a part of its own, selects it.
+  // A pattern's copy of a connection with no connector records, which has no fields and derives
+  // nothing of its own: the corner inspector, a part of its own, selects it. The cart's copies
+  // are of butts that name no connector (c26, c27). A copy that has connector records shows a
+  // Connectors heading instead, which by the rule takes the focus after Try again, as any part's
+  // first heading does; no test covers that case.
   const at = await page.evaluate(() => {
     for (const c of window.__alukit?.corners() ?? []) {
       const copy = c.connections.find((id) => /^c\d+@/.test(id));

@@ -5,6 +5,7 @@ import { cornersOf } from "../corners.ts";
 import type { Model } from "../model.ts";
 import { typedValue } from "../tools/typed.ts";
 import { ContextRow, LabelRows } from "./BarFields.tsx";
+import { ConnectorRows } from "./ConnectorRows.tsx";
 import {
   connectionSet,
   holeFaceCode,
@@ -548,6 +549,7 @@ function ButtRows({ m, id, w }: { m: Model; id: string; w: O }) {
         </Row>
       )}
       <ButtConnector m={m} butts={[id]} />
+      <ConnectorRows m={m} id={id} w={w} />
       <QuantityRow
         id={id}
         w={w}
@@ -664,6 +666,7 @@ const SHOWN: Readonly<Record<string, ReadonlySet<string>>> = {
     "spacer_mm",
     "through_end",
     "hole_faces",
+    "connector_sides",
   ]),
   miter: new Set(["type", "ends", "connector", "qty", "hole_faces"]),
   splice: new Set(["type", "ends", "connector", "qty", "gap_mm", "hole_faces"]),

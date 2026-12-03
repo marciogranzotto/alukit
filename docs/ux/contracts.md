@@ -180,7 +180,9 @@ S3 ([s3-decisions.md](s3-decisions.md)) changed these contracts. Each adds, exce
   frames, render ms, hover picks and their ms) and `CORNER_PREFIX` (`corner:`; also in
   `markers.ts`). `ViewerStats` adds `outlineSegments`, `detailSegments`, `joints` (joined, open,
   failed) and `badges`. `fitBox(box)` takes a world box and keeps the view's direction.
-  `onHover` reports a body's id or `corner:<key>`, once per change, in Select with no tool armed.
+  `onHover` reports a body's id or `corner:<key>`, once per change, in Select with no tool armed;
+  *since bc*, on a connector, its connection and, for the words alone, its record, and once more
+  after a revision (below, "The hover after a revision").
   `setGhost` fades the joint markers and badges with the bodies.
 - **`resolveTargets(model, refs, ctx?)`** (`targets.ts`): S3.6's refs (ends, connections, runs,
   patterns, corners, items, open items, suppliers given `ctx.order`); no refs is the whole model.
@@ -190,6 +192,9 @@ S3 ([s3-decisions.md](s3-decisions.md)) changed these contracts. Each adds, exce
   entities that stand for it. `bodies` are what draws them in the scene (a connection's
   fasteners under its id and its bars, a run's bars, a corner's bars), which the view tints,
   pulses, keeps out of the ghost, badges and frames. `boxOf(model, ids, points)` is exported.
+  *Since bc*, a connection's id stands for its connectors too. `boxOf` takes a fourth parameter,
+  whether a connection's connectors are shown (none by default), and `TargetContext` takes it as
+  `connectors`; the whole model's box never counts one.
 - **`corners.ts`**: `cornersOf` is built; adds `cornerKey(ref)` and `pointKey(p)`.
 - **The viewport**: signals `showJoints`, `showProblems`, `colourBy` (`"finish" | "item"`) and
   `drawnCorners` (`viewport/viewer.ts`). The `left` slot is a column down the viewport's left
@@ -251,7 +256,9 @@ S2 ([s2-decisions.md](s2-decisions.md)) changed these contracts. Each adds, exce
   tab's variant and date). `tell(text, error, refs?)` raises a notice, which is
   `{ text, error, refs?, n }` and shows as a toast. `sendCommands(commands, what, { strict?, inline? })`:
   `inline` keeps a refusal out of the toasts, for a form that shows it under itself; S4's and S5's
-  forms do not pass it yet. `heard` holds the `rev` events the tab heard, with when (`heardAt(rev)`).
+  forms do not pass it yet. *Since bc*, it also takes `baseRev?`, the revision the commands were
+  built from (the drawn one by default), and `strict` refuses them when another step came since.
+  `heard` holds the `rev` events the tab heard, with when (`heardAt(rev)`).
   `restore()` answers `{ ok, rev?, kept: string[], message? }`.
 - **Keys** (`keys.ts`): `letterKeys` and `setLetterKeys(on)`, the single-key switch (app-scope
   handlers do not see one printable character while it is off); `isCharacterKey(e)`.
@@ -385,9 +392,10 @@ adds, except the move marked **moved**.*
 - **The viewer** (`src/viewer/scene.ts`, S3's): `setGrab(g)` with `Grab` (`press`, `move(e, held)`,
   `release`, `busy`): a press the app takes as a drag, asked before the camera, the tools and
   Select; a taken press turns the camera off and captures the pointer until the button comes up,
-  and makes no click. `setHandles(h)` with `HandlesState` (`src/viewer/overlay.ts`): grips drawn
-  over every body, draggable or locked, one hot; three lasting materials, so no state links a
-  program. *(Moved in E0: the grips are the gizmo's, `setGizmo({ handles })`, `src/viewer/gizmo.ts`.)*
+  and makes no click. *Since bc*, `busy` is also true while a plane is being picked for an end, and
+  nothing hovers in Select while it is. `setHandles(h)` with `HandlesState`
+  (`src/viewer/overlay.ts`): grips drawn over every body, draggable or locked, one hot; three
+  lasting materials, so no state links a program. *(Moved in E0: the grips are the gizmo's, `setGizmo({ handles })`, `src/viewer/gizmo.ts`.)*
 - **Moved: the joint preview** is `src/ui/tools/preview.ts` (`createPreviewer(viewer, live, rule)`,
   `PreviewAsk`, `PAUSE_MS`, `SNAP_MS`), shared by the draw tool, the end handles and the length
   label; the draw tool's wiring no longer keeps its own. `jointWords` reads a moved bar's own cut
@@ -448,7 +456,7 @@ registers its own actions and keys from its own files.*
 | The seeded actions | `src/ui/inspector/actions.ts`; `src/ui/viewport/actions.ts` | E4; E2 | `inspectorActions()`: `delete` (Delete, Backspace), `join-end`, `replace`, with `joinEnd(c)`, `replaceAsked`, `replaceKey`, `useReplaceAsked`; `viewActions()`: `fit` (F) and `show`. Each returns its undo |
 | Key help rows | `src/ui/keys.ts` | E2 | `KeyHelpRow.or`, other keys that do the same. `keyHelp` holds the described sections; the help shows `helpSections` |
 | The context menu | `src/ui/shell/ContextMenu.tsx` | E2 | `menu`, `openMenu(ctx, at)`, `closeMenu()`, `connectMenu()` (the view's right-click, in Select), `menuEntries(ctx)`, `menuTitle(ctx)`, `MenuEntry`, `ContextMenu`. Styles in `shell.css` (`.context-menu…`) |
-| The pick | `src/viewer/scene.ts`; `src/viewer/pick.ts` | E2 | `Hit` (`id`, `p`, `normal`, `face?`, `station?`); `pickAt(x, y, skip?)` gives one; `onContextMenu(cb)` (a right-click within 4 px; returns the undo); `setHidden(ids)` (since E2.4 it hides by visibility: E2's section). `barHit(ray, bar)` and `hitOn(bars, id, ray, p, normal)`, pure |
+| The pick | `src/viewer/scene.ts`; `src/viewer/pick.ts` | E2 | `Hit` (`id`, `p`, `normal`, `face?`, `station?`); `pickAt(x, y, skip?)` gives one; `onContextMenu(cb)` (a right-click within 4 px; returns the undo); `setHidden(ids)` (since E2.4 it hides by visibility: E2's section). *Since bc*, `Hit` has `connector?`, a connector's record, when a right-click hits one (its `id` is the connection); it only says what was hit. A right-click picks as Select does, whatever the tool; `pickAt` goes through connectors. `barHit(ray, bar)` and `hitOn(bars, id, ray, p, normal)`, pure |
 | Snaps | `src/viewer/snap.ts` | E3 | `SnapOptions.skip` (ids of bars, parts, nodes) replaces the unused `skipBars`; `SnapPoint.of`, the entity a point belongs to |
 | View state | `src/ui/focus.ts` | E2 | `hidden`, `isolated` signals; the tools pass `hidden` as their picks' and snaps' skip |
 | The gizmo | `src/viewer/gizmo.ts`; `src/viewer/scene.ts` | E3 | `GizmoPart`, `GizmoHandle` (`key`, `at`, `axis?`, `locked?`), `GizmoSpec` (axes `{ at, parts }`, or `{ handles, hot? }`), `GizmoDrag`, `Gizmo` (the scene's, built once; the viewer links its programs, hidden parts too, before its first frame), `gizmoPartAt`, `handleAt`, `gizmoDrag`, `mmPerPx`, `GIZMO_PX`, `GRAB_PX`. Viewer: `setGizmo(spec)`, `gizmo()`, `onGizmoDrag(cb)`. **Moved:** `Viewer.setHandles` and `HandlesState` are gone; the end handles show `{ handles }` |
@@ -534,10 +542,14 @@ everything below: E1; other streams add to it only.*
   (`src/ui/outline/rows.ts`): a group's rows, its subgroups' first (e2 8).
 - **`src/ui/focus.ts`** (the view state E0 made, E2's): `drawnBodies(m)`, `bodiesOf(m, refs)` (what draws the refs, as
   `resolveTargets` says), `hide(m, refs)`, `isolate(m, refs)`, `showAll()`, `hiddenCount(m, h)`.
-  `isolate` writes the rest into `hidden` and the refs into `isolated` (e2 12, 13).
+  `isolate` writes the rest into `hidden` and the refs into `isolated` (e2 12, 13). *Since bc*,
+  `drawnBodies` counts a connection that draws connectors, whether they are shown or not, and
+  `Hover` has `connector?`, the record for the hover label's words, and a `from` of `pick`, the
+  body an end's pick would take.
 - **`src/ui/viewport/size.ts`**: `sizeOf(m, refs?)` (the bounding box of what draws the refs, or of
-  every body), `extentOf`, `sizeNumber`, `sizeText` (`1000 × 600 × 750 mm`), `altHeld`,
-  `connectSizeBox()` (e2 16, 17). **`src/ui/viewport/navigation.ts`**: `navigation` (`"mouse" |
+  every body; *since bc*, a connection among the refs brings its shown connectors, and every body
+  brings none), `connectorShown(connection)` (*since bc*), `extentOf`, `sizeNumber`, `sizeText`
+  (`1000 × 600 × 750 mm`), `altHeld`, `connectSizeBox()` (e2 16, 17). **`src/ui/viewport/navigation.ts`**: `navigation` (`"mouse" |
   "trackpad"`, kept as `alukit.navigation`), `setNavigation`, `connectNavigation()` (e2 18).
 - **`Viewer`** (`src/viewer/scene.ts`): `setHidden(ids)` hides by visibility (e2 11);
   `setDimensions({ box, words } | undefined)`, the size box, labels `size-w`, `size-d`, `size-h`;
@@ -609,12 +621,18 @@ marked with another owner, whose files E4 changed by the smallest addition.*
   that claims an end and why it fails; `planeWords(plane)`, an end's own plane in words.
 - **End edits** (`src/ui/inspector/endEdits.ts`, new, pure): `endFields`, `planeKind`,
   `endPatch(m, bar, end, set)`, `faceStops`, `endStopsNear`, `detachBatch`, `planeBatch`,
-  `pickedPlane(m, pick, hit)`, `EndPick` (`{ bar, end, kind: "face" | "end" }`). The rows
+  `pickedPlane(m, pick, hit)`, `EndPick` (`{ bar, end, kind: "face" | "end" }`). *Since bc*,
+  `endPatch`, `detachBatch` and `planeBatch` each give an `EndEdit`: its `commands`, and `how` they
+  are sent, as `sendCommands`' options. Every sender passes `how` on and never decides it.
+  `planeBatch` also sets to `null` each key that the saved plane has and the new one doesn't, as
+  `setBar` merges them. The rows
   (`Ends.tsx`: `EndRows`) carry `row-end-{e}`, `end-cut-{e}`, `end-extend-{e}`, `end-plane-{e}`,
   `end-face-{e}`, `end-flush-{e}`, `end-pick-{e}`, `end-detach-{e}`, `end-pick-note`.
 - **The end pick** (`src/ui/tools/wire/ends.ts`): `endPick`, a signal (`EndPick` and an optional
   `why`); while set, the end handles' grab takes the next press in Select, sends the plane, and
-  clears it; Esc (scope `tool`), another selection or another tool clears it.
+  clears it; Esc (scope `tool`), another selection or another tool clears it. *Since bc*, a press
+  on a body that gives no plane keeps it and says why, and a press on empty space clears it (e4 4).
+  Its edit is `strict`, from the revision it was built on.
 - **The bar's actions** (`src/ui/inspector/barActions.ts`, new): `barActions()` registers
   `split-here`, `split-at`, `reverse` and `add-hole` (group `bar`), returning the undo;
   `splitAsked` and `holeAsked`, the forms the menu opens; `splitHere(c)`, `holeHere(c)`,
@@ -926,6 +944,7 @@ Each adds to an interface above; the owner stays the stream that made it. S2 own
   shape, `barFigure`, and `figureDrawing`, paths in paint order with a tone each (`seam` ones are
   lines in a face's tone, over a smooth edge to a later face; faces have no stroke); `drawingOf`
   (`catalog/drawings.ts`) caches them. No three.js, and the 3D view draws none of it (cp 15, 17).
+  *Since bc*, a `Figure` can be `{ kind: "connector"; drawing }`, from `connectorDrawing` (below).
 - **Tokens** (S4's `tokens.css`): `--photo-ground` (white in both themes); `--fig-shade`,
   `--fig-lit`, `--fig-edge` and `--fig-hole`, a drawing's. The outline is in `contrast.ts`'s
   `PAIRS`, 3:1 on `--bg-well` (cp 18).
@@ -991,3 +1010,74 @@ except those marked **moved**; the owner stays the stream that made it.*
   A part that focuses a control of its own as it comes goes through it, as `focusAsked` does.
 - **`chunkLimit()`** (`src/build/chunk-limit.ts`): the Vite plugin that fails a build with a
   JavaScript file over 500,000 bytes.
+- **Moved, 2026-12-02 (butt connectors' merge of the above): `num` and `isValuedObject`** are
+  `catalog/schema/valued.ts`'s, which imports types alone (they were `catalog/schema/common.ts`'s,
+  which loads Zod). `common.ts` no longer exports them; `catalog/index.ts` still does
+  ([integration-decisions.md](integration-decisions.md) 33, which has the merge's sizes too).
+- **Moved, 2026-12-02 (butt connectors): `clearSides`** is `core/corners/sides.ts`'s, which
+  imports nothing, with the two readers of a written connection it needs, `isObject` and
+  `endsOf`; `batch.ts` imports all three from there. It was `core/corners/batch.ts`'s, which loads
+  only with the corner inspector, and the end edits, which load at startup, need it. `batch.ts`
+  no longer exports it ([integration-decisions.md](integration-decisions.md) 33).
+
+## Butt connectors: the shared contract
+
+*Drawing a butt's connectors in 3D ([the plan](../notes/butt-connectors-3d-plan.md), "bc"). The
+records are display only: no count, cut, order, machining or head seat reads them. The owners are
+the plan's: A (core and CLI), B (geometry, export and catalogs) and C (app). An interface changes
+only by adding, and only its owner changes it.*
+
+| Interface | File | Owner | What it is |
+|---|---|---|---|
+| What a connector is drawn from: `ConnectorFidelity`, `ConnectorShape`, `ConnectorEstimate`, `ConnectorDrawing`, `connectorDrawing(item)` | `src/core/connector-shape.ts` | B | The one source of shapes: an item's drawing, or undefined when it has none. Derive reads a record's `fidelity` from it (`none` when undefined), and `display.ts` and the pictures their shapes. An angle and a box are in their item's frame (§3.2); a pin is in its pose's, from the middle of its head's bearing face. A pin that isn't also a corner is drawn only as a pin: one without a valid pin shape has no drawing, even with a `bbox_mm`. An item that is both can have its box, but is `no-rule` and never has a pose. It imports nothing from `src/mesh/` or `src/ui/`, and no three.js (a test) |
+| The shape's rules: `connectorShapeProblems(item)`, `ConnectorShapeProblem`, `profileProblem(ring, holes)`, `cornerPlanes(item)`; `pinHead(shape)`, `ARC_CHORDS` | `src/core/connector-shape.ts` | B | What is wrong with an item's `shape`, each with its `field`: the catalog check reports it, and `connectorDrawing` draws the shape only when there is nothing. `profileProblem` checks an angle's outline and openings, `cornerPlanes` gives a corner's two mount planes, `pinHead` is the pin's head that the mesh and the pictures share, and `ARC_CHORDS` is how many chords a tip's or a dome's arc has |
+| Triangles and edges: `connectorMesh(shape, neck = 0)`, `connectorEdges(shape, neck = 0)` | `src/mesh/connectors.ts` | B | In the shape's own frame. The viewer uses both, and the GLB the triangles. Edges are pairs of end points; `open` is the ring where a pin's known neck stops, there only when some neck is. This file loads three.js, through `items.ts`. Nothing that the core or the catalog reaches may import it, and that includes `display.ts`. A test looks for this file itself, not only for three.js |
+| A shape's box: `connectorBounds(shape, neck = 0)` | `src/mesh/connector-bounds.ts` | B | In the shape's own frame, with no mesh and no three.js (a test). `connectorCorners` (below) turns it into a posed connector's corners |
+| A connector item's optional `shape` | `src/catalog/schema/items.ts`; `src/catalog/check.ts` | B | A joint recipe has none. `catalog check` reports each problem of `connectorShapeProblems` as a `connector-shape` **error**: every value needs its own `src`, every estimate `low`, `high` and a `note`, and each length's whole range must allow a shape. An item whose shape has a problem is drawn as its box, or not at all |
+| Records: `ConnectorInstance`, `ConnectorPose`, `ConnectorSidePlace`, `ConnectorChoice`, `ConnectorReason`; `Derived.connectors` | `src/core/derive/types.ts`, `derive.ts` | A | Placed at the end of stage 4 (§2 of the plan). A bracket's pose is its item frame (§3.2). A pin's starts at the middle of its head's bearing face, with z toward the butting bar. `reaches` names members and brackets. A choice's `reaches` (an addition after the designer review) names the members its box would reach there, never a bracket. Nothing stores a record's id, which can change when a side is chosen |
+| `ConnectorUnit`, `SystemMisfit`, in `GenOut.units` | `src/core/derive/types.ts`, `fastenings.ts` | A | What `hardware.ts` hands to placement, and all that placement reads from it: one for each place where a butt counts connectors, with whether derive holds every joined bar, the own connector's systems and misfits, and a pin's seat. Connectors a fastener set holds get units too |
+| `connectors` in `alukit.derived/1`: `connectorJson` | `src/core/derive/output.ts` | A | Always written, after `recipes` (when there are any) and before `diagnostics`, also when it is `[]`. `derive --select connectors` prints it. As with any `--select`, it also keeps `schema`, `variant` and `lock`, when the model has them |
+| The same records for the viewer: `ConnectorJson`, `ConnectorChoiceJson`, `ConnectorSideJson`, `MeshInput.connectors` | `src/mesh/model.ts` | B | The names of the JSON (`at_mm`, `across_mm`, `neck_mm`). `output.ts` imports nothing from `src/mesh/`; `output.test.ts` (A) holds `connectorJson`'s type to `ConnectorJson`, field by field for each status, when the types are checked. A change to either needs both owners |
+| The items' drawings: `MeshInput.display.connectors`, `displayConnectors(derived, own)` | `src/mesh/model.ts`, `display.ts` | B | By full item id, for each item among the records that has a drawing, also when its records have no pose. Each item is read once. A record's `item` finds its drawing, and its `neck_mm` says how much of a pin's neck to draw |
+| `Model.derived.connectors`, `Model.display.connectors`, `meshInput` | `src/ui/model.ts` | C | Passed to the viewer as the model has them |
+| `ConnectorSide`, `ConnectorSides`; a butt's optional `connector_sides` | `src/core/project/schema.ts` | A | The sides a butt's own corner brackets take at each end. Its errors, its references, and how reverse, mirror, split and copies change it, are in the plan's §2.6. On the template, an entry that can't be used, or conflicts, is an error, unless an error on the butt already explains it. A pattern's copies report none, so one that fails only on a copy is never reported (a known limit) |
+| `revision verify` and `connectors` | `src/core/revision/revision.ts` | A | A stored derived model without the key is not compared on it. One that has the key is, also when it is `[]`. Every other key is compared as before |
+| The viewer's connectors: `ConnectorLayer`, `ConnectorInput`, `ConnectorPaint`, `DrawnConnector` | `src/viewer/connectors.ts` | C | Draws, hides, tints and picks them, with five materials that last as long as it does. Context shares the translucent surface with boxes and assumed places |
+| Picking them: `Pickable`, `Reached`, `reach`, `PosedConnector`, `drawnConnectors(records, drawings)`, `connectorCorners` | `src/viewer/pick.ts` | C | `reach` finds what a ray is on, for Select (connectors too) or for a tool (through them). `drawnConnectors` gives the posed records that have a drawing, which the view, the boxes and `drawnBodies` share |
+| On `Viewer` (`src/viewer/scene.ts`): `setConnectorsShown(on)`, `connectors()`, `clearHover()`, `gizmoPartAt(x, y)`, `onView(id, connector?)`, `onViewNear(ids, connector)` | `src/viewer/scene.ts` | C | `setConnectorsShown` changes what is drawn, what Select picks and what a selection's box holds; what is hidden stays hidden. `connectors()`, and the test hook's, are for tests and scripts. `onView` says where a bar, a part, a connection or one drawn connector is on the view now, as a `ViewBox`: fractions of the view, so saying it lays nothing of the page out. `onViewNear` says it of each of some members (bars, parts, or connectors by their records' ids) only near a drawn connector's joint: the part of its box within that connector's own size of the joint and of its own box, where any place it could take stands. The hover label keeps clear of those its words name (the designer's re-check; call 178) |
+| A box on the view: `ViewBox`, `onPage(box, view)` | `src/viewer/labels.ts` | C (additions) | `onPage` puts a `ViewBox` on the page, given the view's own box there |
+| A joint's box: `jointCorners(m, end, through?)`, `barSectionAt(bar, view, onBar, p)` | `src/mesh/bars.ts` | B (additions) | Pure. A butting end's face and the through bar's section at the end's design point. `Viewer.fitSelection` adds it for a selected joint's shown pin, whose through bar is the joint marker's there (design call 171) |
+| **The hover after a revision**: `setModel`, `onHover`, `Grab.busy` | `src/viewer/scene.ts` | C (additions) | `setModel` makes one hover pick due where Select's pointer rests. It waits until no button is down, the grab isn't `busy` (asked for this too) and the camera is still. Until then, or with nowhere to pick, `onHover` says that nothing hovers. The view keeps only a place on the page, never what was there |
+| **A drag the view loses**: `Grab.cancel()`, `GizmoDrag.phase` `"cancel"` | `src/viewer/scene.ts`, `src/viewer/gizmo.ts` | C (additions) | When the view loses a drag's pointer without a release (a `pointercancel`), the drag is aborted with no step, as Esc aborts one: the grab hears `cancel()`, and the gizmo's users a `cancel` phase. So is a drag of the axes when `setGizmo` takes them away under it (undefined, or grips), and the camera comes back. Every grab, and Move's arrow and Rotate's rings, pass it to `Gestures.cancel`. A release still commits, through the same ending (`endDrag`) |
+| The app's state: `showConnectors`; `ViewPointer`, `viewPointer`, `viewHover(id, connector?)` | `src/ui/viewport/viewer.ts` | C | `showConnectors` is the **Connectors** button in the Show group: on when the page loads, and as it was set until the page reloads |
+| **The connector a click selected by**: `select(ids, mode, crossed?, picked?)`, `pickedConnector(sel?)`; `Viewer.onSelect`'s `connector` | `src/ui/focus.ts`, `src/viewer/scene.ts` | S2, C (additions) | A click on a connector gives its record with its connection's selection. It belongs to that selection by identity, as `crossedEnds` does, so any other change of the selection leaves it behind. `ConnectorRows` brings that connector's line and its end's sides into view, once for that selection (the designer review's finding 6) |
+| **Scrolling the inspector alone**: `revealIn(scroller, els)`, `scrollerOf(el)`, `nearestShift` | `src/ui/inspector/reveal.ts` | C | Brings each element into its scroller's view in turn, the last one in view at the end, and scrolls nothing else: `scrollIntoView` scrolls every scrolling ancestor, and moved the clipped app sideways at narrow widths (the re-check's 4a; call 174). `scrollerOf` is the nearest ancestor that scrolls up and down, the inspector's column for its rows |
+| The label by the pointer: `PointerLabel`, `PointerCheck`, `trackPointer`, `checkPointer`, `usePointerLabel`, `watchBox`, `pointerLabelAt`, `labelWidth`, `POINTER_GAP_PX` | `src/ui/viewport/pointer-label.ts` | C | What a click would do, said by the pointer, and kept inside the view. Given an `avoid` (`pointerLabelAt`'s, `LabelPage.avoid`, `usePointerLabel`'s), it keeps clear of those boxes as the selection's label keeps clear of the gizmo (`clearOf`), and is placed again after each frame (`PointerLabel.avoidChanged`): the hover label keeps off what it names. Given an `also` too (each one's last argument or member), it keeps clear of those as well where one move can, and of `avoid` alone where not (`clearOfFirst(box, view, lists, gap)`, `src/viewer/labels.ts`): a connector's hover label and the bars its words name near the joint (`Viewer.onViewNear`, `hoverNames` in `words.ts`; call 178). `pointerLabelAt` keeps `EDGE_GAP_PX` from the view's edges, as `clearOf`'s places do, and on an axis where neither side fits takes the one moved the less (`nudgeAlong(lo, hi, vlo, vhi, gap)`, `labels.ts`, an addition: `nudgeInside` on one axis, which `nudgeInside` now uses unchanged; call 179) |
+| The words: `hoverWords`, `statusWord`, `statusWhy`, `connectorStatus`, `connectorShapeWords`, `connectorEstimates`, `estimateWords`, `reachWords`, `sideWords`, `placeWords`, `choiceWords`, `ownSideWords`, `placesAt`, `samePlace`, `sharesEnd`, `togetherWords` | `src/ui/viewport/words.ts` | C | Shared by the hover and the inspector. `reachWords(m, r, places?, told?)` says what each listed place's box reaches when `places` is true (the hover), and leaves out what `told` has said already (the inspector's line, whose own place says it under Places; call 176); `choiceWords` says a listed place with what its box would reach there (the inspector's places and the side's list). `statusWhy(m, r, ask?, shared?, listed?)` and `connectorStatus(m, r, ask?, shared?)` say places by their world directions (call 176). Those three took the model first at the designer's re-check, a change and not an addition: a sentence needs it for the directions, as `sideWords` does, and every caller is C's own (`words.ts`, `ConnectorRows.tsx`). `statusWhy` lists no place when `listed` (the inspector's lines, which give them under Places), and `hoverWords(m, id, corners, connector?, editable?)` asks for no choice when `editable` is false (a read-only project). `connectorShapeWords` says only "not drawn, as it isn't placed" of a record with no pose. `sideWords(m, end, face, across?, list?)` leads with the world direction, "world +X face of b2 (+x), 20 mm toward −Y", with the minus sign; `list` (also on `placeWords`, `choiceWords` and `ownSideWords`) says it as the side's list does, "-X face of b2 (-x)", so typing a sign takes it (call 172), and with an offset puts the offset first, "20 mm toward -Y on the +X face of b2 (+x)" (call 175) |
+| The inspector: `ConnectorRows`, `CopyConnectors` and their rows' models (`connectorModel`, `connectorLines`, `estimatesOf`, `sideKeys`, `sideProblems`, `problemsAt`); the edits (`savedSides`, `sideOf`, `listedAs`, `placeKey`, `chooseSideEdit`, `clearSideEdit`, `clearSidesFromEdit`, `isMissing`, `missingEnds`, `clearMissingEdit`) | `src/ui/inspector/ConnectorRows.tsx`, `connection.ts` | C | Each change is one `setConnection`. A copy's rows are read-only. Both are fields, in the chunk whose entry is `SelectedFields.tsx` ("Startup size", above), which shows `CopyConnectors` for a pattern's copy. `faceDirection(m, bar, face)` (`src/ui/inspector/words.ts`) gives a face's world direction, when it is along an axis |
+| **Strict edits**: `sendCommands(…, { strict?, inline?, baseRev? })`, `useSend().send(…, { strict?, baseRev? })`, `EndEdit` | `src/ui/store.ts`, `src/ui/inspector/Fields.tsx`, `endEdits.ts` | C (additions) | Edits of saved sides, every edit of an end's plane (the end pick's too, `wire/ends.ts`) and Free are `strict`, from the revision their model has. So is clearing an end's cut or extension where that removes the whole end, or all of the bar's `ends`. Each could undo a step in between, or remove what it added. Such an edit is refused with "the project changed meanwhile; try again on the new revision". A cut or extension that only changes its own field isn't strict |
+| **Going back after a refusal**: `CommitInput`'s `onCommit(text, back)` | `src/ui/inspector/Fields.tsx` | C (additions) | A refused text stays as typed unless `onCommit` calls `back`, which does nothing if something has been typed since. Otherwise the field goes back to the value as written by then, and has the focus again if it had it when it committed and nothing else has it. Only an end's extension calls `back`, when a clear is refused |
+| **The inspector's lists**: `.insp-select` | `src/ui/styles/inspector.css` | S5 (additions) | In the inspector's text (`font: inherit`), as `.insp-input` and buttons are, so every list in the inspector follows the text tokens (the designer review's finding 7). At 1× a list draws in the body's font and size instead of the browser's own, at the same 24 px height (call 173) |
+
+**An angle's profile.** Its points are `[x, z]`, and it is swept along y from `y0` to `y1`.
+
+- `ring` is its outline, and `holes` its openings. `holes` is always there, and is `[]` without one:
+  a strut closes off an opening, so a strutted angle has one.
+- By the sign of `area2` (`src/core/derive/polygon.ts`) of those points, `ring` is
+  counter-clockwise (positive) and each hole clockwise (negative).
+- The outline is simple. Each hole is simple and strictly inside it, and no two holes touch or
+  overlap. The area left, the sum of their `area2`, is positive.
+- The mesh cuts the holes through both end faces and walls them inside, and the edges include
+  them. A shape that breaks these rules is not made: its item is drawn as its box.
+
+**An estimate's `field`** is its path in the item: the keys down to the value, from the item
+itself, joined by `/`, as the catalog names a field (`getAt` in `src/catalog/merge.ts`).
+`shape/stand_mm`, `shape/strut/t_mm` and `dims/k_mm` are examples. It leads to the estimated value,
+and the value, range and note beside it in `estimated` are that value's own (a test).
+
+**The catalog's pictures** use `connectorDrawing` and `ConnectorShape`, never `connectorMesh`: they
+paint prisms with holes, not triangles. A `Figure` of kind `connector` holds the
+`ConnectorDrawing`. Its cases are in `figure.ts`, `drawing.ts` and `item-figure.ts` in `src/mesh/`,
+and its words in `src/ui/catalog/picture.ts`. A connector with no drawing has no figure, even with
+a `bbox_mm`. Only the tests compare the pictures with `connectorMesh`, with a pin's `neck` 0. Both
+make a pin's head from `pinHead`, in a file without three.js.

@@ -3,6 +3,7 @@ import { barCorners } from "../mesh/bars.ts";
 import { applyMatrix } from "../mesh/data.ts";
 import type { V3 } from "../mesh/model.ts";
 import { partShape } from "../mesh/place.ts";
+import { connectorCorners, drawnConnectors } from "../viewer/pick.ts";
 import { cornerKey, cornersOf } from "./corners.ts";
 import type { Model } from "./model.ts";
 
@@ -38,6 +39,8 @@ export interface Targets {
 /** What else may resolve refs: the order answer, for suppliers' lines. */
 export interface TargetContext {
   order?: { suppliers?: readonly { supplier: string; lines: readonly { item: string }[] }[] };
+  /** Whether a connection's connectors are shown, so that the box holds them (bc). */
+  connectors?: (connection: string) => boolean;
 }
 
 /** The kinds of document entity a ref may name, as the outline lists them. */
@@ -205,8 +208,8 @@ export function resolveTargets(m: Model, refs: readonly Ref[], ctx: TargetContex
       for (const t of [...strings(pattern.template), ...copies]) if (isEntity(m, t)) draw(t);
       return;
     }
-    // A connection: itself (its fasteners) and its bars, and where it is: its first fastener's
-    // head, else its first end.
+    // A connection: itself (its fasteners and connectors) and its bars, and where it is: its
+    // first fastener's head, else its first end.
     const cbars = connectionBars(id);
     draw(id);
     for (const b of cbars) draw(b);
@@ -220,19 +223,21 @@ export function resolveTargets(m: Model, refs: readonly Ref[], ctx: TargetContex
   };
 
   for (const r of refs) resolve(r, 0);
-  const box = boxOf(m, refs.length === 0 ? undefined : bodies, points);
+  const box = boxOf(m, refs.length === 0 ? undefined : bodies, points, ctx.connectors);
   return { ids, bodies, points, ...(box ? { box } : {}) };
 }
 
 /**
  * The box of some entities' bodies and of some points, in world coordinates: bars by their
- * bodies' corners, parts by their placed boxes, a connection by its fasteners. Every body when
- * `ids` is undefined.
+ * bodies' corners, parts by their placed boxes, a connection by its fasteners, and by its
+ * connectors where `connectors` says they are shown (bc). Every body when `ids` is undefined,
+ * and no connector: the model's box never counts one.
  */
 export function boxOf(
   m: Model,
   ids: readonly string[] | undefined,
   points: readonly V3[] = [],
+  connectors: (connection: string) => boolean = () => false,
 ): [V3, V3] | undefined {
   const lo = [Infinity, Infinity, Infinity];
   const hi = [-Infinity, -Infinity, -Infinity];
@@ -273,6 +278,13 @@ export function boxOf(
       f.head[1] + f.axis[1] * f.len,
       f.head[2] + f.axis[2] * f.len,
     ]);
+  }
+  if (wanted) {
+    const drawn = drawnConnectors(m.derived?.connectors, m.display?.connectors);
+    for (const { record, drawing } of drawn) {
+      if (!wanted.has(record.connection) || !connectors(record.connection)) continue;
+      for (const c of connectorCorners(record, drawing)) grow(c);
+    }
   }
   for (const p of points) grow(p);
   if (!((lo[0] as number) <= (hi[0] as number))) return undefined;

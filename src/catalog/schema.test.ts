@@ -268,6 +268,7 @@ describe("part frames (draft 2.1)", () => {
       ["datums", { mount: [0, 0, 0] }],
       ["body", { size_mm: [40, 40, 40] }],
       ["mesh", "stud.glb"],
+      ["shape", { kind: "angle", base_mm: 6, stand_mm: 6 }],
     ] as const) {
       const r = Item.safeParse({ ...recipe, [field]: value });
       expect(r.success, field).toBe(false);
@@ -278,6 +279,55 @@ describe("part frames (draft 2.1)", () => {
     }
     // Only `true` says so; a connector with a body leaves the field out.
     expect(Item.safeParse({ ...recipe, recipe: false }).success).toBe(false);
+  });
+
+  it("takes a connector's optional shape, each length a valued field (butt connectors, §4)", () => {
+    const bracket = {
+      kind: "connector",
+      subtype: "bracket",
+      name: "a synthetic angle",
+      fits: ["s40-c8"],
+      prov,
+    };
+    const est = {
+      v: 12.4,
+      src: "est",
+      low: 12.1,
+      high: 12.9,
+      note: "synthetic",
+    };
+    const strut = { base_at_mm: est, stand_at_mm: est, t_mm: { v: 9, src: "src" } };
+    expect(Item.safeParse(bracket).success).toBe(true);
+    for (const shape of [
+      { kind: "angle", base_mm: 11, stand_mm: 9 },
+      { kind: "angle", base_mm: { v: 11, src: "src" }, stand_mm: est },
+      { kind: "angle", base_mm: { v: 11, src: "src" }, stand_mm: est, tip_r_mm: 7 },
+      { kind: "angle", base_mm: { v: 13, src: "src" }, stand_mm: est, strut },
+    ]) {
+      const r = Item.safeParse({ ...bracket, shape });
+      expect(r.success, JSON.stringify(shape)).toBe(true);
+      // Nothing is filled in or dropped: a range and its note reach whoever draws it.
+      expect((r.data as { shape?: unknown }).shape).toEqual(shape);
+    }
+    for (const shape of [
+      {},
+      { kind: "plate", base_mm: 11, stand_mm: 9 },
+      { kind: "angle", base_mm: 11 },
+      { kind: "angle", stand_mm: 9 },
+      { kind: "angle", base_mm: "11", stand_mm: 9 },
+      { kind: "angle", base_mm: 11, stand_mm: 9, fillet_mm: 2 },
+      { kind: "angle", base_mm: 11, stand_mm: { ...est, low: 12.5 } },
+      { kind: "angle", base_mm: 11, stand_mm: 9, strut: { base_at_mm: 60, stand_at_mm: 60 } },
+      { kind: "angle", base_mm: 11, stand_mm: 9, strut: { ...strut, at_mm: 1 } },
+    ]) {
+      expect(Item.safeParse({ ...bracket, shape }).success, JSON.stringify(shape)).toBe(false);
+    }
+    // A connector's alone.
+    const screw = { kind: "fastener", subtype: "screw", name: "a screw", thread: "M8", prov };
+    expect(Item.safeParse(screw).success).toBe(true);
+    expect(
+      Item.safeParse({ ...screw, shape: { kind: "angle", base_mm: 11, stand_mm: 9 } }).success,
+    ).toBe(false);
   });
 });
 

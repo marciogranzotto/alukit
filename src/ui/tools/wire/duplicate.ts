@@ -31,11 +31,19 @@ export const clipboard = signal<readonly string[]>([]);
 /** Whether a tool that takes the pointer for a gesture is on: Select or Move. */
 const pointerTool = () => activeTool.peek() === "select" || activeTool.peek() === "move";
 
-/** Whether the keyboard is the view's or the outline's, so a chord is the app's to take. */
-function onTheView(): boolean {
+/**
+ * Whether the keyboard is the view's or the outline's, so a chord is the app's to take: with the
+ * focus on nothing, on the view's region itself (App.tsx's `main#canvas`, where a click in the
+ * view leaves it, as the canvas can't have it, and where its skip link puts it), or on anything
+ * inside the viewport or the outline. The viewport holds the tool rail and the view's toggles
+ * (Viewport.tsx), so a button of theirs takes them too: a button isn't typing. Not a control or
+ * field elsewhere in the view's region, such as the command bar's field under the view. Duplicate,
+ * Copy and Paste all ask this.
+ */
+export function onTheView(): boolean {
   if (typeof document === "undefined") return true;
   const a = document.activeElement as HTMLElement | null;
-  if (!a || a === document.body) return true;
+  if (!a || a === document.body || a.matches("main#canvas")) return true;
   return a.closest('[data-testid="viewport"], [data-testid="tree"]') !== null;
 }
 

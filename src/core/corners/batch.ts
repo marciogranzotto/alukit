@@ -2,6 +2,7 @@ import type { Command, RawDoc } from "../commands/types.ts";
 import { compareIds } from "../ids.ts";
 import type { CornerRule } from "../project/schema.ts";
 import type { V3 } from "../vec.ts";
+import { clearSides, endsOf, isObject } from "./sides.ts";
 
 /**
  * The batch that arranges corners by a corner rule (D-UX-9, docs/ux/plan.md S5.5): take the
@@ -35,17 +36,10 @@ export interface CornerSpec {
 
 type O = Record<string, unknown>;
 
-const isObject = (x: unknown): x is O => typeof x === "object" && x !== null && !Array.isArray(x);
-
 /** The written connections, by id. */
 function connections(doc: RawDoc): Record<string, O> {
   const c = doc.connections;
   return (isObject(c) ? c : {}) as Record<string, O>;
-}
-
-/** A written connection's ends. */
-function endsOf(c: O): string[] {
-  return Array.isArray(c.ends) ? c.ends.filter((x): x is string => typeof x === "string") : [];
 }
 
 /** The written butts that claim one of these ends, in id order. */
@@ -71,8 +65,9 @@ export function jointsAt(doc: RawDoc, ends: readonly string[]): string[] {
 
 /**
  * The commands that take the corners' joints out: a butt whose ends are all at these corners is
- * removed; one that also has ends elsewhere loses only these corners' ends (`setConnection`). A
- * miter or splice of a corner's ends goes whole: its two ends meet there (E1.4).
+ * removed; one that also has ends elsewhere loses only these corners' ends, with the sides chosen
+ * for them (`setConnection`). A miter or splice of a corner's ends goes whole: its two ends meet
+ * there (E1.4).
  */
 export function takeOut(doc: RawDoc, corners: readonly CornerSpec[]): Command[] {
   const drop = new Map<string, Set<string>>();
@@ -92,7 +87,10 @@ export function takeOut(doc: RawDoc, corners: readonly CornerSpec[]): Command[] 
     out.push(
       kept.length === 0
         ? { cmd: "removeEntity", args: { id } }
-        : { cmd: "setConnection", args: { id, set: { ends: kept } } },
+        : {
+            cmd: "setConnection",
+            args: { id, set: { ends: kept, ...clearSides(c, [...gone]) } },
+          },
     );
   }
   return out;

@@ -1,4 +1,6 @@
+import type { ConnectorFidelity } from "../connector-shape.ts";
 import type { BarItemInfo } from "../items.ts";
+import type { Face } from "../project/schema.ts";
 import type { V3 } from "../vec.ts";
 
 /**
@@ -405,4 +407,154 @@ export interface FaceResult {
   stack: { item: string; qty: number }[];
   /** Every layer is context (gap X11): the context's own joint, its fasteners not counted. */
   context?: true;
+}
+
+// ---------------------------------------------------------------------------------------------
+// A butt's connectors in 3D (docs/notes/butt-connectors-3d-plan.md §2.7, "bc"). Display only:
+// no count, cut, hole, seat or check reads them.
+
+/**
+ * Where a connector's shape stands in the world. For a bracket, it is the item frame (§3.2). For a
+ * pin, it starts at the middle of its head's bearing face, with z toward the butting bar (the
+ * plan's §2.5). y = z × x, so never a reflection.
+ */
+export interface ConnectorPose {
+  origin: V3;
+  x: V3;
+  y: V3;
+  z: V3;
+}
+
+/** A side of a butting bar: its face, and the origin's offset across it, in the station's u. */
+export interface ConnectorSidePlace {
+  face: Face;
+  across: number;
+}
+
+/** A side that `choices` lists. */
+export interface ConnectorChoice extends ConnectorSidePlace {
+  /**
+   * Its face has other places, so a saved side (`connector_sides`) needs its `across_mm`. They
+   * count even when another connector is in their way, so that `choices` leaves them out. The flag
+   * itself is never saved.
+   */
+  several?: true;
+  /**
+   * The members its box goes into there (the box, not proof of a collision), in id order, as a
+   * record standing there lists them; never other brackets, since which of those stand near it
+   * depends on what is chosen. Absent when it reaches none.
+   */
+  reaches?: readonly string[];
+}
+
+/** Why a connector has no pose: the first that applies. */
+export type ConnectorReason =
+  | "no-rule"
+  | "unresolved"
+  | "body"
+  | "end-face"
+  | "fit"
+  | "lifted"
+  | "angled"
+  | "turned"
+  | "no-side"
+  | "clash"
+  | "counted"
+  | "no-seat";
+
+interface ConnectorRecord {
+  /** `<connection>.k<n>`, from 1. It is a view id, never a reference in the document. */
+  id: string;
+  /** The connection that counts it; on a pattern's copy, the copy's id. */
+  connection: string;
+  /** Full item id, `<catalog>:<code>`. */
+  item: string;
+  /** The butting end, `b2.a`. */
+  end: string;
+  /** The mount hole it stands at, when a fastener set holds it: in the butting bar's section. */
+  at?: readonly [number, number];
+  /** What its shape would be drawn from (`connector-shape.ts`), also when it has no pose. */
+  fidelity: ConnectorFidelity;
+  /** Its joint is context (X11). */
+  context?: true;
+}
+
+interface PosedConnector extends ConnectorRecord {
+  pose: ConnectorPose;
+  /** A bracket's side; a pin has none. */
+  side?: ConnectorSidePlace;
+  /** A pin: how much of its neck, from its bearing face toward the butting bar, is known. */
+  neck?: number;
+  /** Members and brackets its box goes into (the box, not proof of a collision), in id order. */
+  reaches?: readonly string[];
+}
+
+/** One connector with a body that a butt counts: where it stands, or why it has no pose. */
+export type ConnectorInstance =
+  | (PosedConnector & {
+      status: "placed";
+      /** `fit`: the only place left. `chosen`: connector_sides. `seat`: a pin at derive's seat. */
+      by: "fit" | "chosen" | "seat";
+      /** When `chosen`: as below. */
+      choices?: readonly ConnectorChoice[];
+    })
+  | (PosedConnector & {
+      status: "assumed";
+      /**
+       * `sides`: a pick, where the rule proves no more. `clearance`: its only place may hit a
+       * member. `conflict`: the only place left, but the connectors near it don't all fit.
+       */
+      why: "sides" | "clearance" | "conflict";
+      /**
+       * Its end's sides that meet no other connector's saved side or certain bracket, its own side
+       * among them. Each can be saved (`connector_sides`) as its end's only side. Two of them saved
+       * together can meet, and each is then an error.
+       */
+      choices: readonly ConnectorChoice[];
+    })
+  | (ConnectorRecord & {
+      status: "unplaced";
+      reason: ConnectorReason;
+      /** One sentence in the same words as diagnostics: ids, faces and numbers to 0.01. */
+      text: string;
+      /** The entities it names, in id order. */
+      refs?: readonly string[];
+    });
+
+/** A joined bar whose system a connector doesn't fit, or that has none, with its item. */
+export interface SystemMisfit {
+  bar: string;
+  item: string;
+  system?: string;
+}
+
+/**
+ * The connectors a butt counts in one place at one butting end: what `hardware.ts` hands over
+ * (`GenOut.units`), and all that placement reads from it.
+ */
+export interface ConnectorUnit {
+  connection: string;
+  /** False on a pattern's copy, whose template reports the errors. */
+  report: boolean;
+  end: string;
+  item: string;
+  /** Absent: the butt's own connector. Otherwise the mount hole it stands at. */
+  at?: readonly [number, number];
+  /** How many stand at this place. */
+  qty: number;
+  /**
+   * Whether every joined bar is held, as derive judges it (its `fit` error says which isn't). A
+   * through bar can be held by a sleeve, a screw through it or another butt's fastener, none of
+   * which uses its grooves, so this doesn't say that a connector fits them (`systems`).
+   */
+  fits: boolean;
+  /**
+   * For the butt's own connector, by system alone and whatever else holds a bar: the systems it
+   * fits, and the through bar and this end's bar where theirs is none of them.
+   */
+  systems?: { fits: readonly string[]; misfits: readonly SystemMisfit[] };
+  /** A spacer or a stack lies between the two faces. */
+  lifted: boolean;
+  /** Where derive seated this pin's head. */
+  seat?: { point: V3; neck: number; cross?: Face };
 }

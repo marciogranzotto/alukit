@@ -94,6 +94,9 @@ table.kv.fields td {
   max-width: 0;
 }
 
+/* A list is in the inspector's text, as its inputs are, so it grows with the text tokens: a
+   browser draws one in its own font and size otherwise, which stayed put when the text grew and
+   broke its words mid-word (the designer review's finding 7) */
 .insp-select {
   max-width: 100%;
   min-height: 24px;
@@ -101,6 +104,7 @@ table.kv.fields td {
   color: var(--text-1);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-control);
+  font: inherit;
 }
 
 .insp-input {
@@ -135,6 +139,52 @@ table.kv tr.row-errors td {
 
 table.kv .btn {
   margin-left: var(--sp-2);
+}
+
+/* A butt's connectors (bc): a line each, then what is estimated in their items' shapes. Their
+   reasons and notes can be long: all of them wrap, whole, with a note's own line breaks */
+.connector-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.props .connector-lines p,
+.props .connector-end p,
+.props .connector-estimates p {
+  margin: 0;
+}
+
+/* A connector's status, in these lines only, wraps its words as the lines do when the column is
+   narrow or the text large; elsewhere (the sheets) it keeps to one line (tables.css). Its glyph
+   stays beside the first word, centred on the first line as on a line of its own (14 px is
+   StatusGlyph's size) */
+.connector-lines .status-mark {
+  white-space: normal;
+  align-items: flex-start;
+}
+
+.connector-lines .status-mark .glyph {
+  margin-top: calc((var(--lh-small) - 14px) / 2);
+}
+
+.connector-estimates {
+  margin: 0;
+}
+
+.connector-estimates dt {
+  color: var(--text-2);
+}
+
+.connector-estimates dd {
+  margin: 0 0 var(--sp-2);
+}
+
+.connector-note {
+  white-space: pre-wrap;
 }
 
 /* An end's row (E4.1): its words, then its cut, extension and plane, each a line that wraps */

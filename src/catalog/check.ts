@@ -1,3 +1,4 @@
+import { connectorShapeProblems } from "#core/connector-shape.ts";
 import { compareIds } from "#core/ids.ts";
 import { snapInt } from "#core/quantum.ts";
 import { type SectionProperties, sectionProperties } from "#core/section-properties.ts";
@@ -5,8 +6,9 @@ import { type Diagnostic, sortDiagnostics } from "./diagnostics.ts";
 import { type BuiltSection, buildSection, type CatalogSet } from "./link.ts";
 import { type LoadedCatalog, type LoadedItem, splitRef } from "./load.ts";
 import { CENTRED_NOTE } from "./rails.ts";
-import { isValuedObject, num, type Valued } from "./schema/common.ts";
+import type { Valued } from "./schema/common.ts";
 import type { BarItem, Item } from "./schema/items.ts";
+import { isValuedObject, num } from "./schema/valued.ts";
 
 /**
  * `alukit catalog check` (design §3.6): computed against published for every bar with a
@@ -212,6 +214,14 @@ export function checkCatalog(
           });
         }
       });
+      // An item whose shape can't be drawn is drawn as if it had none, without a word in the app:
+      // as its box if it has one with room in it, and otherwise not at all. So each thing wrong
+      // with the shape is an error here (bc). The rules are the ones the drawing uses. They try
+      // every length's whole range: a range that allows no shape contradicts the data, even where
+      // the values themselves make one.
+      for (const p of connectorShapeProblems(it)) {
+        add("error", "connector-shape", p.message, li.files, li.id, p.field);
+      }
       // A splice taps one core per stud (acceptance gap A8): its positions number its studs.
       const sp = it.splice;
       if (sp?.tap) {

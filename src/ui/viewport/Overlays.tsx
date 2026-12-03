@@ -1,19 +1,21 @@
 import { signal } from "@preact/signals";
 import { useEffect, useRef } from "preact/hooks";
 import type { V3 } from "../../mesh/model.ts";
-import { placeInside } from "../../viewer/labels.ts";
+import { onPage, type PageBox, placeInside } from "../../viewer/labels.ts";
 import { ItemSwatch } from "../common/ItemSwatch.tsx";
 import { clearShow, hover, selection, show, shown } from "../focus.ts";
 import { ProblemList, ProblemRow } from "../problems/ProblemRow.tsx";
 import { problemList } from "../problems/source.ts";
-import { model } from "../store.ts";
+import { model, readOnly } from "../store.ts";
 import { resolveTargets, type Targets } from "../targets.ts";
 import { theme } from "../theme/theme.ts";
 import { inkOn, viewTheme } from "../theme/tokens.ts";
 import { LengthLabel } from "../tools/LengthEdit.tsx";
 import { gesture } from "../tools/state.ts";
+import { usePointerLabel } from "./pointer-label.ts";
+import { connectorShown } from "./size.ts";
 import { colourBy, drawnCorners, ghostsRest, viewer } from "./viewer.ts";
-import { endsWords, hoverWords, itemCode, legendItems } from "./words.ts";
+import { endsWords, hoverNames, hoverWords, itemCode, legendItems } from "./words.ts";
 
 /**
  * What the viewport draws in the page over the canvas (docs/ux/visual-design.md §5.3; plan
@@ -78,15 +80,33 @@ export function HoverLabel() {
   const m = model.value;
   const p = pointer.value;
   const id = h?.from === "view" ? h.ids[0] : undefined;
-  // Not while a gesture runs: the readout by the pointer says what matters then (review n5).
-  if (id === undefined || !m || !p || gesture.value) return null;
-  const lines = hoverWords(m, id, drawnCorners.value);
+  const host = useRef<HTMLDivElement>(null);
+  // Not while a gesture runs: the readout by the pointer says what matters then (review n5). A
+  // read-only project's words ask for no choice, as the inspector's controls are off (the
+  // designer review's finding 11). A step in flight turns them off too, but only until its answer.
+  const lines =
+    id === undefined || !m || !p || gesture.value
+      ? undefined
+      : hoverWords(m, id, drawnCorners.value, h?.connector, !readOnly());
+  // Never over what it names (the review's finding 1): the label keeps clear of its box on the
+  // view, as the selection's label keeps clear of the gizmo. A connector's label keeps clear too,
+  // where it can, of the bars its words name, near its joint (the designer's re-check).
+  const v = viewer.value;
+  const named = (view: PageBox): PageBox[] => {
+    const at = id === undefined ? undefined : v?.onView(id, h?.connector);
+    return at ? [onPage(at, view)] : [];
+  };
+  const picked = h?.connector;
+  const record =
+    picked === undefined ? undefined : m?.derived.connectors?.find((r) => r.id === picked);
+  const near = (view: PageBox): PageBox[] =>
+    record && picked !== undefined && v
+      ? v.onViewNear(hoverNames(record), picked).map((b) => onPage(b, view))
+      : [];
+  usePointerLabel(host, lines?.join("\n"), p, named, near);
+  if (!lines) return null;
   return (
-    <div
-      class="hover-label"
-      data-testid="hover-label"
-      style={{ left: `${p.x + 14}px`, top: `${p.y + 14}px` }}
-    >
+    <div class="hover-label" data-testid="hover-label" ref={host}>
       {lines.map((l, i) => (
         <div key={i} class={i === 0 ? "first" : undefined}>
           {l}
@@ -148,7 +168,8 @@ export function Callout() {
   const go = (d: number) => {
     const next = (k + d + n) % n;
     step.value = next;
-    const one = resolveTargets(m, [t.ids[next] as string]);
+    // Framed with its connectors where they are shown, as Show frames it (bc).
+    const one = resolveTargets(m, [t.ids[next] as string], { connectors: connectorShown });
     const v = viewer.value;
     if (one.box) v?.fitBox(one.box);
     v?.pulse(new Set(one.bodies));

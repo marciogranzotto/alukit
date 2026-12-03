@@ -6,7 +6,6 @@ import {
   Face,
   ItemQty,
   type Kind,
-  num,
   OptionName,
   OptionValue,
   Prov,
@@ -18,6 +17,7 @@ import {
   Vec2,
   Vec3,
 } from "./common.ts";
+import { num } from "./valued.ts";
 
 /**
  * Items (design §3.2, §3.4): the physical part, whatever sells it. This is the shape of an item
@@ -145,7 +145,30 @@ const Hole = z.strictObject({
 });
 
 /** What a joint recipe (a connector with no body) cannot have: the fields that describe a body. */
-const BODY_FIELDS = ["mass_kg", "bbox_mm", "datums", "body", "mesh", "dims"] as const;
+const BODY_FIELDS = ["mass_kg", "bbox_mm", "datums", "shape", "body", "mesh", "dims"] as const;
+
+/**
+ * How a connector is drawn, and nothing else (the butt connectors plan, §4): an angle, a profile
+ * in the item's x–z plane swept across its width, with the legs and the width of its `bbox_mm`.
+ * Every length is a valued field, so an estimate carries its range. Whether they make a shape
+ * that can be drawn is for the catalog check; one that cannot is drawn as its box.
+ */
+const ConnectorShapeData = z.strictObject({
+  kind: z.literal("angle"),
+  base_mm: Valued.describe("the base leg's thickness, along +z from the base mount's plane"),
+  stand_mm: Valued.describe(
+    "the standing leg's thickness, along +x from the standing mount's plane",
+  ),
+  tip_r_mm: Valued.optional().describe("the radius of each leg's tip"),
+  strut: z
+    .strictObject({
+      base_at_mm: Valued.describe("x where its outer face leaves the base leg's inner face"),
+      stand_at_mm: Valued.describe("z where its outer face leaves the standing leg's inner face"),
+      t_mm: Valued.describe("its thickness, square to its outer face, toward the heel"),
+    })
+    .optional()
+    .describe("a strut between the legs, across the full width"),
+});
 
 /**
  * Positions in the joint's plane (acceptance gap A8): `[x, y]` in the section of the bar the
@@ -213,6 +236,9 @@ export const ConnectorItem = z
       })
       .optional()
       .describe("the connector's own axes in its item frame (z = x × y); the rating directions"),
+    shape: ConnectorShapeData.optional().describe(
+      "how it is drawn, and nothing else: an angle's profile, swept across its width",
+    ),
     mounts: z
       .array(
         z.strictObject({

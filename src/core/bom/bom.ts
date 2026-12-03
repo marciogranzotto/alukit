@@ -1,5 +1,5 @@
 import type { Src } from "#catalog/schema/common.ts";
-import { num } from "#catalog/schema/common.ts";
+import { num } from "#catalog/schema/valued.ts";
 import { derivedPieces } from "../cutlist/cutlist.ts";
 import type { Derived } from "../derive/derive.ts";
 import { type Diagnostic, Diagnostics } from "../diagnostics.ts";

@@ -1,4 +1,4 @@
-import { effect, signal } from "@preact/signals";
+import { computed, effect, signal, untracked } from "@preact/signals";
 import { heldWords } from "#core/commands/hold.ts";
 import type { MoveEndInfo } from "#core/commands/move.ts";
 import type { CornerRule } from "#core/project/schema.ts";
@@ -13,12 +13,13 @@ import type { Grab, ToolPointer, Viewer } from "../../../viewer/scene.ts";
 import { rayLineParams } from "../../../viewer/snap.ts";
 import type { DryRun } from "../../client/dryrun.ts";
 import { endBatch } from "../../edit/batches.ts";
-import { hidden, selection } from "../../focus.ts";
+import { hidden, hover, selection } from "../../focus.ts";
 import { extendHook } from "../../hook.ts";
 import { type EndPick, pickedPlane, planeBatch } from "../../inspector/endEdits.ts";
 import { onKey } from "../../keys.ts";
 import type { Model } from "../../model.ts";
 import { model, sendCommands, summary } from "../../store.ts";
+import { checkPointer } from "../../viewport/pointer-label.ts";
 import type { GestureSpec, Gestures } from "../drag.ts";
 import {
   draggable,
@@ -332,30 +333,76 @@ export function createEndHandles(viewer: Viewer, gestures: Gestures): EndHandles
     };
   }
 
+  /**
+   * What a press does while a plane is being picked: the plane from the body there, or why it
+   * gives none; undefined on nothing, which drops the pick. The press, the label and the tint
+   * each ask it, at their own place.
+   */
+  function pickUnder(e: ToolPointer, m: Model, pick: EndPick) {
+    const hit = viewer.pickAt(e.clientX, e.clientY, hidden.peek());
+    return hit && { id: hit.id, got: pickedPlane(m, pick, hit) };
+  }
+
   /** A press while a plane is being picked: the plane from the bar under the pointer, one step. */
   function pickPress(e: ToolPointer, pick: EndPick): boolean {
     const m = model.peek();
     if (!m) return false;
-    const hit = viewer.pickAt(e.clientX, e.clientY, hidden.peek());
-    if (!hit) {
+    const got = pickUnder(e, m, pick)?.got;
+    if (!got) {
       endPick.value = undefined;
       hint.value = undefined;
       return true;
     }
-    const got = pickedPlane(m, pick, hit);
     if ("why" in got) {
       endPick.value = { ...pick, why: got.why };
       return true;
     }
     endPick.value = undefined;
     hint.value = undefined;
-    const ref = `${pick.bar}.${pick.end}`;
-    void sendCommands(
-      planeBatch(m, pick.bar, pick.end, got.plane, got.angled),
-      `${ref} ${got.words}`,
-    );
+    const edit = planeBatch(m, pick.bar, pick.end, got.plane, got.angled);
+    void sendCommands(edit.commands, `${pick.bar}.${pick.end} ${got.words}`, edit.how);
     return true;
   }
+
+  /** The tint of the body a press would take its plane from, and no other region's. */
+  function tint(id: string | undefined): void {
+    if (id !== undefined) hover.value = { ids: [id], from: "pick" };
+    else if (hover.peek()?.from === "pick") hover.value = undefined;
+  }
+
+  // While a pick is armed, what its press would do is said by the pointer, and the body it would
+  // take is tinted: that one alone, so nothing says otherwise (`busy` stops Select's hover).
+  const picking = computed(() => endPick.value !== undefined);
+  const offLabel = checkPointer(viewer, {
+    on: () => picking.value,
+    check(e) {
+      const m = model.peek();
+      const pick = endPick.peek();
+      if (!m || !pick) return;
+      const ref = `${pick.bar}.${pick.end}`;
+      const how =
+        pick.kind === "face"
+          ? `click the face ${ref} stops at`
+          : `click the end ${ref} is flush with`;
+      const under = pickUnder(e, m, pick);
+      const got = under?.got;
+      const takes = got && !("why" in got) ? got : undefined;
+      const text = takes
+        ? `click: ${ref} ${takes.words}${takes.angled ? ", cut at an angle" : ""}`
+        : `${got && "why" in got ? got.why : "a click here cancels the pick"} · ${how}`;
+      hint.value = { x: e.clientX, y: e.clientY, text: `${text} · Esc cancels` };
+      tint(takes && under?.id);
+    },
+    clear() {
+      hint.value = undefined;
+      tint(undefined);
+    },
+  });
+  // However it was armed, what Select's pointer was on is forgotten at once. The next move of it
+  // after the pick hovers afresh.
+  const offArm = effect(() => {
+    if (picking.value) untracked(() => viewer.clearHover());
+  });
 
   // A pick is for the bar it was armed on, in Select: another selection or tool drops it.
   const offPick = effect(() => {
@@ -406,18 +453,8 @@ export function createEndHandles(viewer: Viewer, gestures: Gestures): EndHandles
         gestures.pointer(e, held);
         return;
       }
-      const pick = endPick.peek();
-      if (pick) {
+      if (endPick.peek()) {
         viewer.canvas.style.cursor = "crosshair";
-        const ref = `${pick.bar}.${pick.end}`;
-        hint.value = {
-          x: e.clientX,
-          y: e.clientY,
-          text:
-            pick.kind === "face"
-              ? `click the face ${ref} stops at · Esc cancels`
-              : `click the end ${ref} is flush with · Esc cancels`,
-        };
         return;
       }
       const i = handleAt(e);
@@ -435,13 +472,16 @@ export function createEndHandles(viewer: Viewer, gestures: Gestures): EndHandles
     release(e) {
       gestures.release(e);
     },
-    busy: () => gestures.live(),
+    cancel: () => gestures.cancel(),
+    busy: () => gestures.live() || endPick.peek() !== undefined,
   };
 
   return {
     grab,
     dispose() {
       offHandles();
+      offLabel();
+      offArm();
       offPick();
       offPickKey();
       endPick.value = undefined;

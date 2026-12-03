@@ -42,8 +42,9 @@ export interface Ref {
   /** For a member: the list's path within `from`, and how short the list may become. */
   list?: { path: PathKey[]; min: number };
   /**
-   * For a member that is an entry of a map keyed by a bar end (a connection's `hole_faces`, F12):
-   * the map's path within `from` and the entry's key. The map can always lose it.
+   * For a member that is an entry of a map keyed by a bar end (a connection's `hole_faces`, F12,
+   * or a butt's `connector_sides`, bc 7): the map's path within `from` and the entry's key. The map
+   * can always lose it.
    */
   entry?: { path: PathKey[]; key: string };
 }
@@ -123,7 +124,10 @@ class Collect {
     if (isObject(st)) this.whole(st.bar, `${field}/bar`);
   }
 
-  /** A map keyed by bar ends (`hole_faces`, F12): each entry names its end's bar, and can go. */
+  /**
+   * A map keyed by bar ends (`hole_faces`, F12; `connector_sides`, bc 7): each entry names its
+   * end's bar, and can go.
+   */
   endKeys(map: unknown, path: PathKey[]): void {
     if (!isObject(map)) return;
     for (const key of Object.keys(map)) {
@@ -207,6 +211,8 @@ function structural(kind: Kind, id: string, v: unknown, c: Collect): void {
       if (x.type !== "face") c.endKeys(x.hole_faces, ["hole_faces"]);
       switch (x.type) {
         case "butt":
+          // The sides chosen for an end's brackets (bc 7) go with it too.
+          c.endKeys(x.connector_sides, ["connector_sides"]);
           if (typeof x.through === "string") {
             if (x.through.includes(".")) c.end(x.through, "through");
             else c.whole(x.through, "through");

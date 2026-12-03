@@ -1,3 +1,4 @@
+import { clearSides } from "#core/corners/sides.ts";
 import { compareIds } from "#core/ids.ts";
 import { TOL } from "#core/tolerances.ts";
 import type { V3 } from "../../mesh/model.ts";
@@ -59,16 +60,32 @@ export function planeKind(plane: O | undefined): "joint" | "face" | "end" | "own
 }
 
 /**
+ * An edit of an end: its commands, as one step, and how they are sent (`sendCommands`' options),
+ * so that no sender decides that for itself.
+ */
+export interface EndEdit {
+  commands: Cmd[];
+  /**
+   * An edit that could undo a step made since its model, or remove what that step added, is
+   * strict from that model's revision, so it is refused. Any other only changes its own field.
+   */
+  how: { strict?: boolean; baseRev?: number };
+}
+
+const strictFrom = (m: Model): EndEdit["how"] => ({ strict: true, baseRev: m.rev });
+
+/**
  * The `setBar` that changes an end's fields: each given field set, or removed when null. An end
  * left with no field is removed, and `ends` with it when both are gone, so the document says
- * nothing it does not need to.
+ * nothing it does not need to. What is left is read from the model, so a removal of either is
+ * strict, as a field added since would go with it. So is every edit of a plane.
  */
 export function endPatch(
   m: Model,
   bar: string,
   e: End,
   set: { cut?: Cut | null; extend_mm?: number | string | null; plane?: O | null },
-): Cmd {
+): EndEdit {
   const w = written(m, bar);
   const ends = isObject(w) && isObject(w.ends) ? w.ends : {};
   const spec: O = isObject(ends[e]) ? { ...ends[e] } : {};
@@ -84,7 +101,10 @@ export function endPatch(
     empty && !(otherSpec && Object.keys(otherSpec).length > 0)
       ? { ends: null }
       : { ends: { [e]: empty ? null : set } };
-  return { cmd: "setBar", args: { id: bar, set: patch } };
+  return {
+    commands: [{ cmd: "setBar", args: { id: bar, set: patch } }],
+    how: empty || set.plane !== undefined ? strictFrom(m) : {},
+  };
 }
 
 /** Whether an end's axis meets a plane of normal `n` at an angle (§4.5: an angled end declares its cut). */
@@ -208,15 +228,17 @@ function listing(m: Model, ref: string): string[] {
 /**
  * The step that frees an end from the connections that claim it, leaving it where it is, its plane
  * then its default (square at its design point): a butt, pivot, miter or splice that lists it
- * drops it, and goes with its last end (a miter or splice joins two); a butt that claims it as its
+ * drops it, with the sides a butt names for its connectors there (bc 7, `clearSides`), and goes
+ * with its last end (a miter or splice joins two); a butt that claims it as its
  * through bar's end at a corner (`through_end`) claims only its other end, or none. Undefined when
- * no connection claims it, or only a pattern copy's (its template's to change).
+ * no connection claims it, or only a pattern copy's (its template's to change). It writes a
+ * joint's ends, sides and through end whole, or removes the joint, so it is strict.
  */
 export function detachBatch(
   m: Model,
   bar: string,
   e: End,
-): { commands: Cmd[]; from: string[] } | undefined {
+): (EndEdit & { from: string[] }) | undefined {
   const ref = `${bar}.${e}`;
   if (bar.includes("@")) return undefined;
   const conns = isObject(m.doc.connections) ? m.doc.connections : {};
@@ -229,7 +251,7 @@ export function detachBatch(
     commands.push(
       ends.length === 0 || pair
         ? { cmd: "removeEntity", args: { id } }
-        : { cmd: "setConnection", args: { id, set: { ends } } },
+        : { cmd: "setConnection", args: { id, set: { ends, ...clearSides(c, [ref]) } } },
     );
     from.push(id);
   }
@@ -247,22 +269,26 @@ export function detachBatch(
     });
     from.push(id);
   }
-  return commands.length > 0 ? { commands, from } : undefined;
+  return commands.length > 0 ? { commands, from, how: strictFrom(m) } : undefined;
 }
 
 /**
  * The step that gives an end a plane of its own (§4.5: one provider per end): it frees the end from
  * the connections that claim it, so the plane is its only provider, and declares its cut `angle`
  * when the plane meets it at an angle and it declares none (E-UX-11: an angled end the app makes
- * declares its cut in the same step).
+ * declares its cut in the same step). `setBar` merges the new plane into the saved one, and a
+ * plane has the keys of one kind only, so each key that only the saved one has is removed. That is
+ * safe because a plane's edit is strict, so the saved plane is the one the model has.
  */
-export function planeBatch(m: Model, bar: string, e: End, plane: O, angledPlane: boolean): Cmd[] {
+export function planeBatch(m: Model, bar: string, e: End, plane: O, angledPlane: boolean): EndEdit {
   const free = detachBatch(m, bar, e)?.commands ?? [];
-  const cut = endFields(m, bar, e).cut;
-  return [
-    ...free,
-    endPatch(m, bar, e, { plane, ...(angledPlane && cut === undefined ? { cut: "angle" } : {}) }),
-  ];
+  const { cut, plane: saved = {} } = endFields(m, bar, e);
+  const gone = Object.keys(saved).filter((k) => !(k in plane));
+  const { commands, how } = endPatch(m, bar, e, {
+    plane: { ...plane, ...Object.fromEntries(gone.map((k) => [k, null])) },
+    ...(angledPlane && cut === undefined ? { cut: "angle" } : {}),
+  });
+  return { commands: [...free, ...commands], how };
 }
 
 /** A plane picked in the view: what a "stop at a face" or "flush with an end" pick armed. */

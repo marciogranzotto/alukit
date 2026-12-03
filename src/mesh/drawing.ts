@@ -98,8 +98,21 @@ export function viewOf(f: Figure): View {
         ? look([0.3, -0.8, 0.52], [0, 0, 1], 45)
         : look([0.3, -0.7, 0.65], [0, 0, 1]);
     }
+    case "connector":
+      return connectorView(f.drawing.shape);
     case "box":
       return look([0.5, -0.66, 0.56], [0, 0, 1]);
+  }
+}
+
+function connectorView(shape: Extract<Figure, { kind: "connector" }>["drawing"]["shape"]): View {
+  switch (shape.kind) {
+    case "angle": // its end, with its openings, and the inside of its legs
+      return look([0.45, -0.75, 0.48], [0, 0, 1]);
+    case "pin": // its head's top, at -z: its bearing face would look like the pin's real end
+      return look([0.3, -0.7, -0.65], [0, 0, -1]);
+    case "box":
+      return viewOf(shape);
   }
 }
 
@@ -189,7 +202,8 @@ function solidFaces(s: Solid, { toward }: View): Face3[] {
       const normal = unit(point(nu, nv, lean)) as V3;
       if (dot(normal, toward) <= EPS) return { normal, wall: undefined };
       const face: Face3 = {
-        rings: [[foot(a), foot(b), top(b), top(a)]],
+        // Where the ring narrows to a point, a wall has one corner there.
+        rings: [s.taper === 0 ? [foot(a), foot(b), top(a)] : [foot(a), foot(b), top(b), top(a)]],
         normal,
         mark: false,
         lines: s.foot ? [[foot(a), foot(b)]] : [],
@@ -222,7 +236,7 @@ function solidFaces(s: Solid, { toward }: View): Face3[] {
   const faces = order.map((w) => w.face);
 
   if (s.cap && Math.abs(toward[W]) > EPS) {
-    const end = toward[W] > 0 ? top : foot;
+    const end = toward[W] * height > 0 ? top : foot;
     const rings = [s.ring, ...s.holes].map((r) => r.map(end));
     const lines = rings.flatMap((r) => r.map((p, i) => [p, r[(i + 1) % r.length] as V3] as const));
     const normal = point(0, 0, Math.sign(toward[W]));
@@ -267,6 +281,30 @@ function edgeKey(a: V3, b: V3): string {
   return ka < kb ? `${ka} ${kb}` : `${kb} ${ka}`;
 }
 
+/**
+ * Draws the rest of a connector's outline: each edge that only one drawn face has, where the
+ * surface turns away from the eye. Between two of a steep dome's smooth layers nothing else draws
+ * it, and a gap would look like a dash, which says that something is not known. A connector's
+ * layers meet along one ring. In other figures, one may cover another's edge, as a screw's head
+ * covers its shank's, so an edge that one face has need not be on the outline.
+ */
+function closeOutline(faces: readonly Face3[]): void {
+  const lined = new Set(faces.flatMap((f) => f.lines.map(([a, b]) => edgeKey(a, b))));
+  const sides = faces.flatMap((face) =>
+    face.rings.flatMap((ring) =>
+      ring.map((a, i) => {
+        const b = ring[(i + 1) % ring.length] as V3;
+        return { face, side: [a, b] as const, key: edgeKey(a, b) };
+      }),
+    ),
+  );
+  const times = new Map<string, number>();
+  for (const { key } of sides) times.set(key, (times.get(key) ?? 0) + 1);
+  for (const { face, side, key } of sides) {
+    if (times.get(key) === 1 && !lined.has(key)) face.lines.push(side);
+  }
+}
+
 /** Gives the first painted of two faces each edge they share with no line on it, as its seam. */
 function closeSeams(faces: readonly Face3[]): void {
   const lined = new Set(faces.flatMap((f) => f.lines.map(([a, b]) => edgeKey(a, b))));
@@ -289,6 +327,7 @@ function closeSeams(faces: readonly Face3[]): void {
 export function figureFaces(f: Figure): Face3[] {
   const view = viewOf(f);
   const faces = figureSolids(f).flatMap((s) => solidFaces(s, view));
+  if (f.kind === "connector") closeOutline(faces);
   // Over all of it, since a domed head's layers meet along smooth edges too.
   closeSeams(faces);
   return faces;

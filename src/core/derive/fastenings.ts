@@ -1,5 +1,5 @@
-import { num } from "#catalog/schema/common.ts";
 import type { FastenerItem, Item } from "#catalog/schema/items.ts";
+import { num } from "#catalog/schema/valued.ts";
 import type { DiagnosticCode } from "../diagnostics.ts";
 import { type ExprScope, evalNumber } from "../expr.ts";
 import { compareIds } from "../ids.ts";
@@ -35,6 +35,7 @@ import { area2, ccw, clip, discArea, type P2 } from "./polygon.ts";
 import { holePoint, selectHoles } from "./rails.ts";
 import type {
   ButtHead,
+  ConnectorUnit,
   DerivedPart,
   FaceResult,
   FaceStation,
@@ -102,6 +103,11 @@ export interface GenOut {
   recipes: HardwareUse[];
   /** Per butt, its connector's screw heads, seated (F2b). */
   heads: Map<string, ButtHead[]>;
+  /**
+   * The connectors each butt counts, for their placement (bc), by connection id and then in each
+   * one's own order (`connectors.ts`).
+   */
+  units: ConnectorUnit[];
 }
 
 interface BodyFace {

@@ -125,6 +125,7 @@ export function createTools(viewer: Viewer): Tools {
       ends.grab.move(e, held);
     },
     release: (e) => ends.grab.release(e),
+    cancel: () => ends.grab.cancel(),
     busy: () => ends.grab.busy(),
   };
   const draw = createDrawTool(ctx);

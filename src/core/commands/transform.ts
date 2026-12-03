@@ -12,7 +12,7 @@ import { checkAll, guard, runBars } from "./geometry.ts";
 import { failed, requireEntity, withDoc } from "./helpers.ts";
 import { drivers } from "./hold.ts";
 import { addedRoll } from "./maps.ts";
-import { axisMeetsLine } from "./move.ts";
+import { axisMeetsLine, withoutSides } from "./move.ts";
 import { ang, len, minus, negate, offsetBy, plus } from "./numbers.ts";
 import { referrers } from "./refs.ts";
 import { refusal } from "./rewrite.ts";
@@ -547,7 +547,7 @@ function apply(ctx: CommandContext, a: Args): Outcome {
     const list = (conn[key] as string[]).filter((x) => !members.includes(x));
     const min = conn.type === "face" || conn.type === "miter" || conn.type === "splice" ? 2 : 1;
     if (list.length >= min) {
-      write(c, { ...conn, [key]: list });
+      write(c, { ...withoutSides(conn, members), [key]: list });
       return;
     }
     const refs = referrers(doc, c).map((r) => r.from);

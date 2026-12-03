@@ -199,7 +199,7 @@ export function verifyRevision(r: Revision, version: string): Verification {
       asOf: r.as_of,
     });
     for (const key of OUTPUT_KEYS) {
-      const changes = fieldChanges(old[key], storedStamp(old[key], now[key]));
+      const changes = fieldChanges(old[key], asStored(key, old[key], now[key]));
       if (changes.length > 0) {
         drift.push({
           ...(old.variant !== undefined ? { variant: old.variant } : {}),
@@ -218,17 +218,22 @@ export function verifyRevision(r: Revision, version: string): Verification {
 }
 
 /**
- * An output as re-derived, without the stamp fields the stored one does not state (§5.4): an
- * earlier AluKit stamped only the order and the costs. The stamp says where the numbers came
- * from (the lock, whose hash the revision's own stamp covers, and the oldest price read date);
- * it is not one of them, so a stamp the store never had is not drift. A stamp it has is compared.
+ * An output as re-derived, without the fields an earlier AluKit did not write and the stored one
+ * does not have. A field it has is compared, whatever it holds.
+ *
+ * - The stamp's (§5.4): an earlier AluKit stamped only the order and the costs. The stamp says
+ *   where the numbers came from (the lock, whose hash the revision's own stamp covers, and the
+ *   oldest price read date); it is not one of them, so a stamp the store never had is not drift.
+ * - The derived model's `connectors` (bc 10): it has always been written, also when empty, since
+ *   it was added, so a stored model without it was saved before. A stored empty list is compared.
  */
-function storedStamp(stored: unknown, now: unknown): unknown {
+function asStored(output: keyof Omit<Outputs, "variant">, stored: unknown, now: unknown): unknown {
   if (typeof stored !== "object" || stored === null || typeof now !== "object" || now === null) {
     return now;
   }
+  const added = output === "derived" ? [...STAMP_FIELDS, "connectors"] : STAMP_FIELDS;
   const out = { ...(now as Record<string, unknown>) };
-  for (const k of STAMP_FIELDS) if (!Object.hasOwn(stored, k)) delete out[k];
+  for (const k of added) if (!Object.hasOwn(stored, k)) delete out[k];
   return out;
 }
 

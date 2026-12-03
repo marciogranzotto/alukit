@@ -159,7 +159,21 @@ test("the tools snap to the project's own items: a placeholder's face centre and
     await page.mouse.click(at[0], at[1]);
   };
   // Measure the gear motor p8 (a placeholder at a world pose, box 120 x 90 x 110 from its
-  // origin): from its top face's centre down to its origin.
+  // origin): from its top face's centre down to its origin. From the front, without perspective:
+  // the first view frames the parts too, and from it the handle arm's end b31.b, nearer the eye,
+  // is drawn almost on that centre, and an end wins there (`findSnap`).
+  const apart = () =>
+    page.evaluate(() => {
+      const a = window.__alukit?.screen([900, 580, 238]);
+      const b = window.__alukit?.screen([1350, 20, 800]);
+      return a && b ? Math.hypot(a[0] - b[0], a[1] - b[1]) : undefined;
+    });
+  test.info().annotations.push({ type: "first view", description: `b31.b ${await apart()} px` });
+  const flat = page.getByTestId("projection");
+  if ((await flat.getAttribute("aria-pressed")) !== "true") await flat.click();
+  await page.getByTestId("gizmo").getByRole("button", { name: "Front view" }).click();
+  await expect.poll(() => page.evaluate(() => window.__alukit?.camera()?.moving)).toBe(false);
+  test.info().annotations.push({ type: "front view", description: `b31.b ${await apart()} px` });
   await page.getByTestId("tool-measure").click();
   await clickOn([900, 580, 238], /^p8 \+z face centre$/);
   await clickOn([900, 580, 128], /^p8 origin$/);

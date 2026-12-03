@@ -2,6 +2,7 @@ import { useState } from "preact/hooks";
 import type { Model } from "../model.ts";
 import { useReplaceAsked } from "./actions.ts";
 import { BarFields, ReplaceForm } from "./BarFields.tsx";
+import { CopyConnectors } from "./ConnectorRows.tsx";
 import { BarDerived, Item, OtherDerived, ProjectItem } from "./Derived.tsx";
 import { PointedField, pointedFor } from "./Fields.tsx";
 import { ManyFields } from "./ManyFields.tsx";
@@ -34,6 +35,7 @@ function OneFields({ m, id }: { m: Model; id: string }) {
   const barItem = m.derived.bars[id]?.item ?? m.derived.parts[id]?.item;
   return (
     <PointedField.Provider value={pointedFor(m, id)}>
+      {kind === "copy" && <CopyConnectors m={m} id={id} />}
       {kind === "bar" && <BarFields m={m} id={id} />}
       {kind === "part" && <PartFields m={m} id={id} />}
       {kind === "connection" && <ConnectionFields m={m} id={id} />}

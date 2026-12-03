@@ -1,0 +1,618 @@
+{
+  "case": "G55",
+  "rule": "a quick connector (a pin, with a head of its own) stands where derive seats its head: under the near face's lips, or on the far face, with z from the head toward the post and x out of the post's face its cross hole goes in from. How much of its neck is known is the distance from the seat to the through bar's face. A joint off square, more than one counted in one place, or no seat derived leaves it without a pose (a butt's connectors in 3D, bc 8)",
+  "design": "A 40x40 rail with a post above it (its end a) and one below it (its end b), a quick connector in each: heads under the lips, their bearing faces 3.79 in from the rail's faces, at (300, 0, 16.21) and (300, 0, -16.21), z up and down, x +Y from their cross holes on +y (45 and 475 along), and 3.79 of neck. A recipe's pins in two cores of an 80x80 post at (280, -20, 36.21) and (320, 20, 36.21), their cross holes on -y and +y; from below, at z = -36.21; with the second's hole named on +x, only its x and y turn. A head on the far face at (300, 0, -20), 40 of neck. A pin with neither a head height nor a cross hole has the same origin and neck, but its fidelity is none. With no cross hole, its x is the post's own +x, so x turns from +Y to +X and y from -X to +Y. A pin with no cross hole takes the post's own +x, which turns with its roll. A 4 mm spacer moves no head. A 45° brace is angled, though a head is seated there; a post 12 off the groove has no seat; two counted in one place have none",
+  "expect": {
+    "connectors": [
+      {
+        "id": "c1.k1",
+        "connection": "c1",
+        "item": "test-bc:QC40",
+        "end": "b2.a",
+        "fidelity": "partial",
+        "pose": {
+          "origin": [300, 0, 16.21],
+          "x": [0, 1, 0],
+          "y": [-1, 0, 0],
+          "z": [0, 0, 1]
+        },
+        "neck_mm": 3.79,
+        "status": "placed",
+        "by": "seat"
+      },
+      {
+        "id": "c2.k1",
+        "connection": "c2",
+        "item": "test-bc:QC40",
+        "end": "b3.b",
+        "fidelity": "partial",
+        "pose": {
+          "origin": [300, 0, -16.21],
+          "x": [0, 1, 0],
+          "y": [1, 0, 0],
+          "z": [0, 0, -1]
+        },
+        "neck_mm": 3.79,
+        "status": "placed",
+        "by": "seat"
+      }
+    ],
+    "hardware": {
+      "test-bc:QC40": 2
+    },
+    "holes": {
+      "total": 2,
+      "d_mm": [18],
+      "per_bar": {
+        "b2": 1,
+        "b3": 1
+      },
+      "ops": {
+        "b2": [
+          {
+            "face": "+y",
+            "at_mm": 45,
+            "d_mm": 18,
+            "depth_mm": 28
+          }
+        ],
+        "b3": [
+          {
+            "face": "+y",
+            "at_mm": 475,
+            "d_mm": 18,
+            "depth_mm": 28
+          }
+        ]
+      }
+    },
+    "errors": []
+  },
+  "cases": [
+    {
+      "name": "a recipe's two pins, in two cores",
+      "patch": {
+        "bars": {
+          "b3": null,
+          "b1": {
+            "item": "test-bc:Q80"
+          },
+          "b2": {
+            "item": "test-bc:Q80",
+            "a": [300, 0, 0],
+            "b": [300, 0, 640]
+          }
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:R-QC2"
+          },
+          "c2": null
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:QC40",
+            "end": "b2.a",
+            "at_mm": [-20, -20],
+            "fidelity": "partial",
+            "pose": {
+              "origin": [280, -20, 36.21],
+              "x": [0, -1, 0],
+              "y": [1, 0, 0],
+              "z": [0, 0, 1]
+            },
+            "neck_mm": 3.79,
+            "status": "placed",
+            "by": "seat"
+          },
+          {
+            "id": "c1.k2",
+            "connection": "c1",
+            "item": "test-bc:QC40",
+            "end": "b2.a",
+            "at_mm": [20, 20],
+            "fidelity": "partial",
+            "pose": {
+              "origin": [320, 20, 36.21],
+              "x": [0, 1, 0],
+              "y": [-1, 0, 0],
+              "z": [0, 0, 1]
+            },
+            "neck_mm": 3.79,
+            "status": "placed",
+            "by": "seat"
+          }
+        ],
+        "hardware": {
+          "test-bc:QC40": 2
+        },
+        "recipes": {
+          "test-bc:R-QC2": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "a recipe's two pins, from below",
+      "patch": {
+        "bars": {
+          "b3": null,
+          "b1": {
+            "item": "test-bc:Q80"
+          },
+          "b2": {
+            "item": "test-bc:Q80",
+            "a": [300, 0, -640],
+            "b": [300, 0, 0]
+          }
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:R-QC2",
+            "ends": ["b2.b"]
+          },
+          "c2": null
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:QC40",
+            "end": "b2.b",
+            "at_mm": [-20, -20],
+            "fidelity": "partial",
+            "pose": {
+              "origin": [280, -20, -36.21],
+              "x": [0, -1, 0],
+              "y": [-1, 0, 0],
+              "z": [0, 0, -1]
+            },
+            "neck_mm": 3.79,
+            "status": "placed",
+            "by": "seat"
+          },
+          {
+            "id": "c1.k2",
+            "connection": "c1",
+            "item": "test-bc:QC40",
+            "end": "b2.b",
+            "at_mm": [20, 20],
+            "fidelity": "partial",
+            "pose": {
+              "origin": [320, 20, -36.21],
+              "x": [0, 1, 0],
+              "y": [1, 0, 0],
+              "z": [0, 0, -1]
+            },
+            "neck_mm": 3.79,
+            "status": "placed",
+            "by": "seat"
+          }
+        ],
+        "hardware": {
+          "test-bc:QC40": 2
+        },
+        "recipes": {
+          "test-bc:R-QC2": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "the cross hole at (20, 20) named on +x",
+      "patch": {
+        "bars": {
+          "b3": null,
+          "b1": {
+            "item": "test-bc:Q80"
+          },
+          "b2": {
+            "item": "test-bc:Q80",
+            "a": [300, 0, 0],
+            "b": [300, 0, 640]
+          }
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:R-QC2",
+            "hole_faces": {
+              "b2.a": [
+                {
+                  "at_mm": [20, 20],
+                  "face": "+x"
+                }
+              ]
+            }
+          },
+          "c2": null
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:QC40",
+            "end": "b2.a",
+            "at_mm": [-20, -20],
+            "fidelity": "partial",
+            "pose": {
+              "origin": [280, -20, 36.21],
+              "x": [0, -1, 0],
+              "y": [1, 0, 0],
+              "z": [0, 0, 1]
+            },
+            "neck_mm": 3.79,
+            "status": "placed",
+            "by": "seat"
+          },
+          {
+            "id": "c1.k2",
+            "connection": "c1",
+            "item": "test-bc:QC40",
+            "end": "b2.a",
+            "at_mm": [20, 20],
+            "fidelity": "partial",
+            "pose": {
+              "origin": [320, 20, 36.21],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "neck_mm": 3.79,
+            "status": "placed",
+            "by": "seat"
+          }
+        ],
+        "hardware": {
+          "test-bc:QC40": 2
+        },
+        "recipes": {
+          "test-bc:R-QC2": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "a head on the far face",
+      "patch": {
+        "bars": {
+          "b3": null
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:QC40-FAR"
+          },
+          "c2": null
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:QC40-FAR",
+            "end": "b2.a",
+            "fidelity": "partial",
+            "pose": {
+              "origin": [300, 0, -20],
+              "x": [0, 1, 0],
+              "y": [-1, 0, 0],
+              "z": [0, 0, 1]
+            },
+            "neck_mm": 40,
+            "status": "placed",
+            "by": "seat"
+          }
+        ],
+        "hardware": {
+          "test-bc:QC40-FAR": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "a head on the far face, its height not given",
+      "patch": {
+        "bars": {
+          "b3": null
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:QC40-FAR-NOK"
+          },
+          "c2": null
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:QC40-FAR-NOK",
+            "end": "b2.a",
+            "fidelity": "none",
+            "pose": {
+              "origin": [300, 0, -20],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "neck_mm": 40,
+            "status": "placed",
+            "by": "seat"
+          }
+        ],
+        "hardware": {
+          "test-bc:QC40-FAR-NOK": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "a pin with no cross hole",
+      "patch": {
+        "bars": {
+          "b3": null
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:QC40-PLAIN"
+          },
+          "c2": null
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:QC40-PLAIN",
+            "end": "b2.a",
+            "fidelity": "partial",
+            "pose": {
+              "origin": [300, 0, 16.21],
+              "x": [1, 0, 0],
+              "y": [0, 1, 0],
+              "z": [0, 0, 1]
+            },
+            "neck_mm": 3.79,
+            "status": "placed",
+            "by": "seat"
+          }
+        ],
+        "hardware": {
+          "test-bc:QC40-PLAIN": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "a pin with no cross hole, its post rolled 90 degrees",
+      "patch": {
+        "bars": {
+          "b3": null,
+          "b2": {
+            "roll_deg": 90
+          }
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:QC40-PLAIN"
+          },
+          "c2": null
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:QC40-PLAIN",
+            "end": "b2.a",
+            "fidelity": "partial",
+            "pose": {
+              "origin": [300, 0, 16.21],
+              "x": [0, 1, 0],
+              "y": [-1, 0, 0],
+              "z": [0, 0, 1]
+            },
+            "neck_mm": 3.79,
+            "status": "placed",
+            "by": "seat"
+          }
+        ],
+        "hardware": {
+          "test-bc:QC40-PLAIN": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "a spacer under the post",
+      "patch": {
+        "bars": {
+          "b3": null
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:QC40",
+            "spacer_mm": 4
+          },
+          "c2": null
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:QC40",
+            "end": "b2.a",
+            "fidelity": "partial",
+            "pose": {
+              "origin": [300, 0, 16.21],
+              "x": [0, 1, 0],
+              "y": [-1, 0, 0],
+              "z": [0, 0, 1]
+            },
+            "neck_mm": 3.79,
+            "status": "placed",
+            "by": "seat"
+          }
+        ],
+        "hardware": {
+          "test-bc:QC40": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "a 45 degree brace",
+      "patch": {
+        "bars": {
+          "b3": null,
+          "b2": {
+            "b": [800, 0, 500],
+            "ends": {
+              "a": {
+                "cut": "angle"
+              }
+            }
+          }
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:QC40"
+          },
+          "c2": null
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:QC40",
+            "end": "b2.a",
+            "fidelity": "partial",
+            "status": "unplaced",
+            "reason": "angled",
+            "text": "b2 is 45.00° off square to b1's face +y",
+            "refs": ["b1", "b2"]
+          }
+        ],
+        "hardware": {
+          "test-bc:QC40": 1
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "the post off the groove",
+      "patch": {
+        "bars": {
+          "b3": null,
+          "b2": {
+            "a": [300, 12, 0],
+            "b": [300, 12, 520]
+          }
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:QC40"
+          },
+          "c2": null
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:QC40",
+            "end": "b2.a",
+            "fidelity": "partial",
+            "status": "unplaced",
+            "reason": "no-seat",
+            "text": "derive seats no head for test-bc:QC40 at b2.a, and Problems says why",
+            "refs": ["b2"]
+          }
+        ],
+        "hardware": {
+          "test-bc:QC40": 1
+        },
+        "warnings": [
+          {
+            "code": "connection",
+            "entity": "c1",
+            "refs": ["b2", "b1"]
+          }
+        ],
+        "errors": [
+          {
+            "code": "fit",
+            "entity": "c1",
+            "refs": ["b1"]
+          }
+        ]
+      }
+    },
+    {
+      "name": "two counted in one place",
+      "patch": {
+        "bars": {
+          "b3": null
+        },
+        "connections": {
+          "c1": {
+            "connector": "test-bc:QC40",
+            "qty": 2
+          },
+          "c2": null
+        }
+      },
+      "expect": {
+        "connectors": [
+          {
+            "id": "c1.k1",
+            "connection": "c1",
+            "item": "test-bc:QC40",
+            "end": "b2.a",
+            "fidelity": "partial",
+            "status": "unplaced",
+            "reason": "counted",
+            "text": "2 x test-bc:QC40 stand in one place at b2.a, where one fits",
+            "refs": ["b2"]
+          },
+          {
+            "id": "c1.k2",
+            "connection": "c1",
+            "item": "test-bc:QC40",
+            "end": "b2.a",
+            "fidelity": "partial",
+            "status": "unplaced",
+            "reason": "counted",
+            "text": "2 x test-bc:QC40 stand in one place at b2.a, where one fits",
+            "refs": ["b2"]
+          }
+        ],
+        "hardware": {
+          "test-bc:QC40": 2
+        },
+        "errors": [
+          {
+            "code": "connection",
+            "entity": "c1"
+          }
+        ]
+      }
+    }
+  ]
+}

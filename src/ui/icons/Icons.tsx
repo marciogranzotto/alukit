@@ -116,6 +116,13 @@ const DRAW = {
       <circle cx="4" cy="12" r="2.5" fill="currentColor" />
     </>
   ),
+  // An angle bracket from the side, a hole through each leg (Show connectors, bc)
+  connectors: (
+    <>
+      <path d="M2 1.5h4.5v8h8V14H2z" />
+      <path d="M2 5.5h1.5M5 5.5h1.5M10.5 9.5V11M10.5 12.5V14" />
+    </>
+  ),
 } satisfies Record<string, JSX.Element>;
 
 export type IconName = keyof typeof DRAW;
