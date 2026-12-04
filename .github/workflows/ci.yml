@@ -28,10 +28,18 @@ jobs:
   # its 15 minutes, and grow with every feature (docs/notes/ci-e2e.md, item 5). Each part keeps the
   # config's one worker, and one part's failure does not stop the others. Playwright gives a part
   # whole spec files, by their count of tests.
+  #
+  # The job runs in Playwright's own image for the Playwright version package.json pins, which
+  # holds the browsers and every system library and font, so a run installs nothing from an apt
+  # mirror (docs/notes/ci-e2e.md, item 7). Change the tag together with that pin; the first step
+  # fails if they differ. The image is Ubuntu 26.04, as `ubuntu-latest` is now.
   e2e:
     name: e2e (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-resolute
+      options: --init --ipc=host
     strategy:
       fail-fast: false
       matrix:
@@ -44,6 +52,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: The image's Playwright is the one package.json pins
+        run: test "$(pnpm exec playwright --version)" = "Version 1.65.1"
       - run: pnpm build
-      - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e --shard=${{ matrix.shard }}/4
