@@ -20,8 +20,15 @@ export function usePhotoFailed(photo: Photo | undefined): [boolean, () => void] 
   return [photo !== undefined && failed === photo.v, () => setFailed(photo?.v)];
 }
 
-/** How far outside the list's window a row's photo is fetched, so it is there when it arrives. */
-const AHEAD = "120px 0px";
+/**
+ * How far outside the list's window a row's photo is fetched: far enough that it is there before
+ * the browser draws the row. Chromium draws a scrolling list's rows well ahead of the window, and
+ * a photo that arrives after its row was drawn makes it draw that part of the list again, which
+ * made the scroll miss frames with a 120 px margin (notes/catalog-pictures.md, "Scrolling: the
+ * cause"). 1,250 px is the margin Chromium itself uses for `loading="lazy"` images on a fast
+ * connection, and a local server is one.
+ */
+const AHEAD = "1250px 0px";
 
 /** A photo, fetched once its box is near what is in view, and dropped if it leaves before that. */
 function PhotoImage({

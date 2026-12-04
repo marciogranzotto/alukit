@@ -161,6 +161,13 @@ for (const theme of ["dark", "light"] as const) {
       const none = row(page, "forseti:BF20-01");
       await expect(none).toContainText("no picture");
       await expect(none.locator('.pic[data-how="none"] svg')).toBeVisible();
+      // Its dashed frame is four gradients: the browser draws a dashed border slowly, in each
+      // part of the list it draws as it scrolls (cp, "Scrolling: the cause").
+      const frame = await none.locator(".pic").evaluate((p) => {
+        const s = getComputedStyle(p);
+        return [s.borderTopStyle, s.backgroundImage.match(/linear-gradient/g)?.length ?? 0];
+      });
+      expect(frame).toEqual(["solid", 4]);
       expect((await page.locator(".cat-results .pic").allTextContents()).join("")).toBe("");
       const noCard = (await openCard(page, "forseti:BF20-01")).getByTestId("card-picture");
       await expect(noCard.locator("figcaption")).toHaveText("No picture.");
@@ -293,7 +300,14 @@ test("the list keeps its place while its photos load, and fetches only those nea
   });
   await openTab(page, served);
   await openCatalog(page);
+  const items = page.waitForResponse(
+    (r) => r.url().includes("/api/catalog/items") && r.url().includes("kind=accessory"),
+  );
   await openKind(page, "accessory");
+  const listed = (await (await items).json()) as {
+    items: { id: string; photo?: { v: string } }[];
+  };
+  const photoOf = new Map(listed.items.map((e) => [e.id, e.photo?.v]));
   const tops = () =>
     page
       .locator(".cat-results .card")
@@ -309,9 +323,23 @@ test("the list keeps its place while its photos load, and fetches only those nea
   await expect.poll(() => loaded(first)).toBeGreaterThan(0);
   expect(await tops()).toEqual(before);
 
-  // Only what is near the view, and a photo several rows share only once.
+  // Far enough ahead to be in before the browser draws the row: it draws rows well below the
+  // window before they scroll in, and a photo that arrived after made it draw them again, which
+  // slowed the scroll (cp, "Scrolling: the cause").
   const list = page.locator(".cat-results");
-  const distinct = () => new Set(seen.photos().map((a) => a.url.searchParams.get("v"))).size;
+  const asked = () => new Set(seen.photos().map((a) => a.url.searchParams.get("v")));
+  const ahead = await list.evaluate((el) => {
+    const bottom = el.getBoundingClientRect().bottom;
+    return [...el.querySelectorAll<HTMLElement>(".card")]
+      .filter((c) => c.getBoundingClientRect().top < bottom + 1000)
+      .map((c) => c.dataset.id ?? "");
+  });
+  const wanted = new Set(ahead.map((id) => photoOf.get(id)).filter((v) => v !== undefined));
+  expect(wanted.size).toBeGreaterThan(4);
+  await expect.poll(() => [...wanted].filter((v) => !asked().has(v))).toEqual([]);
+
+  // Only what is near the view, and a photo several rows share only once.
+  const distinct = () => asked().size;
   await expect.poll(distinct).toBeGreaterThan(2);
   expect(seen.photos()).toHaveLength(distinct());
   const top = distinct();
