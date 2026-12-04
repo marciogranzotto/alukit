@@ -3,7 +3,9 @@ import { COLOURS as EXPORT } from "../mesh/style.ts";
 import type { Model } from "../ui/model.ts";
 import { itemSwatches, viewTheme } from "../ui/theme/tokens.ts";
 import {
+  ASSUMED_FILL,
   CONNECTOR_EDGE_ALPHA,
+  casingInk,
   connectorInk,
   contrast,
   edgeColour,
@@ -250,6 +252,77 @@ describe("the view's theme", () => {
       expect(least(dark, two)).toBeGreaterThanOrEqual(3);
       expect(connectorInk(v, [pale], body, true)).toBe(dark);
     });
+
+    /**
+     * The casing (WCAG 2.2, 1.4.11): an edge's ink is chosen against its body, not the bars it runs
+     * along, and over a bar of its own lightness it fades (the designer review: 1.14:1 to 1.47:1).
+     * So each edge has a line of the opposite ink under it, wider on both sides. No one colour
+     * stands 3:1 off both a light finish and a dark one, so over each finish it is the edge or its
+     * casing that does; and the edge always stands 3:1 off its casing, which it lies on. From the
+     * tokens: lighting changes the shades drawn.
+     */
+    for (const t of ["dark", "light"] as const) {
+      const v = viewTheme(t);
+      const finishes = { anodised: v.body.anodised, black: v.body.black, steel: v.body.steel };
+      it.each([
+        ["solid", v.edge.connector, v.edge.connector],
+        ["dashed", v.edge.assumed, v.edge.assumed],
+        ["solid, in the other ink", v.edge.otherInk, v.edge.connector],
+        ["dashed, in the other ink", v.edge.otherInk, v.edge.assumed],
+      ] as const)(
+        `${t}: a %s edge or its casing stands 3:1 off every bar finish, and the edge 3:1 off its casing`,
+        (_, ink, own) => {
+          const casing = casingInk(v, ink, own);
+          expect(casing).not.toBe(ink);
+          expect(contrast(ink, casing)).toBeGreaterThanOrEqual(3);
+          for (const [finish, bar] of Object.entries(finishes)) {
+            const best = Math.max(contrast(ink, bar), contrast(casing, bar));
+            expect(best, finish).toBeGreaterThanOrEqual(3);
+          }
+        },
+      );
+    }
+
+    it.each([
+      // The review's four (theme, edge, finish), where the edge alone stands 1.14:1 to 1.47:1.
+      ["dark", "assumed", "anodised", 1.45],
+      ["dark", "connector", "anodised", 1.47],
+      ["light", "assumed", "black", 1.14],
+      ["light", "connector", "black", 1.33],
+    ] as const)(
+      "%s: a %s edge over %s bars, %f:1 alone, has a casing that stands 3:1 off them",
+      (t, edge, finish, alone) => {
+        const v = viewTheme(t);
+        const ink = v.edge[edge];
+        expect(contrast(ink, v.body[finish])).toBeCloseTo(alone, 2);
+        const casing = casingInk(v, ink, ink);
+        expect(contrast(casing, v.body[finish])).toBeGreaterThanOrEqual(3);
+        expect(contrast(ink, casing)).toBeGreaterThanOrEqual(3);
+      },
+    );
+
+    /**
+     * An assumed body's fill (the review's second cue for "assumed" that isn't colour): fainter than
+     * a placed box's, so the two differ by their whole body and not only by a 1 px dash, which
+     * shrinks to dots at fit zoom. Its opacity is about halfway in contrast between none and the
+     * translucent one's, so it shows, and shows as less than a placed box: each step is 1.15:1 or
+     * more over each of the background's stops, back faces and front ones counted.
+     */
+    it.each(["dark", "light"] as const)(
+      "%s: an assumed body's fainter fill stands off the background, and a placed box's off it",
+      (t) => {
+        const v = viewTheme(t);
+        const body = rgb(v.body.connector);
+        const filled = (bg: number, opacity: number) =>
+          over(over(rgb(bg), body, opacity), body, opacity);
+        const faint = ASSUMED_FILL * v.translucent;
+        expect(faint).toBeLessThan(v.translucent);
+        for (const bg of v.background) {
+          expect(ratio(filled(bg, faint), rgb(bg))).toBeGreaterThanOrEqual(1.15);
+          expect(ratio(filled(bg, v.translucent), filled(bg, faint))).toBeGreaterThanOrEqual(1.15);
+        }
+      },
+    );
   });
 
   it("leaves the export's palette as it was (D-UX-24)", () => {

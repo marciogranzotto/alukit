@@ -13,7 +13,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { editJson, mergePatch, readJson, scratchFixtures } from "#core/testing.ts";
 import { capture } from "../../cli/testing.ts";
 import type { V3 } from "../../mesh/model.ts";
-import { ConnectorLayer } from "../../viewer/connectors.ts";
+import { ConnectorLayer, type Fill } from "../../viewer/connectors.ts";
 import { type Pickable, reach } from "../../viewer/pick.ts";
 import { drawnBodies, hidden, hiddenCount, hide, isolate, showAll } from "../focus.ts";
 import { connectorModel } from "../inspector/ConnectorRows.tsx";
@@ -41,7 +41,7 @@ type Box = [V3, V3];
 interface Want {
   id: string;
   status: "placed" | "assumed";
-  fill: "opaque" | "translucent";
+  fill: Fill;
   line: "solid" | "dashed";
   hatched?: boolean;
   open?: boolean;
@@ -208,7 +208,7 @@ describe("a live pattern's copies", () => {
     const [from, to] = side === "+x" ? [x + 20, x + 120] : [x - 120, x - 20];
     return {
       id: `c1${copy}.k${k}`,
-      fill: "translucent",
+      fill: look.status === "assumed" ? "faint" : "translucent",
       ...look,
       box: [
         [from, -19, 20],
@@ -382,7 +382,7 @@ describe("a context joint's", () => {
       {
         id: "c1.k1",
         status: "assumed",
-        fill: "translucent",
+        fill: "faint",
         line: "dashed",
         context: true,
         box: [
@@ -587,7 +587,7 @@ describe("Forseti's own connectors", () => {
       {
         id: "c2.k1",
         status: "assumed",
-        fill: "translucent",
+        fill: "faint",
         line: "dashed",
         box: box(1220, 0),
         at: [1270, 1, 120],
@@ -681,7 +681,7 @@ describe("another real joint's", () => {
     [x, -19, z],
     [x + 100, 19, z + 100],
   ];
-  const guess = { status: "assumed", fill: "translucent", line: "dashed" } as const;
+  const guess = { status: "assumed", fill: "faint", line: "dashed" } as const;
   const sure = { status: "placed", fill: "translucent", line: "solid" } as const;
   const known = { status: "placed", fill: "opaque", line: "solid", hatched: true } as const;
   const plusX = (bar: string) => onPost(bar, "+x");

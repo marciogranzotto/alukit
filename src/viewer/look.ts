@@ -97,24 +97,37 @@ export const CONNECTOR_EDGE_ALPHA = 1;
 const LEGIBLE = 3;
 
 /**
+ * An assumed connector's body: this share of a translucent body's opacity (bc 15). A placed box and
+ * an assumed one are both translucent, so without it they differ only by a 1 px edge, solid or
+ * dashed, and a dash shrinks to dots at fit zoom. The whole body is fainter instead, which reads at
+ * any size. 0.4 puts it about halfway, in contrast, between no fill and a box's: over each of the
+ * background's stops, each step is 1.15:1 or more (theme.test.ts).
+ */
+export const ASSUMED_FILL = 0.4;
+
+/**
  * The colour of a connector's edges (bc): the first of `inks` that stands 3:1 or more off its body
  * as it is painted now, as blended, else the theme's other ink where that stands out more. A
  * selected, hovered or item-coloured body is light in the dark theme, where its own pale edges
  * would not show, nor whether they are dashed. A translucent body shows the background through it,
  * and three draws its back faces and then its front ones, so it counts as one layer and as two.
+ * `translucent` is false for an opaque body, true for one at the theme's translucency, or the
+ * opacity it is drawn at (an assumed one's, `ASSUMED_FILL` of it).
  */
 export function connectorInk(
   t: ViewTheme,
   inks: readonly Hex[],
   painted: Hex,
-  translucent: boolean,
+  translucent: boolean | number,
 ): Hex {
-  const under = translucent
-    ? t.background.flatMap((bg) => {
-        const one = mix(bg, painted, t.translucent);
-        return [one, mix(one, painted, t.translucent)];
-      })
-    : [painted];
+  const opacity = translucent === true ? t.translucent : translucent;
+  const under =
+    opacity === false
+      ? [painted]
+      : t.background.flatMap((bg) => {
+          const one = mix(bg, painted, opacity);
+          return [one, mix(one, painted, opacity)];
+        });
   const least = (ink: Hex) =>
     Math.min(...under.map((u) => contrast(mix(u, ink, CONNECTOR_EDGE_ALPHA), u)));
   const all = [...inks, t.edge.otherInk];
@@ -122,6 +135,25 @@ export function connectorInk(
     all.find((ink) => least(ink) >= LEGIBLE) ??
     all.reduce((best, ink) => (least(ink) > least(best) ? ink : best))
   );
+}
+
+/**
+ * How far a connector edge's casing stands out on each side of the edge, CSS pixels (bc 14). The
+ * edge is a WebGL line, one device pixel wide; its casing is a line under it, this much wider on
+ * each side, so the edge lies on its casing wherever it runs.
+ */
+export const CASING_PX = 1;
+
+/**
+ * The colour of the casing under a connector's edge drawn in `ink` (bc 14): of the theme's two
+ * connector inks, the edge's own (`own`: `edge.connector` or `edge.assumed`) and `edge.otherInk`, the
+ * one that stands further off `ink`. An edge's ink is chosen against its body, not the bars it runs
+ * along, and over a bar of its own lightness it fades. No one colour stands 3:1 off both a light
+ * finish and a dark one, so the casing is the opposite shade: over each finish the edge or its
+ * casing stands out, and the edge always stands out from its casing (theme.test.ts).
+ */
+export function casingInk(t: ViewTheme, ink: Hex, own: Hex): Hex {
+  return contrast(ink, t.edge.otherInk) >= contrast(ink, own) ? t.edge.otherInk : own;
 }
 
 /** The fog's colour, or the background's middle when there is no fog. */

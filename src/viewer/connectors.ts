@@ -6,7 +6,9 @@ import {
   Float32BufferAttribute,
   Group,
   InstancedBufferAttribute,
+  InstancedInterleavedBuffer,
   InstancedMesh,
+  InterleavedBufferAttribute,
   LineBasicMaterial,
   LineDashedMaterial,
   LineSegments,
@@ -17,13 +19,19 @@ import {
   Uint32BufferAttribute,
   Vector3,
 } from "three";
+import { LineMaterial } from "three/addons/lines/LineMaterial.js";
+import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
+import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
 import type { ConnectorDrawing } from "#core/connector-shape.ts";
 import { connectorEdges, connectorMesh } from "../mesh/connectors.ts";
 import { applyMatrix, frameMatrix, type Mat4 } from "../mesh/data.ts";
 import type { MeshInput, V3 } from "../mesh/model.ts";
 import {
+  ASSUMED_FILL,
   bodyMaterial,
+  CASING_PX,
   CONNECTOR_EDGE_ALPHA,
+  casingInk,
   connectorInk,
   GHOST_EDGES,
   TRANSLUCENT,
@@ -39,15 +47,17 @@ import type { Hex, ViewTheme } from "./theme.ts";
  *
  * Shape and line say how much is known, and colour only helps:
  *
- * - **how sure its place is:** solid edges when placed, dashed edges and a translucent body when
- *   its side is assumed;
+ * - **how sure its place is:** solid edges when placed, dashed edges and a faint body when its side
+ *   is assumed (`ASSUMED_FILL` of a translucent body's opacity, so a placed box and an assumed one
+ *   differ by their whole body too, bc 15);
  * - **how much of its shape is sourced:** translucent when it is only a box (a body is also
- *   translucent when it is assumed or context, and opaque otherwise), hatched when a value of it
- *   is estimated. A pin's known neck stops at an open ring, dashed; a pin with none is hatched, so
- *   it can't pass for a whole one.
+ *   translucent when it is context, faint when it is assumed, and opaque otherwise), hatched when
+ *   a value of it is estimated. A pin's known neck stops at an open ring, dashed; a pin with none
+ *   is hatched, so it can't pass for a whole one.
  *
- * Context (X11) is translucent in its own tone. The words say all of it too
- * (`src/ui/viewport/words.ts`).
+ * Every edge lies on a casing: a line in the opposite ink, `CASING_PX` wider on each side, so it
+ * shows over bars of any finish (bc 14). Context (X11) is translucent in its own tone. The words say
+ * all of it too (`src/ui/viewport/words.ts`).
  */
 
 /** What the scene says of the states a connector is painted in. */
@@ -61,6 +71,9 @@ export interface ConnectorPaint {
   ghosted(connection: string): boolean;
 }
 
+/** How a body is filled: whole, translucent, or faint (an assumed one, `ASSUMED_FILL` of that). */
+export type Fill = "opaque" | "translucent" | "faint";
+
 /** One connector as it is drawn, for tests and scripts. */
 export interface DrawnConnector {
   id: string;
@@ -68,7 +81,7 @@ export interface DrawnConnector {
   item: string;
   status: "placed" | "assumed";
   origin: readonly [number, number, number];
-  fill: "opaque" | "translucent";
+  fill: Fill;
   line: "solid" | "dashed";
   hatched: boolean;
   /** Where a pin's known neck stops is drawn open, dashed. */
@@ -121,6 +134,17 @@ interface Edges {
   colours: BufferAttribute;
 }
 
+/**
+ * The casing under both kinds of edge (bc 14): one segment for each edge, the solid ones first, then
+ * the dashed. `colours` holds each segment's colour and alpha, four floats.
+ */
+interface Casing {
+  lines: LineSegments2;
+  colours: InstancedInterleavedBuffer;
+  /** Where the dashed edges' segments start. */
+  dashedFrom: number;
+}
+
 /** A shape's triangles and edges in its own frame (`ConnectorShape`), made once a build. */
 interface Made {
   mesh: ReturnType<typeof connectorMesh>;
@@ -148,8 +172,11 @@ export function dashScale(pxPerMm: number): number {
 /** The hatch: how far apart its lines are across the screen, and how wide each is, CSS pixels. */
 const HATCH = { every_px: 9, wide_px: 2 } as const;
 
+/** The casing after every translucent body, and before every edge, which lies on it. */
+const CASING_ORDER = 1;
+
 /** Edges after every translucent body, so a body never dims the edges that say what it is. */
-const EDGE_ORDER = 1;
+const EDGE_ORDER = 2;
 
 /** The dashed x-ray's place among the overlays: with the selection's own. */
 const XRAY_ORDER = 800;
@@ -158,31 +185,110 @@ const XRAY_ORDER = 800;
  * A connector's surface: a body's, hatched where its instance says so (`hatchInk`: a colour, and
  * how strongly). The lines are the screen's, not the shape's, so they read the same on any face
  * and fall together on a translucent body's two layers. Every connector surface has the hatch's
- * code, so a hatched one takes the same program as a plain one.
+ * code, so a hatched one takes the same program as a plain one. It has the faint fill's too
+ * (`bodyFill`, each instance's share of the material's opacity), so a faint body takes the translucent
+ * one's material and program, with one float more an instance (bc 15).
  */
 function surface(px: { value: number }, opts: Parameters<typeof bodyMaterial>[0] = {}) {
   const m = bodyMaterial(opts);
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uHatchPx = px;
-    shader.vertexShader =
-      `attribute vec4 hatchInk;\nvarying vec4 vHatchInk;\n${shader.vertexShader}`.replace(
-        "#include <fog_vertex>",
-        "#include <fog_vertex>\n\tvHatchInk = hatchInk;",
-      );
-    shader.fragmentShader =
-      `uniform float uHatchPx;\nvarying vec4 vHatchInk;\n${shader.fragmentShader}`.replace(
-        "#include <opaque_fragment>",
-        [
-          `float hatchAt = mod( gl_FragCoord.x + gl_FragCoord.y, ${HATCH.every_px.toFixed(1)} * uHatchPx );`,
-          `\tfloat hatch = vHatchInk.a * step( hatchAt, ${HATCH.wide_px.toFixed(1)} * uHatchPx );`,
-          "\toutgoingLight = mix( outgoingLight, vHatchInk.rgb, hatch );",
-          "\tdiffuseColor.a = mix( diffuseColor.a, 1.0, hatch );",
-          "\t#include <opaque_fragment>",
-        ].join("\n"),
-      );
+    shader.vertexShader = patch(
+      `attribute vec4 hatchInk;\nattribute float bodyFill;\nvarying vec4 vHatchInk;\nvarying float vBodyFill;\n${shader.vertexShader}`,
+      "#include <fog_vertex>",
+      "#include <fog_vertex>\n\tvHatchInk = hatchInk;\n\tvBodyFill = bodyFill;",
+    );
+    shader.fragmentShader = patch(
+      `uniform float uHatchPx;\nvarying vec4 vHatchInk;\nvarying float vBodyFill;\n${shader.fragmentShader}`,
+      "#include <opaque_fragment>",
+      [
+        "diffuseColor.a *= vBodyFill;",
+        `\tfloat hatchAt = mod( gl_FragCoord.x + gl_FragCoord.y, ${HATCH.every_px.toFixed(1)} * uHatchPx );`,
+        `\tfloat hatch = vHatchInk.a * step( hatchAt, ${HATCH.wide_px.toFixed(1)} * uHatchPx );`,
+        "\toutgoingLight = mix( outgoingLight, vHatchInk.rgb, hatch );",
+        "\tdiffuseColor.a = mix( diffuseColor.a, 1.0, hatch );",
+        "\t#include <opaque_fragment>",
+      ].join("\n"),
+    );
   };
   m.customProgramCacheKey = () => "connector";
   return m;
+}
+
+/** `source` with `find`, which it must have once, replaced: a three.js update can't drop it unseen. */
+function patch(source: string, find: string, replace: string): string {
+  const at = source.indexOf(find);
+  if (at < 0 || source.indexOf(find, at + 1) >= 0) {
+    throw new Error(`a connector shader expects "${find}" once in three's code`);
+  }
+  return source.slice(0, at) + replace + source.slice(at + find.length);
+}
+
+/**
+ * The casing's material (bc 14): three's wide line (`LineMaterial`), as a WebGL line is one pixel
+ * wide whatever its `linewidth`. Its width is in CSS pixels, as `LineSegments2` sets `resolution`
+ * from the renderer's viewport, and the layer sets it. Dashed, so one program serves both kinds of
+ * edge: under a solid edge each segment's distance is 0 at both ends, which stays in the first dash
+ * all along (`mod(0, on + off) = 0`). Its dashes are the dashed edges', in step with them. Tested
+ * against depth, so a bar in front hides it, but it writes none, so it never hides what lies at its
+ * edge's own depth. Each segment has an alpha of its own (`instanceAlpha`): three's line has none,
+ * and hiding and ghosting fade a casing with its edge.
+ */
+function casingMaterial(): LineMaterial {
+  const m = new LineMaterial({
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+    fog: true,
+    dashed: true,
+    dashSize: DASH.on_px,
+    gapSize: DASH.off_px,
+    linewidth: 1 + 2 * CASING_PX,
+  });
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = patch(
+      shader.vertexShader,
+      "attribute vec3 instanceColorEnd;",
+      "attribute vec3 instanceColorEnd;\nattribute float instanceAlpha;\nvarying float vCasingAlpha;",
+    );
+    shader.vertexShader = patch(
+      shader.vertexShader,
+      "void main() {",
+      "void main() {\n\tvCasingAlpha = instanceAlpha;",
+    );
+    shader.fragmentShader = patch(
+      `varying float vCasingAlpha;\n${shader.fragmentShader}`,
+      "gl_FragColor = vec4( diffuseColor.rgb, alpha );",
+      "gl_FragColor = vec4( diffuseColor.rgb, alpha * vCasingAlpha );",
+    );
+  };
+  m.customProgramCacheKey = () => "connector casing";
+  return m;
+}
+
+/**
+ * The casing's segments: the solid edges' points and then the dashed ones', each segment's
+ * distances along its dash (0 under a solid edge), and its colour and alpha, four floats, which
+ * `paint` writes.
+ */
+function casingGeometry(
+  solid: { points: readonly number[] },
+  dashed: { points: readonly number[]; along: readonly number[] },
+): { geometry: LineSegmentsGeometry; colours: InstancedInterleavedBuffer } {
+  const g = new LineSegmentsGeometry();
+  g.setPositions(new Float32Array([...solid.points, ...dashed.points]));
+  const segments = g.instanceCount;
+  const along = new Float32Array(segments * 2);
+  along.set(dashed.along, solid.points.length / 3);
+  const distances = new InstancedInterleavedBuffer(along, 2, 1);
+  g.setAttribute("instanceDistanceStart", new InterleavedBufferAttribute(distances, 1, 0));
+  g.setAttribute("instanceDistanceEnd", new InterleavedBufferAttribute(distances, 1, 1));
+  // One colour a segment: both its ends take it.
+  const colours = new InstancedInterleavedBuffer(new Float32Array(segments * 4), 4, 1);
+  g.setAttribute("instanceColorStart", new InterleavedBufferAttribute(colours, 3, 0));
+  g.setAttribute("instanceColorEnd", new InterleavedBufferAttribute(colours, 3, 0));
+  g.setAttribute("instanceAlpha", new InterleavedBufferAttribute(colours, 1, 3));
+  return { geometry: g, colours };
 }
 
 /** A point's or a vertex's triples, as a buffer attribute. */
@@ -228,12 +334,14 @@ export class ConnectorLayer {
   private readonly solidEdge: LineBasicMaterial;
   private readonly dashedEdge: LineDashedMaterial;
   private readonly dashedXray: LineDashedMaterial;
+  private readonly casingLine: LineMaterial;
 
   private records: Drawn[] = [];
   private bodies: Body[] = [];
   private readonly bodyOf = new Map<Object3D, Body>();
   private solid: Edges | undefined;
   private dashed: Edges | undefined;
+  private casing: Casing | undefined;
   private hidden: ReadonlySet<string> = new Set();
   private triangles = 0;
 
@@ -260,6 +368,8 @@ export class ConnectorLayer {
       depthWrite: false,
       fog: false,
     });
+    this.casingLine = casingMaterial();
+    this.setCasingWidth();
     this.xray = this.unpicked(new LineSegments(xrayGeometry([], []), this.dashedXray));
     this.xray.name = "selection x-ray (dashed)";
     this.xray.renderOrder = XRAY_ORDER;
@@ -314,6 +424,9 @@ export class ConnectorLayer {
       }
       const ink = new InstancedBufferAttribute(new Float32Array(members.length * 4), 4);
       geometry.setAttribute("hatchInk", ink);
+      // A faint body is a translucent one that draws less of its opacity: each instance's share.
+      const share = new Float32Array(members.length).fill(fill === "faint" ? ASSUMED_FILL : 1);
+      geometry.setAttribute("bodyFill", new InstancedBufferAttribute(share, 1));
       const material = fill === "opaque" ? this.opaque : this.translucent;
       const mesh = new InstancedMesh(geometry, material, members.length);
       mesh.name = `connectors ${first.record.item}`;
@@ -364,10 +477,12 @@ export class ConnectorLayer {
     // In the records' own order, whatever the grouping.
     for (const { record } of all) this.records.push(drawn.get(record) as Drawn);
     if (this.records.length > 0) {
+      this.casing = this.casingOf(edges.solid, edges.dashed);
       this.solid = this.edges("connector edges", this.solidEdge, edges.solid, false);
       this.dashed = this.edges("connector edges (dashed)", this.dashedEdge, edges.dashed, true);
     }
     this.hatchPx.value = this.pixelRatio();
+    this.setCasingWidth();
     this.applyHidden();
   }
 
@@ -406,7 +521,7 @@ export class ConnectorLayer {
       if (r.painted === key) continue;
       r.painted = key;
       const own = r.line === "dashed" ? this.theme.edge.assumed : this.theme.edge.connector;
-      const clear = r.fill === "translucent";
+      const clear = this.opacityOf(r.fill);
       const inkKey = `${painted}/${selected}/${own}/${clear}`;
       let ink = inks.get(inkKey);
       if (ink === undefined) {
@@ -422,6 +537,10 @@ export class ConnectorLayer {
       const alpha = this.hidden.has(c) ? 0 : strength * CONNECTOR_EDGE_ALPHA;
       solid = write(this.solid, r.solid, rgb, alpha) || solid;
       dashed = write(this.dashed, r.dashed, rgb, alpha) || dashed;
+      // A placed pin's open ring is dashed in its own edges' ink, so its casing is theirs too.
+      const casing = new Color(casingInk(this.theme, ink, own));
+      writeCasing(this.casing, r.solid, 0, casing, alpha);
+      writeCasing(this.casing, r.dashed, this.casing?.dashedFrom ?? 0, casing, alpha);
     }
     for (const b of touched) {
       b.ink.needsUpdate = true;
@@ -429,6 +548,7 @@ export class ConnectorLayer {
     }
     if (solid && this.solid) this.solid.colours.needsUpdate = true;
     if (dashed && this.dashed) this.dashed.colours.needsUpdate = true;
+    if ((solid || dashed) && this.casing) this.casing.colours.needsUpdate = true;
   }
 
   /** What a ray may hit: the bodies, while connectors are shown. */
@@ -486,6 +606,7 @@ export class ConnectorLayer {
     const scale = dashScale(pxPerMm);
     this.dashedEdge.scale = scale;
     this.dashedXray.scale = scale;
+    this.casingLine.dashScale = scale;
   }
 
   /** The box of what is shown of these connections' connectors, or of every one's. */
@@ -543,7 +664,39 @@ export class ConnectorLayer {
   }
 
   private materials() {
-    return [this.opaque, this.translucent, this.solidEdge, this.dashedEdge, this.dashedXray];
+    return [
+      this.opaque,
+      this.translucent,
+      this.solidEdge,
+      this.dashedEdge,
+      this.dashedXray,
+      this.casingLine,
+    ];
+  }
+
+  /** The opacity a body of this fill is drawn at, as `connectorInk` takes it. */
+  private opacityOf(fill: Fill): boolean | number {
+    if (fill === "opaque") return false;
+    return fill === "faint" ? ASSUMED_FILL * this.theme.translucent : true;
+  }
+
+  /**
+   * The casing's width, CSS pixels: the edge's one device pixel and `CASING_PX` on each side. A
+   * uniform: nothing is compiled.
+   */
+  private setCasingWidth(): void {
+    this.casingLine.linewidth = 1 / this.pixelRatio() + 2 * CASING_PX;
+  }
+
+  /** The casing of these edges: drawn after the bodies and before the edges, never picked. */
+  private casingOf(solid: EdgeRun, dashed: EdgeRun): Casing {
+    const { geometry, colours } = casingGeometry(solid, dashed);
+    const lines = this.unpicked(new LineSegments2(geometry, this.casingLine));
+    lines.name = "connector casing";
+    lines.renderOrder = CASING_ORDER;
+    this.group.add(lines);
+    this.owned.push(geometry);
+    return { lines, colours, dashedFrom: solid.points.length / 6 };
   }
 
   /** Takes away what is drawn. What a frame has drawn waits for the next; the rest goes now. */
@@ -558,6 +711,7 @@ export class ConnectorLayer {
     this.bodyOf.clear();
     this.solid = undefined;
     this.dashed = undefined;
+    this.casing = undefined;
     this.triangles = 0;
   }
 
@@ -595,6 +749,7 @@ export class ConnectorLayer {
       geometry.setAttribute("position", floats([0, 0, 0], 3));
       geometry.setAttribute("normal", floats([0, 0, 1], 3));
       geometry.setAttribute("hatchInk", new InstancedBufferAttribute(new Float32Array(4), 4));
+      geometry.setAttribute("bodyFill", new InstancedBufferAttribute(new Float32Array([1]), 1));
       const mesh = this.unpicked(new InstancedMesh(geometry, material, 1));
       mesh.name = material === this.opaque ? "opaque primer" : "translucent primer";
       mesh.setColorAt(0, new Color());
@@ -607,6 +762,11 @@ export class ConnectorLayer {
       lines.name = dashes ? "dashed edge primer" : "solid edge primer";
       this.primers.add(lines);
     }
+    // One segment, as a point: the casing of both kinds of edge.
+    const casing = casingGeometry({ points: [0, 0, 0, 0, 0, 0] }, { points: [], along: [] });
+    const lines = this.unpicked(new LineSegments2(casing.geometry, this.casingLine));
+    lines.name = "casing primer";
+    this.primers.add(lines);
     for (const o of this.primers.children) o.visible = false;
   }
 
@@ -651,10 +811,10 @@ class EdgeRun {
 const poseMatrix = ({ pose }: PosedConnector): Mat4 =>
   frameMatrix(pose.x, pose.y, pose.z, pose.origin);
 
-function fillOf(record: PosedConnector, drawing: ConnectorDrawing): "opaque" | "translucent" {
-  return drawing.fidelity === "box" || record.status === "assumed" || record.context
-    ? "translucent"
-    : "opaque";
+/** Assumed first: whatever else it is, a guess is faint (bc 15). */
+function fillOf(record: PosedConnector, drawing: ConnectorDrawing): Fill {
+  if (record.status === "assumed") return "faint";
+  return drawing.fidelity === "box" || record.context ? "translucent" : "opaque";
 }
 
 function make(drawing: ConnectorDrawing, neck: number | undefined): Made {
@@ -689,6 +849,17 @@ function write(b: Edges | undefined, r: Range, c: Color, alpha: number): boolean
   if (!b || r.count === 0) return false;
   for (let v = r.start; v < r.start + r.count; v++) b.colours.setXYZW(v, c.r, c.g, c.b, alpha);
   return true;
+}
+
+/**
+ * Writes a record's casing colour and alpha under its run of one kind of edge, whose segments start
+ * at `from` in the casing.
+ */
+function writeCasing(b: Casing | undefined, r: Range, from: number, c: Color, alpha: number): void {
+  if (!b || r.count === 0) return;
+  const a = b.colours.array as Float32Array;
+  const first = from + r.start / 2;
+  for (let s = first; s < first + r.count / 2; s++) a.set([c.r, c.g, c.b, alpha], s * 4);
 }
 
 /** Adds a record's run of an edge buffer's attribute to `out`. */

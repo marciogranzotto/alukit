@@ -352,7 +352,8 @@ bracket's hover also gives its side.
 
 - **Placed** (solid edges): AluKit could settle its place, you chose its side, or it's a pin at its
   head's seat.
-- **Side assumed** (dashed edges and a see-through body): a guess, and the hover says why. It may be
+- **Side assumed** (dashed edges and a faint body, fainter than a box's): a guess, and the hover
+  says why. It may be
   one of several places it could take. It may also be the only place left, but what's near it may be
   in the way, or the brackets near it may not all fit. No guess is used to settle another bracket,
   and none is in the GLB. Choose its side to settle it ([below](#joints-patterns-and-parts)).
@@ -362,7 +363,8 @@ bracket's hover also gives its side.
 A placed one can still have nothing to draw: a pin isn't drawn without its head and neck sizes, even
 if its data has a box. The body is see-through when its data gives only its box. Hatching means that
 some of its sizes are estimated, or that none of a pin's neck is known. A dashed ring shows where
-the known part of a pin's neck stops.
+the known part of a pin's neck stops. Each edge has a thin outline in the opposite shade, so it
+shows over bars of any finish.
 
 In the Forseti catalog, AluKit can draw CT100-286, CT100-388, CT100-788 and CT100-888 as boxes, and
 CN40-01 as its head and the part of its neck that is known. The other Forseti connectors aren't

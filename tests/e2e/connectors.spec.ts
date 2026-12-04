@@ -730,7 +730,7 @@ const PLUS_LINES = ["B100 · placed", `c1  ⊥ butt · ${PLUS_X}`, BOX];
 
 /** How a connector must look where its place is certain, and where it is AluKit's guess. */
 const CERTAIN = { status: "placed", line: "solid" } as const;
-const GUESS = { status: "assumed", line: "dashed", fill: "translucent" } as const;
+const GUESS = { status: "assumed", line: "dashed", fill: "faint" } as const;
 
 test("a placed bracket says what it is, and its click and menu are its connection's", async ({
   page,
@@ -2233,12 +2233,14 @@ for (const theme of THEMES) {
  * Lasting objects that each prime a program: the first measured change that draws with it, and
  * whether the section plane is off or on when leaving it out shows. Any connector makes both kinds
  * of edge, and three.js takes an object's program before it looks at how much of it there is to
- * draw. So a solid bracket needs the dashed edges' program, though it has none of them.
+ * draw. So a solid bracket needs the dashed edges' program, though it has none of them. The casing
+ * under both kinds of edge is three's wide-line program, which nothing else in the view uses.
  */
 const PRIMERS: { primer: string; first: string; planes: readonly ("off" | "on")[] }[] = [
   { primer: "opaque primer", first: "a bracket", planes: ["off", "on"] },
   { primer: "translucent primer", first: "assumed", planes: ["off", "on"] },
   { primer: "dashed edge primer", first: "a bracket", planes: ["off", "on"] },
+  { primer: "casing primer", first: "a bracket", planes: ["off", "on"] },
   { primer: "selection x-ray (dashed)", first: "selected", planes: ["on"] },
 ];
 
