@@ -7,6 +7,7 @@ import { type Status, StatusGlyph } from "../common/StatusGlyph.tsx";
 import { cornersOf } from "../corners.ts";
 import { hidden, hover, select, selection, shown } from "../focus.ts";
 import { problemList } from "../problems/source.ts";
+import { revealNearest } from "../reveal.ts";
 import { outlineMenu } from "../shell/ContextMenu.tsx";
 import { marks } from "../shell/presence.ts";
 import { model } from "../store.ts";
@@ -157,9 +158,7 @@ export function Outline() {
   }, [shownNow?.n]);
   useEffect(() => {
     if (!revealed) return;
-    tree.current
-      ?.querySelector<HTMLElement>(`[data-key="${CSS.escape(revealed)}"]`)
-      ?.scrollIntoView({ block: "nearest" });
+    revealNearest(tree.current?.querySelector(`[data-key="${CSS.escape(revealed)}"]`));
   }, [revealed, items.length]);
 
   if (!m) return <div class="panel-empty">No model yet.</div>;

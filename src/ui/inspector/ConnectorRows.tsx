@@ -5,6 +5,7 @@ import { type Status, StatusMark } from "../common/StatusGlyph.tsx";
 import { pickedConnector, selection } from "../focus.ts";
 import { plural } from "../format.ts";
 import type { Diagnostic, Model } from "../model.ts";
+import { revealIn, scrollerOf } from "../reveal.ts";
 import { type CommandOutcome, sendCommands } from "../store.ts";
 import {
   choiceWords,
@@ -36,7 +37,6 @@ import {
 } from "./connection.ts";
 import { pointsAt, Row } from "./Fields.tsx";
 import { useFocusBack } from "./focus-back.ts";
-import { revealIn, scrollerOf } from "./reveal.ts";
 import { type Edit, EditErrors, editOff } from "./rows.tsx";
 import { isObject, listWords, valueWords } from "./words.ts";
 

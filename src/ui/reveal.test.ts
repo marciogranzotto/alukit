@@ -59,3 +59,37 @@ describe("bringing elements into a scroller's view, and nothing else", () => {
     expect(s.scrollTop).toBe(235);
   });
 });
+
+describe("revealNearest", () => {
+  it("scrolls the nearest vertical scroller and no ancestor above it", async () => {
+    const { revealNearest } = await import("./reveal.ts");
+    const mk = (overflowY: string, extra: object = {}) => ({
+      overflowY,
+      scrollTop: 0,
+      scrollLeft: 0,
+      clientTop: 0,
+      clientHeight: 100,
+      parentElement: null as unknown,
+      getBoundingClientRect: () => ({ top: 0 }),
+      ...extra,
+    });
+    const app = mk("hidden");
+    const panel = mk("auto", { parentElement: app });
+    const el = { parentElement: panel, getBoundingClientRect: () => ({ top: 300, bottom: 324 }) };
+    const was = globalThis.getComputedStyle;
+    globalThis.getComputedStyle = ((p: { overflowY: string }) => p) as never;
+    try {
+      revealNearest(el as never);
+    } finally {
+      globalThis.getComputedStyle = was;
+    }
+    expect(panel.scrollTop).toBe(224);
+    expect(app.scrollTop).toBe(0);
+    expect(app.scrollLeft).toBe(0);
+  });
+
+  it("does nothing for a missing element", async () => {
+    const { revealNearest } = await import("./reveal.ts");
+    expect(() => revealNearest(null)).not.toThrow();
+  });
+});

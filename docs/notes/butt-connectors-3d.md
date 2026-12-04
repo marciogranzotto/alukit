@@ -858,7 +858,8 @@ review's, on `9c02e38`'s build, with its labels.
   it all, and the four Forseti brackets that are drawn are all boxes (**measured**). *For the
   owner:* add a second cue that isn't colour for "assumed", such as a lower fill or a small mark
   at the heel?
-- **The inspector at large text.** With the text tokens doubled, the value column is about 70 px
+- **The inspector at large text (fixed: a container query puts the value under its label; see
+  `docs/ux/narrow-layout-decisions.md`).** With the text tokens doubled, the value column is about 70 px
   and words break mid-word ("assu/med", "(worl/d", "sourc/ed"); at 200 % zoom the properties
   panel's right edge is at 737 px in a 640 px window, so the inspector is cut off (**measured**).
   The review would put the value under its label when the column is narrow. That changes the
@@ -872,7 +873,8 @@ review's, on `9c02e38`'s build, with its labels.
 - **The item palette under deuteranopia.** Under the browser's simulation, the legend's swatches
   for Q80 and B50 differ by 8 RGB units (dark) and 3 (light), and Q40 and B38 by 22 and 13
   (**measured**). The palette is the existing one, but connectors now take slots in it.
-- **The phone.** At 390 × 844 the page is 501 px wide, so the view and the inspector need
+- **The phone (fixed: under 800 px the columns stack and nothing is past the window; see
+  `docs/ux/narrow-layout-decisions.md`).** At 390 × 844 the page is 501 px wide, so the view and the inspector need
   sideways scrolling, and touch has no hover (**measured**). A tap on the bracket selected `c1`,
   the side's list chose −x, and a tap on the Connectors toggle turned it off (**measured**). The
   inspector's value column starts at x 631.8, past the window's edge, both at a phone's 390 px
