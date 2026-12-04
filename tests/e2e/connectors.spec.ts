@@ -3616,7 +3616,12 @@ test("a click on a bracket brings its line and its side's list into the inspecto
  */
 const afterScroll = (page: Page, testid: string) =>
   page.getByTestId(testid).evaluate((list) => {
-    const scroller = list.closest(".right") as HTMLElement;
+    // The nearest ancestor that scrolls up and down: the inspector's column, or, where the columns
+    // stack (under 800 px), the work area that holds them.
+    let scroller = list.parentElement as HTMLElement;
+    while (!["auto", "scroll"].includes(getComputedStyle(scroller).overflowY)) {
+      scroller = scroller.parentElement as HTMLElement;
+    }
     const others: string[] = [];
     for (let el = list.parentElement; el; el = el.parentElement) {
       if (el === scroller) continue;

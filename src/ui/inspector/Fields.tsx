@@ -5,6 +5,7 @@ import { shown } from "../focus.ts";
 import { typingIn } from "../keys.ts";
 import { focusOnArrival } from "../lazy.tsx";
 import type { Model } from "../model.ts";
+import { revealNearest } from "../reveal.ts";
 import { busy, type CommandOutcome, readOnly, sendCommands } from "../store.ts";
 import { resolveTargets } from "../targets.ts";
 import { useFocusBack } from "./focus-back.ts";
@@ -71,7 +72,7 @@ export function Row({
   const pointed = pointsAt(s?.field, fields);
   const ref = useRef<HTMLTableRowElement>(null);
   useEffect(() => {
-    if (pointed) ref.current?.scrollIntoView({ block: "nearest" });
+    if (pointed) revealNearest(ref.current);
   }, [pointed, s?.n]);
   return (
     <tr

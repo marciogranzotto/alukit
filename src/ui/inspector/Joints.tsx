@@ -1,6 +1,7 @@
 import { useRef } from "preact/hooks";
 import { EntityChips } from "../common/EntityChip.tsx";
 import type { Model } from "../model.ts";
+import { revealNearest } from "../reveal.ts";
 import { editConnection, useAsked } from "./edit-actions.ts";
 import { focusAsked, Row } from "./Fields.tsx";
 import { barJoints, jointLine } from "./joints.ts";
@@ -17,7 +18,7 @@ export function JointRows({ m, id }: { m: Model; id: string }) {
   const host = useRef<HTMLUListElement>(null);
   useAsked(id, "joints", () => {
     const first = host.current?.querySelector<HTMLElement>("button");
-    first?.scrollIntoView({ block: "nearest" });
+    revealNearest(first);
     focusAsked(first);
   });
   return (

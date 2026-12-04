@@ -440,3 +440,42 @@ table.kv .btn {
   max-width: none;
   min-width: 0;
 }
+
+/*
+ * A value goes under its label where the column is too narrow for both (docs/ux/narrow-layout-
+ * decisions.md). The inspector is a container, and the width is asked in its own `em`, which is the
+ * body's size: doubled text halves the room in `em`, so the same rule serves a narrow column and
+ * large text. At 1× the column is about 21 em wide (17 em at its least), so nothing stacks there.
+ */
+.props {
+  container: insp / inline-size;
+}
+
+@container insp (max-width: 16em) {
+  table.kv,
+  table.kv tbody,
+  table.kv tr,
+  table.kv th,
+  table.kv td {
+    display: block;
+  }
+
+  table.kv th {
+    padding-right: 0;
+    padding-bottom: 0;
+    white-space: normal;
+  }
+
+  table.kv.fields td {
+    width: auto;
+    max-width: none;
+  }
+
+  table.kv td[colspan] {
+    display: block;
+  }
+
+  table.kv tr.pointed th {
+    padding-left: var(--sp-3);
+  }
+}

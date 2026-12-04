@@ -4,6 +4,7 @@ import { compareIds } from "#core/ids.ts";
 import { Errors } from "../Feedback.tsx";
 import { select } from "../focus.ts";
 import type { Model } from "../model.ts";
+import { revealNearest } from "../reveal.ts";
 import { busy, type CommandOutcome, sendCommands, summary } from "../store.ts";
 import { typedValue } from "../tools/typed.ts";
 
@@ -87,7 +88,7 @@ function ParamRow({
   useEffect(() => {
     if (pointed?.name !== name) return;
     setEditing(paramText(written));
-    row.current?.scrollIntoView({ block: "nearest" });
+    revealNearest(row.current);
   }, [pointed?.n]);
   const set = async (e: Event) => {
     e.preventDefault();
