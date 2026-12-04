@@ -11,7 +11,9 @@ import { dismissStepToast, type StepToast, stepToasts, TOAST_MS } from "./presen
  *
  * - A refusal stays until dismissed or the person's next step: its whole text, opened in place
  *   when long, Copy, and "Select the n places" when it names entities (U30, U31).
- * - A notice that something was done (an export) goes after a few seconds.
+ * - A notice that something was done (an export) goes after a few seconds. One that is to be read
+ *   (`keep`: what a lock update moved on the bars) stays until dismissed, with Copy and the
+ *   places it names to select.
  * - A step's toast names who and what, with Show and, while it is the step Undo would take back,
  *   Undo it (presence.ts).
  */
@@ -23,11 +25,12 @@ function NoticeToast() {
   const n = notice.value;
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  // A done notice goes by itself; a refusal waits for the person.
+  // A done notice goes by itself; a refusal, or one to be read, waits for the person.
+  const waits = n !== undefined && (n.error || n.keep === true);
   useEffect(() => {
     setOpen(false);
     setCopied(false);
-    if (!n || n.error) return;
+    if (!n || waits) return;
     const t = setTimeout(() => {
       if (notice.peek()?.n === n.n) notice.value = undefined;
     }, TOAST_MS.info);
@@ -48,12 +51,12 @@ function NoticeToast() {
             {open ? "Show less" : "Show all"}
           </button>
         )}
-        {n.error && places.length > 0 && (
+        {waits && places.length > 0 && (
           <button type="button" class="link" onClick={() => select(places, "replace")}>
             Select the {places.length === 1 ? "place" : `${places.length} places`}
           </button>
         )}
-        {n.error && (
+        {waits && (
           <button
             type="button"
             class="link"

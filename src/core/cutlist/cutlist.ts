@@ -220,9 +220,9 @@ function endCut(r: DerivedBar["ends"]["a"]): EndCut {
 /**
  * The bar's machining, each measured along the axis from its named end's long point (§5.3,
  * derive's `la` and `lb`): the holes a person wrote and those stage 4 generated (§5.1), and taps
- * in its ends.
+ * in its ends. One per op, in the bar's order (`lock update` pairs them, `lock/effect.ts`).
  */
-function machiningOf(b: DerivedBar): Machining[] {
+export function machiningOf(b: DerivedBar): Machining[] {
   const lp = { a: b.lengths.la, b: b.lengths.lb };
   return b.ops.map((op): Machining => {
     if (op.op === "end-tap") {

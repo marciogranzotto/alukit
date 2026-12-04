@@ -42,20 +42,36 @@ export const variant = signal<string | undefined>(undefined);
  * The last answer worth telling that no form shows where it happened: a refusal, a failure, an
  * export done. The toasts show it (shell/Toasts.tsx). `refs` are what a refusal names (the
  * entity and refs of its errors), which the toast offers to select; `n` counts notices, so the
- * same text told again is a new notice.
+ * same text told again is a new notice. `keep` is a notice that waits for the person, as a refusal
+ * does, though nothing failed: what a lock update changed on the bars, to be read before it goes.
  */
 export interface Notice {
   text: string;
   error: boolean;
   refs?: string[];
+  keep?: true;
   n: number;
 }
 export const notice = signal<Notice | undefined>(undefined);
 let notices = 0;
 
-/** Tells something in a toast: a refusal or a failure when `error`. */
-export function tell(text: string, error: boolean, refs: readonly string[] = []): void {
-  notice.value = { text, error, ...(refs.length > 0 ? { refs: [...refs] } : {}), n: ++notices };
+/**
+ * Tells something in a toast: a refusal or a failure when `error`; `keep` holds a notice until
+ * it is dismissed, with the places it names to select.
+ */
+export function tell(
+  text: string,
+  error: boolean,
+  refs: readonly string[] = [],
+  opts: { keep?: boolean } = {},
+): void {
+  notice.value = {
+    text,
+    error,
+    ...(refs.length > 0 ? { refs: [...refs] } : {}),
+    ...(opts.keep ? { keep: true as const } : {}),
+    n: ++notices,
+  };
 }
 
 export const busy = signal(false);
@@ -254,9 +270,12 @@ export function refusalRefs(errors: readonly CommandError[]): string[] {
   return [...new Set(errors.flatMap((e) => [...(e.entity ? [e.entity] : []), ...(e.refs ?? [])]))];
 }
 
-/** What a batch came to: the entities it created and the diagnostics it added, or why not. */
+/**
+ * What a batch came to: the entities it created, the diagnostics it added and each command's
+ * info (a `lockUpdate`'s diff and effect, in the batch's order), or why not.
+ */
 export type CommandOutcome =
-  | { ok: true; rev: number; created: string[]; diagnostics: Diagnostic[] }
+  | { ok: true; rev: number; created: string[]; diagnostics: Diagnostic[]; info: unknown[] }
   | { ok: false; why: string; errors: CommandError[] };
 
 /**
@@ -284,7 +303,7 @@ export async function sendCommands(
       message?: string;
       status?: { message?: string };
       failed?: { index: number; cmd?: string; errors?: CommandError[] };
-      results?: { created: string[] }[];
+      results?: { created: string[]; info?: unknown }[];
       diagnostics?: { new: Diagnostic[] };
     }>("/api/commands", {
       commands,
@@ -298,6 +317,7 @@ export async function sendCommands(
         rev: r.body.rev ?? -1,
         created: (r.body.results ?? []).flatMap((x) => x.created),
         diagnostics: r.body.diagnostics?.new ?? [],
+        info: (r.body.results ?? []).map((x) => x.info),
       };
     }
     const f = r.body.failed;

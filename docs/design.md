@@ -23,8 +23,8 @@ with the version that takes it up. Calls left for the owner's review are marked 
 and calls 31–34; after the second acceptance run, 36–38; after the third, 39; after the fourth,
 40–44; call 6 has since been decided, under "UX redesign, S1" below; the later groups add theirs,
 up to 63–64 after the decided frame's ninth run, 65–67 for the traced sections, 68–71 for the end
-handles and the Move tool, 72–77 in "3D editing, E1", 78–79 in "3D editing, E0", 80–84 in "Gap X11", 85–89 in "3D editing, E2", 90–94 in "3D editing, E3", 95–99 in "3D editing, E4", 100–104 in "3D editing, E5", 105–107 in "3D editing, integration", 108 in "An end a failing joint claims", 109–114 in "Editing polish, core", 115–119 in "Editing polish, app", 120–124 in "Review fixes, joins", 125–129 in "Review fixes, machining and speed", 130–134 in "Review fixes, app", 135–137 in "Re-check fixes, core", 138–140 in "Re-check fixes, app", 141–143 in "The review's last items", 144–146 in "CI on Linux", 147–150 in "A price not given", 151–158 in "Catalog pictures", 159–169 in "Butt connectors in 3D", 170–173 in "Butt connectors in 3D: the designer review", 174–179 in "Butt connectors in 3D: the designer's re-check" and 180–181 in "Butt connectors in 3D: the designer review's two look follow-ups"). Changed text is marked *2.3*. The build was not changed for this draft, except as the
-groups below record, from "After acceptance run 2" to "Startup size". Notes are cited by
+handles and the Move tool, 72–77 in "3D editing, E1", 78–79 in "3D editing, E0", 80–84 in "Gap X11", 85–89 in "3D editing, E2", 90–94 in "3D editing, E3", 95–99 in "3D editing, E4", 100–104 in "3D editing, E5", 105–107 in "3D editing, integration", 108 in "An end a failing joint claims", 109–114 in "Editing polish, core", 115–119 in "Editing polish, app", 120–124 in "Review fixes, joins", 125–129 in "Review fixes, machining and speed", 130–134 in "Review fixes, app", 135–137 in "Re-check fixes, core", 138–140 in "Re-check fixes, app", 141–143 in "The review's last items", 144–146 in "CI on Linux", 147–150 in "A price not given", 151–158 in "Catalog pictures", 159–169 in "Butt connectors in 3D", 170–173 in "Butt connectors in 3D: the designer review", 174–179 in "Butt connectors in 3D: the designer's re-check", 180–181 in "Butt connectors in 3D: the designer review's two look follow-ups" and 182–184 in "The CT38 boxes"). Changed text is marked *2.3*. The build was not changed for this draft, except as the
+groups below record, from "After acceptance run 2" to "The CT38 boxes". Notes are cited by
 name and decision number ("m4a 13" is decision 13 of
 [`notes/m4a-decisions.md`](notes/m4a-decisions.md)).
 
@@ -1227,6 +1227,28 @@ a test that failed first, or that was shown to fail.
   catalog overlay's pictures bring no Zod, and `clearSides` is in a module that imports nothing,
   so the end edits no longer bring the corner batches to startup, which load with the corner
   inspector again, as on `main` (int 33; [`ux/contracts.md`](ux/contracts.md), "Moved").
+
+### The CT38 boxes (2026-12-04)
+
+Six of Forseti's CT38 brackets get their printed box, planes and holes, and `lock update` says
+what a refresh does to machining ([`notes/ct38-boxes.md`](notes/ct38-boxes.md)). No schema field
+or command is added. Each change has a test that failed first. The golden cases and fixtures use
+the test catalogs, and none of their diagnostics moves.
+
+- §11, the Forseti catalog: **CT38-03, -06, -07, -08 and -09** from p. 33's table, and
+  **CT38-09-PP** from the same table's CT38-09 row, which its own shop page prints (call 183). Each
+  is a box with two mounts and one hole each, no shape and no fastener set; the importer lists p. 33
+  in its `docs` and no longer says it has no mounting model. CT38-10 and CT38-11 are left out.
+  The start card's default frame, 600 × 400 × 800 of PF40-01 with CT38-06, places and draws its 16
+  brackets; with a shelf, 8 more are assumed. Nothing else derive gives changes for it.
+- §4.7, §5.1: **a CT38 placed as a part is a body**, as any part with a box: it can cover an access
+  hole's mouth (the hole is drilled from another face, or it is an error where every face is
+  covered), be a face connection's layer or a butt's through member, and it counts in `bbox()`.
+  Its box stands for the part, so the empty corner between its legs covers a mouth too.
+- §4.13, §7, §8: **`lock update` reports the refresh's effect**: cut lengths as before, and now
+  each operation on a bar that is added, removed or moved, and derive's diagnostics that come or
+  go, in the CLI, its dry run and JSON, the server's `lockUpdate` step and the app's update fix,
+  which tells it in a notice that waits to be read. It writes all the same (calls 182, 184).
 
 ## Draft 2.2 — what changed (2026-11-26)
 
@@ -2992,7 +3014,13 @@ a content hash, plus each catalog's id and hash.
   document uses, never whole catalogs.
 - `alukit lock update [--item <id>]` refreshes entries from the live catalogs and prints a
   semantic diff: which fields and prices changed, and how the totals move. A catalog correction
-  reaches a project this way, visibly (principle 2). It keeps, and reports, an entry the live
+  reaches a project this way, visibly (principle 2). With the diff it prints the refresh's effect:
+  how cut lengths move, each operation on a bar that is added, removed or moved (on another face,
+  at another place, to another depth), and derive's diagnostics that come or go. A catalog box can
+  move an access hole (§3.4, §4.7), and this is where that shows; it reports and writes, and the
+  dry run shows it first. Its JSON has `cut`, `machining` and `diagnostics`; the server's
+  `lockUpdate` step carries the same in its info, and the app's update fix tells it in a notice
+  that waits to be read (*2.3*; call 182, 184). It keeps, and reports, an entry the live
   catalogs no longer have, so a catalog deletion never silently changes what derives, and refuses
   to write while the catalogs have errors (*2.3*). `alukit check` reports, as info, how many
   items differ from the live catalogs. `--frozen` makes a missing entry an error (for CI), and
@@ -5697,6 +5725,23 @@ comparison with the version before, and the rest of the browser and accessibilit
      to dots at fit zoom; a fill is the whole body, so it reads at any size, and costs no program
      or geometry. 0.4 is about halfway in contrast between no fill and a box's. A mark at the heel
      was the other choice, ruled out as a glyph of its own by the joint's marker (§8, bc 15).
+182. *New in 2.3, the CT38 boxes, decided by the owner.* `lock update` **reports** what a refresh
+     does to machining and to derive's diagnostics, and writes all the same: the CLI, its dry run,
+     its JSON (`machining` and `diagnostics`, added beside `cut` in `alukit.lockdiff/1`), the
+     server's `lockUpdate` step and the app's update fix. Refusing to write without a flag when
+     machining moves was the other choice; cut changes are only reported too, and the dry run shows
+     them first (§4.13; [`notes/ct38-boxes.md`](notes/ct38-boxes.md) 3).
+183. *New in 2.3, the CT38 boxes, decided by the owner.* CT38-09-PP has the data of p. 33's row
+     CT38-09, though the catalogue doesn't name it: its own shop page prints that row's A, B, C and
+     D for base 40 and names it 38x38x28, and its photo shows the same bracket, black. Its
+     provenance note says the link is read from the shop (§11; `ct38-boxes` 2).
+184. *New in 2.3, the CT38 boxes, open.* A machining change is paired, bar by bar, by its kind,
+     its size and the entity that makes it: one such operation on another face, at another place
+     or to another depth is one line that says where it was and where it is, and anything else is
+     added or removed. Derive's diagnostics are compared whole, so one whose words change shows
+     as one removed and one added. The app tells the effect in a notice that stays until it is
+     dismissed, since the problem row that offered the fix can go with the update (§4.13, §8;
+     `ct38-boxes` 4, 5).
 
 ## 15. Review 1 resolution
 

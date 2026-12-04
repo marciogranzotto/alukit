@@ -1,15 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { derive } from "#core/derive/derive.ts";
 import { jsonText } from "#core/derive/output.ts";
-import { compareIds } from "#core/ids.ts";
 import { diffLocks, isEmptyDiff, type LockDiff } from "#core/lock/diff.ts";
+import { type LockEffect, type LockUpdateInfo, lockEffect } from "#core/lock/effect.ts";
+import { effectLines } from "#core/lock/effect-text.ts";
 import { pinLock } from "#core/lock/pin.ts";
 import { documentRefs } from "#core/lock/refs.ts";
-import { emptyLock, LOCK_FILE, type Lock } from "#core/lock/schema.ts";
-import { lockItems } from "#core/lock/source.ts";
+import { emptyLock, LOCK_FILE } from "#core/lock/schema.ts";
 import { openLiveCatalogs } from "#core/project/open.ts";
 import { readDocument, readLock, withEditLock, writeProject } from "#core/project/store.ts";
-import { QUANTUM, quantize } from "#core/quantum.ts";
 import { call, findServer, type ServerLink } from "../server/client.ts";
 import { parseOptions, usageError } from "./args.ts";
 import type { Io } from "./cli.ts";
@@ -19,43 +17,19 @@ import { usageOf } from "./project-usage.ts";
 /**
  * `alukit lock update <dir> [--item <id>]... [--dry-run] [--json]` (design §4.13): refreshes the
  * lock from the live catalogs and shows exactly what changes, entry by entry and field by field,
- * and how cut lengths move. A catalog correction reaches a project only this way (call 11).
- * When a server owns the project, the refresh is its `lockUpdate` command, a step in its log
- * (§6), so every tab sees it; a dry run reads the files and changes nothing either way.
+ * and its effect: how cut lengths move, which machining on which bar is added, removed or moved,
+ * and which of derive's diagnostics come or go (`lock/effect.ts`). It reports them and writes all
+ * the same, as a dry run shows them first (§14). A catalog correction reaches a project only this
+ * way (call 11). When a server owns the project, the refresh is its `lockUpdate` command, a step
+ * in its log (§6), so every tab sees it, and the command's answer carries the same effect; a dry
+ * run reads the files and changes nothing either way.
  */
 
 const LOCK_USAGE = usageOf("lock");
 
 export const LOCKDIFF_SCHEMA = "alukit.lockdiff/1";
 
-export interface CutChange {
-  bar: string;
-  cut_mm: [number | null, number | null];
-  centre_mm: [number | null, number | null];
-}
-
-const len = (x: number) => quantize(x, QUANTUM.len_mm);
-
-/** Cut lengths derived with each lock, for the bars whose length moves (§4.13: "its effect"). */
-export function cutEffect(raw: unknown, before: Lock, after: Lock): CutChange[] {
-  const a = derive(raw, lockItems(before)).bars;
-  const b = derive(raw, lockItems(after)).bars;
-  const ids = [...new Set([...a.keys(), ...b.keys()])].sort(compareIds);
-  const out: CutChange[] = [];
-  for (const id of ids) {
-    const x = a.get(id)?.lengths;
-    const y = b.get(id)?.lengths;
-    const cut: [number | null, number | null] = [x ? len(x.cut) : null, y ? len(y.cut) : null];
-    const centre: [number | null, number | null] = [
-      x ? len(x.centre) : null,
-      y ? len(y.centre) : null,
-    ];
-    if (cut[0] !== cut[1] || centre[0] !== centre[1]) {
-      out.push({ bar: id, cut_mm: cut, centre_mm: centre });
-    }
-  }
-  return out;
-}
+const NO_EFFECT: LockEffect = { cut: [], machining: [], diagnostics: [] };
 
 function shown(v: unknown): string {
   if (v === undefined) return "(none)";
@@ -89,7 +63,7 @@ interface Outcome {
   write: boolean;
   blocked: boolean;
   diff: LockDiff;
-  cut: CutChange[];
+  effect: LockEffect;
   kept: string[];
   missing: string[];
 }
@@ -104,7 +78,9 @@ function print(io: Io, json: boolean, o: Outcome): void {
         written: o.write,
         entries: o.diff.entries,
         catalogs: o.diff.catalogs,
-        cut: o.cut,
+        cut: o.effect.cut,
+        machining: o.effect.machining,
+        diagnostics: o.effect.diagnostics,
         kept: o.kept,
         missing: o.missing,
       }).trimEnd(),
@@ -114,15 +90,7 @@ function print(io: Io, json: boolean, o: Outcome): void {
   const n = o.diff.entries.length;
   io.out(`${LOCK_FILE}: ${n === 0 ? "no change" : `${n} change${n === 1 ? "" : "s"}`}`);
   for (const l of diffText(o.diff)) io.out(l);
-  if (o.cut.length > 0) {
-    io.out("cut lengths:");
-    for (const c of o.cut) {
-      const f = (x: number | null) => (x === null ? "(none)" : x.toFixed(2));
-      io.out(
-        `  ${c.bar.padEnd(8)} cut ${f(c.cut_mm[0])} -> ${f(c.cut_mm[1])}  centre ${f(c.centre_mm[0])} -> ${f(c.centre_mm[1])}`,
-      );
-    }
-  }
+  for (const l of effectLines(o.effect)) io.out(l);
   for (const k of o.kept) io.out(`kept ${k}: no longer in the live catalogs, pinned as it was`);
   for (const m of o.missing) io.err(`warn lock ${m}: in no catalog`);
   if (o.dry) io.out("dry run: nothing written");
@@ -137,7 +105,6 @@ async function updateThroughServer(
   json: boolean,
 ): Promise<number> {
   try {
-    const before = await call(link, "GET", "/api/project");
     const r = await call(link, "POST", "/api/commands", {
       commands: [{ cmd: "lockUpdate", args: only ? { items: only } : {} }],
       source: "cli",
@@ -149,7 +116,7 @@ async function updateThroughServer(
       message?: string;
       status?: { message?: string };
       failed?: { errors: { code: string; message: string }[] };
-      results?: { info?: LockDiff & { kept: string[]; missing: string[] } }[];
+      results?: { info?: LockUpdateInfo }[];
     };
     if (!body.ok) {
       const why =
@@ -162,16 +129,15 @@ async function updateThroughServer(
       return 1;
     }
     const info = body.results?.[0]?.info;
-    const after = await call(link, "GET", "/api/project");
-    const b = before.body as { doc: unknown; lock: Lock };
-    const a = after.body as { lock: Lock };
     const diff: LockDiff = { entries: info?.entries ?? [], catalogs: info?.catalogs ?? [] };
     print(io, json, {
       dry: false,
       write: !isEmptyDiff(diff),
       blocked: false,
       diff,
-      cut: cutEffect(b.doc, b.lock, a.lock),
+      effect: info
+        ? { cut: info.cut, machining: info.machining, diagnostics: info.diagnostics }
+        : NO_EFFECT,
       kept: info?.kept ?? [],
       missing: info?.missing ?? [],
     });
@@ -229,7 +195,7 @@ export async function lockCommand(argv: readonly string[], io: Io): Promise<numb
     only ? { kind: "refresh", only } : { kind: "refresh" },
   );
   const diff = diffLocks(before ?? emptyLock(), pinned.lock);
-  const cut = before ? cutEffect(doc.value, before, pinned.lock) : [];
+  const effect = before ? lockEffect(doc.value, before, pinned.lock) : NO_EFFECT;
   const blocked = live.diagnostics.some((d) => d.severity === "error");
   const write = !dry && !blocked && (before === undefined || !isEmptyDiff(diff));
   if (write) await withEditLock(dir, () => writeProject(dir, undefined, pinned.lock));
@@ -239,7 +205,7 @@ export async function lockCommand(argv: readonly string[], io: Io): Promise<numb
     write,
     blocked,
     diff,
-    cut,
+    effect,
     kept: pinned.kept,
     missing: pinned.missing,
   });

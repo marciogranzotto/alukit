@@ -1,8 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
-import { rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { contentHash } from "#core/lock/pin.ts";
 import { editJson, fixtureProjects, scratchFixtures } from "#core/testing.ts";
+import { type RunningServer, startServer } from "../server/server.ts";
 import { capture } from "./testing.ts";
 
 async function cutOf(dir: string, bar: string): Promise<number> {
@@ -44,6 +47,9 @@ describe("the lock pins catalog data (§4.13, call 11)", () => {
     expect(report.schema).toBe("alukit.lockdiff/1");
     expect(report.written).toBe(false);
     expect(report.cut).toContainEqual({ bar: "b2", cut_mm: [580, 577.5], centre_mm: [580, 577.5] });
+    // Cut lengths move and nothing else: no machining or diagnostic is said to.
+    expect([report.machining, report.diagnostics]).toEqual([[], []]);
+    expect(dry.out).not.toMatch(/^(machining|diagnostics):/m);
 
     const real = await capture(["lock", "update", dir]);
     expect(real.code).toBe(0);
@@ -118,6 +124,125 @@ describe("the lock pins catalog data (§4.13, call 11)", () => {
     expect((await capture(["lock", "refresh", "x"])).code).toBe(2);
     expect((await capture(["lock", "update"])).code).toBe(2);
     expect((await capture(["lock", "update", "x", "--frob"])).code).toBe(2);
+  });
+});
+
+/**
+ * A catalog box that moves a drilled hole (design §4.13, principle 2): a 600 PF40-01 post on a
+ * 1,000 rail, butted with CN40-01, whose access hole is drilled 25 from the post's end, from its
+ * +y face unless something covers that face's mouth; and a CT38-09 placed as a part on the post's
+ * +y face at 20. Its box, from p. 33, covers the mouth, so the hole goes in from -y. A lock made
+ * before the catalog gave CT38-09 a box drills +y, and `lock update` says the hole moves.
+ */
+describe("lock update says when machining moves", () => {
+  const scratch: string[] = [];
+  let running: RunningServer[] = [];
+  afterEach(async () => {
+    for (const r of running) await r.close();
+    running = [];
+    for (const d of scratch.splice(0)) await rm(d, { recursive: true, force: true });
+  });
+
+  const LAYOUT = {
+    defaults: { bar: { item: "forseti:PF40-01", opt: { finish: "anodised" } } },
+    bars: {
+      b1: { a: [0, 0, 0], b: [1000, 0, 0] },
+      b2: { a: [500, 0, 20], b: [500, 0, 620] },
+    },
+    connections: {
+      c1: { type: "butt", through: "b1", ends: ["b2.a"], connector: "forseti:CN40-01" },
+    },
+    parts: { p1: { item: "forseti:CT38-09", on: { bar: "b2", at_mm: 20, face: "+y" } } },
+  };
+
+  /**
+   * The project with its lock as the catalog gave it before: CT38-09 with no box, frame, datums,
+   * mounts or pages, and saying it has no mounting model, each entry with its own hash.
+   */
+  async function oldProject(): Promise<string> {
+    const root = await mkdtemp(join(tmpdir(), "alukit-ct38-lock-"));
+    scratch.push(root);
+    const dir = join(root, "post");
+    expect((await capture(["new", dir, "--catalog", "forseti", "--currency", "BRL"])).code).toBe(0);
+    await editJson(join(dir, "alukit.json"), (d) => Object.assign(d, LAYOUT));
+    const pinned = await capture(["lock", "update", dir]);
+    expect(pinned.code, pinned.err).toBe(0);
+    await editJson(join(dir, "alukit.lock.json"), (lock) => {
+      const entry = lock.items["forseti:CT38-09"];
+      expect(entry.hash).toBe(contentHash(entry.item));
+      for (const k of ["bbox_mm", "datums", "frame", "mounts", "docs"]) delete entry.item[k];
+      entry.item.prov.note = `no mounting model yet: no frame, mounts or fastener sets; ${entry.item.prov.note}`;
+      entry.hash = contentHash(entry.item);
+      lock.catalogs.forseti.hash = `sha256:${"0".repeat(64)}`;
+    });
+    return dir;
+  }
+
+  const holes = async (dir: string) => {
+    const r = await capture(["derive", dir, "--json"]);
+    expect(r.code, r.err).toBe(0);
+    return JSON.parse(r.out).bars.b2.ops.map((m: { face: string }) => m.face);
+  };
+
+  const HOLE = (face: string) => ({
+    op: "hole",
+    face,
+    from: "a",
+    at_mm: 25,
+    d_mm: 18,
+    depth_mm: 28,
+  });
+  const LINE =
+    "  b2 (c1): Ø18.00 hole 25.00 mm from end a on face +y, 28.00 deep -> Ø18.00 hole 25.00 mm from end a on face -y, 28.00 deep";
+  const MOVED = [{ bar: "b2", change: "changed", by: "c1", was: HOLE("+y"), now: HOLE("-y") }];
+
+  it("names the hole it moves, in the dry run, the update and their JSON", async () => {
+    const dir = await oldProject();
+    const lockPath = join(dir, "alukit.lock.json");
+    const before = readFileSync(lockPath, "utf8");
+    expect(await holes(dir)).toEqual(["+y"]);
+
+    const dry = await capture(["lock", "update", dir, "--dry-run"]);
+    expect(dry.code, dry.err).toBe(0);
+    expect(dry.out).toContain("changed item forseti:CT38-09");
+    expect(dry.out).toContain(`machining:\n${LINE}`);
+    expect(dry.out).not.toContain("diagnostics:");
+    expect(dry.out).toContain("dry run: nothing written");
+    expect(readFileSync(lockPath, "utf8")).toBe(before);
+
+    const json = JSON.parse((await capture(["lock", "update", dir, "--dry-run", "--json"])).out);
+    expect(json.machining).toEqual(MOVED);
+    expect([json.cut, json.diagnostics]).toEqual([[], []]);
+
+    // It reports, and writes: the dry run showed it first (§14).
+    const real = await capture(["lock", "update", dir, "--json"]);
+    expect(real.code, real.err).toBe(0);
+    expect(JSON.parse(real.out)).toMatchObject({ written: true, machining: MOVED });
+    expect(await holes(dir)).toEqual(["-y"]);
+    const again = await capture(["lock", "update", dir, "--dry-run"]);
+    expect(again.out).toMatch(/^alukit\.lock\.json: no change\ndry run: nothing written$/);
+  });
+
+  it("names it through a running server too, whose lockUpdate step carries it", async () => {
+    const dir = await oldProject();
+    const dist = await mkdtemp(join(tmpdir(), "alukit dist-"));
+    scratch.push(dist);
+    await writeFile(join(dist, "index.html"), "<p>hi</p>");
+    const server = await startServer({ dir, distDir: dist, host: { watch: false } });
+    running.push(server);
+    const r = await capture(["lock", "update", dir]);
+    expect(r.code, r.err).toBe(0);
+    expect(r.out).toContain(`machining:\n${LINE}`);
+    expect(server.host.rev).toBe(1);
+    expect(await holes(dir)).toEqual(["-y"]);
+    // And as the command's own answer, which `alukit do` and the app read.
+    expect((await capture(["undo", dir])).code).toBe(0);
+    const done = await capture(["do", dir, '[{"cmd":"lockUpdate"}]', "--json"]);
+    expect(done.code, done.err).toBe(0);
+    expect(JSON.parse(done.out).results[0].info).toMatchObject({
+      machining: MOVED,
+      diagnostics: [],
+    });
   });
 });
 
