@@ -244,8 +244,9 @@ counts):
     would be sent it ([RFC 6265, 8.5](https://www.rfc-editor.org/rfc/rfc6265#section-8.5));
     *photos with no token*, which any page on this computer could then ask for.
 14. **Only what is near the view, a few at a time.** Each photo is fetched once by its version,
-    however many items have it, when its row comes within 120 px of the list's window, at most four
-    at once, since a browser gives a host six connections and the event stream keeps one. A row
+    however many items have it, when its row comes within 1,250 px of the list's window (120 px
+    until 2026-12-03, which made the scroll slower: see "Scrolling: the cause", at the end), at most
+    four at once, since a browser gives a host six connections and the event stream keeps one. A row
     that leaves before its turn is not fetched. A picture's box has its full size from the start,
     so nothing moves when it arrives.
 
@@ -410,7 +411,8 @@ arrive, and that scrolling to the end fetches more, each once.
 
 **Yes, in three of the four cases measured** (phase A, below). No cause was found and nothing was
 fixed. The pictures are added with this slowdown, as an exception to this test's own rule (see "The
-decision", at the end).
+decision", at the end). **Later, on 2026-12-03, two causes were found with Chrome's trace and
+fixed: see "Scrolling: the cause", at the end.** The sections in between are as written then.
 
 ### What raised the question
 
@@ -1209,7 +1211,149 @@ settled, and H2 is not a named cause.
   | GPU | with photos | 9 | 13 |
 
   The GPU without photos had no frame over 25 ms, which does not show that nothing is slower there.
-- **No cause was found, and nothing was fixed.** No code changed for the slowdown.
+- **No cause was found, and nothing was fixed.** No code changed for the slowdown. (Both were
+  done on 2026-12-03, in the next section.)
 - **The comparison was not run again.** After the version that phase A measured, every photo's
   caption became longer, and eight items' photos became labelled as the product's. Neither change
   was measured.
+
+## Scrolling: the cause
+
+*2026-12-03.* Two causes, one in each version that phase A found slower, both found with Chrome's
+trace, both fixed. Labels as above.
+
+### How it was found
+
+A smaller run of phase A's scroll: the same page (1280 × 800, dark, the 80 generic items, 40 px a
+`requestAnimationFrame` for 120 frames), in the same headless Chromium 159 with SwiftShader, each
+version in a new browser context, under Chrome's trace, with CDP's layer tree. A few runs of each
+version were enough, because the work differs by a factor of 2 to 6 in every run, where slow frames
+are rare. Versions: main before the pictures (`c662f04`), main as it is (`4fffa3c`) without and
+with its photos, and main with one suspect changed by an injected style or script. Load average 10
+to 19.
+
+**What a slow frame is** (**measured**, 8 traced runs with photos): one task on the GPU process's
+main thread, `RasterDecoderImpl::DoEndRasterCHROMIUM`, that is, drawing one tile of the list,
+which ran for 27, 81 and 365 ms of three frames of 27, 81 and 366 ms. The page's own thread was
+idle (under 1 ms of each). On SwiftShader a tile is drawn on the CPU, and while it is drawn the
+same thread cannot put the next frame on screen. So the list scrolls more slowly when its tiles
+take longer to draw, or when more of them are drawn.
+
+**The list scrolls on its own layer** (**measured**, CDP `LayerTree`): a 363 px wide layer as tall
+as the list (6,492 px before the pictures, 7,010 without photos, 7,238 with them), in every
+version. So a scroll draws only the tiles that come into view, about 0.10 a frame, and the
+"composited or not" question does not arise. `will-change: scroll-position` changed nothing.
+
+Work a frame over the scroll, the GPU process's tile drawing (ms and tiles a frame) and the page's
+`Paint` (a frame), as ranges over 1 to 13 runs of each (the suspects' rows are 1 or 2 runs; the
+last two rows are this change, built):
+
+| Version | Drawing tiles, ms a frame | Tiles a frame | `Paint` a frame |
+|---|---|---|---|
+| main before the pictures | 1.01 to 1.29 | 0.10 | 0.07 |
+| main, no photos | 2.79 to 4.07 | 0.10 | 0.08 |
+| the same, its dashed border solid | 1.38 to 1.52 | 0.10 | 0.08 |
+| the same, its border square, still dashed | 2.62 | 0.10 | 0.08 |
+| the same, its symbol hidden | 2.89 | 0.10 | 0.08 |
+| the same, the dashes drawn as an SVG `rect` with `stroke-dasharray` | 2.11 to 2.21 | 0.10 | 0.08 |
+| the same, a dashed `outline` | 2.88 to 3.02 | 0.10 | 0.08 |
+| the same, the dashes drawn as four gradients (a first, simpler pattern) | 1.31 to 1.37 | 0.10 | 0.08 |
+| main, with photos | 3.02 to 7.89 | 0.58 to 0.59 | 0.92 |
+| the same, every photo fetched before the scroll | 1.21 to 1.73 | 0.10 | 0 |
+| the same, photos fetched 1,250 px ahead | 1.35 to 1.39 | 0.10 | 0.97 |
+| the same, photos fetched 2,500 px ahead | 1.21 to 1.46 | 0.10 | 0.89 |
+| fixed, no photos | 1.38 to 1.47 | 0.10 | 0.08 |
+| fixed, with photos | 1.21 to 1.45 | 0.10 | 0.97 |
+
+### Without photos: the dashed border
+
+Every tile costs about three times as much to draw, with as many tiles drawn. Making the border
+solid brings it back to main's; a square dashed border or hiding the symbol removes only part.
+Phase C's traced test had found the same (a solid border removed 105% of the extra work), but its
+rule could not name it, since main differed from itself there.
+
+- **Why** (**measured** above; the mechanism **inferred**): Chromium draws a dashed border as many
+  short strokes, side by side, and with rounded corners also clips each side. Skia's GPU backend
+  (Graphite, the `skgpu::graphite` events in the trace) draws such paths slowly on a software GPU,
+  and the list has a dashed box in up to 80 rows, drawn again in every tile that comes into view.
+  An SVG `rect` with `stroke-dasharray` and a dashed `outline` are dashed strokes too, and cost
+  nearly as much.
+- **The fix** (`src/ui/styles/shell.css`, `.pic.none`): the border is clear, and four
+  `linear-gradient` layers draw the dashes, each a 5 px tile (1 px clear, 3 px of `--line-strong`,
+  1 px clear) repeated with `background-repeat: round`, which fits whole tiles to each side, as the
+  border fitted its dashes. The well's colour stays below them and the box's rounded corners clip
+  them, so the colours still come from the tokens and follow the theme. A gradient is one fill,
+  not a path, and costs no more to draw than a solid border.
+- **The look** (**measured**, screenshots of a list box at 1x and 4x and a card's 160 px box, both
+  themes, compared by eye and along the top edge's pixels): the same dashes of 3 px with 2 px
+  between, in the same colour, on the same well. The one difference is at the corners: Chromium
+  bends a dash around each rounded corner, and the gradients end a dash just short of it, which
+  shows at 4x and not at 1x.
+
+### With photos: photos that arrived after their rows were drawn
+
+Each tile costs about what it did before, but about six times as many are drawn (0.59 a frame
+against 0.10), and the page paints in almost every frame (0.92 against 0.07). When every photo is
+there before the scroll, both go back to main's.
+
+- **Why** (the counts **measured**; the mechanism **inferred** from them): a row asked for its
+  photo when it came within 120 px of the list's window, about three frames before it scrolled in
+  at this speed. Chromium draws a scrolling layer's tiles ahead of the window, so by then the row's
+  tile had been drawn. Each photo that arrived changed a part of the list already drawn, and
+  Chromium drew that tile again: 61 photos arrived during the scroll, and the list drew about 58
+  tiles more than with every photo there before it (0.49 a frame over 119 frames). The page
+  painted about twice per photo, perhaps once when the image was added and once when it was
+  decoded. Decoding itself is small (0.14 ms a frame, on the page's worker threads).
+- **The fix** (`src/ui/catalog/ItemPicture.tsx`): photos are asked for 1,250 px ahead of the window,
+  the distance Chromium itself uses to start loading a `loading="lazy"` image on a fast connection
+  ([web.dev, "Browser-level image lazy loading"](https://web.dev/articles/lazy-loading-images):
+  reduced from 3,000 px to 1,250 px in 2020; **read from source**, not checked in Chromium's code).
+  A photo then arrives before its row's tile is drawn: the page still paints as photos arrive, but
+  the list draws 0.10 tiles a frame, as without them. Fetching 2,500 px ahead gave the same, so the
+  smaller margin is kept. The rest of decision 14 holds: four at a time, each photo once, and only
+  what is near the window. A list now asks at once for the photos of the rows within 1,250 px
+  below its window, more than before it scrolls, and `pictures.spec.ts` still checks that
+  Accessories asks for under 40 distinct photos then.
+- **On the GPU** (**measured**, the Mac's M1 Max through Metal, three traced runs each): main with
+  photos drew 0.59 tiles a frame and painted 0.92 times a frame; with the fix, the tile drawing fell
+  below the 60 largest kinds of event in the trace, and the page still painted 0.97 times a frame.
+  No frame was over 25 ms in any of the nine runs, as phase A's rarity (13 in 23,040) would lead one
+  to expect.
+
+### Before and after
+
+**Measured**, frames over 25 ms, 30 runs (3,570 frames) of each version, in turn, round by round,
+on SwiftShader. `before the pictures` is `c662f04`, `main` is `4fffa3c`, `fixed` is this change.
+The build slots showed no other job of this project during the run (logged every 15 s), and the
+load average at the start of each round was 6.7 to 15.0:
+
+| Version | Frames over 25 ms | Runs with one | Slowest frame (ms) |
+|---|---|---|---|
+| before the pictures | 3 | 2 | 57.2 |
+| main, no photos | 20 | 8 | 131.4 |
+| main, with photos | 6 | 4 | 85.0 |
+| fixed, no photos | 0 | 0 | 23.5 |
+| fixed, with photos | 5 | 4 | 110.0 |
+
+- Without photos the slow frames are gone (20 to 0). With photos, 30 runs are too few to tell
+  apart by slow frames: phase A needed 192 runs of each version for 26 against 71. The work above
+  is the evidence there: in eight traced runs of each, main with photos drew 3.0 to 7.9 ms of tiles
+  a frame and had 3 frames over 25 ms, all long tile drawing; the fixed version drew 1.21 to 1.45 ms
+  and had none. That is main's 1.01 to 1.29 before the pictures.
+- Two earlier runs of the same table are not counted, because other jobs of this project ran
+  in the build slots at the same time. They gave, in the same order, 0, 17, 35, 0, 1 and 0, 9, 13,
+  7, 0 frames over 25 ms.
+- Phase A itself was not run again: its plan asks for 192 blocks on each renderer, about five
+  hours.
+
+### What guards it
+
+Two checks in `pictures.spec.ts`, neither of them timed:
+
+- with photos, the photos of every row within 1,000 px below the window are asked for before the
+  list scrolls (it failed with the 120 px margin: 8 photos were never asked for);
+- without photos, a "no picture" box has a solid, clear border and four gradients, not a dashed
+  border (it failed before the fix).
+
+A count of tiles drawn, from the trace, would test the cause itself, but it needs Chrome's tracing
+in a test and depends on how far ahead Chromium draws, which can change with its version.
