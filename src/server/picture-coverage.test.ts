@@ -39,8 +39,8 @@ const NO_PICTURE: Readonly<Record<string, string>> = {
  * the contract in docs/ux/contracts.md, and not from what AluKit draws (bc):
  *
  * - CN40-01 is a pin: it gives its head's diameter and height, and its neck's diameter.
- * - The four CT100s and PLU40-01 give a box, and no shape.
- * - None of the other 94 gives a head, a shape or a box.
+ * - The four CT100s, six CT38s and PLU40-01 give a box, and no shape.
+ * - None of the other 88 gives a head, a shape or a box.
  */
 const DRAWN_CONNECTORS: Readonly<Record<string, "partial" | "box">> = {
   "forseti:CN40-01": "partial",
@@ -48,6 +48,12 @@ const DRAWN_CONNECTORS: Readonly<Record<string, "partial" | "box">> = {
   "forseti:CT100-388": "box",
   "forseti:CT100-788": "box",
   "forseti:CT100-888": "box",
+  "forseti:CT38-03": "box",
+  "forseti:CT38-06": "box",
+  "forseti:CT38-07": "box",
+  "forseti:CT38-08": "box",
+  "forseti:CT38-09": "box",
+  "forseti:CT38-09-PP": "box",
   "forseti:PLU40-01": "box",
 };
 
@@ -71,7 +77,7 @@ const WITHOUT_PHOTOS = {
     accessory: { none: 151 },
     bar: { drawing: 31 },
     carriage: { drawing: 8 },
-    connector: { drawing: 6, none: 94 },
+    connector: { drawing: 12, none: 88 },
     fastener: { drawing: 99, none: 136 },
     generic: { none: 497 },
     panel: { none: 12 },

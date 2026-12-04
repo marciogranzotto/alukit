@@ -816,7 +816,7 @@ describe("the catalogs' connectors (bc)", () => {
     }
   });
 
-  it("draws Forseti's five boxes and one pin, and nothing else of its 100", () => {
+  it("draws Forseti's eleven boxes and one pin, and nothing else of its 100", () => {
     const forseti = items.filter(([id]) => id.startsWith("forseti:"));
     expect(forseti).toHaveLength(100);
     const drawn = forseti.flatMap(([id, item]) => {
@@ -829,6 +829,12 @@ describe("the catalogs' connectors (bc)", () => {
       "forseti:CT100-388 box",
       "forseti:CT100-788 box",
       "forseti:CT100-888 box",
+      "forseti:CT38-03 box",
+      "forseti:CT38-06 box",
+      "forseti:CT38-07 box",
+      "forseti:CT38-08 box",
+      "forseti:CT38-09 box",
+      "forseti:CT38-09-PP box",
       "forseti:PLU40-01 box",
     ]);
     const pin = connectorDrawing(
@@ -864,19 +870,34 @@ describe("the catalogs' connectors (bc)", () => {
     }
   });
 
-  // A connector's box is also its body when it is placed as a part, where it can move a hole to
-  // another face of a bar. So giving one to a CT38 is a change of its own, not only a drawing.
-  it("gives no CT38 a box, mounts or a shape, so none is drawn", () => {
+  // p. 33's table gives a CT38's box, planes and holes, and not its standing leg, so a CT38 with
+  // that row is drawn as its box. A connector's box is also its body when it is placed as a part
+  // (it can move an access hole to another face of a bar), and `lock update` says when it does.
+  // CT38-10's two sources disagree, and CT38-11's packs wait for their bases: neither is drawn.
+  it("draws six CT38s as their boxes, and no other CT38", () => {
     const ct38 = items.filter(([id]) => id.startsWith("forseti:CT38-"));
     expect(ct38).toHaveLength(9);
+    const boxed = ["03", "06", "07", "08", "09", "09-PP"].map((n) => `forseti:CT38-${n}`);
     for (const [id, item] of ct38) {
-      expect([item.bbox_mm, item.mounts, item.shape], id).toEqual([
-        undefined,
-        undefined,
-        undefined,
-      ]);
-      expect(connectorDrawing(item), id).toBeUndefined();
+      expect(item.shape, id).toBeUndefined();
+      if (boxed.includes(id)) {
+        expect(item.mounts, id).toHaveLength(2);
+        expect(connectorDrawing(item), id).toEqual({
+          fidelity: "box",
+          shape: { kind: "box", box: item.bbox_mm },
+          estimated: [],
+        });
+      } else {
+        expect([item.bbox_mm, item.mounts], id).toEqual([undefined, undefined]);
+        expect(connectorDrawing(item), id).toBeUndefined();
+      }
     }
+    expect(
+      ct38
+        .filter(([, i]) => i.bbox_mm !== undefined)
+        .map(([id]) => id)
+        .sort(),
+    ).toEqual([...boxed].sort());
   });
 
   it("have only one that is a pin and a corner too, made to be both, and it is drawn as its box", () => {

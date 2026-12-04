@@ -584,9 +584,19 @@ ITEM_PAGES = {
 #: base 40 (the shop's "Conector Rápido 90°", the catalogue's "Conector Universal", CNX0-01 on
 #: p. 24): its cross hole and its pin's head are in families/quick-connectors.json (after the
 #: round-3 acceptance, X7 and X8). Its other bases are not modelled: the depth of their holes and
-#: their heads are not read yet.
+#: their heads are not read yet. The CT38 brackets whose printed box, planes and holes are in
+#: families/connectors.json: p. 33's one section and table draw them all, and CT38-09-PP's own
+#: shop page prints that table's CT38-09 row. CT38-10 is left out: the shop sells it only to fix
+#: tabletops, and gives its legs the other way round. So, for now, are CT38-11-4 and CT38-11-24,
+#: which wait for their bases.
 MODELLED_CONNECTORS: dict[str, list[int]] = {
     "CN40-01": [24],
+    "CT38-03": [33],
+    "CT38-06": [33],
+    "CT38-07": [33],
+    "CT38-08": [33],
+    "CT38-09": [33],
+    "CT38-09-PP": [33],
 }
 
 # --- Material ----------------------------------------------------------------------------------

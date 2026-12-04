@@ -3217,12 +3217,13 @@
       "code": "CT38-03",
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/cantoneira-38x38x15mm-em-aluminio-p-perfis-base-20/",
+      "docs": [{ "ref": "pdf:catalogo_forsetiA4.pdf#p33" }],
       "fits": ["s20-c6"],
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/cantoneira-38x38x15mm-em-aluminio-p-perfis-base-20/",
         "read": "2026-11-26",
-        "note": "no mounting model yet: no frame, mounts or fastener sets; `fits` is read from the product's name or its variation's profile attribute"
+        "note": "`fits` is read from the product's name or its variation's profile attribute"
       }
     },
     "CT38-03-K20": {
@@ -3245,12 +3246,13 @@
       "code": "CT38-06",
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/cantoneira-38x38x28mm-em-aluminio-p-perfis-base-30-40-45-e-50/",
+      "docs": [{ "ref": "pdf:catalogo_forsetiA4.pdf#p33" }],
       "fits": ["s30-c8", "s40-c8", "s45-c10", "s50-c8"],
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/cantoneira-38x38x28mm-em-aluminio-p-perfis-base-30-40-45-e-50/",
         "read": "2026-11-26",
-        "note": "no mounting model yet: no frame, mounts or fastener sets; `fits` is read from the product's name or its variation's profile attribute"
+        "note": "`fits` is read from the product's name or its variation's profile attribute"
       }
     },
     "CT38-06-K30": {
@@ -3273,12 +3275,13 @@
       "code": "CT38-07",
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/cantoneira-38x38x28mm-em-aluminio-p-perfis-base-30-40-45-e-50/",
+      "docs": [{ "ref": "pdf:catalogo_forsetiA4.pdf#p33" }],
       "fits": ["s30-c8", "s40-c8", "s45-c10", "s50-c8"],
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/cantoneira-38x38x28mm-em-aluminio-p-perfis-base-30-40-45-e-50/",
         "read": "2026-11-26",
-        "note": "no mounting model yet: no frame, mounts or fastener sets; `fits` is read from the product's name or its variation's profile attribute"
+        "note": "`fits` is read from the product's name or its variation's profile attribute"
       }
     },
     "CT38-07-K345": {
@@ -3301,12 +3304,13 @@
       "code": "CT38-08",
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/cantoneira-38x38x28mm-em-aluminio-p-perfis-base-30-40-45-e-50/",
+      "docs": [{ "ref": "pdf:catalogo_forsetiA4.pdf#p33" }],
       "fits": ["s30-c8", "s40-c8", "s45-c10", "s50-c8"],
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/cantoneira-38x38x28mm-em-aluminio-p-perfis-base-30-40-45-e-50/",
         "read": "2026-11-26",
-        "note": "no mounting model yet: no frame, mounts or fastener sets; `fits` is read from the product's name or its variation's profile attribute"
+        "note": "`fits` is read from the product's name or its variation's profile attribute"
       }
     },
     "CT38-08-K45B": {
@@ -3355,12 +3359,13 @@
       "code": "CT38-09",
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/cantoneira-38x38x28-em-aluminio-p-montagem-de-tampo-ou-montagem-perpendicular/",
+      "docs": [{ "ref": "pdf:catalogo_forsetiA4.pdf#p33" }],
       "fits": ["s40-c8"],
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/cantoneira-38x38x28-em-aluminio-p-montagem-de-tampo-ou-montagem-perpendicular/",
         "read": "2026-11-26",
-        "note": "no mounting model yet: no frame, mounts or fastener sets; `fits` is read from the product's name or its variation's profile attribute"
+        "note": "`fits` is read from the product's name or its variation's profile attribute"
       }
     },
     "CT38-09-4-K40T": {
@@ -3408,12 +3413,13 @@
       "name": "Cantoneira 38x38x28 Preta em Alumínio p/ Montagem de Tampo ou Perpendicular – Base 40",
       "code": "CT38-09-PP",
       "url": "https://loja.forsetisolucoes.com.br/produto/cantoneira-38x38x28-preta-em-aluminio-p-montagem-de-tampo-ou-montagem-perpendicular/",
+      "docs": [{ "ref": "pdf:catalogo_forsetiA4.pdf#p33" }],
       "fits": ["s40-c8"],
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/cantoneira-38x38x28-preta-em-aluminio-p-montagem-de-tampo-ou-montagem-perpendicular/",
         "read": "2026-11-26",
-        "note": "no mounting model yet: no frame, mounts or fastener sets; `fits` is read from the product's name or its variation's profile attribute"
+        "note": "`fits` is read from the product's name or its variation's profile attribute"
       }
     },
     "CT38-10": {
