@@ -3,7 +3,9 @@ import { join } from "node:path";
 import { expect, type Page, type Request, test } from "@playwright/test";
 import { editJson, latticeBatch, mergePatch, readJson } from "../../src/core/testing.ts";
 import type { ConnectorJson } from "../../src/mesh/model.ts";
+import { viewTheme } from "../../src/ui/theme/tokens.ts";
 import { DASH, dashScale } from "../../src/viewer/connectors.ts";
+import { casingInk } from "../../src/viewer/look.ts";
 import {
   cli,
   contextMenu,
@@ -348,18 +350,23 @@ const distance = (a: RGB, b: RGB) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] -
 /** The selection's amber, as it shows over grey: much more red than blue. */
 const amber = ([r, , b]: RGB) => r > 150 && r - b > 60;
 
+/** WCAG 2's relative luminance. */
+function luminance(c: RGB): number {
+  const [r, g, bl] = c.map((x) => {
+    const v = x / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  }) as RGB;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+}
+
 /** WCAG 2's contrast ratio, not rounded. */
 function contrast(a: RGB, b: RGB): number {
-  const lum = (c: RGB) => {
-    const [r, g, bl] = c.map((x) => {
-      const v = x / 255;
-      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-    }) as RGB;
-    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
-  };
-  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p) as P2;
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p) as P2;
   return (x + 0.05) / (y + 0.05);
 }
+
+/** A 0xRRGGBB colour's channels. */
+const rgbOf = (c: number): RGB => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
 
 /** A point on a line, and one beside it on the body that the line is the edge of. */
 interface OnLine {
@@ -389,13 +396,20 @@ const STRIP = Array.from({ length: 21 }, (_, k) => -2.5 + k * 0.25);
  * each strip that many pixels towards the body, or past the line when negative, for a control
  * that reads where nothing is drawn. Read once the view is still, so the points and the pixels
  * are of the same frame. `along` is each point's place along the line on the screen, in pixels from
- * the first.
+ * the first. `strips` is what each point's strip read: past, body and the pixels across.
  */
 async function lineLook(
   page: Page,
   line: readonly OnLine[],
   off = 0,
-): Promise<{ best: number; share: number; most: number; distances: number[]; along: number[] }> {
+): Promise<{
+  best: number;
+  share: number;
+  most: number;
+  distances: number[];
+  along: number[];
+  strips: { past: RGB; body: RGB; across: RGB[] }[];
+}> {
   await still(page);
   const at: P2[] = [];
   for (const p of line) at.push(await screen(page, p.at));
@@ -414,10 +428,13 @@ async function lineLook(
     strips.push([beside(-8), beside(8), ...STRIP.map((px) => beside(off + px))]);
   }
   const pixels = await pixelsAt(page, strips.flat());
-  const looks = strips.map((strip, i) => {
+  const read = strips.map((strip, i) => {
     const [past, body, ...across] = pixels.slice(i * strip.length, (i + 1) * strip.length);
+    return { past: past as RGB, body: body as RGB, across };
+  });
+  const looks = read.map(({ past, body, across }) => {
     const apart = (how: (a: RGB, b: RGB) => number) =>
-      Math.max(...across.map((c) => Math.min(how(c, past as RGB), how(c, body as RGB))));
+      Math.max(...across.map((c) => Math.min(how(c, past), how(c, body))));
     return { contrast: apart(contrast), distance: apart(distance) };
   });
   const most = Math.max(...looks.map((l) => l.distance));
@@ -433,7 +450,30 @@ async function lineLook(
     most,
     distances: looks.map((l) => l.distance),
     along,
+    strips: read,
   };
+}
+
+/**
+ * Whether a strip shows a cased line's casing (bc 14): a pixel beyond both the surfaces either side
+ * (past and body), on the casing's side of them, by a third of how far beyond them the casing's ink
+ * is, in luminance. The third is `dashesOf`'s own share, taken of the casing's ink as it is of the
+ * line's brightest pixel. Beyond both, a blend of the two surfaces (a silhouette's antialiasing)
+ * can't pass for it. Where the ink isn't beyond both, the casing can't be told from them, and this
+ * says no.
+ */
+function casingShows(
+  { past, body, across }: { past: RGB; body: RGB; across: readonly RGB[] },
+  casing: RGB,
+): boolean {
+  const [lo, hi] = [
+    Math.min(luminance(past), luminance(body)),
+    Math.max(luminance(past), luminance(body)),
+  ];
+  const ink = luminance(casing);
+  if (ink < lo) return across.some((c) => lo - luminance(c) >= (lo - ink) / 3);
+  if (ink > hi) return across.some((c) => luminance(c) - hi >= (ink - hi) / 3);
+  return false;
 }
 
 /** The pixels a millimetre at the camera's target, across the screen, as the view works them out. */
@@ -465,10 +505,19 @@ interface Run {
  * longer than `expectDashed` allows, and a solid line has too few gaps for its count. The first and
  * the last run may be cut short by where the points start and end, so they are left out of `gaps`
  * and `dashes`, though `count` counts every gap.
+ *
+ * A connector's edge lies on a casing in `casing`'s ink, dashed in step with it (bc 14), so a point
+ * is drawn where its core stands out as above, or where its casing shows (`casingShows`). The core
+ * is one device pixel wide: where it lies across two pixels, each holds it at half coverage, mixed
+ * by the multisampling with the casing under it, not with the surfaces as an uncased line is. On the
+ * pin's dark head, in the dark theme, that mix (#7f7b8a, half #e8e5f3 and half #161120) stood only
+ * 41.8 off the neck's face (#635c89) where the core whole stood 218.4, under the third (72.8); so
+ * the core alone read whole dashes as gaps there (measured, the ring's second stretch).
  */
 async function dashesOf(
   page: Page,
   line: readonly OnLine[],
+  casing: number,
 ): Promise<{
   dashMm: number;
   gapMm: number;
@@ -477,14 +526,15 @@ async function dashesOf(
   gaps: Run[];
   dashes: Run[];
 }> {
-  const { most, distances, along } = await lineLook(page, line);
+  const { most, distances, along, strips } = await lineLook(page, line);
   const scale = dashScale(await pxPerMm(page));
   const [dashMm, gapMm] = [DASH.on_px / scale, DASH.off_px / scale];
+  const ink = rgbOf(casing);
   // Runs, in pixels along the line and in millimetres: each point stands for the stretch to the
   // next one.
   const runs: { drawn: boolean; px: number; mm: number }[] = [];
   for (const [i, d] of distances.entries()) {
-    const drawn = d > most / 3;
+    const drawn = d > most / 3 || casingShows(strips[i] as (typeof strips)[number], ink);
     const [p, q] = [line[i] as OnLine, line[i + 1]];
     const px = q ? (along[i + 1] as number) - (along[i] as number) : 0;
     const mm = q ? Math.hypot(...p.at.map((c, k) => (q.at[k] as number) - c)) : 0;
@@ -730,7 +780,7 @@ const PLUS_LINES = ["B100 · placed", `c1  ⊥ butt · ${PLUS_X}`, BOX];
 
 /** How a connector must look where its place is certain, and where it is AluKit's guess. */
 const CERTAIN = { status: "placed", line: "solid" } as const;
-const GUESS = { status: "assumed", line: "dashed", fill: "translucent" } as const;
+const GUESS = { status: "assumed", line: "dashed", fill: "faint" } as const;
 
 test("a placed bracket says what it is, and its click and menu are its connection's", async ({
   page,
@@ -835,7 +885,10 @@ for (const theme of THEMES) {
           const at: V3 = [x + 15 + (70 * i) / 300, 19, 120];
           return { at, body: [at[0], 0, 120] };
         });
-        expectDashed(await dashesOf(page, dense), `${theme} edge`);
+        // At rest, an assumed edge is in its own ink, so its casing is the theme's other one.
+        const v = viewTheme(theme);
+        const casing = casingInk(v, v.edge.assumed, v.edge.assumed);
+        expectDashed(await dashesOf(page, dense, casing), `${theme} edge`);
       } else {
         expect(share).toBeGreaterThan(0.95);
       }
@@ -1977,8 +2030,12 @@ test("a pin's known neck ends closed, in a dashed ring", async ({ page }) => {
       }
     }
   }
+  // A placed pin's ring is in its own edges' ink at rest, on the dark theme the app opens in, so
+  // its casing is the theme's other ink.
+  const dark = viewTheme("dark");
+  const casing = casingInk(dark, dark.edge.connector, dark.edge.connector);
   for (const [k, s] of stretches.entries()) {
-    expectDashed(await dashesOf(page, s), `ring, stretch ${k + 1} of ${stretches.length}`);
+    expectDashed(await dashesOf(page, s, casing), `ring, stretch ${k + 1} of ${stretches.length}`);
   }
   // Closed: what is inside the ring isn't what is past the pin, 10 mm to its side, square to the
   // way the camera leans, where the head, 9 mm in radius, doesn't reach.
@@ -2233,12 +2290,14 @@ for (const theme of THEMES) {
  * Lasting objects that each prime a program: the first measured change that draws with it, and
  * whether the section plane is off or on when leaving it out shows. Any connector makes both kinds
  * of edge, and three.js takes an object's program before it looks at how much of it there is to
- * draw. So a solid bracket needs the dashed edges' program, though it has none of them.
+ * draw. So a solid bracket needs the dashed edges' program, though it has none of them. The casing
+ * under both kinds of edge is three's wide-line program, which nothing else in the view uses.
  */
 const PRIMERS: { primer: string; first: string; planes: readonly ("off" | "on")[] }[] = [
   { primer: "opaque primer", first: "a bracket", planes: ["off", "on"] },
   { primer: "translucent primer", first: "assumed", planes: ["off", "on"] },
   { primer: "dashed edge primer", first: "a bracket", planes: ["off", "on"] },
+  { primer: "casing primer", first: "a bracket", planes: ["off", "on"] },
   { primer: "selection x-ray (dashed)", first: "selected", planes: ["on"] },
 ];
 
@@ -3616,7 +3675,12 @@ test("a click on a bracket brings its line and its side's list into the inspecto
  */
 const afterScroll = (page: Page, testid: string) =>
   page.getByTestId(testid).evaluate((list) => {
-    const scroller = list.closest(".right") as HTMLElement;
+    // The nearest ancestor that scrolls up and down: the inspector's column, or, where the columns
+    // stack (under 800 px), the work area that holds them.
+    let scroller = list.parentElement as HTMLElement;
+    while (!["auto", "scroll"].includes(getComputedStyle(scroller).overflowY)) {
+      scroller = scroller.parentElement as HTMLElement;
+    }
     const others: string[] = [];
     for (let el = list.parentElement; el; el = el.parentElement) {
       if (el === scroller) continue;

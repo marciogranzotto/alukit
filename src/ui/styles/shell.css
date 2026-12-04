@@ -988,9 +988,23 @@
   border: 0;
 }
 
-/* No picture: its kind's drawing in a dashed box, unlike a drawing of the item itself */
+/*
+ * No picture: its kind's drawing in a dashed box, unlike a drawing of the item itself. The dashes
+ * are four gradients over a clear border, not `border-style: dashed`: Chromium draws a dashed
+ * border as many short strokes, slowly, and again in each part of the list it draws while the list
+ * scrolls (docs/notes/catalog-pictures.md, "Scrolling: the cause"). A dash is 3 px with 2 px
+ * between, as a 1 px dashed border's are, and `round` fits whole dashes to each side, as it did.
+ */
 .pic.none {
-  border: 1px dashed var(--line-strong);
+  --dash-x: linear-gradient(90deg, transparent 1px, var(--line-strong) 1px 4px, transparent 4px);
+  --dash-y: linear-gradient(180deg, transparent 1px, var(--line-strong) 1px 4px, transparent 4px);
+  border-color: transparent;
+  background:
+    var(--dash-x) top left / 5px 1px round no-repeat border-box,
+    var(--dash-x) bottom left / 5px 1px round no-repeat border-box,
+    var(--dash-y) top left / 1px 5px no-repeat round border-box,
+    var(--dash-y) top right / 1px 5px no-repeat round border-box,
+    var(--bg-well);
 }
 
 .pic.none > svg {
@@ -1193,6 +1207,9 @@
   min-height: 34px;
   padding: 0 var(--sp-3);
   border-bottom: 1px solid var(--line);
+  /* The rail clips, so it is the containing block of what is absolutely placed inside it (the
+     tabs' visually hidden words): otherwise those escape the clip and widen the work area. */
+  position: relative;
   overflow: hidden;
 }
 
@@ -1200,6 +1217,7 @@
   display: flex;
   gap: var(--sp-1);
   min-width: 0;
+  position: relative;
   overflow: hidden;
 }
 
@@ -1933,4 +1951,65 @@
 .context-menu-empty {
   padding: var(--sp-2) var(--sp-4);
   color: var(--text-3);
+}
+
+/* ------------------------------------------------------------------------------------------- */
+/* Narrow windows (docs/ux/narrow-layout-decisions.md)                                          */
+
+/*
+ * Below 800 px the three columns' least widths (180 + 320 + 240 and the splitters) no longer fit,
+ * which made the app 501 px wide and slid it sideways. The columns stack instead: the 3D view
+ * first, then the inspector (the right column) and the parts and outline, in one column that
+ * scrolls up and down. Nothing is past the window's right edge.
+ */
+@media (max-width: 799px) {
+  .main {
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .main > .splitter {
+    display: none;
+  }
+
+  .main > .canvas {
+    order: 1;
+    flex: none;
+    height: max(260px, 60%);
+  }
+
+  .main > .right {
+    order: 2;
+    flex: none;
+    overflow: visible;
+    border-top: 1px solid var(--line);
+  }
+
+  .main > .left {
+    order: 3;
+    flex: none;
+    min-height: 200px;
+    border-top: 1px solid var(--line);
+  }
+
+  .catalog-overlay {
+    right: 0;
+  }
+
+  .topbar {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+
+  /* The tabs that don't fit are reached by scrolling the row, not cut off */
+  .sheet-tabs {
+    overflow-x: auto;
+  }
+
+  .cat-body {
+    grid-template-columns: minmax(0, 1fr);
+    overflow-y: auto;
+  }
 }

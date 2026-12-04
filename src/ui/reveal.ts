@@ -42,6 +42,16 @@ export function revealIn(s: Scroller, els: readonly (Shown | null | undefined)[]
   }
 }
 
+/**
+ * Brings an element into view in the nearest scroller that holds it, and scrolls nothing else: the
+ * shared form of `scrollIntoView({ block: "nearest" })` for the app's panels, which would slide the
+ * whole clipped app sideways at narrow widths.
+ */
+export function revealNearest(el: Element | null | undefined): void {
+  const s = el && scrollerOf(el);
+  if (s) revealIn(s, [el]);
+}
+
 /** The nearest ancestor that scrolls up and down: for an inspector row, the inspector's column. */
 export function scrollerOf(el: Element): HTMLElement | undefined {
   for (let p = el.parentElement; p; p = p.parentElement) {

@@ -3,10 +3,11 @@
 *2026-12-01. Derive now works out where a butt's corner brackets and pins stand, and they're drawn
 there, **for display only**. This note says what was built from [the
 plan](butt-connectors-3d-plan.md), what changed from it, how it was checked and what hasn't been.
-The plan's decisions keep their numbers (**bc 1** to **bc 13**), and "plan §2.4" is a section of the
-plan. Any other section, such as §4.5, is the design's. Its new text is marked *2.3* and listed in
-its changelog under "Butt connectors in 3D", and its calls are 159–173 (170–173 after the designer
-review), all open.*
+The plan's decisions keep their numbers (**bc 1** to **bc 13**; **bc 14** and **bc 15** are this
+note's, after the designer review), and "plan §2.4" is a section of the plan. Any other section,
+such as §4.5, is the design's. Its new text is marked *2.3* and listed in its changelog under "Butt
+connectors in 3D", and its calls are 159–181 (170–173 after the designer review, 174–179 after its
+re-checks, 180–181 for bc 14 and bc 15), all open.*
 
 *Labels: **measured** (run, with the commit or the code it ran on), **read from code** (not run),
 **worked out** (by hand, not run) and **inferred**. "A separate script" isn't in the repository.
@@ -78,9 +79,11 @@ a browser:
   compares them with one merged mesh and `BatchedMesh`.
 - **Five materials and their primers.** `ConnectorLayer` keeps `opaque`, `translucent`, `solidEdge`,
   `dashedEdge` and `dashedXray` for as long as it lasts. Four hidden objects, and the x-ray's own,
-  are in the scene from the start, so that the startup compile links their programs.
+  are in the scene from the start, so that the startup compile links their programs. *Since
+  2026-12-03, six: the casing's (`casingLine`, bc 14) and its hidden object too.*
 - **One program for plain and hatched bodies.** Every body has the hatch's code. Context shares
-  `translucent` with boxes and assumed places.
+  `translucent` with boxes and assumed places. *Since 2026-12-03 an assumed place draws only part
+  of its opacity, by an instance's `bodyFill` (bc 15), on the same material.*
 - **Edges that stand out.** An edge takes the first theme colour that stands out from its body by
   3:1, with `edge.otherInk` last, or if none does, the one that stands out most. Edges are opaque,
   except on a ghosted connector, where they fade.
@@ -833,32 +836,12 @@ None of these is fixed here, unless it says so.
 ### Left from the designer review
 
 Not fixed here: each is a follow-up, or a question for the owner. The measurements are the
-review's, on `9c02e38`'s build, with its labels.
+review's, on `9c02e38`'s build, with its labels. Two entries that were here, edges over bars of
+their own lightness and a second cue for "assumed", are done: see "Edges over any finish, and a
+second cue for 'assumed'" below, which keeps what the review found.
 
-- **Edges over bars of the same lightness: a known WCAG 1.4.11 limit.** An edge's ink is chosen
-  against the connector's body and the background (`connectorInk`), not against the bars it runs
-  along. Against the bars' finishes it stands (**calculated** from the tokens; lighting changes
-  the shades drawn):
-
-  | Edge ink | Bar | Contrast |
-  |---|---|---|
-  | dark theme, dashed, `#FFECF9` | anodised `#C4CBD2` | 1.45:1 |
-  | dark theme, solid, `#F4F1FF` | anodised `#C4CBD2` | 1.47:1 |
-  | light theme, dashed, `#4A0F45` | black `#2E333A` | 1.14:1 |
-  | light theme, solid, `#1D1838` | black `#2E333A` | 1.33:1 |
-
-  Light edges fade over anodised bars in the dark theme, and dark ones vanish over black bars in
-  the light theme (**measured**, by eye in screenshots); its pixel samples missed the edges, so
-  there are no pixel numbers. A casing (a lighter or darker line under each edge), or an ink
-  chosen against the finishes too, is a rendering change of its own. For "Hovered edges below
-  3:1" the review proposes the same casing for light ink, and no longer mixing the hover tint
-  into translucent connector bodies.
-- **A placed box and an assumed box differ only by a 1 px edge, solid or dashed.** Both bodies
-  are translucent, 1.49:1 (dark) and 1.60:1 (light) against the background, so the edges carry
-  it all, and the four Forseti brackets that are drawn are all boxes (**measured**). *For the
-  owner:* add a second cue that isn't colour for "assumed", such as a lower fill or a small mark
-  at the heel?
-- **The inspector at large text.** With the text tokens doubled, the value column is about 70 px
+- **The inspector at large text (fixed: a container query puts the value under its label; see
+  `docs/ux/narrow-layout-decisions.md`).** With the text tokens doubled, the value column is about 70 px
   and words break mid-word ("assu/med", "(worl/d", "sourc/ed"); at 200 % zoom the properties
   panel's right edge is at 737 px in a 640 px window, so the inspector is cut off (**measured**).
   The review would put the value under its label when the column is narrow. That changes the
@@ -872,7 +855,8 @@ review's, on `9c02e38`'s build, with its labels.
 - **The item palette under deuteranopia.** Under the browser's simulation, the legend's swatches
   for Q80 and B50 differ by 8 RGB units (dark) and 3 (light), and Q40 and B38 by 22 and 13
   (**measured**). The palette is the existing one, but connectors now take slots in it.
-- **The phone.** At 390 × 844 the page is 501 px wide, so the view and the inspector need
+- **The phone (fixed: under 800 px the columns stack and nothing is past the window; see
+  `docs/ux/narrow-layout-decisions.md`).** At 390 × 844 the page is 501 px wide, so the view and the inspector need
   sideways scrolling, and touch has no hover (**measured**). A tap on the bracket selected `c1`,
   the side's list chose −x, and a tap on the Connectors toggle turned it off (**measured**). The
   inspector's value column starts at x 631.8, past the window's edge, both at a phone's 390 px
@@ -889,6 +873,23 @@ review's, on `9c02e38`'s build, with its labels.
   found first. Not yet known: whether alternating two models in the pairs makes each run colder
   than one after the other (the gate's back-to-back run gave 0.544 for the first, under load), so
   compare the two ways on an idle machine first (**inferred**).
+  - *2026-12-04, alternating:* it doesn't inflate the ratio. In one run of both ways, six rounds
+    each, the bracket lattice's placing over the plain derive was 0.678 alternated and 0.785 back
+    to back; the dense case 2.150 and 2.192; the chain 2.277 and 2.373 (**measured**).
+  - *2026-12-04, the cause and a first fix:* a CPU profile of the four models showed no single
+    hot spot. The time went on making small arrays and objects, and on collecting them: a box
+    prism's corners (three boxes for every place), the overlap test's directions, the index's
+    sets of cells, a WeakMap that held each body's directions (adding to it took as long as
+    working them out), and copies of each place. These now work in plain numbers, with every
+    sum in the order the vector helpers make it. A box's corners are only made once something
+    needs them, and a body keeps its own directions. Every derive output is byte for byte what
+    it was, for all 13 cost models and the goldens (**measured**). Measured as the test does,
+    five times over, with no other test or job running: 0.380 (0.341 to 0.432), dense 1.679
+    (1.636 to 1.836), chain 1.885 (1.778 to 1.991) (**measured**). The limits stay 1.0 and 3:
+    2 isn't met with margin. Each of the crowded cases has two places for each bracket, and the
+    bracket lattice one, so as each place gets faster their ratios come nearer 2. What only they
+    do is what's left to cut: the overlap tests of the pads that meet (the chain's largest extra
+    cost), and the rule's rounds (**inferred** from the profiles).
 - **Handles while a pick is armed** (the note's question). Not tested. The review's opinion: hide
   or turn off the handles while a pick is armed, and bring them back on Esc.
 - **Deleting a post and its saved sides** (the note's question). The review says yes, clear them,
@@ -983,6 +984,182 @@ machine:
   must pass on the final commit.
 - **The GLB** in a standard viewer.
 
+## Edges over any finish, and a second cue for "assumed" (2026-12-03)
+
+Two entries of "Left from the designer review" were rendering changes, and are done here as two
+design calls, **bc 14** and **bc 15** (design calls 180 and 181). Each has unit tests that failed
+first: before the code, the two unit files (`src/viewer/theme.test.ts`, `connectors.test.ts`) ran
+40 failed and 70 passed (**measured**).
+
+### bc 14: a casing under every connector edge
+
+**What the review found** (on `9c02e38`'s build). An edge's ink is chosen against its body and the
+background (`connectorInk`), not the bars it runs along. Against the bars' finishes it stood
+(**calculated** from the tokens; lighting changes the shades drawn):
+
+| Edge ink | Bar | Contrast |
+|---|---|---|
+| dark theme, dashed, `#FFECF9` | anodised `#C4CBD2` | 1.45:1 |
+| dark theme, solid, `#F4F1FF` | anodised `#C4CBD2` | 1.47:1 |
+| light theme, dashed, `#4A0F45` | black `#2E333A` | 1.14:1 |
+| light theme, solid, `#1D1838` | black `#2E333A` | 1.33:1 |
+
+Light edges faded over anodised bars in the dark theme, and dark ones vanished over black bars in
+the light theme (**measured**, by eye in screenshots); its pixel samples missed the edges, so there
+were no pixel numbers. For "Hovered edges below 3:1" the review proposed the same casing for light
+ink.
+
+**Why a casing.** An ink chosen against the bars too can't fix it: one edge runs over several finishes and the
+background, and no one colour stands 3:1 off both a light finish and a dark one. In the dark theme,
+a colour 3:1 off both anodised (luminance 0.585) and black (0.077) would need a luminance below
+−0.001 or above 1.84 (**worked out**).
+
+**What.** Each edge lies on a **casing**, the cartographer's way to keep a line readable over any
+ground: a line under it in the opposite ink, 1 CSS px (`CASING_PX`) wider on each side. Its ink is
+`casingInk`: of the edge's own theme ink and `edge.otherInk`, the one further from the edge's ink, so
+a light edge has a dark casing and a dark edge a light one. It is dashed under a dashed edge, in step
+with it, solid under a solid one, and it fades and hides with its edge. It is drawn after the bodies
+and before the edges (render order 1, the edges 2), tested against depth so a bar in front hides it,
+and writes none, so it never hides what lies at its edge's own depth.
+
+Over each finish, the edge or its casing stands 3:1 off the bar, and the edge always stands 3:1 off
+its casing (**calculated** from the tokens; lighting changes the shades drawn; `theme.test.ts`):
+
+| Theme, edge | Casing | Edge on casing | Anodised: edge, casing | Black: edge, casing | Steel: edge, casing |
+|---|---|---|---|---|---|
+| dark, solid `#F4F1FF` | `#15101F` | 16.76 | 1.47, **11.39** | **7.32**, 2.29 | 2.35, **7.14** |
+| dark, dashed `#FFECF9` | `#15101F` | 16.54 | 1.45, **11.39** | **7.22**, 2.29 | 2.32, **7.14** |
+| dark, solid in the other ink `#15101F` | `#F4F1FF` | 16.76 | **11.39**, 1.47 | 2.29, **7.32** | **7.14**, 2.35 |
+| dark, dashed in the other ink `#15101F` | `#FFECF9` | 16.54 | **11.39**, 1.45 | 2.29, **7.22** | **7.14**, 2.32 |
+| light, solid `#1D1838` | `#FFFFFF` | 16.94 | **7.44**, 2.28 | 1.33, **12.72** | **3.73**, **4.54** |
+| light, dashed `#4A0F45` | `#FFFFFF` | 14.53 | **6.38**, 2.28 | 1.14, **12.72** | **3.20**, **4.54** |
+| light, solid in the other ink `#FFFFFF` | `#1D1838` | 16.94 | 2.28, **7.44** | **12.72**, 1.33 | **4.54**, **3.73** |
+| light, dashed in the other ink `#FFFFFF` | `#4A0F45` | 14.53 | 2.28, **6.38** | **12.72**, 1.14 | **4.54**, **3.20** |
+
+The review's four rows now each have a casing that stands 11.39:1 (dark, anodised) or 12.72:1
+(light, black) off the bars.
+
+**How, and what was ruled out** (three 0.187, **read from its source**):
+
+- WebGL draws a `LineBasicMaterial` line one pixel wide whatever its `linewidth`, so a wider line
+  needs triangles. three's own is `LineSegments2` with `LineMaterial` (`examples/jsm/lines`): one
+  screen-space quad per segment, instanced. Its width is in the units of its `resolution`, which
+  `LineSegments2.onBeforeRender` sets from `renderer.getViewport`, in CSS pixels (the renderer keeps
+  its viewport unscaled and multiplies by the pixel ratio only when it hands it to WebGL). So the
+  casing's width is `1 / devicePixelRatio + 2` CSS pixels: the edge's one device pixel and one CSS
+  pixel each side.
+- **One program for both kinds.** `LineMaterial` dashes by a define (`USE_DASH`), so a solid casing
+  and a dashed one would be two programs. Both are one object with the dashed program instead: a
+  segment under a solid edge has 0 at both its ends, which stays in the first dash all along
+  (`mod(0, on + off) = 0`, never more than `on`). So the casing adds **one program**, linked at
+  startup by its own hidden object ("casing primer", the others' rule), one material and one draw
+  call; a revision, a state or a theme links nothing (the unit test's program keys, and the
+  browser's link counts). The unit tests' counts move with it: 7 programs primed, not 6, 6 primers,
+  not 5, and 6 materials, not 5.
+- **An alpha per segment.** `LineMaterial` writes `opacity` alone as its alpha, with no vertex alpha
+  (its fragment shader's last line), and hiding and ghosting fade an edge by its vertex alpha. So the
+  casing's material adds an instanced `instanceAlpha` (`onBeforeCompile`), and `paint` writes it as it
+  writes the edges'. Each shader change looks for its line once, and throws if three's code no longer
+  has it.
+- **Ruled out:** a second pass of the 1 px edges offset by a pixel each way (four or eight draws, each
+  with its own uniform, and still a program of its own); and wide lines for the edges themselves,
+  which would rewrite every edge buffer, the x-ray's copy of them and the tests that read them, and
+  whose solid edges would no longer share the bars' outline program.
+- **Cost.** Per segment, 12 floats (both ends, both distances, colour and alpha): on the bracket
+  lattice, 1,344 boxes of 12 edges, 16,128 segments and 774,144 bytes, besides the edges' own 14
+  floats a segment (**worked out**). It is built in the same pass as the edges. three's wide-line
+  modules load with the viewer: the build's entry chunk is 473,341 bytes, 26,659 under the 500,000
+  limit (**measured**, `pnpm build`; it was 463,805 at the merge, "Startup size" in the design).
+
+**Limits.**
+
+- **A selected connector over steel, in the dark theme.** Its ink is `edge.selected`, `#8A4A00`, and
+  its casing the light ink: over steel `#9AA1A8` they stand 2.63:1 and 2.35:1 (**calculated**). No
+  casing can: a light one would have to be lighter than white to stand 3:1 off steel (white stands
+  2.61:1), and a dark one would stand under 3:1 off the brown (**worked out**). The selection's amber
+  x-ray still draws its edges. The ink is the designer's; left as a limit.
+- **Lighting.** The table is from the tokens. Lit faces are lighter and undersides darker; the
+  casings are the theme's extremes, so the margins are wide, but no pixel was measured against a
+  bar. The browser tests of an edge's contrast against its face and the background still pass with
+  the casing under it (below).
+
+### bc 15: an assumed body is faint
+
+**What the review found.** A placed box and an assumed box differed only by a 1 px edge, solid or
+dashed. Both bodies were translucent, 1.49:1 (dark) and 1.60:1 (light) against the background, so the
+edges carried it all, and the four Forseti brackets that are drawn are all boxes (**measured** by the
+review). It asked the owner for a second cue that isn't colour, such as a lower fill or a small mark
+at the heel. This change adds one.
+
+**Why.** At fit zoom a dash shrinks: the dash scale keeps a dash under 8 mm, so at 0.4 px a
+millimetre a dash is 2 px and its gap 1.2 px, and the dashes run together (**worked out** from
+`dashScale`).
+
+**What.** Every assumed body is **faint**: `ASSUMED_FILL`, 0.4, of a translucent body's opacity, so
+0.14 where a box is 0.35. Context and a known shape too, where they are assumed: assumed comes first.
+The edge's ink is chosen against the faint body as it is drawn (`connectorInk` takes its opacity).
+`DrawnConnector.fill` says `faint`.
+
+**Why a fainter fill, and not a mark at the heel.** The fill is the whole body, so it reads at any
+size, where a 1 px dash doesn't. It needs no geometry and no program: the faint body takes the
+translucent one's material, and the surface's shader multiplies its alpha by an instance's
+`bodyFill`, so the lattice costs one float a connector more. A mark at the heel would be a glyph of
+its own, with a contrast ring and a depth rule, one more object for every assumed connector, and its
+own program and primer; and it would sit by the joint's marker (**inferred**: a bracket's heel is at
+its joint).
+
+**How faint.** 0.4 puts it about halfway, in contrast, between no fill and a box's, so it still shows
+and shows as less than a box (**calculated**, both faces counted; `theme.test.ts` holds each step at
+1.15:1 or more):
+
+| Theme, background stop | Faint body on the background | Box on the faint body |
+|---|---|---|
+| dark, `#2B3038` | 1.20 | 1.27 |
+| dark, `#1C2026` | 1.24 | 1.36 |
+| light, `#EEF1F4` | 1.24 | 1.32 |
+| light, `#D3D9DF` | 1.18 | 1.24 |
+
+**Limits.** No body here reaches 3:1, as the review found of the translucent ones (1.49:1 and
+1.60:1): the fill is a second cue beside the dashes, and the edges still carry where a connector is.
+A hovered or selected assumed body's tint is fainter too (**inferred**: the tint is the body's
+colour).
+
+### How the two were checked
+
+- **Unit tests, failing first** (above): the casing's ink against each finish and against its edge,
+  the review's four rows, the faint fill's two steps, and in the layer: the casing's segments, ends,
+  distances, inks, alphas, width at pixel ratios 1 to 3, order and picking, and each fill. The
+  program keys' stand-in now keeps one `WebGLPrograms` for every call, as a renderer does: a shader
+  material's key holds the ids its cache gives its code in the order it first meets each, so a fresh
+  one for each call gave the casing two keys (**measured**: the primed test failed so, and passes
+  with one).
+- **One browser run** of the spec's 30 tests this touches, none tagged `@timing`: the four edge
+  contrast tests (solid and dashed, both themes), the ten tests whose expected assumed bracket is
+  now `faint`, and the 16 shader-link tests, with the new "without the casing
+  primer" in both plane states. All 30 passed in 2.9 minutes (**measured**).
+- **The pin's dashed ring, after the combined gate** (2026-12-04). "a pin's known neck ends closed,
+  in a dashed ring" failed in the gate of this branch merged with others, and on this branch alone,
+  with the same numbers, where `main` passed it: four gaps of its second stretch read 5.7–6.3 px
+  where 3.6–3.7 were due, and one 1.4 (**measured**). The cause, from the sampler's own pixels: the
+  core is one device pixel wide, and where it lies across two pixels each holds it at half
+  coverage, which the multisampling mixes with the casing under it, not with the surfaces as
+  before. On the pin's dark head that mix, `#7f7b8a` (half `#e8e5f3`, half `#161120`, **worked
+  out**), stood 41.8 off the neck's face where the whole core stood 218.4, under the sampler's third
+  (72.8), so whole dashes read as gaps (**measured**). The rendering is right: a cased line's core
+  blends with its casing, and there it stands about 3.7:1 off the casing beside it (**calculated**
+  from those pixels). So the sampler (`dashesOf`) now also counts a point as drawn where its strip
+  shows the casing: a pixel beyond both surfaces on the casing ink's side, by a third of how far
+  beyond them the ink is, the share it already takes of the core. A blend of the two surfaces is
+  never beyond both, so a gap can't pass for a dash. Replayed on the pixels of that run and of the
+  two dashed edge tests, every gap is within its ±2 px with at least 0.6 px to spare, where the
+  core alone left 0.8 in those two and -0.58 in the ring's second stretch (**measured**, offline). Neither the tolerance nor the counts
+  changed.
+- **By eye**, two screenshots taken by a separate script (G52 with a second post mid-span, so a
+  placed and an assumed box side by side, framed on both; each bar's `finish` set by hand, which only
+  its tone reads, as the test catalog's profile offers none): dark theme over anodised bars, and light
+  theme over black bars. Each edge shows its casing over the bars, and the dashed one's casing is
+  dashed in step (**measured**, by eye; not in the repository).
+
 ## Hovered edges below 3:1: a known limit
 
 **Not fixed. Both edges are WCAG 1.4.11 gaps to check.** With **Colour by item** on, a connector's
@@ -1007,6 +1184,12 @@ own colour is its item's, and hovering mixes the hover colour into it (**read fr
   light theme have none (both **calculated**). The test checks that each takes the first ink that
   reaches 3:1, or else the best, not that it reaches 3:1. Not counted: a pulse, which mixes in more
   of the hover colour for a moment (**read from code**).
+- **Since 2026-12-03** ("Edges over any finish, and a second cue for 'assumed'", above). A dashed
+  edge is an assumed connector's, whose body is faint now (bc 15). On that faint body in 0xead084,
+  `connectorInk` keeps the dashed edge's own ink, which stands 6.2086:1 off it by its count, so the
+  dashed case above is of the translucent body it had (**calculated**). The solid case is unchanged,
+  at the line. Every edge now also lies on its casing, which stands 16.54:1 (dashed) and 16.76:1
+  (solid) off these inks (bc 14).
 
 ## Browser, accessibility and designer review
 

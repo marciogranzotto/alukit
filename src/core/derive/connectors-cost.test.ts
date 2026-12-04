@@ -36,6 +36,16 @@ import { connectorJson } from "./output.ts";
  * ship. Making placing faster, to meet 0.5 and 2, is a follow-up (the butt connectors note's
  * "Separate findings").
  *
+ * The first part of that follow-up (2026-12-04) made placing allocate far less, with every derive
+ * output byte for byte the same. Measured as this file measures, five times over with no other
+ * test or job running: placing over the plain derive 0.380 (0.341 to 0.432), the dense case 1.679
+ * (1.636 to 1.836) and the chain 1.885 (1.778 to 1.991). So 0.5 would be met, but 2 not with any
+ * margin, and both limits stay until it is. The crowded cases have two places for each bracket
+ * where the bracket lattice has one, so the faster each place is, the nearer 2 their ratios come;
+ * what is left to cut is what only they do: the overlap tests of meeting pads and the rule's rounds.
+ * Alternating the two models in a pair does not make the ratio larger: back to back, the bracket
+ * lattice's first ratio was 0.785, and alternated 0.678, in one run of both ways.
+ *
  * Each ratio is measured in pairs (`paired`), the standard paired-measurement method: both runs
  * warmed up, then six pairs, each one run of each taken one right after the other, the second
  * first in every other pair so neither always goes first; the ratio of each pair, and the median
@@ -44,7 +54,9 @@ import { connectorJson } from "./output.ts";
  * merge gate's full test run, under load, measured the same bracket lattice's placing 1.77 times
  * as long in one test as in the next, seconds apart, and failed both ratios. So the measurement
  * was changed after that run. Each test's ratios are in its message and its "ratios" annotation,
- * pass or fail.
+ * pass or fail. Pairs still drifted 2.5 times apart in a later gate, where other test files ran
+ * at the same time, so every cost test now runs in a pass of its own, after the others and one
+ * file at a time (the `cost` project in `vite.config.ts`).
  *
  * **Only with `ALUKIT_TIMES=1`,** on an idle machine, one case at a time:
  * - the bracket lattice's whole derive: under 50 ms;

@@ -3,6 +3,7 @@ import { barSystem, buttSystems, ConnectorSelect, type Joins } from "../common/C
 import { EntityChips } from "../common/EntityChip.tsx";
 import { cornersOf } from "../corners.ts";
 import type { Model } from "../model.ts";
+import { revealNearest } from "../reveal.ts";
 import { typedValue } from "../tools/typed.ts";
 import { ContextRow, LabelRows } from "./BarFields.tsx";
 import { ConnectorRows } from "./ConnectorRows.tsx";
@@ -694,7 +695,7 @@ const TYPE_WORDS: Readonly<Record<string, string>> = {
 /** Focuses the first control inside `host` that matches, and brings it into view. */
 function focusIn(host: HTMLElement | null, selector: string): void {
   const el = host?.querySelector<HTMLElement>(selector);
-  el?.scrollIntoView({ block: "nearest" });
+  revealNearest(el);
   focusAsked(el);
 }
 
