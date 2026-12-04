@@ -889,6 +889,23 @@ review's, on `9c02e38`'s build, with its labels.
   found first. Not yet known: whether alternating two models in the pairs makes each run colder
   than one after the other (the gate's back-to-back run gave 0.544 for the first, under load), so
   compare the two ways on an idle machine first (**inferred**).
+  - *2026-12-04, alternating:* it doesn't inflate the ratio. In one run of both ways, six rounds
+    each, the bracket lattice's placing over the plain derive was 0.678 alternated and 0.785 back
+    to back; the dense case 2.150 and 2.192; the chain 2.277 and 2.373 (**measured**).
+  - *2026-12-04, the cause and a first fix:* a CPU profile of the four models showed no single
+    hot spot. The time went on making small arrays and objects, and on collecting them: a box
+    prism's corners (three boxes for every place), the overlap test's directions, the index's
+    sets of cells, a WeakMap that held each body's directions (adding to it took as long as
+    working them out), and copies of each place. These now work in plain numbers, with every
+    sum in the order the vector helpers make it. A box's corners are only made once something
+    needs them, and a body keeps its own directions. Every derive output is byte for byte what
+    it was, for all 13 cost models and the goldens (**measured**). Measured as the test does,
+    five times over, with no other test or job running: 0.380 (0.341 to 0.432), dense 1.679
+    (1.636 to 1.836), chain 1.885 (1.778 to 1.991) (**measured**). The limits stay 1.0 and 3:
+    2 isn't met with margin. Each of the crowded cases has two places for each bracket, and the
+    bracket lattice one, so as each place gets faster their ratios come nearer 2. What only they
+    do is what's left to cut: the overlap tests of the pads that meet (the chain's largest extra
+    cost), and the rule's rounds (**inferred** from the profiles).
 - **Handles while a pick is armed** (the note's question). Not tested. The review's opinion: hide
   or turn off the handles while a pick is armed, and bring them back on Esc.
 - **Deleting a post and its saved sides** (the note's question). The review says yes, clear them,
