@@ -1118,6 +1118,23 @@ colour).
   contrast tests (solid and dashed, both themes), the ten tests whose expected assumed bracket is
   now `faint`, and the 16 shader-link tests, with the new "without the casing
   primer" in both plane states. All 30 passed in 2.9 minutes (**measured**).
+- **The pin's dashed ring, after the combined gate** (2026-12-04). "a pin's known neck ends closed,
+  in a dashed ring" failed in the gate of this branch merged with others, and on this branch alone,
+  with the same numbers, where `main` passed it: four gaps of its second stretch read 5.7–6.3 px
+  where 3.6–3.7 were due, and one 1.4 (**measured**). The cause, from the sampler's own pixels: the
+  core is one device pixel wide, and where it lies across two pixels each holds it at half
+  coverage, which the multisampling mixes with the casing under it, not with the surfaces as
+  before. On the pin's dark head that mix, `#7f7b8a` (half `#e8e5f3`, half `#161120`, **worked
+  out**), stood 41.8 off the neck's face where the whole core stood 218.4, under the sampler's third
+  (72.8), so whole dashes read as gaps (**measured**). The rendering is right: a cased line's core
+  blends with its casing, and there it stands about 3.7:1 off the casing beside it (**calculated**
+  from those pixels). So the sampler (`dashesOf`) now also counts a point as drawn where its strip
+  shows the casing: a pixel beyond both surfaces on the casing ink's side, by a third of how far
+  beyond them the ink is, the share it already takes of the core. A blend of the two surfaces is
+  never beyond both, so a gap can't pass for a dash. Replayed on the pixels of that run and of the
+  two dashed edge tests, every gap is within its ±2 px with at least 0.6 px to spare, where the
+  core alone left 0.8 in those two and -0.58 in the ring's second stretch (**measured**, offline). Neither the tolerance nor the counts
+  changed.
 - **By eye**, two screenshots taken by a separate script (G52 with a second post mid-span, so a
   placed and an assumed box side by side, framed on both; each bar's `finish` set by hand, which only
   its tone reads, as the test catalog's profile offers none): dark theme over anodised bars, and light
