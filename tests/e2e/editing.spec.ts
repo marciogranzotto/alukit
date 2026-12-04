@@ -923,10 +923,17 @@ test("A11: hide the top ring, isolate one corner, show all: no step", async ({ p
   await u.clickAt(await screen(page, corner.at as V3));
   await expect(page.getByTestId("properties")).toHaveAttribute("data-corner", "0,0,0");
   await u.press("Shift+H");
+  // A corner draws its bars (§8), and a joint's CT38-06 brackets, drawn since p. 33 gave them a
+  // box, follow their own connection's visibility, not their bars': isolating the corner's bars
+  // hides every butt's brackets, c1 to c12, the corner's own among them.
+  const butts = Array.from({ length: 12 }, (_, i) => `c${i + 1}`);
   await expect
     .poll(hidden)
     .toEqual(
-      ["b2", "b3", "b4", "b6", "b8", "b9", "b10", "b11", "b12", "b13", "b14", "b15", "b16"].sort(),
+      [
+        ...["b2", "b3", "b4", "b6", "b8", "b9", "b10", "b11", "b12", "b13", "b14", "b15", "b16"],
+        ...butts,
+      ].sort(),
     );
   // Alt+H: everything again.
   await u.press("Alt+H");
