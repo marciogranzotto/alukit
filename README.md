@@ -191,7 +191,7 @@ pnpm exec playwright install chromium    # once, for the end-to-end tests and sn
 | `pnpm dev` | Vite dev server with hot reload; `ALUKIT_PROJECT=<dir> pnpm dev` mounts that project's server in it |
 | `pnpm build` | builds the app into `dist/` |
 | `pnpm serve <dir>` | serves a project and the built app on 127.0.0.1 (a free port) |
-| `pnpm test` | unit tests (Vitest) |
+| `pnpm test` | unit tests (Vitest), then the cost tests (`*-cost.test.ts`) alone, one file at a time |
 | `pnpm test:e2e` | end-to-end tests (Playwright, Chromium, one worker); run `pnpm build` first |
 | `pnpm lint` / `pnpm format` | Biome check / format |
 | `pnpm typecheck` | TypeScript, no emit |

@@ -54,7 +54,9 @@ import { connectorJson } from "./output.ts";
  * merge gate's full test run, under load, measured the same bracket lattice's placing 1.77 times
  * as long in one test as in the next, seconds apart, and failed both ratios. So the measurement
  * was changed after that run. Each test's ratios are in its message and its "ratios" annotation,
- * pass or fail.
+ * pass or fail. Pairs still drifted 2.5 times apart in a later gate, where other test files ran
+ * at the same time, so every cost test now runs in a pass of its own, after the others and one
+ * file at a time (the `cost` project in `vite.config.ts`).
  *
  * **Only with `ALUKIT_TIMES=1`,** on an idle machine, one case at a time:
  * - the bracket lattice's whole derive: under 50 ms;
