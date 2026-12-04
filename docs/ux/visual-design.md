@@ -277,6 +277,7 @@ not change for them.
 | Which | creases over 30°, one merged buffer | two merged buffers per revision. **Outline**: end loops, creases at the section's convex-hull vertices, and a line where each flat outer face ends (hull vertices on the bounding box), which is the silhouette from the standard views even for rounded corners. **Detail**: every other crease (slot lips, inner chambers) |
 | Opacity | 0.6 always | outline 0.85; detail ramps from 0 to 0.5 as a 40 mm face grows from 24 to 64 px on screen (one uniform per frame from the camera's pixels per mm) |
 | Colour | `#15181C` on everything | by the body's lightness: mid-tone `#5B6570` on light bodies, `#9AA3AD` on dark ones (black anodised), so a silhouette shows against the body and the background alike; light theme `#2A3037` |
+| Connectors (bc, 2026-12-03) | | a butt's connector's edges lie on a **casing**, a line in the opposite ink 1 CSS px wider on each side, so they read over bars of their own lightness (design call 180); an assumed connector's body is faint, 0.4 of the translucent opacity (call 181) |
 | Ortho | flat (§2.1) | the above helps less in orthographic views on a dark ground, where a silhouette lies on the background; the full fix is the screen-space outline pass (§5.4, R13). Until it lands, orthographic views keep the detail edges at full strength (today's look), so R4 never makes them flatter |
 
 ### 5.3 States

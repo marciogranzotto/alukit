@@ -12,6 +12,8 @@ import {
   FrontSide,
   Group,
   InstancedMesh,
+  type InterleavedBufferAttribute,
+  type LineDashedMaterial,
   LineSegments,
   type Material,
   Matrix4,
@@ -25,6 +27,7 @@ import {
   SRGBColorSpace,
   Vector3,
 } from "three";
+import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
 import { WebGLPrograms } from "three/src/renderers/webgl/WebGLPrograms.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConnectorItem } from "#catalog/schema/items.ts";
@@ -38,8 +41,8 @@ import { applyMatrix, frameMatrix } from "../mesh/data.ts";
 import type { ConnectorJson, V3 } from "../mesh/model.ts";
 import { viewOf } from "../ui/testing.ts";
 import { viewTheme } from "../ui/theme/tokens.ts";
-import { ConnectorLayer, type ConnectorPaint } from "./connectors.ts";
-import { connectorInk, GHOST_EDGES, mix } from "./look.ts";
+import { ConnectorLayer, type ConnectorPaint, DASH } from "./connectors.ts";
+import { ASSUMED_FILL, CASING_PX, casingInk, connectorInk, GHOST_EDGES, mix } from "./look.ts";
 import { staleMatrices } from "./stale-matrices.ts";
 import type { Hex } from "./theme.ts";
 
@@ -225,6 +228,12 @@ const lines = (l: ConnectorLayer, name: string) => {
   if (!(o instanceof LineSegments)) throw new Error(`no ${name}`);
   return o as LineSegments<BufferGeometry, Material>;
 };
+/** The casing under every edge, solid and dashed. */
+const casingOf = (l: ConnectorLayer) => {
+  const o = l.group.children.find((c) => c.name === "connector casing");
+  if (!(o instanceof LineSegments2)) throw new Error("no casing");
+  return o as LineSegments2;
+};
 const values = (o: LineSegments | Mesh, name: string) =>
   Array.from((o.geometry.getAttribute(name) as BufferAttribute | undefined)?.array ?? []);
 /** The alphas of an edge buffer, one a vertex. */
@@ -355,14 +364,14 @@ describe("what is drawn", () => {
   it.each([
     // fidelity, status, fill, line, hatched, open
     ["t:known", "placed", "opaque", "solid", false, false],
-    ["t:known", "assumed", "translucent", "dashed", false, false],
+    ["t:known", "assumed", "faint", "dashed", false, false],
     ["t:strut", "placed", "opaque", "solid", false, false],
     ["t:dome", "placed", "opaque", "solid", false, true],
     ["t:guess", "placed", "opaque", "solid", true, false],
-    ["t:guess", "assumed", "translucent", "dashed", true, false],
+    ["t:guess", "assumed", "faint", "dashed", true, false],
     ["t:pin", "placed", "opaque", "solid", false, true],
     ["t:box", "placed", "translucent", "solid", false, false],
-    ["t:box", "assumed", "translucent", "dashed", false, false],
+    ["t:box", "assumed", "faint", "dashed", false, false],
   ] as const)("%s, %s: %s, %s, hatch %s, open %s", (item, status, fill, line, hatched, open) => {
     const make = status === "placed" ? placed : assumed;
     const neck = open ? { neck_mm: 3.79 } : {};
@@ -379,6 +388,8 @@ describe("what is drawn", () => {
       fill === "opaque" ? [false, FrontSide, true] : [true, DoubleSide, false],
     );
     expect(m.opacity).toBe(fill === "opaque" ? 1 : DARK.translucent);
+    // A faint body draws that share of the translucent opacity: the same program, one float more.
+    expect(values(mesh, "bodyFill")[i]).toBe(fill === "faint" ? Math.fround(ASSUMED_FILL) : 1);
     expect(values(mesh, "hatchInk")[i * 4 + 3]).toBe(hatched ? 1 : 0);
     const count = (name: string) => values(lines(l, name), "position").length / 6;
     const own = edgeCount(item, neck.neck_mm);
@@ -386,6 +397,26 @@ describe("what is drawn", () => {
     expect(count("connector edges")).toBe(line === "solid" ? own.edges : 0);
     const dashes = (line === "dashed" ? own.edges : 0) + own.open;
     expect(count("connector edges (dashed)")).toBe(dashes);
+    // Every edge has its casing under it.
+    expect(casingOf(l).geometry.instanceCount).toBe(own.edges + own.open);
+  });
+
+  it("tells a placed box from an assumed one by its fill, not only by its edges' dashes", () => {
+    const l = layerOf([placed("c1.k1", "t:box", [0, 0, 0]), assumed("c2.k1", "t:box", [50, 0, 0])]);
+    const [box, guess] = l.list();
+    expect([box?.fill, guess?.fill]).toEqual(["translucent", "faint"]);
+    const drawnFill = (id: string) => {
+      const { mesh, i } = bodyOf(l, id);
+      return (mesh.material as Material).opacity * (values(mesh, "bodyFill")[i] as number);
+    };
+    expect(drawnFill("c1.k1")).toBe(DARK.translucent);
+    expect(drawnFill("c2.k1")).toBeCloseTo(ASSUMED_FILL * DARK.translucent, 6);
+    // Whatever it is, an assumed body is faint: context too, and a shape that is known.
+    const others = layerOf([
+      assumed("c3.k1", "t:known", [0, 0, 0]),
+      assumed("c4.k1", "t:known", [50, 0, 0], { context: true }),
+    ]).list();
+    expect(others.map((d) => d.fill)).toEqual(["faint", "faint"]);
   });
 
   it("never draws what isn't fully known and certain as what is", () => {
@@ -415,8 +446,10 @@ describe("what is drawn", () => {
       placed("c2.k1", "t:box", [50, 0, 0]),
     ]);
     const body = Math.max(...bodies(l).map((m) => m.renderOrder));
+    // The casing between the two: over every body, and under every edge.
+    expect(casingOf(l).renderOrder).toBeGreaterThan(body);
     for (const name of ["connector edges", "connector edges (dashed)"]) {
-      expect(lines(l, name).renderOrder).toBeGreaterThan(body);
+      expect(lines(l, name).renderOrder).toBeGreaterThan(casingOf(l).renderOrder);
     }
   });
 
@@ -719,6 +752,123 @@ describe("hiding", () => {
   });
 });
 
+describe("the casing", () => {
+  /** Per segment of the casing, an attribute's values: itemSize of them each. */
+  const perSegment = (l: ConnectorLayer, name: string): number[][] => {
+    const g = casingOf(l).geometry;
+    const a = g.getAttribute(name) as InterleavedBufferAttribute;
+    return Array.from({ length: g.instanceCount }, (_, i) =>
+      [a.getX(i), a.getY(i), a.getZ(i), a.getW(i)].slice(0, a.itemSize),
+    );
+  };
+  const list = [
+    seated("c1.k1", "t:pin", [0, 0, 0], 3.79),
+    assumed("c2.k1", "t:known", [50, 0, 0]),
+    placed("c3.k1", "t:box", [100, 0, 0]),
+  ];
+
+  it("lies under every edge, solid ones first, each where its edge is", () => {
+    const l = layerOf(list);
+    const solid = values(lines(l, "connector edges"), "position");
+    const dashed = values(lines(l, "connector edges (dashed)"), "position");
+    const to = perSegment(l, "instanceEnd");
+    const ends = perSegment(l, "instanceStart").flatMap((a, i) => [...a, ...(to[i] as number[])]);
+    expect(ends).toEqual([...solid, ...dashed]);
+  });
+
+  it("is dashed where its edge is, in step with it, and never broken under a solid edge", () => {
+    const l = layerOf(list);
+    const m = casingOf(l).material;
+    expect(m.dashed).toBe(true);
+    expect([m.dashSize, m.gapSize]).toEqual([DASH.on_px, DASH.off_px]);
+    const edges = lines(l, "connector edges (dashed)").material as LineDashedMaterial;
+    expect([edges.dashSize, edges.gapSize]).toEqual([DASH.on_px, DASH.off_px]);
+    for (const ppm of [0.3, 1, 7.5]) {
+      l.setDashScale(ppm);
+      expect(m.dashScale).toBe(edges.scale);
+    }
+    // How far along its dash each end is: the dashed edges' own, and 0 under a solid edge, which
+    // stays in the first dash all along.
+    const solid = values(lines(l, "connector edges"), "position").length / 6;
+    const along = values(lines(l, "connector edges (dashed)"), "lineDistance");
+    const d = perSegment(l, "instanceDistanceStart").map((x, i) => [
+      x[0],
+      perSegment(l, "instanceDistanceEnd")[i]?.[0],
+    ]);
+    expect(solid).toBeGreaterThan(0);
+    expect(d.slice(0, solid).flat()).toEqual(new Array(solid * 2).fill(0));
+    expect(d.slice(solid).flat()).toEqual(along);
+  });
+
+  it("takes the ink opposite its edge's, and fades and hides with its edge", () => {
+    const l = layerOf(list);
+    const first = (a: readonly number[]) =>
+      new Color(a[0] as number, a[1] as number, a[2] as number).getHex();
+    const check = (alpha: number) => {
+      const colours = perSegment(l, "instanceColorStart");
+      expect(perSegment(l, "instanceColorEnd")).toEqual(colours);
+      const alphas = perSegment(l, "instanceAlpha").map((a) => a[0]);
+      const solid = values(lines(l, "connector edges"), "color");
+      const dashed = values(lines(l, "connector edges (dashed)"), "color");
+      const edges = [solid, dashed].flatMap((c) =>
+        Array.from({ length: c.length / 8 }, (_, i) => c.slice(i * 8, i * 8 + 4)),
+      );
+      expect(edges).toHaveLength(colours.length);
+      edges.forEach((edge, i) => {
+        const ink = first(edge);
+        const own = [DARK.edge.connector, DARK.edge.assumed];
+        const casing = first(colours[i] as number[]);
+        expect(own.map((o) => casingInk(DARK, ink, o))).toContain(casing);
+        expect(alphas[i]).toBeCloseTo(edge[3] as number, 6);
+        expect(alphas[i]).toBeCloseTo(alpha, 6);
+      });
+    };
+    l.paint(REST);
+    check(1);
+    l.paint({ ...REST, ghosted: () => true });
+    check(GHOST_EDGES.outline);
+    l.setHidden(new Set(["c1", "c2", "c3"]));
+    l.paint(REST);
+    check(0);
+  });
+
+  it("paints a placed edge's casing as its own ink's, and an assumed one's as its", () => {
+    const l = layerOf([
+      placed("c1.k1", "t:known", [0, 0, 0]),
+      assumed("c2.k1", "t:known", [50, 0, 0]),
+    ]);
+    l.paint(REST);
+    const [solid, dashed] = [0, perSegment(l, "instanceColorStart").length - 1].map((i) => {
+      const c = perSegment(l, "instanceColorStart")[i] as number[];
+      return new Color(c[0] as number, c[1] as number, c[2] as number).getHex();
+    });
+    expect(solid).toBe(casingInk(DARK, DARK.edge.connector, DARK.edge.connector));
+    expect(dashed).toBe(casingInk(DARK, DARK.edge.assumed, DARK.edge.assumed));
+    // In the dark theme the edges are light, so the casing is the dark ink.
+    expect(solid).toBe(DARK.edge.otherInk);
+  });
+
+  it.each([1, 2, 3])(
+    "stands 1 CSS px out on each side of its edge at a pixel ratio of %i",
+    (dpr) => {
+      // An edge is a WebGL line, 1 device pixel wide; the casing's width is in CSS pixels, as
+      // three's `LineSegments2` sets its resolution from the renderer's viewport.
+      const l = new ConnectorLayer(DARK, () => dpr);
+      l.set({ connectors: list, display: { connectors: DRAWINGS } });
+      expect(casingOf(l).material.linewidth).toBeCloseTo(1 / dpr + 2 * CASING_PX, 9);
+      expect(CASING_PX).toBe(1);
+    },
+  );
+
+  it("is never picked", () => {
+    const l = layerOf(list);
+    const hits: never[] = [];
+    casingOf(l).raycast(new Raycaster(), hits);
+    expect(hits).toEqual([]);
+    expect(l.pickable()).not.toContain(casingOf(l));
+  });
+});
+
 describe("the box the camera fits", () => {
   const list = [
     placed("c1.k1", "t:known", [0, 0, 0]),
@@ -794,14 +944,15 @@ describe("painting", () => {
       l.paint({ ...REST, shade: (_, own) => shade(own), selected: () => selected });
       const painted = shade(DARK.body.connector);
       expect(colourOf(l, "c1.k1"), state).toBe(painted);
-      const ink = (own: Hex, clear: boolean) =>
+      const ink = (own: Hex, clear: boolean | number) =>
         connectorInk(DARK, selected ? [DARK.edge.selected, own] : [own], painted, clear);
       const first = (a: number[]) =>
         new Color(a[0] as number, a[1] as number, a[2] as number).getHex();
       const solid = ink(DARK.edge.connector, false);
       expect(first(values(lines(l, "connector edges"), "color")), state).toBe(solid);
+      // The assumed one's body is faint: its ink is chosen against that.
       expect(first(values(lines(l, "connector edges (dashed)"), "color")), state).toBe(
-        ink(DARK.edge.assumed, true),
+        ink(DARK.edge.assumed, ASSUMED_FILL * DARK.translucent),
       );
       const { mesh, i } = bodyOf(l, "c1.k1");
       expect(first(values(mesh, "hatchInk").slice(i * 4)), state).toBe(solid);
@@ -831,7 +982,7 @@ describe("painting", () => {
         connectorInk(t, [t.edge.connector], ITEM, false),
       );
       expect(first(values(lines(l, "connector edges (dashed)"), "color"))).toBe(
-        connectorInk(t, [t.edge.assumed], ITEM, true),
+        connectorInk(t, [t.edge.assumed], ITEM, ASSUMED_FILL * t.translucent),
       );
       expect([xray.color.getHex(), xray.opacity]).toEqual([t.selection, t.edge.xray]);
       expect((bodyOf(l, "c2.k1").mesh.material as Material).opacity).toBe(t.translucent);
@@ -840,9 +991,9 @@ describe("painting", () => {
     expect(connectorInk(OTHER, [OTHER.edge.connector], ITEM, false)).not.toBe(
       connectorInk(DARK, [DARK.edge.connector], ITEM, false),
     );
-    expect(connectorInk(OTHER, [OTHER.edge.assumed], ITEM, true)).not.toBe(
-      connectorInk(DARK, [DARK.edge.assumed], ITEM, true),
-    );
+    expect(
+      connectorInk(OTHER, [OTHER.edge.assumed], ITEM, ASSUMED_FILL * OTHER.translucent),
+    ).not.toBe(connectorInk(DARK, [DARK.edge.assumed], ITEM, ASSUMED_FILL * DARK.translucent));
     expect(OTHER.selection).not.toBe(DARK.selection);
     expect(OTHER.edge.xray).not.toBe(DARK.edge.xray);
     expect(OTHER.translucent).not.toBe(DARK.translucent);
@@ -944,24 +1095,27 @@ describe("the x-ray and the section plane", () => {
  * The programs three would link, by three's own key (`WebGLPrograms`, the module the renderer
  * uses), so what decides a program here is what decides it in the browser. Its renderer, lights
  * and clipping are stand-ins with the viewer's values. Whether the browser links nothing is
- * `tests/e2e/connectors.spec.ts`'s to say.
+ * `tests/e2e/connectors.spec.ts`'s to say. One for every call, as a renderer has one: a shader
+ * material's key holds the ids its cache gives its code, in the order it first meets each code.
  */
-function keysOf(objects: readonly Object3D[], planes: number): Set<string> {
-  const renderer = {
+const CLIPPING = { numPlanes: 0, numIntersection: 0 };
+const PROGRAMS = new WebGLPrograms(
+  {
     getRenderTarget: () => null,
     state: { buffers: { depth: { getReversed: () => false } } },
     outputColorSpace: SRGBColorSpace,
     toneMapping: NoToneMapping,
     shadowMap: { enabled: false, type: PCFShadowMap },
-  };
-  const programs = new WebGLPrograms(
-    renderer as never,
-    { get: () => undefined } as never,
-    { has: () => false } as never,
-    { precision: "highp", logarithmicDepthBuffer: false } as never,
-    {} as never,
-    { numPlanes: planes, numIntersection: 0 } as never,
-  );
+  } as never,
+  { get: () => undefined } as never,
+  { has: () => false } as never,
+  { precision: "highp", logarithmicDepthBuffer: false } as never,
+  {} as never,
+  CLIPPING as never,
+);
+function keysOf(objects: readonly Object3D[], planes: number): Set<string> {
+  CLIPPING.numPlanes = planes;
+  const programs = PROGRAMS;
   const none: never[] = [];
   const lights = {
     sun: none,
@@ -1023,8 +1177,8 @@ describe("shader programs", () => {
     const l = layerOf([], {});
     l.setClipping(planes ? [new Plane()] : null);
     const ready = keysOf(primed(l), planes);
-    // The opaque surface, the translucent one's two passes, both edges, the dashed x-ray.
-    expect(ready.size).toBe(6);
+    // The opaque surface, the translucent one's two passes, both edges, their one casing (both kinds share it), the dashed x-ray.
+    expect(ready.size).toBe(7);
     expect(made.meshes).toEqual([]);
     l.set({ connectors: every, display: { connectors: DRAWINGS } });
     for (const s of states) {
@@ -1041,7 +1195,7 @@ describe("shader programs", () => {
     l.setXray(new Set(["c5"]));
     const drawn = keysOf([...l.group.children, l.xray], 0);
     const all = primed(l);
-    expect(all).toHaveLength(5);
+    expect(all).toHaveLength(6);
     for (const gone of all) {
       const left = keysOf(
         all.filter((o) => o !== gone),
@@ -1075,7 +1229,7 @@ describe("shader programs", () => {
     const objects = () => [...l.group.children, ...l.primers.children, l.xray];
     const used = () => new Set(objects().map((o) => (o as Mesh).material));
     const first = used();
-    expect(first.size).toBe(5);
+    expect(first.size).toBe(6);
     let gone = 0;
     for (const m of first) (m as Material).addEventListener("dispose", () => gone++);
     for (let i = 0; i < 3; i++) {
@@ -1206,7 +1360,7 @@ describe("derive's own records", () => {
       "a box whose side is assumed",
       "G52",
       "the post mid-span",
-      [["c1.k1", [320, 0, 20], "assumed", "translucent", "dashed", false]],
+      [["c1.k1", [320, 0, 20], "assumed", "faint", "dashed", false]],
       [
         [320, -19, 20],
         [420, 19, 120],

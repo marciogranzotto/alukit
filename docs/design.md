@@ -23,7 +23,7 @@ with the version that takes it up. Calls left for the owner's review are marked 
 and calls 31–34; after the second acceptance run, 36–38; after the third, 39; after the fourth,
 40–44; call 6 has since been decided, under "UX redesign, S1" below; the later groups add theirs,
 up to 63–64 after the decided frame's ninth run, 65–67 for the traced sections, 68–71 for the end
-handles and the Move tool, 72–77 in "3D editing, E1", 78–79 in "3D editing, E0", 80–84 in "Gap X11", 85–89 in "3D editing, E2", 90–94 in "3D editing, E3", 95–99 in "3D editing, E4", 100–104 in "3D editing, E5", 105–107 in "3D editing, integration", 108 in "An end a failing joint claims", 109–114 in "Editing polish, core", 115–119 in "Editing polish, app", 120–124 in "Review fixes, joins", 125–129 in "Review fixes, machining and speed", 130–134 in "Review fixes, app", 135–137 in "Re-check fixes, core", 138–140 in "Re-check fixes, app", 141–143 in "The review's last items", 144–146 in "CI on Linux", 147–150 in "A price not given", 151–158 in "Catalog pictures", 159–169 in "Butt connectors in 3D" and 170–173 in "Butt connectors in 3D: the designer review"). Changed text is marked *2.3*. The build was not changed for this draft, except as the
+handles and the Move tool, 72–77 in "3D editing, E1", 78–79 in "3D editing, E0", 80–84 in "Gap X11", 85–89 in "3D editing, E2", 90–94 in "3D editing, E3", 95–99 in "3D editing, E4", 100–104 in "3D editing, E5", 105–107 in "3D editing, integration", 108 in "An end a failing joint claims", 109–114 in "Editing polish, core", 115–119 in "Editing polish, app", 120–124 in "Review fixes, joins", 125–129 in "Review fixes, machining and speed", 130–134 in "Review fixes, app", 135–137 in "Re-check fixes, core", 138–140 in "Re-check fixes, app", 141–143 in "The review's last items", 144–146 in "CI on Linux", 147–150 in "A price not given", 151–158 in "Catalog pictures", 159–169 in "Butt connectors in 3D", 170–173 in "Butt connectors in 3D: the designer review", 174–179 in "Butt connectors in 3D: the designer's re-check" and 180–181 in "Butt connectors in 3D: the designer review's two look follow-ups"). Changed text is marked *2.3*. The build was not changed for this draft, except as the
 groups below record, from "After acceptance run 2" to "Startup size". Notes are cited by
 name and decision number ("m4a 13" is decision 13 of
 [`notes/m4a-decisions.md`](notes/m4a-decisions.md)).
@@ -1183,6 +1183,21 @@ regression and some smaller things ([`notes/butt-connectors-3d.md`](notes/butt-c
 - §8 A label by the pointer **keeps the same 4 px from the view's edges as the places it is moved
   to**, so one by an edge can still be moved off what it keeps clear of (the designer's second
   re-check). Call 179.
+
+### Butt connectors in 3D: the designer review's two look follow-ups (2026-12-03)
+
+Two entries the designer review left as follow-ups were rendering changes
+([`notes/butt-connectors-3d.md`](notes/butt-connectors-3d.md), "Edges over any finish, and a second
+cue for 'assumed'"; bc 14 and bc 15). Each has unit tests that failed first.
+
+- §8 How they look: **every connector edge lies on a casing**, a line in the opposite ink, 1 CSS px
+  wider on each side, so it shows over bars of any finish. Over each finish the edge or its casing
+  stands 3:1 off the bar, and the edge 3:1 off its casing (calculated from the tokens). It is dashed
+  under a dashed edge, in step with it. It adds one shader program, linked at startup, and none per
+  revision. Call 180.
+- §8 How they look: **an assumed connector's body is faint**, 0.4 of a translucent body's opacity,
+  so a placed box and an assumed one differ by their whole body and not only by a dash, which
+  shrinks to dots at fit zoom. No program is added. Call 181.
 
 ### Startup size
 
@@ -4364,9 +4379,13 @@ selection; fitting keeps the view's direction, since `fitToBox` turns it to the 
 - *2.3* (bc; calls 164, 166, 168 and 169): **a butt's corner brackets and pins** are drawn at their
   records' poses, when their item can be drawn (§3.4, §4.5). Their sets' screws, nuts, washers,
   T-nuts and sleeves aren't.
-  - **How they look.** A body is translucent when it's a box, assumed or context, and opaque
-    otherwise. Edges are solid for a placed connector and dashed for an
-    assumed one, and the ring where a pin's known neck stops is dashed too. A body is hatched when a
+  - **How they look.** A body is translucent when it's a box or context, and opaque
+    otherwise. *2.3* An assumed one's is faint, 0.4 of a translucent body's opacity, whatever else
+    it is, so it differs from a placed box by its whole body too (call 181). Edges are solid for a
+    placed connector and dashed for an
+    assumed one, and the ring where a pin's known neck stops is dashed too. *2.3* Every edge lies on
+    a casing, a line in the opposite ink 1 CSS px wider on each side, so it shows over bars of any
+    finish, dashed in step under a dashed edge (call 180). A body is hatched when a
     value it's drawn from is estimated, or when it's a partial pin with no open ring. Edges are
     drawn opaque, except on a ghosted connector, where they fade. An edge takes the first of the
     theme's colours that stands out from its body by 3:1, or, if none does, the one that stands out
@@ -5662,6 +5681,22 @@ comparison with the version before, and the rest of the browser and accessibilit
      keeps. With no gap it could start within that 4 px, and then no move off what it keeps clear
      of was taken. Where neither side fits, the one that moves inside the less is taken, so one
      that fits without the gap moves at most 4 px and stays off the pointer (§8).
+180. *New in 2.3, butt connectors in 3D, after the designer review, open.* Every connector edge
+     lies on a casing: a line under it in the theme's opposite connector ink (`casingInk`: of the
+     edge's own ink and `edge.otherInk`, the one further from its ink), 1 CSS px wider on each side,
+     dashed in step under a dashed edge, and faded and hidden with it. An edge's ink is chosen
+     against its body, and over bars of its own lightness it stood 1.14:1 to 1.47:1; no one ink
+     stands 3:1 off both a light finish and a dark one, so over each finish the edge or its casing
+     stands 3:1 off the bar, and the edge 3:1 off its casing. One limit stays: a selected connector
+     over steel in the dark theme, 2.63:1 and 2.35:1, which no casing can lift. It is three's wide
+     line (`LineSegments2`), one object and one program for both kinds of edge, primed at startup
+     (§8, bc 14).
+181. *New in 2.3, butt connectors in 3D, after the designer review, open.* An assumed connector's
+     body is faint: 0.4 (`ASSUMED_FILL`) of a translucent body's opacity, whatever else it is. A
+     placed box and an assumed one differed only by a 1 px edge, solid or dashed, and a dash shrinks
+     to dots at fit zoom; a fill is the whole body, so it reads at any size, and costs no program
+     or geometry. 0.4 is about halfway in contrast between no fill and a box's. A mark at the heel
+     was the other choice, ruled out as a glyph of its own by the joint's marker (§8, bc 15).
 
 ## 15. Review 1 resolution
 
