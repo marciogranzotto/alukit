@@ -230,11 +230,19 @@ export function choosePlaces(
   const setOf = (g: number) => sets[g] as number;
 
   /** A group's places in any of some states. */
-  const own = (state: readonly PlaceState[], g: number, ...are: PlaceState[]) =>
-    (groups[g] as PlaceGroup).places.filter((p) => are.includes(state[p] as PlaceState));
+  const own = (state: readonly PlaceState[], g: number, ...are: PlaceState[]) => {
+    const out: number[] = [];
+    for (const p of (groups[g] as PlaceGroup).places) {
+      if (are.includes(state[p] as PlaceState)) out.push(p);
+    }
+    return out;
+  };
   /** How many of a group's brackets have no place yet: a conflicting choice has used one up. */
-  const need = (state: readonly PlaceState[], g: number) =>
-    (groups[g] as PlaceGroup).qty - own(state, g, "chosen", "conflicting", "fit", "held").length;
+  const need = (state: readonly PlaceState[], g: number) => {
+    let n = (groups[g] as PlaceGroup).qty;
+    for (const p of (groups[g] as PlaceGroup).places) if (keeps(state[p])) n--;
+    return n;
+  };
 
   // 3. Rounds. A group can only become forced when its own free places change, so each round
   // looks only at the groups whose places the last one removed.
@@ -256,7 +264,10 @@ export function choosePlaces(
         near(p).some(
           (q) =>
             owner[q] !== owner[p] &&
-            (fresh.has(q) || ["held", "clashed", "conflicting"].includes(state[q] as string)),
+            (fresh.has(q) ||
+              state[q] === "held" ||
+              state[q] === "clashed" ||
+              state[q] === "conflicting"),
         ),
       );
       for (const p of fresh) state[p] = reaches[p] ? "held" : "fit";

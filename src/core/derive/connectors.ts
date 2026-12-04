@@ -4,7 +4,7 @@ import { type ConnectorFidelity, connectorDrawing, cornerPlanes } from "../conne
 import { compareIds } from "../ids.ts";
 import type { ButtConn, ConnectorSide, Face } from "../project/schema.ts";
 import { TOL } from "../tolerances.ts";
-import { addScaled, angleDeg, cross, dot, neg, norm, scale, sub, type V3 } from "../vec.ts";
+import { addScaled, angleDeg, cross, dot, neg, scale, sub, type V3 } from "../vec.ts";
 import { BoxIndex } from "./connector-index.ts";
 import { type Choice, choosePlaces, type PlaceState } from "./connector-rounds.ts";
 import type { Ctx } from "./context.ts";
@@ -117,15 +117,19 @@ interface Joint {
   sT: number;
 }
 
-/** A place a bracket could take: its side, its pose, its body, and the members its box reaches. */
-interface Place {
-  group: number;
-  side: ConnectorSidePlace;
-  pose: ConnectorPose;
+/** A bracket's body at a pose: its pads, its box, and the world box round them all. */
+interface Shape {
   pads: readonly Prism[];
   body: Prism;
   lo: V3;
   hi: V3;
+}
+
+/** A place a bracket could take: its side, its pose, its body, and the members its box reaches. */
+interface Place extends Shape {
+  group: number;
+  side: ConnectorSidePlace;
+  pose: ConnectorPose;
   reaches: readonly string[];
 }
 
@@ -520,8 +524,12 @@ class Placement {
     for (const at of across) {
       const origin = meeting([x, dot(x, S.p) - corner.x0], [y, at], [z, dot(z, F.p) - corner.z0]);
       const pose = { origin, x, y, z };
-      const point = (px: number, py: number, pz: number) =>
-        addScaled(addScaled(addScaled(origin, x, px), y, py), z, pz);
+      // `addScaled` three times over, in its order, as one vector.
+      const point = (px: number, py: number, pz: number): V3 => [
+        origin[0] + x[0] * px + y[0] * py + z[0] * pz,
+        origin[1] + x[1] * px + y[1] * py + z[1] * pz,
+        origin[2] + x[2] * px + y[2] * py + z[2] * pz,
+      ];
       const off = corner.base.some((h) => !onPiece(T, point(h.at, h.y, corner.z0), z, h.r))
         ? T
         : corner.stand.some((h) => !onPiece(K, point(corner.x0, h.y, h.at), x, h.r))
@@ -531,15 +539,14 @@ class Placement {
         past.push(off.placed.id);
         continue;
       }
-      const place = this.bodyAt(
-        group,
-        { face, across: dot(sub(origin, S.centre), S.u) },
-        pose,
-        corner,
-      );
-      const inWay = this.inWay(place, joint);
+      const shape = this.bodyAt(pose, corner);
+      const inWay = this.inWay(shape, joint);
       if (inWay.under.length > 0) for (const id of inWay.under) under.add(id);
-      else found.push({ ...place, reaches: inWay.reaches });
+      else {
+        const side = { face, across: dot(sub(origin, S.centre), S.u) };
+        const { pads, body, lo, hi } = shape;
+        found.push({ group, side, pose, pads, body, lo, hi, reaches: inWay.reaches });
+      }
     }
     if (found.length === 0) {
       const bar = past[0];
@@ -555,12 +562,7 @@ class Placement {
   }
 
   /** A bracket's body at a pose: its box, and its pads, the first of each leg over its face. */
-  private bodyAt(
-    group: number,
-    side: ConnectorSidePlace,
-    pose: ConnectorPose,
-    { x0, z0, box }: Corner,
-  ): Place {
+  private bodyAt(pose: ConnectorPose, { x0, z0, box }: Corner): Shape {
     const [lo, hi] = box;
     const base = boxPrism(pose, [
       [lo[0], lo[1], z0],
@@ -571,12 +573,12 @@ class Placement {
       [x0 + PAD, hi[1], hi[2]],
     ]);
     const body = boxPrism(pose, box);
-    const around = boxOf([base, stand, body].flatMap((p) => [p.lo, p.hi]));
-    return { group, side, pose, pads: [base, stand], body, ...around, reaches: [] };
+    const { lo: from, hi: to } = boxOf([base.lo, base.hi, stand.lo, stand.hi, body.lo, body.hi]);
+    return { pads: [base, stand], body, lo: from, hi: to };
   }
 
   /** The members that go into a place's pads, and those that go only into its box (bc 4). */
-  private inWay(place: Place, { K, T }: Joint): { under: string[]; reaches: string[] } {
+  private inWay(place: Shape, { K, T }: Joint): { under: string[]; reaches: string[] } {
     const { list, index } = this.memberIndex();
     const under: string[] = [];
     const reaches: string[] = [];
@@ -668,26 +670,31 @@ class Placement {
     const is = (...are: PlaceState[]) =>
       g.places.filter((p) => are.includes(state[p] as PlaceState));
     // Each with the members its box reaches there: a place to choose may not clear one either.
-    const choices = (listed[number] as readonly number[]).map((p): ConnectorChoice => {
-      const { side, reaches } = this.places[p] as Place;
-      return {
-        ...side,
-        ...(several(g, side.face) ? { several: true as const } : {}),
-        ...(reaches.length > 0 ? { reaches } : {}),
-      };
-    });
+    // Only a chosen or assumed record lists them, so they are made when the first one does.
+    let made: ConnectorChoice[] | undefined;
+    const choices = () => {
+      made ??= (listed[number] as readonly number[]).map((p): ConnectorChoice => {
+        const { side, reaches } = this.places[p] as Place;
+        return {
+          ...side,
+          ...(several(g, side.face) ? { several: true as const } : {}),
+          ...(reaches.length > 0 ? { reaches } : {}),
+        };
+      });
+      return made;
+    };
     const posed = (p: number) => {
       const { pose, side } = this.places[p] as Place;
       return { ...this.record(u), pose, side };
     };
     const assumed = (p: number, why: "sides" | "clearance" | "conflict"): Draft => ({
-      body: { ...posed(p), status: "assumed", why, choices },
+      body: { ...posed(p), status: "assumed", why, choices: choices() },
       place: p,
     });
     const out: Draft[] = [
       ...is("chosen").map(
         (place): Draft => ({
-          body: { ...posed(place), status: "placed", by: "chosen", choices },
+          body: { ...posed(place), status: "placed", by: "chosen", choices: choices() },
           place,
         }),
       ),
@@ -838,10 +845,14 @@ class Placement {
       reached.set(q, [...(reached.get(q) ?? []), a]);
     }
     return all.map(({ id, body, place }) => {
+      const near = place === undefined ? undefined : reached.get(place);
+      // A place's own `reaches` are sorted already (`inWay`), so only brackets need a sort.
       const reaches =
         place === undefined
           ? []
-          : sorted([...(this.places[place] as Place).reaches, ...(reached.get(place) ?? [])]);
+          : near === undefined
+            ? (this.places[place] as Place).reaches
+            : sorted([...(this.places[place] as Place).reaches, ...near]);
       return { id, ...body, ...(reaches.length > 0 ? { reaches } : {}) } as ConnectorInstance;
     });
   }
@@ -1107,8 +1118,20 @@ function meeting(
  * cut: where a slanted cut crosses the design line is not where it crosses the face.
  */
 function onPiece(bar: DerivedBar, X: V3, f: V3, r: number): boolean {
-  return [bar.ends.a, bar.ends.b].every(({ point, normal: m }) => {
-    const across = norm(addScaled(m, f, -dot(m, f)));
-    return dot(m, sub(X, point)) + r * across <= TOL.len;
-  });
+  return withinEnd(bar.ends.a, X, f, r) && withinEnd(bar.ends.b, X, f, r);
+}
+
+/**
+ * Whether a hole's circle is within tol.len of one end plane's inner side: `m · (X − point) + r ·
+ * |m − f (m · f)|`, the sums `dot`, `sub`, `addScaled` and `norm` make, in their order, worked out
+ * in place, as every place a bracket could take checks each of its holes.
+ */
+function withinEnd({ point: P, normal: m }: { point: V3; normal: V3 }, X: V3, f: V3, r: number) {
+  const d = -(m[0] * f[0] + m[1] * f[1] + m[2] * f[2]);
+  const wx = m[0] + f[0] * d;
+  const wy = m[1] + f[1] * d;
+  const wz = m[2] + f[2] * d;
+  const across = Math.sqrt(wx * wx + wy * wy + wz * wz);
+  const into = m[0] * (X[0] - P[0]) + m[1] * (X[1] - P[1]) + m[2] * (X[2] - P[2]);
+  return into + r * across <= TOL.len;
 }

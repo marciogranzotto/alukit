@@ -1,6 +1,9 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 import { chunkLimit } from "./src/build/chunk-limit.ts";
 import { alukitDev } from "./src/server/dev.ts";
+
+/** The tests that time AluKit's work against limits: `connectors-cost`, `batch-cost` and more. */
+const COST = "src/**/*-cost.test.ts";
 
 // The app is built to dist/ and served by `alukit serve` (src/server). Vite itself runs only
 // while AluKit is developed (design §10): `ALUKIT_PROJECT=<dir> pnpm dev` mounts that project's
@@ -59,8 +62,33 @@ export default defineConfig({
       },
     },
   },
+  // `pnpm test` runs two projects, one after the other. `unit` is every test file but the cost
+  // tests, run in parallel. `cost` is the files that time AluKit's own work against limits
+  // (`*-cost.test.ts`). It runs after `unit` (`sequence.groupOrder`: Vitest runs groups from the
+  // lowest, one group at a time), one file at a time (`fileParallelism: false` sets maxWorkers to
+  // 1). Their ratios compare two runs taken seconds apart, and another test file running at the
+  // same time slowed one run of a pair and not the other. A merge gate measured pairs 2.5 times
+  // apart, and failed. `vitest run --project cost` runs the cost tests alone.
   test: {
-    include: ["src/**/*.test.ts"],
     environment: "node",
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "unit",
+          include: ["src/**/*.test.ts"],
+          exclude: [...configDefaults.exclude, COST],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "cost",
+          include: [COST],
+          fileParallelism: false,
+          sequence: { groupOrder: 1 },
+        },
+      },
+    ],
   },
 });
