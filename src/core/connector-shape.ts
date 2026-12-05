@@ -24,7 +24,8 @@ import type { V3 } from "./vec.ts";
  * How much of a connector's shape is sourced: the first that applies.
  *
  * - `partial`: a pin's head, and its neck as far as its joint says;
- * - `parametric`: a valid `shape` with no estimated value;
+ * - `parametric`: a valid `shape` with no estimated value: each is printed (`src`), or measured to
+ *   scale on the vendor's own drawing (`meas`, with its uncertainty and how it was measured);
  * - `estimated`: a valid `shape` with at least one;
  * - `box`: a `bbox_mm`, and no valid `shape`. A pin has this only if it is a corner too, and then
  *   it never has a pose (`connectorDrawing`);
@@ -56,7 +57,7 @@ export type ConnectorShape =
   | { kind: "pin"; head_d: number; head_h: number; dome_r?: number; neck_d: number }
   | { kind: "box"; box: readonly [V3, V3] };
 
-/** An estimated value a shape uses, with its uncertainty where its item gives one. */
+/** An estimated or measured value a shape uses, with its uncertainty where its item gives one. */
 export interface ConnectorEstimate {
   /**
    * Where the item holds it: the keys down to the value from the item itself, joined by "/", as
@@ -73,8 +74,13 @@ export interface ConnectorEstimate {
 export interface ConnectorDrawing {
   fidelity: Exclude<ConnectorFidelity, "none">;
   shape: ConnectorShape;
-  /** The estimated values this shape uses, for the app's words. */
+  /** The estimated values this shape uses, for the app's words. They make it `estimated`. */
   estimated: readonly ConnectorEstimate[];
+  /**
+   * The measured values it uses, for the app's words, when it uses any: sourced, not estimates,
+   * so they don't make it `estimated`, and the words still say where each came from.
+   */
+  measured?: readonly ConnectorEstimate[];
 }
 
 /**
@@ -128,8 +134,24 @@ function boxOf(item: ConnectorItem): readonly [V3, V3] | undefined {
 
 /** The estimates among the values a shape uses, in order. */
 function estimates(used: readonly (readonly [string, Valued])[]): ConnectorEstimate[] {
+  return sourced(used, "est");
+}
+
+/** The measured values among those a shape uses, in order: a drawing's `measured`, if any. */
+function measured(used: readonly (readonly [string, Valued])[]): {
+  measured?: ConnectorEstimate[];
+} {
+  const list = sourced(used, "meas");
+  return list.length > 0 ? { measured: list } : {};
+}
+
+/** The values among those a shape uses whose source is `src`, in order. */
+function sourced(
+  used: readonly (readonly [string, Valued])[],
+  src: "est" | "meas",
+): ConnectorEstimate[] {
   return used.flatMap(([field, v]) =>
-    isValuedObject(v) && v.src === "est"
+    isValuedObject(v) && v.src === src
       ? [
           {
             field,
@@ -165,15 +187,17 @@ function pinDrawing(item: ConnectorItem): ConnectorDrawing | undefined {
   const [head_d, head_h, neck_d] = [num(head), num(k), num(d)];
   if (!(head_h >= TOL.len && neck_d >= TOL.len && head_d > neck_d)) return undefined;
   const domed = rf !== undefined && domeHeight(head_d / 2, num(rf), head_h) !== undefined;
+  const used = [
+    [dw === undefined ? "dims/dk_mm" : "dims/dw_mm", head],
+    ["dims/k_mm", k],
+    ["dims/d_mm", d],
+    ...(domed ? [["dims/rf_mm", rf] as const] : []),
+  ] as const;
   return {
     fidelity: "partial",
     shape: { kind: "pin", head_d, head_h, ...(domed ? { dome_r: num(rf) } : {}), neck_d },
-    estimated: estimates([
-      [dw === undefined ? "dims/dk_mm" : "dims/dw_mm", head],
-      ["dims/k_mm", k],
-      ["dims/d_mm", d],
-      ...(domed ? [["dims/rf_mm", rf] as const] : []),
-    ]),
+    estimated: estimates(used),
+    ...measured(used),
   };
 }
 
@@ -309,22 +333,27 @@ function angleDrawing(item: ConnectorItem): ConnectorDrawing | undefined {
     fidelity: estimated.length > 0 ? "estimated" : "parametric",
     shape: { kind: "angle", ring, holes, y0: corner.y0, y1: corner.y1 },
     estimated,
+    ...measured(values),
   };
 }
 
-/** A value with no source of its own, or an estimate that does not say how sure it is. */
+/**
+ * A value with no source of its own, or an estimate or a measurement that does not say how sure it
+ * is and how it was found.
+ */
 function sourceProblems(field: string, v: Valued): ConnectorShapeProblem[] {
   if (!isValuedObject(v) || v.src === undefined) {
     return [{ field, message: "needs its own src: no default says where a drawn length is from" }];
   }
-  if (v.src !== "est") return [];
+  if (v.src !== "est" && v.src !== "meas") return [];
   const missing = [
     ...(v.low === undefined ? ["low"] : []),
     ...(v.high === undefined ? ["high"] : []),
     ...(v.note === undefined || v.note.trim() === "" ? ["note"] : []),
   ];
+  const what = v.src === "est" ? "an estimate" : "measured";
   return missing.length > 0
-    ? [{ field, message: `is an estimate, so it also needs ${missing.join(", ")}` }]
+    ? [{ field, message: `is ${what}, so it also needs ${missing.join(", ")}` }]
     : [];
 }
 

@@ -22,16 +22,24 @@ import { FIXTURES, subdirs } from "./testing.ts";
  * out by hand from the lengths beside them.
  */
 
-/** What is wrong with a drawing's estimates: each must be its item's own estimated value. */
+/**
+ * What is wrong with a drawing's estimates and measured values: each must be its item's own
+ * estimated, or measured, value.
+ */
 function estimateProblems(item: ConnectorItem, d: ConnectorDrawing): string[] {
-  return d.estimated.flatMap((e) => {
-    const at = getAt(item as unknown as Tree, e.field);
-    if (!isValuedObject(at)) return [`${e.field}: no valued field there`];
-    if (at.src !== "est") return [`${e.field}: not an estimate`];
-    const said = { value: e.value, low: e.low, high: e.high, note: e.note };
-    const held = { value: at.v, low: at.low, high: at.high, note: at.note };
-    return JSON.stringify(said) === JSON.stringify(held) ? [] : [`${e.field}: another value`];
-  });
+  const check =
+    (src: "est" | "meas", what: string) => (e: ConnectorDrawing["estimated"][number]) => {
+      const at = getAt(item as unknown as Tree, e.field);
+      if (!isValuedObject(at)) return [`${e.field}: no valued field there`];
+      if (at.src !== src) return [`${e.field}: not ${what}`];
+      const said = { value: e.value, low: e.low, high: e.high, note: e.note };
+      const held = { value: at.v, low: at.low, high: at.high, note: at.note };
+      return JSON.stringify(said) === JSON.stringify(held) ? [] : [`${e.field}: another value`];
+    };
+  return [
+    ...d.estimated.flatMap(check("est", "an estimate")),
+    ...(d.measured ?? []).flatMap(check("meas", "measured")),
+  ];
 }
 
 const src = (v: number) => ({ v, src: "src" as const });
@@ -41,6 +49,13 @@ const est = (v: number, low: number, high: number) => ({
   low,
   high,
   note: "synthetic",
+});
+const meas = (v: number, low: number, high: number, note = "measured on a synthetic drawing") => ({
+  v,
+  src: "meas" as const,
+  low,
+  high,
+  note,
 });
 
 interface Mount {
@@ -148,6 +163,41 @@ describe("a connector's drawing: the contract (bc)", () => {
     ] as const) {
       expect(estimateProblems(STRUTTED, { ...d, estimated: [wrong] })).toEqual([problem]);
     }
+  });
+
+  // A size measured to scale on the vendor's own drawing is sourced, not a guess: the shape is
+  // parametric, drawn as plain metal, and the drawing still names each such size with its range
+  // and its note, so the words can say where it came from.
+  it("names each measured value, which leaves the shape parametric", () => {
+    const item = connector({
+      ...PLAIN_FIELDS,
+      shape: {
+        ...PLAIN_FIELDS.shape,
+        stand_mm: meas(9, 8.95, 9.05),
+        chamfer: { base_at_mm: meas(27, 26.9, 27.1), stand_at_mm: src(29) },
+      },
+    });
+    const d = angleOf(item);
+    expect([d.fidelity, d.estimated]).toEqual(["parametric", []]);
+    const note = "measured on a synthetic drawing";
+    expect(d.measured).toEqual([
+      { field: "shape/stand_mm", value: 9, low: 8.95, high: 9.05, note },
+      { field: "shape/chamfer/base_at_mm", value: 27, low: 26.9, high: 27.1, note },
+    ]);
+    expect(estimateProblems(item, d)).toEqual([]);
+    // With one an estimate, it is estimated, and each list holds its own.
+    const mixed = connector({
+      ...PLAIN_FIELDS,
+      shape: { ...PLAIN_FIELDS.shape, stand_mm: meas(9, 8.95, 9.05), base_mm: est(11, 10.8, 11.2) },
+    });
+    const m = angleOf(mixed);
+    expect(m.fidelity).toBe("estimated");
+    expect([m.estimated.map((e) => e.field), m.measured?.map((e) => e.field)]).toEqual([
+      ["shape/base_mm"],
+      ["shape/stand_mm"],
+    ]);
+    // A shape with no measured value has no `measured`, as before.
+    expect(angleOf(connector(PLAIN_FIELDS))).not.toHaveProperty("measured");
   });
 
   it("gives the same drawing each time, and one that travels as JSON", () => {
@@ -522,6 +572,19 @@ describe("what is not a shape is its box, or nothing (bc, §4)", () => {
       withShape({ stand_mm: { ...est(9, 8.8, 9.2), note: " " } }),
       "shape/stand_mm",
       "note",
+    ],
+    // A value measured on a drawing says how sure it is and how it was measured, as an estimate.
+    [
+      "a measured value with no range",
+      withShape({ stand_mm: { v: 9, src: "meas", note: "synthetic" } }),
+      "shape/stand_mm",
+      "is measured, so it also needs low, high",
+    ],
+    [
+      "a measured value with no note",
+      withShape({ chamfer: { base_at_mm: src(27), stand_at_mm: meas(29, 28.9, 29.1, "") } }),
+      "shape/chamfer/stand_at_mm",
+      "is measured, so it also needs note",
     ],
     // Its box and mounts.
     [
@@ -1047,18 +1110,18 @@ describe("the catalogs' connectors (bc)", () => {
       "forseti:CT100-388 estimated",
       "forseti:CT100-788 estimated",
       "forseti:CT100-888 estimated",
-      "forseti:CT38-03 estimated",
-      "forseti:CT38-06 estimated",
-      "forseti:CT38-07 estimated",
-      "forseti:CT38-08 estimated",
-      "forseti:CT38-09 estimated",
-      "forseti:CT38-09-PP estimated",
-      "forseti:CT38-11-24 estimated",
-      "forseti:CT38-11-4 estimated",
-      "forseti:CT75-05 estimated",
-      "forseti:CT75-06 estimated",
-      "forseti:CT75-07 estimated",
-      "forseti:CTP01-01 estimated",
+      "forseti:CT38-03 parametric",
+      "forseti:CT38-06 parametric",
+      "forseti:CT38-07 parametric",
+      "forseti:CT38-08 parametric",
+      "forseti:CT38-09 parametric",
+      "forseti:CT38-09-PP parametric",
+      "forseti:CT38-11-24 parametric",
+      "forseti:CT38-11-4 parametric",
+      "forseti:CT75-05 parametric",
+      "forseti:CT75-06 parametric",
+      "forseti:CT75-07 parametric",
+      "forseti:CTP01-01 parametric",
       "forseti:PLU40-01 box",
     ]);
     const pin = connectorDrawing(
@@ -1101,16 +1164,35 @@ describe("the catalogs' connectors (bc)", () => {
     });
   });
 
-  // Every L shape is read off the vendor's drawings, vector or raster: each size read off one is
-  // an estimate with its range, so each shape is estimated, and the check must pass each.
-  it("gives each L shape its family's parts, each estimated and passing the check", () => {
+  // Every L shape's unprinted sizes are read off the vendor's drawings. One measured to scale on a
+  // page's vector drawing, which agrees with every size the drawing prints, is measured: sourced,
+  // so the CT38s, the CT75s and CTP01-01 are parametric, and drawn as plain metal. One read off a
+  // raster drawing with a wide range, as the CT100s' are, is an estimate, so they are estimated and
+  // hatched. Each measured size still says where it came from, and the check must pass each shape.
+  it("gives each L shape its family's parts, sourced or estimated as they were read", () => {
     const forseti = items.filter(([id]) => id.startsWith("forseti:"));
     const shaped = forseti.filter(([, i]) => i.shape !== undefined);
     const family = (id: string) => id.replace(/^forseti:(CT\d+|CTP).*$/, "$1");
+    const PAGE: Record<string, number> = { CT38: 33, CT75: 34, CTP: 31 };
     for (const [id, item] of shaped) {
       expect(connectorShapeProblems(item), id).toEqual([]);
       const d = connectorDrawing(item);
-      expect(d?.fidelity, id).toBe("estimated");
+      const page = PAGE[family(id)];
+      if (page === undefined) {
+        expect([d?.fidelity, d?.measured], id).toEqual(["estimated", undefined]);
+      } else {
+        expect([d?.fidelity, d?.estimated], id).toEqual(["parametric", []]);
+        expect(d?.measured?.length, id).toBeGreaterThan(0);
+        for (const v of d?.measured ?? []) {
+          expect(v.note, `${id} ${v.field}`).toMatch(
+            new RegExp(`^measured on p\\. ${page}'s vector drawing, ±0\\.(0[25]|1) mm, `),
+          );
+          expect(
+            [v.low, v.high].every((x) => x !== undefined),
+            `${id} ${v.field}`,
+          ).toBe(true);
+        }
+      }
       expect(d && estimateProblems(item, d), id).toEqual([]);
       const s = item.shape;
       const parts = [

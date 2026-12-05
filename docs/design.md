@@ -23,7 +23,7 @@ with the version that takes it up. Calls left for the owner's review are marked 
 and calls 31–34; after the second acceptance run, 36–38; after the third, 39; after the fourth,
 40–44; call 6 has since been decided, under "UX redesign, S1" below; the later groups add theirs,
 up to 63–64 after the decided frame's ninth run, 65–67 for the traced sections, 68–71 for the end
-handles and the Move tool, 72–77 in "3D editing, E1", 78–79 in "3D editing, E0", 80–84 in "Gap X11", 85–89 in "3D editing, E2", 90–94 in "3D editing, E3", 95–99 in "3D editing, E4", 100–104 in "3D editing, E5", 105–107 in "3D editing, integration", 108 in "An end a failing joint claims", 109–114 in "Editing polish, core", 115–119 in "Editing polish, app", 120–124 in "Review fixes, joins", 125–129 in "Review fixes, machining and speed", 130–134 in "Review fixes, app", 135–137 in "Re-check fixes, core", 138–140 in "Re-check fixes, app", 141–143 in "The review's last items", 144–146 in "CI on Linux", 147–150 in "A price not given", 151–158 in "Catalog pictures", 159–169 in "Butt connectors in 3D", 170–173 in "Butt connectors in 3D: the designer review", 174–179 in "Butt connectors in 3D: the designer's re-check", 180–181 in "Butt connectors in 3D: the designer review's two look follow-ups", 182–184 in "The CT38 boxes" and 185–190 in "Forseti's L shapes"). Changed text is marked *2.3*. The build was not changed for this draft, except as the
+handles and the Move tool, 72–77 in "3D editing, E1", 78–79 in "3D editing, E0", 80–84 in "Gap X11", 85–89 in "3D editing, E2", 90–94 in "3D editing, E3", 95–99 in "3D editing, E4", 100–104 in "3D editing, E5", 105–107 in "3D editing, integration", 108 in "An end a failing joint claims", 109–114 in "Editing polish, core", 115–119 in "Editing polish, app", 120–124 in "Review fixes, joins", 125–129 in "Review fixes, machining and speed", 130–134 in "Review fixes, app", 135–137 in "Re-check fixes, core", 138–140 in "Re-check fixes, app", 141–143 in "The review's last items", 144–146 in "CI on Linux", 147–150 in "A price not given", 151–158 in "Catalog pictures", 159–169 in "Butt connectors in 3D", 170–173 in "Butt connectors in 3D: the designer review", 174–179 in "Butt connectors in 3D: the designer's re-check", 180–181 in "Butt connectors in 3D: the designer review's two look follow-ups", 182–184 in "The CT38 boxes" and 185–192 in "Forseti's L shapes"). Changed text is marked *2.3*. The build was not changed for this draft, except as the
 groups below record, from "After acceptance run 2" to "Forseti's L shapes". Notes are cited by
 name and decision number ("m4a 13" is decision 13 of
 [`notes/m4a-decisions.md`](notes/m4a-decisions.md)).
@@ -1265,9 +1265,18 @@ first. The golden cases and fixtures use the test catalogs, and none of their di
   whose base hole its own shop drawing prints. **CT38-08 and CT38-11 fit base 45 parafuso** too,
   from a new reviewed table in the importer (call 186).
 - §11: **sixteen L shapes**, the eight boxed CT38s (with their chamfer), the CT75s and CT100s
-  (with their struts) and CTP01-01, every size read off a drawing an estimate with its range, so
-  each is drawn hatched (call 188). Shapes reach no cover, body or through member: only drawing,
-  the GLB and the pictures read them.
+  (with their struts) and CTP01-01. A size measured to scale on a page's vector drawing is
+  measured (`meas`), a sourced value with its range and how it was measured, so the CT38s, the
+  CT75s and CTP01-01 are `parametric`, drawn as plain metal; the CT100s' sizes, read off raster
+  drawings with wide ranges, are estimates, so they are `estimated` and hatched (call 191, which
+  reverses call 188). Shapes reach no cover, body or through member: only drawing, the GLB and the
+  pictures read them.
+- §3.4, §8: **a measured value in a shape** needs its range and its note, as an estimate does; it
+  leaves the shape `parametric`, and the drawing lists it in `measured`, so the hover words, the
+  inspector's "Measured" row and the catalog picture's caption still say where each such size
+  came from (call 191).
+- §8: **the box frame's suggested bracket is now CT38-08**, which fits five systems since its base
+  45 parafuso fit, where CT38-06 fits four; the rule that picks it is unchanged (call 192).
 - §11: **CN30-01, CN30-01R, CN45-01 and CN50-01** are pins, with heads from their own shop
   drawings; CN50-01 is CN40-01's part and has its values; CN40-01's head height keeps 4.48 with its
   range widened to 3.7–4.7 (call 190). Derive now seats and checks these heads on base 30, 45 and 50
@@ -1648,7 +1657,12 @@ radius that blends each of its ends into its leg (`r_mm`); a chamfer is part of 
 leaves no opening, and a shape with both is refused (*2.3*; call 189). The
 legs' lengths and the width come from `bbox_mm`, so an angle also needs that and a corner's two
 mounts (§4.5). Every length is a valued field (§2): a printed one is `src`, and an estimate is
-`est`, with its range and a note of how it was found. A length with no source isn't given. If one
+`est`, with its range and a note of how it was found. One measured to scale on the vendor's own
+vector drawing, scaled by a size printed on it and agreeing with every size it prints, is `meas`
+(*2.3*, call 191): sourced, not an estimate, so it leaves the shape `parametric`, but like an
+estimate it needs its range and a note that names the drawing and its scale, and the drawing lists
+it in `measured`, so the words still say where it came from. A size read off a raster picture is
+an estimate. A length with no source isn't given. If one
 that the shape needs is missing, the item has no `shape`. `catalog check` reports a shape that can't
 be drawn as an error (`connector-shape`), but derive doesn't report it. That connector is drawn as
 if it had no `shape`: as its box if it has one with room in it, and otherwise not at all. A pin is
@@ -1671,8 +1685,9 @@ that is both a pin and a corner can be drawn as its box in a catalog picture, bu
 on a butt (§4.5), so it never has a pose. The level describes the item and not where it stands.
 `src/core/connector-shape.ts` makes each item's shape, and the viewer, the GLB and the catalog's
 drawings all use it. In the Forseti catalog (*2.3*, "Forseti's L shapes"), sixteen brackets have a
-`shape` read off the vendor's drawings, each `estimated`: the eight boxed CT38s, the three CT75s,
-the four CT100s and CTP01-01; PLU40-01 is drawn as its box, and five quick connectors as pins.
+`shape`: the eight boxed CT38s, the three CT75s and CTP01-01 are `parametric`, their unprinted sizes
+measured on the catalogue's vector drawings, and the four CT100s `estimated`, read off raster
+drawings (call 191); PLU40-01 is drawn as its box, and five quick connectors as pins.
 
 **Where `requires` machines** (*2.3*). Once per butting end. An end tap goes in the butting end, an
 access hole on the butting bar's `+y` face `from_end_mm` in from that end (*2.3*: with positions,
@@ -5785,6 +5800,7 @@ comparison with the version before, and the rest of the browser and accessibilit
 188. *New in 2.3, Forseti's L shapes, decided by the owner.* A size read off a drawing, vector or
      raster, is an estimate with a range, even where the drawing matches its printed sizes to
      0.05 mm, so every L shape is `estimated` and drawn hatched (§3.4, §11; `forseti-l-shapes` 6).
+     *Reversed the same day by call 191:* a size measured on a vector drawing is sourced.
 189. *New in 2.3, Forseti's L shapes, decided by the owner; its form is a call.* An angle's shape may
      have a solid `chamfer` (`base_at_mm`, `stand_at_mm`, optional `r_mm`), so CT38 draws with its
      corner metal. Its two ends are placed as a strut's outer face is, and each blend runs
@@ -5796,6 +5812,23 @@ comparison with the version before, and the rest of the browser and accessibilit
      one shop page and drawing), has exactly CN40-01's pin values. CN30-01, CN30-01R and CN45-01
      take their heights from their own drawings. Where a drawn dome stops at a flat top, the dome
      radius is the cap through the rim's edge and the top (§11; `forseti-l-shapes` 7).
+191. *New in 2.3, Forseti's L shapes, decided by the owner; it reverses call 188.* A size measured
+     to scale on the vendor's own vector drawing (pp. 31, 33 and 34's outlines), scaled by a size
+     printed on that drawing and agreeing with every size it prints to about 0.05 mm, is a sourced
+     value: `meas`, with its range and a note naming the page and the scaling size. A shape whose
+     every value is printed or so measured is `parametric` and drawn as plain metal, like the bars:
+     the CT38s, the CT75s and CTP01-01. A size read off a raster picture with a wide range (the
+     CT100s' 0.5 to 0.9; the pins' head heights read off the shop's pictures) stays `est`, and its
+     shape `estimated` and hatched: hatching is for genuine guesses only. The words still say where
+     each measured size came from: the hover's "some of its sizes measured on the vendor's
+     drawing", the inspector's "Measured" row with each value, range and note, and the catalog
+     picture's caption (§3.4, §8; `forseti-l-shapes` 9).
+192. *New in 2.3, Forseti's L shapes, a coordinator's call (the owner wasn't asked).* The box frame
+     suggests the bracket that fits the most systems (docs/ux/polish-editing-ui-decisions.md 3).
+     Since call 186 gave CT38-08 base 45 parafuso, it fits five and CT38-06 four, so the start
+     card now suggests CT38-08, the same 38 × 38 × 28 bracket for M8, which suits an 8 mm groove
+     at least as well. The rule is kept, with no case for one connector; the editing scenarios'
+     frame (A1 to A15) is now joined with CT38-08 (§8; `forseti-l-shapes` 10).
 
 ## 15. Review 1 resolution
 

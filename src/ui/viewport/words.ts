@@ -382,16 +382,20 @@ export function connectorStatus(m: Model, r: ConnectorJson, ask?: string, shared
 }
 
 /**
- * How much of a connector's shape is sourced; `where` says where its estimates are shown. One that
- * isn't placed isn't drawn, whatever its shape would be, so that is all these words say of it (the
- * designer review's finding 10).
+ * How much of a connector's shape is sourced; `where` says where its estimates and measured sizes
+ * are shown. A sourced shape with sizes measured on the vendor's drawing says so, as each was taken
+ * from a source by hand. One that isn't placed isn't drawn, whatever its shape would be, so that is
+ * all these words say of it (the designer review's finding 10).
  */
 export function connectorShapeWords(m: Model, r: ConnectorJson, where?: string): string {
   if (r.status === "unplaced") return "not drawn, as it isn't placed";
-  const estimated = `some of its sizes are estimated${where ? `; ${where}` : ""}`;
+  const there = where ? `; ${where}` : "";
+  const estimated = `some of its sizes are estimated${there}`;
   switch (r.fidelity) {
     case "parametric":
-      return "its shape is sourced";
+      return connectorMeasured(m, r).length > 0
+        ? `its shape is sourced, some of its sizes measured on the vendor's drawing${there}`
+        : "its shape is sourced";
     case "estimated":
       return estimated;
     case "partial": {
@@ -413,6 +417,12 @@ export function connectorShapeWords(m: Model, r: ConnectorJson, where?: string):
 export function connectorEstimates(m: Model, r: ConnectorJson): readonly ConnectorEstimate[] {
   const all = m.display.connectors ?? {};
   return Object.hasOwn(all, r.item) ? (all[r.item]?.estimated ?? []) : [];
+}
+
+/** The values a connector's shape uses that were measured on the vendor's drawing, placed or not. */
+export function connectorMeasured(m: Model, r: ConnectorJson): readonly ConnectorEstimate[] {
+  const all = m.display.connectors ?? {};
+  return Object.hasOwn(all, r.item) ? (all[r.item]?.measured ?? []) : [];
 }
 
 /**
@@ -512,7 +522,10 @@ const ESTIMATE_NAMES: Readonly<Record<string, string>> = {
   "dims/rf_mm": "radius of the head's dome",
 };
 
-/** An estimated value in words: what it is, its value and range, and its note as written. */
+/**
+ * An estimated or measured value in words: what it is, its value and range, and its note as
+ * written, which says where it came from.
+ */
 export function estimateWords(e: ConnectorEstimate): {
   name: string;
   value: string;

@@ -40,11 +40,12 @@ const NO_PICTURE: Readonly<Record<string, string>> = {
  *
  * - CN30-01, CN30-01R, CN40-01, CN45-01 and CN50-01 are pins: each gives its head's diameter
  *   and height, and its neck's diameter.
- * - The four CT100s, eight CT38s, three CT75s and CTP01-01 give an L shape, each with an estimate.
+ * - The eight CT38s, three CT75s and CTP01-01 give an L shape whose every size is printed or
+ *   measured on a vector drawing; the four CT100s one with estimates, read off raster drawings.
  * - PLU40-01 gives a box, and no shape.
  * - None of the other 78 gives a head, a shape or a box.
  */
-const DRAWN_CONNECTORS: Readonly<Record<string, "partial" | "estimated" | "box">> = {
+const DRAWN_CONNECTORS: Readonly<Record<string, "partial" | "parametric" | "estimated" | "box">> = {
   "forseti:CN30-01": "partial",
   "forseti:CN30-01R": "partial",
   "forseti:CN40-01": "partial",
@@ -54,18 +55,18 @@ const DRAWN_CONNECTORS: Readonly<Record<string, "partial" | "estimated" | "box">
   "forseti:CT100-388": "estimated",
   "forseti:CT100-788": "estimated",
   "forseti:CT100-888": "estimated",
-  "forseti:CT38-03": "estimated",
-  "forseti:CT38-06": "estimated",
-  "forseti:CT38-07": "estimated",
-  "forseti:CT38-08": "estimated",
-  "forseti:CT38-09": "estimated",
-  "forseti:CT38-09-PP": "estimated",
-  "forseti:CT38-11-4": "estimated",
-  "forseti:CT38-11-24": "estimated",
-  "forseti:CT75-05": "estimated",
-  "forseti:CT75-06": "estimated",
-  "forseti:CT75-07": "estimated",
-  "forseti:CTP01-01": "estimated",
+  "forseti:CT38-03": "parametric",
+  "forseti:CT38-06": "parametric",
+  "forseti:CT38-07": "parametric",
+  "forseti:CT38-08": "parametric",
+  "forseti:CT38-09": "parametric",
+  "forseti:CT38-09-PP": "parametric",
+  "forseti:CT38-11-4": "parametric",
+  "forseti:CT38-11-24": "parametric",
+  "forseti:CT75-05": "parametric",
+  "forseti:CT75-06": "parametric",
+  "forseti:CT75-07": "parametric",
+  "forseti:CTP01-01": "parametric",
   "forseti:PLU40-01": "box",
 };
 

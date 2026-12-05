@@ -1,3 +1,4 @@
+import type { ConnectorEstimate } from "#core/connector-shape.ts";
 import { barFigure, type Figure } from "../../mesh/figure.ts";
 import type { Thumb } from "../../server/catalog.ts";
 import type { Photo } from "../../server/photos.ts";
@@ -81,24 +82,29 @@ const SIZES: Readonly<Record<string, string>> = {
 /** A pin's neck, which its picture does not draw: no joint says how much of it there is. */
 const NECK = "dims/d_mm";
 
+/** Sizes named in a sentence ("a, b and c"), a pin's neck left out; undefined for none. */
+function sizeList(values: readonly ConnectorEstimate[]): string | undefined {
+  const names = values.filter((e) => e.field !== NECK).map((e) => SIZES[e.field] ?? e.field);
+  const last = names.pop();
+  return names.length > 0 ? `${names.join(", ")} and ${last}` : last;
+}
+
 /**
  * What a connector's drawing says of itself, by how much of its shape is known (bc): the caption,
  * the text alternative and the list's words, which say the same. None calls it exact. A size
  * with no name here is called by its field, so that no estimate goes unsaid.
  */
 function connectorWords({ drawing }: ConnectorFigure, name: string) {
-  const estimated = drawing.estimated
-    .filter((e) => e.field !== NECK)
-    .map((e) => SIZES[e.field] ?? e.field);
-  const last = estimated.pop();
-  const sizes = estimated.length > 0 ? `${estimated.join(", ")} and ${last}` : last;
+  const sizes = sizeList(drawing.estimated);
+  const measured = sizeList(drawing.measured ?? []);
   switch (drawing.fidelity) {
     case "parametric": {
-      const how = "from the sizes its data gives: its real shape may have more detail";
+      const some = measured ? `, some of them measured on the vendor's drawing (${measured})` : "";
+      const how = `from the sizes its data gives${some}: its real shape may have more detail`;
       return {
         caption: `Drawing ${how}.`,
         alt: `Drawing of ${name} ${how}`,
-        list: "drawn from its sizes",
+        list: `drawn from its sizes${measured ? ", some measured on a drawing" : ""}`,
       };
     }
     case "estimated": {

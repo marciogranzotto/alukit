@@ -10,7 +10,7 @@
   "review": {
     "by": "a second reader (agent)",
     "date": "2026-11-26",
-    "note": "drawings of pp. 29, 34, 35 and the kits checked; the kits' main item and the per-hole reading of the fastener sets settled after it. 2026-11-30, for drawing the CT100 brackets in 3D: neither p. 34 nor p. 35 prints the standing leg's thickness or where the strut meets the two legs, and p. 35 doesn't print the base leg's thickness either. The 8 on p. 34 is for that page's own section, so it isn't used for CT100-788 and CT100-888. Two readers, working apart, tried to measure these sizes from the drawings. Neither could follow the rules fixed in advance: on each page, at least one of the edges that set the scale is too short in the picture. Some of the rules were also unclear, and neither reader chose a meaning for them. For the first reader, these were: beside a recess, whether the bearing face is the nearest raised part or one line through all the raised parts; whether positions across a hole's opening count for the bearing face; and which raised part sets the scale if they differ. For the second reader, these were: on the sloping strut, which positions to leave out, and whether to read down each column or square to the stroke; whether a stroke's width is a count of whole pixels or is worked out between them; whether the line across a hole's opening splits the inner face, and whether a clear stretch may have gaps; how dark another line must be to count as meeting a stroke; where to centre the window on a stroke that lies evenly between two rows of pixels; and how to tell the strut's raised parts from its recesses. So no size was measured, none of the four has a shape, and each is drawn as its box. The pages also show a round channel near the heel, and rounded corners in the strut's opening; a shape would have to say that it leaves them out. CT100-286's hole F is 6 on p. 34 and 7 in the shop. It stays 6 here, as printed, until the vendor or a sample settles it. 2026-12-04, for the CT38 brackets: p. 33's table was read again, from the positions of its printed text and by eye on a render of the page, and checked against the shop. CT38-03, -06, -07, -08 and -09 have their printed box, planes and holes, for the uses and bases their own sources give. CT38-09-PP is not in the catalogue: its own shop page prints the CT38-09 row's A, B, C and D for base 40 and names it 38x38x28, and its photo shows the same bracket, black, so it has that row's data. Page 33 also prints the base leg's thickness, 6, and each tip's radius, 4, but not the standing leg's thickness, so none of the six has a shape, and each is drawn as its box. A shape would also have to say that it leaves out the large fillet inside the corner, where the real part takes up more space, and the grooves and recesses. CT38-10 has no placement data: the shop sells it only to fix tabletops on base 45 (its kits say \"PARA TAMPO\"), and the two sources give its legs the opposite way round (p. 33: A 25, B 22.5, C 7, D 9; the shop: A 22.5, B 25, C 9, D 7). CT38-11-4 and CT38-11-24 follow p. 33's row CT38-11, which the shop's base 45 text matches (A 22.5, B 22.5, C 9, D 9). They are one part in packs of 4 and 24: the shop's two variations differ by the pack and by the use their attribute names (the 4's 'Montagem de Tampo ou Perpendicular', the 24's 'Montagem Perpendicular'), and the product's text gives one row for base 45 perpendicular assembly. Both ids stay, as each is sold, with that row's box, planes and holes, and they fit both base 45 systems, as the shop's text names 'Básico Parafuso' profiles. Later on 2026-12-04, for drawing them as L shapes, which supersedes the 'no shape' above: the sizes these pages don't print were read off Forseti's own drawings, p. 33's, p. 34's and p. 31's vector figures, whose end points are exact and whose printed sizes they match within 0.04, and the shop's per-code drawings of CT100-388 and CT100-788, which are raster, with each line's centre read by its darkness. Each such size is an estimate with its range and a note naming the drawing and its scale, so each shape is estimated. The CT38s have a solid chamfer in their inside corner. The CT75s (p. 34: legs 75, A 60, B 28, 28, 43, C 7, 9, 9, one hole per leg as its front view draws, though its text says 'Disponível com 2 ou 4 furos': the shop sells no choice of holes) and CTP01-01 (p. 31, whose base hole its own shop drawing prints at 15,00) have their printed boxes and holes. What each shape leaves out is in its notes"
+    "note": "drawings of pp. 29, 34, 35 and the kits checked; the kits' main item and the per-hole reading of the fastener sets settled after it. 2026-11-30, for drawing the CT100 brackets in 3D: neither p. 34 nor p. 35 prints the standing leg's thickness or where the strut meets the two legs, and p. 35 doesn't print the base leg's thickness either. The 8 on p. 34 is for that page's own section, so it isn't used for CT100-788 and CT100-888. Two readers, working apart, tried to measure these sizes from the drawings. Neither could follow the rules fixed in advance: on each page, at least one of the edges that set the scale is too short in the picture. Some of the rules were also unclear, and neither reader chose a meaning for them. For the first reader, these were: beside a recess, whether the bearing face is the nearest raised part or one line through all the raised parts; whether positions across a hole's opening count for the bearing face; and which raised part sets the scale if they differ. For the second reader, these were: on the sloping strut, which positions to leave out, and whether to read down each column or square to the stroke; whether a stroke's width is a count of whole pixels or is worked out between them; whether the line across a hole's opening splits the inner face, and whether a clear stretch may have gaps; how dark another line must be to count as meeting a stroke; where to centre the window on a stroke that lies evenly between two rows of pixels; and how to tell the strut's raised parts from its recesses. So no size was measured, none of the four has a shape, and each is drawn as its box. The pages also show a round channel near the heel, and rounded corners in the strut's opening; a shape would have to say that it leaves them out. CT100-286's hole F is 6 on p. 34 and 7 in the shop. It stays 6 here, as printed, until the vendor or a sample settles it. 2026-12-04, for the CT38 brackets: p. 33's table was read again, from the positions of its printed text and by eye on a render of the page, and checked against the shop. CT38-03, -06, -07, -08 and -09 have their printed box, planes and holes, for the uses and bases their own sources give. CT38-09-PP is not in the catalogue: its own shop page prints the CT38-09 row's A, B, C and D for base 40 and names it 38x38x28, and its photo shows the same bracket, black, so it has that row's data. Page 33 also prints the base leg's thickness, 6, and each tip's radius, 4, but not the standing leg's thickness, so none of the six has a shape, and each is drawn as its box. A shape would also have to say that it leaves out the large fillet inside the corner, where the real part takes up more space, and the grooves and recesses. CT38-10 has no placement data: the shop sells it only to fix tabletops on base 45 (its kits say \"PARA TAMPO\"), and the two sources give its legs the opposite way round (p. 33: A 25, B 22.5, C 7, D 9; the shop: A 22.5, B 25, C 9, D 7). CT38-11-4 and CT38-11-24 follow p. 33's row CT38-11, which the shop's base 45 text matches (A 22.5, B 22.5, C 9, D 9). They are one part in packs of 4 and 24: the shop's two variations differ by the pack and by the use their attribute names (the 4's 'Montagem de Tampo ou Perpendicular', the 24's 'Montagem Perpendicular'), and the product's text gives one row for base 45 perpendicular assembly. Both ids stay, as each is sold, with that row's box, planes and holes, and they fit both base 45 systems, as the shop's text names 'Básico Parafuso' profiles. Later on 2026-12-04, for drawing them as L shapes, which supersedes the 'no shape' above: the sizes these pages don't print were read off Forseti's own drawings, p. 33's, p. 34's and p. 31's vector figures, whose end points are exact and whose printed sizes they match within 0.04, and the shop's per-code drawings of CT100-388 and CT100-788, which are raster, with each line's centre read by its darkness. Each such size has its range and a note naming the drawing and its scale. Later the same day, by the owner's decision: a size measured to scale on a page's vector drawing, which agrees with every size that drawing prints to about 0.05, is measured (src 'meas'), so the CT38s', the CT75s' and CTP01-01's shapes are sourced (parametric); the CT100s' sizes, read off raster drawings with ranges of 0.5 to 0.9, stay estimates, so their shapes are estimated. The CT38s have a solid chamfer in their inside corner. The CT75s (p. 34: legs 75, A 60, B 28, 28, 43, C 7, 9, 9, one hole per leg as its front view draws, though its text says 'Disponível com 2 ou 4 furos': the shop sells no choice of holes) and CTP01-01 (p. 31, whose base hole its own shop drawing prints at 15,00) have their printed boxes and holes. What each shape leaves out is in its notes"
   },
   "items": {
     "CT100-286": {
@@ -360,10 +360,10 @@
         },
         "stand_mm": {
           "v": 6,
-          "src": "est",
+          "src": "meas",
           "low": 5.95,
           "high": 6.05,
-          "note": "not printed: read off p. 33's vector section, scaled by its printed 38 both ways (2.4947 pt/mm), on which its printed sizes read within 0.01 (6 at 6.00, R4 at 4.0, Ø7 at 7.0): the standing leg's inner face at x 6.01"
+          "note": "measured on p. 33's vector drawing, ±0.05 mm, not printed: read off p. 33's vector section, scaled by its printed 38 both ways (2.4947 pt/mm), on which its printed sizes read within 0.01 (6 at 6.00, R4 at 4.0, Ø7 at 7.0): the standing leg's inner face at x 6.01"
         },
         "tip_r_mm": {
           "v": 4,
@@ -373,24 +373,24 @@
         "chamfer": {
           "base_at_mm": {
             "v": 12,
-            "src": "est",
+            "src": "meas",
             "low": 11.95,
             "high": 12.05,
-            "note": "not printed: on p. 33's vector section the inside corner is solid up to a 45° face, x + z = 18.0 (from 7.17, 10.83 to 10.82, 7.16), which meets the base leg's inner face at x 12.0"
+            "note": "measured on p. 33's vector drawing, ±0.05 mm, not printed: on p. 33's vector section the inside corner is solid up to a 45° face, x + z = 18.0 (from 7.17, 10.83 to 10.82, 7.16), which meets the base leg's inner face at x 12.0"
           },
           "stand_at_mm": {
             "v": 12,
-            "src": "est",
+            "src": "meas",
             "low": 11.95,
             "high": 12.05,
-            "note": "not printed: the same face meets the standing leg's inner face at z 12.0"
+            "note": "measured on p. 33's vector drawing, ±0.05 mm, not printed: the same face meets the standing leg's inner face at z 12.0"
           },
           "r_mm": {
             "v": 4,
-            "src": "est",
+            "src": "meas",
             "low": 3.9,
             "high": 4.1,
-            "note": "not printed: each end of that face is blended into its leg by an arc, 4.00 and 4.01 about its centre on p. 33's vector section. Left out of this shape: the 0.3 relief in the middle of each mounting face, and the 0.3 grooves beside the holes on the inner faces"
+            "note": "measured on p. 33's vector drawing, ±0.1 mm, not printed: each end of that face is blended into its leg by an arc, 4.00 and 4.01 about its centre on p. 33's vector section. Left out of this shape: the 0.3 relief in the middle of each mounting face, and the 0.3 grooves beside the holes on the inner faces"
           }
         }
       },
@@ -428,10 +428,10 @@
         },
         "stand_mm": {
           "v": 6,
-          "src": "est",
+          "src": "meas",
           "low": 5.95,
           "high": 6.05,
-          "note": "not printed: read off p. 33's vector section, scaled by its printed 38 both ways (2.4947 pt/mm), on which its printed sizes read within 0.01 (6 at 6.00, R4 at 4.0, Ø7 at 7.0): the standing leg's inner face at x 6.01"
+          "note": "measured on p. 33's vector drawing, ±0.05 mm, not printed: read off p. 33's vector section, scaled by its printed 38 both ways (2.4947 pt/mm), on which its printed sizes read within 0.01 (6 at 6.00, R4 at 4.0, Ø7 at 7.0): the standing leg's inner face at x 6.01"
         },
         "tip_r_mm": {
           "v": 4,
@@ -441,24 +441,24 @@
         "chamfer": {
           "base_at_mm": {
             "v": 12,
-            "src": "est",
+            "src": "meas",
             "low": 11.95,
             "high": 12.05,
-            "note": "not printed: on p. 33's vector section the inside corner is solid up to a 45° face, x + z = 18.0 (from 7.17, 10.83 to 10.82, 7.16), which meets the base leg's inner face at x 12.0"
+            "note": "measured on p. 33's vector drawing, ±0.05 mm, not printed: on p. 33's vector section the inside corner is solid up to a 45° face, x + z = 18.0 (from 7.17, 10.83 to 10.82, 7.16), which meets the base leg's inner face at x 12.0"
           },
           "stand_at_mm": {
             "v": 12,
-            "src": "est",
+            "src": "meas",
             "low": 11.95,
             "high": 12.05,
-            "note": "not printed: the same face meets the standing leg's inner face at z 12.0"
+            "note": "measured on p. 33's vector drawing, ±0.05 mm, not printed: the same face meets the standing leg's inner face at z 12.0"
           },
           "r_mm": {
             "v": 4,
-            "src": "est",
+            "src": "meas",
             "low": 3.9,
             "high": 4.1,
-            "note": "not printed: each end of that face is blended into its leg by an arc, 4.00 and 4.01 about its centre on p. 33's vector section. Left out of this shape: the 0.3 relief in the middle of each mounting face, and the 0.3 grooves beside the holes on the inner faces"
+            "note": "measured on p. 33's vector drawing, ±0.1 mm, not printed: each end of that face is blended into its leg by an arc, 4.00 and 4.01 about its centre on p. 33's vector section. Left out of this shape: the 0.3 relief in the middle of each mounting face, and the 0.3 grooves beside the holes on the inner faces"
           }
         }
       },
@@ -496,10 +496,10 @@
         },
         "stand_mm": {
           "v": 6,
-          "src": "est",
+          "src": "meas",
           "low": 5.95,
           "high": 6.05,
-          "note": "not printed: read off p. 33's vector section, scaled by its printed 38 both ways (2.4947 pt/mm), on which its printed sizes read within 0.01 (6 at 6.00, R4 at 4.0, Ø7 at 7.0): the standing leg's inner face at x 6.01"
+          "note": "measured on p. 33's vector drawing, ±0.05 mm, not printed: read off p. 33's vector section, scaled by its printed 38 both ways (2.4947 pt/mm), on which its printed sizes read within 0.01 (6 at 6.00, R4 at 4.0, Ø7 at 7.0): the standing leg's inner face at x 6.01"
         },
         "tip_r_mm": {
           "v": 4,
@@ -509,24 +509,24 @@
         "chamfer": {
           "base_at_mm": {
             "v": 12,
-            "src": "est",
+            "src": "meas",
             "low": 11.95,
             "high": 12.05,
-            "note": "not printed: on p. 33's vector section the inside corner is solid up to a 45° face, x + z = 18.0 (from 7.17, 10.83 to 10.82, 7.16), which meets the base leg's inner face at x 12.0"
+            "note": "measured on p. 33's vector drawing, ±0.05 mm, not printed: on p. 33's vector section the inside corner is solid up to a 45° face, x + z = 18.0 (from 7.17, 10.83 to 10.82, 7.16), which meets the base leg's inner face at x 12.0"
           },
           "stand_at_mm": {
             "v": 12,
-            "src": "est",
+            "src": "meas",
             "low": 11.95,
             "high": 12.05,
-            "note": "not printed: the same face meets the standing leg's inner face at z 12.0"
+            "note": "measured on p. 33's vector drawing, ±0.05 mm, not printed: the same face meets the standing leg's inner face at z 12.0"
           },
           "r_mm": {
             "v": 4,
-            "src": "est",
+            "src": "meas",
             "low": 3.9,
             "high": 4.1,
-            "note": "not printed: each end of that face is blended into its leg by an arc, 4.00 and 4.01 about its centre on p. 33's vector section. Left out of this shape: the 0.3 relief in the middle of each mounting face, and the 0.3 grooves beside the holes on the inner faces"
+            "note": "measured on p. 33's vector drawing, ±0.1 mm, not printed: each end of that face is blended into its leg by an arc, 4.00 and 4.01 about its centre on p. 33's vector section. Left out of this shape: the 0.3 relief in the middle of each mounting face, and the 0.3 grooves beside the holes on the inner faces"
           }
         }
       },
@@ -564,10 +564,10 @@
         },
         "stand_mm": {
           "v": 6,
-          "src": "est",
+          "src": "meas",
           "low": 5.95,
           "high": 6.05,
-          "note": "not printed: read off p. 33's vector section, scaled by its printed 38 both ways (2.4947 pt/mm), on which its printed sizes read within 0.01 (6 at 6.00, R4 at 4.0, Ø7 at 7.0): the standing leg's inner face at x 6.01"
+          "note": "measured on p. 33's vector drawing, ±0.05 mm, not printed: read off p. 33's vector section, scaled by its printed 38 both ways (2.4947 pt/mm), on which its printed sizes read within 0.01 (6 at 6.00, R4 at 4.0, Ø7 at 7.0): the standing leg's inner face at x 6.01"
         },
         "tip_r_mm": {
           "v": 4,
@@ -577,24 +577,24 @@
         "chamfer": {
           "base_at_mm": {
             "v": 12,
-            "src": "est",
+            "src": "meas",
             "low": 11.95,
             "high": 12.05,
-            "note": "not printed: on p. 33's vector section the inside corner is solid up to a 45° face, x + z = 18.0 (from 7.17, 10.83 to 10.82, 7.16), which meets the base leg's inner face at x 12.0"
+            "note": "measured on p. 33's vector drawing, ±0.05 mm, not printed: on p. 33's vector section the inside corner is solid up to a 45° face, x + z = 18.0 (from 7.17, 10.83 to 10.82, 7.16), which meets the base leg's inner face at x 12.0"
           },
           "stand_at_mm": {
             "v": 12,
-            "src": "est",
+            "src": "meas",
             "low": 11.95,
             "high": 12.05,
-            "note": "not printed: the same face meets the standing leg's inner face at z 12.0"
+            "note": "measured on p. 33's vector drawing, ±0.05 mm, not printed: the same face meets the standing leg's inner face at z 12.0"
           },
           "r_mm": {
             "v": 4,
-            "src": "est",
+            "src": "meas",
             "low": 3.9,
             "high": 4.1,
-            "note": "not printed: each end of that face is blended into its leg by an arc, 4.00 and 4.01 about its centre on p. 33's vector section. Left out of this shape: the 0.3 relief in the middle of each mounting face, and the 0.3 grooves beside the holes on the inner faces"
+            "note": "measured on p. 33's vector drawing, ±0.1 mm, not printed: each end of that face is blended into its leg by an arc, 4.00 and 4.01 about its centre on p. 33's vector section. Left out of this shape: the 0.3 relief in the middle of each mounting face, and the 0.3 grooves beside the holes on the inner faces"
           }
         }
       },
@@ -632,10 +632,10 @@
         },
         "stand_mm": {
           "v": 6,
-          "src": "est",
+          "src": "meas",
           "low": 5.95,
           "high": 6.05,
-          "note": "not printed: read off p. 33's vector section, scaled by its printed 38 both ways (2.4947 pt/mm), on which its printed sizes read within 0.01 (6 at 6.00, R4 at 4.0, Ø7 at 7.0): the standing leg's inner face at x 6.01"
+          "note": "measured on p. 33's vector drawing, ±0.05 mm, not printed: read off p. 33's vector section, scaled by its printed 38 both ways (2.4947 pt/mm), on which its printed sizes read within 0.01 (6 at 6.00, R4 at 4.0, Ø7 at 7.0): the standing leg's inner face at x 6.01"
         },
         "tip_r_mm": {
           "v": 4,
@@ -645,24 +645,24 @@
         "chamfer": {
           "base_at_mm": {
             "v": 12,
-            "src": "est",
+            "src": "meas",
             "low": 11.95,
             "high": 12.05,
-            "note": "not printed: on p. 33's vector section the inside corner is solid up to a 45° face, x + z = 18.0 (from 7.17, 10.83 to 10.82, 7.16), which meets the base leg's inner face at x 12.0"
+            "note": "measured on p. 33's vector drawing, ±0.05 mm, not printed: on p. 33's vector section the inside corner is solid up to a 45° face, x + z = 18.0 (from 7.17, 10.83 to 10.82, 7.16), which meets the base leg's inner face at x 12.0"
           },
           "stand_at_mm": {
             "v": 12,
-            "src": "est",
+            "src": "meas",
             "low": 11.95,
             "high": 12.05,
-            "note": "not printed: the same face meets the standing leg's inner face at z 12.0"
+            "note": "measured on p. 33's vector drawing, ±0.05 mm, not printed: the same face meets the standing leg's inner face at z 12.0"
           },
           "r_mm": {
             "v": 4,
-            "src": "est",
+            "src": "meas",
             "low": 3.9,
             "high": 4.1,
-            "note": "not printed: each end of that face is blended into its leg by an arc, 4.00 and 4.01 about its centre on p. 33's vector section. Left out of this shape: the 0.3 relief in the middle of each mounting face, and the 0.3 grooves beside the holes on the inner faces"
+            "note": "measured on p. 33's vector drawing, ±0.1 mm, not printed: each end of that face is blended into its leg by an arc, 4.00 and 4.01 about its centre on p. 33's vector section. Left out of this shape: the 0.3 relief in the middle of each mounting face, and the 0.3 grooves beside the holes on the inner faces"
           }
         }
       },
@@ -700,10 +700,10 @@
         },
         "stand_mm": {
           "v": 6,
-          "src": "est",
+          "src": "meas",
           "low": 5.95,
           "high": 6.05,
-          "note": "not printed: read off p. 33's vector section, scaled by its printed 38 both ways (2.4947 pt/mm), on which its printed sizes read within 0.01 (6 at 6.00, R4 at 4.0, Ø7 at 7.0): the standing leg's inner face at x 6.01"
+          "note": "measured on p. 33's vector drawing, ±0.05 mm, not printed: read off p. 33's vector section, scaled by its printed 38 both ways (2.4947 pt/mm), on which its printed sizes read within 0.01 (6 at 6.00, R4 at 4.0, Ø7 at 7.0): the standing leg's inner face at x 6.01"
         },
         "tip_r_mm": {
           "v": 4,
@@ -713,24 +713,24 @@
         "chamfer": {
           "base_at_mm": {
             "v": 12,
-            "src": "est",
+            "src": "meas",
             "low": 11.95,
             "high": 12.05,
-            "note": "not printed: on p. 33's vector section the inside corner is solid up to a 45° face, x + z = 18.0 (from 7.17, 10.83 to 10.82, 7.16), which meets the base leg's inner face at x 12.0"
+            "note": "measured on p. 33's vector drawing, ±0.05 mm, not printed: on p. 33's vector section the inside corner is solid up to a 45° face, x + z = 18.0 (from 7.17, 10.83 to 10.82, 7.16), which meets the base leg's inner face at x 12.0"
           },
           "stand_at_mm": {
             "v": 12,
-            "src": "est",
+            "src": "meas",
             "low": 11.95,
             "high": 12.05,
-            "note": "not printed: the same face meets the standing leg's inner face at z 12.0"
+            "note": "measured on p. 33's vector drawing, ±0.05 mm, not printed: the same face meets the standing leg's inner face at z 12.0"
           },
           "r_mm": {
             "v": 4,
-            "src": "est",
+            "src": "meas",
             "low": 3.9,
             "high": 4.1,
-            "note": "not printed: each end of that face is blended into its leg by an arc, 4.00 and 4.01 about its centre on p. 33's vector section. Left out of this shape: the 0.3 relief in the middle of each mounting face, and the 0.3 grooves beside the holes on the inner faces"
+            "note": "measured on p. 33's vector drawing, ±0.1 mm, not printed: each end of that face is blended into its leg by an arc, 4.00 and 4.01 about its centre on p. 33's vector section. Left out of this shape: the 0.3 relief in the middle of each mounting face, and the 0.3 grooves beside the holes on the inner faces"
           }
         }
       },
@@ -768,10 +768,10 @@
         },
         "stand_mm": {
           "v": 6,
-          "src": "est",
+          "src": "meas",
           "low": 5.95,
           "high": 6.05,
-          "note": "not printed: read off p. 33's vector section, scaled by its printed 38 both ways (2.4947 pt/mm), on which its printed sizes read within 0.01 (6 at 6.00, R4 at 4.0, Ø7 at 7.0): the standing leg's inner face at x 6.01"
+          "note": "measured on p. 33's vector drawing, ±0.05 mm, not printed: read off p. 33's vector section, scaled by its printed 38 both ways (2.4947 pt/mm), on which its printed sizes read within 0.01 (6 at 6.00, R4 at 4.0, Ø7 at 7.0): the standing leg's inner face at x 6.01"
         },
         "tip_r_mm": {
           "v": 4,
@@ -781,24 +781,24 @@
         "chamfer": {
           "base_at_mm": {
             "v": 12,
-            "src": "est",
+            "src": "meas",
             "low": 11.95,
             "high": 12.05,
-            "note": "not printed: on p. 33's vector section the inside corner is solid up to a 45° face, x + z = 18.0 (from 7.17, 10.83 to 10.82, 7.16), which meets the base leg's inner face at x 12.0"
+            "note": "measured on p. 33's vector drawing, ±0.05 mm, not printed: on p. 33's vector section the inside corner is solid up to a 45° face, x + z = 18.0 (from 7.17, 10.83 to 10.82, 7.16), which meets the base leg's inner face at x 12.0"
           },
           "stand_at_mm": {
             "v": 12,
-            "src": "est",
+            "src": "meas",
             "low": 11.95,
             "high": 12.05,
-            "note": "not printed: the same face meets the standing leg's inner face at z 12.0"
+            "note": "measured on p. 33's vector drawing, ±0.05 mm, not printed: the same face meets the standing leg's inner face at z 12.0"
           },
           "r_mm": {
             "v": 4,
-            "src": "est",
+            "src": "meas",
             "low": 3.9,
             "high": 4.1,
-            "note": "not printed: each end of that face is blended into its leg by an arc, 4.00 and 4.01 about its centre on p. 33's vector section. Left out of this shape: the 0.3 relief in the middle of each mounting face, and the 0.3 grooves beside the holes on the inner faces"
+            "note": "measured on p. 33's vector drawing, ±0.1 mm, not printed: each end of that face is blended into its leg by an arc, 4.00 and 4.01 about its centre on p. 33's vector section. Left out of this shape: the 0.3 relief in the middle of each mounting face, and the 0.3 grooves beside the holes on the inner faces"
           }
         }
       },
@@ -836,10 +836,10 @@
         },
         "stand_mm": {
           "v": 6,
-          "src": "est",
+          "src": "meas",
           "low": 5.95,
           "high": 6.05,
-          "note": "not printed: read off p. 33's vector section, scaled by its printed 38 both ways (2.4947 pt/mm), on which its printed sizes read within 0.01 (6 at 6.00, R4 at 4.0, Ø7 at 7.0): the standing leg's inner face at x 6.01"
+          "note": "measured on p. 33's vector drawing, ±0.05 mm, not printed: read off p. 33's vector section, scaled by its printed 38 both ways (2.4947 pt/mm), on which its printed sizes read within 0.01 (6 at 6.00, R4 at 4.0, Ø7 at 7.0): the standing leg's inner face at x 6.01"
         },
         "tip_r_mm": {
           "v": 4,
@@ -849,24 +849,24 @@
         "chamfer": {
           "base_at_mm": {
             "v": 12,
-            "src": "est",
+            "src": "meas",
             "low": 11.95,
             "high": 12.05,
-            "note": "not printed: on p. 33's vector section the inside corner is solid up to a 45° face, x + z = 18.0 (from 7.17, 10.83 to 10.82, 7.16), which meets the base leg's inner face at x 12.0"
+            "note": "measured on p. 33's vector drawing, ±0.05 mm, not printed: on p. 33's vector section the inside corner is solid up to a 45° face, x + z = 18.0 (from 7.17, 10.83 to 10.82, 7.16), which meets the base leg's inner face at x 12.0"
           },
           "stand_at_mm": {
             "v": 12,
-            "src": "est",
+            "src": "meas",
             "low": 11.95,
             "high": 12.05,
-            "note": "not printed: the same face meets the standing leg's inner face at z 12.0"
+            "note": "measured on p. 33's vector drawing, ±0.05 mm, not printed: the same face meets the standing leg's inner face at z 12.0"
           },
           "r_mm": {
             "v": 4,
-            "src": "est",
+            "src": "meas",
             "low": 3.9,
             "high": 4.1,
-            "note": "not printed: each end of that face is blended into its leg by an arc, 4.00 and 4.01 about its centre on p. 33's vector section. Left out of this shape: the 0.3 relief in the middle of each mounting face, and the 0.3 grooves beside the holes on the inner faces"
+            "note": "measured on p. 33's vector drawing, ±0.1 mm, not printed: each end of that face is blended into its leg by an arc, 4.00 and 4.01 about its centre on p. 33's vector section. Left out of this shape: the 0.3 relief in the middle of each mounting face, and the 0.3 grooves beside the holes on the inner faces"
           }
         }
       },
@@ -899,10 +899,10 @@
         "kind": "angle",
         "base_mm": {
           "v": 5,
-          "src": "est",
+          "src": "meas",
           "low": 4.95,
           "high": 5.05,
-          "note": "not printed: read off p. 34's vector section, scaled by its printed 75,00 (1.4268 pt/mm), on which its printed sizes read within 0.04 (5,00 at 5.01, 3,50 at 3.49, 60 at 60.02, Ø9 at 9.03): the base leg's inner face at z 5.01, drawn as thick as the standing leg"
+          "note": "measured on p. 34's vector drawing, ±0.05 mm, not printed: read off p. 34's vector section, scaled by its printed 75,00 (1.4268 pt/mm), on which its printed sizes read within 0.04 (5,00 at 5.01, 3,50 at 3.49, 60 at 60.02, Ø9 at 9.03): the base leg's inner face at z 5.01, drawn as thick as the standing leg"
         },
         "stand_mm": {
           "v": 5,
@@ -911,25 +911,25 @@
         },
         "tip_r_mm": {
           "v": 1.5,
-          "src": "est",
+          "src": "meas",
           "low": 1.45,
           "high": 1.55,
-          "note": "not printed: both tips' arcs on p. 34's vector section, 1.49 to 1.51"
+          "note": "measured on p. 34's vector drawing, ±0.05 mm, not printed: both tips' arcs on p. 34's vector section, 1.49 to 1.51"
         },
         "strut": {
           "base_at_mm": {
             "v": 50,
-            "src": "est",
+            "src": "meas",
             "low": 49.95,
             "high": 50.05,
-            "note": "not printed: the strut's outer face on p. 34's vector section is x + z = 55.0 (from 5.43, 49.57 to 49.57, 5.43), which meets the base leg's inner face at x 50.0. Left out of this shape: the r1.5 blends where the strut meets the legs and in the opening's corners, and the 0.3 reliefs on the mounting faces"
+            "note": "measured on p. 34's vector drawing, ±0.05 mm, not printed: the strut's outer face on p. 34's vector section is x + z = 55.0 (from 5.43, 49.57 to 49.57, 5.43), which meets the base leg's inner face at x 50.0. Left out of this shape: the r1.5 blends where the strut meets the legs and in the opening's corners, and the 0.3 reliefs on the mounting faces"
           },
           "stand_at_mm": {
             "v": 50,
-            "src": "est",
+            "src": "meas",
             "low": 49.95,
             "high": 50.05,
-            "note": "not printed: the same face meets the standing leg's inner face at z 50.0"
+            "note": "measured on p. 34's vector drawing, ±0.05 mm, not printed: the same face meets the standing leg's inner face at z 50.0"
           },
           "t_mm": {
             "v": 3.5,
@@ -967,10 +967,10 @@
         "kind": "angle",
         "base_mm": {
           "v": 5,
-          "src": "est",
+          "src": "meas",
           "low": 4.95,
           "high": 5.05,
-          "note": "not printed: read off p. 34's vector section, scaled by its printed 75,00 (1.4268 pt/mm), on which its printed sizes read within 0.04 (5,00 at 5.01, 3,50 at 3.49, 60 at 60.02, Ø9 at 9.03): the base leg's inner face at z 5.01, drawn as thick as the standing leg"
+          "note": "measured on p. 34's vector drawing, ±0.05 mm, not printed: read off p. 34's vector section, scaled by its printed 75,00 (1.4268 pt/mm), on which its printed sizes read within 0.04 (5,00 at 5.01, 3,50 at 3.49, 60 at 60.02, Ø9 at 9.03): the base leg's inner face at z 5.01, drawn as thick as the standing leg"
         },
         "stand_mm": {
           "v": 5,
@@ -979,25 +979,25 @@
         },
         "tip_r_mm": {
           "v": 1.5,
-          "src": "est",
+          "src": "meas",
           "low": 1.45,
           "high": 1.55,
-          "note": "not printed: both tips' arcs on p. 34's vector section, 1.49 to 1.51"
+          "note": "measured on p. 34's vector drawing, ±0.05 mm, not printed: both tips' arcs on p. 34's vector section, 1.49 to 1.51"
         },
         "strut": {
           "base_at_mm": {
             "v": 50,
-            "src": "est",
+            "src": "meas",
             "low": 49.95,
             "high": 50.05,
-            "note": "not printed: the strut's outer face on p. 34's vector section is x + z = 55.0 (from 5.43, 49.57 to 49.57, 5.43), which meets the base leg's inner face at x 50.0. Left out of this shape: the r1.5 blends where the strut meets the legs and in the opening's corners, and the 0.3 reliefs on the mounting faces"
+            "note": "measured on p. 34's vector drawing, ±0.05 mm, not printed: the strut's outer face on p. 34's vector section is x + z = 55.0 (from 5.43, 49.57 to 49.57, 5.43), which meets the base leg's inner face at x 50.0. Left out of this shape: the r1.5 blends where the strut meets the legs and in the opening's corners, and the 0.3 reliefs on the mounting faces"
           },
           "stand_at_mm": {
             "v": 50,
-            "src": "est",
+            "src": "meas",
             "low": 49.95,
             "high": 50.05,
-            "note": "not printed: the same face meets the standing leg's inner face at z 50.0"
+            "note": "measured on p. 34's vector drawing, ±0.05 mm, not printed: the same face meets the standing leg's inner face at z 50.0"
           },
           "t_mm": {
             "v": 3.5,
@@ -1035,10 +1035,10 @@
         "kind": "angle",
         "base_mm": {
           "v": 5,
-          "src": "est",
+          "src": "meas",
           "low": 4.95,
           "high": 5.05,
-          "note": "not printed: read off p. 34's vector section, scaled by its printed 75,00 (1.4268 pt/mm), on which its printed sizes read within 0.04 (5,00 at 5.01, 3,50 at 3.49, 60 at 60.02, Ø9 at 9.03): the base leg's inner face at z 5.01, drawn as thick as the standing leg"
+          "note": "measured on p. 34's vector drawing, ±0.05 mm, not printed: read off p. 34's vector section, scaled by its printed 75,00 (1.4268 pt/mm), on which its printed sizes read within 0.04 (5,00 at 5.01, 3,50 at 3.49, 60 at 60.02, Ø9 at 9.03): the base leg's inner face at z 5.01, drawn as thick as the standing leg"
         },
         "stand_mm": {
           "v": 5,
@@ -1047,25 +1047,25 @@
         },
         "tip_r_mm": {
           "v": 1.5,
-          "src": "est",
+          "src": "meas",
           "low": 1.45,
           "high": 1.55,
-          "note": "not printed: both tips' arcs on p. 34's vector section, 1.49 to 1.51"
+          "note": "measured on p. 34's vector drawing, ±0.05 mm, not printed: both tips' arcs on p. 34's vector section, 1.49 to 1.51"
         },
         "strut": {
           "base_at_mm": {
             "v": 50,
-            "src": "est",
+            "src": "meas",
             "low": 49.95,
             "high": 50.05,
-            "note": "not printed: the strut's outer face on p. 34's vector section is x + z = 55.0 (from 5.43, 49.57 to 49.57, 5.43), which meets the base leg's inner face at x 50.0. Left out of this shape: the r1.5 blends where the strut meets the legs and in the opening's corners, and the 0.3 reliefs on the mounting faces"
+            "note": "measured on p. 34's vector drawing, ±0.05 mm, not printed: the strut's outer face on p. 34's vector section is x + z = 55.0 (from 5.43, 49.57 to 49.57, 5.43), which meets the base leg's inner face at x 50.0. Left out of this shape: the r1.5 blends where the strut meets the legs and in the opening's corners, and the 0.3 reliefs on the mounting faces"
           },
           "stand_at_mm": {
             "v": 50,
-            "src": "est",
+            "src": "meas",
             "low": 49.95,
             "high": 50.05,
-            "note": "not printed: the same face meets the standing leg's inner face at z 50.0"
+            "note": "measured on p. 34's vector drawing, ±0.05 mm, not printed: the same face meets the standing leg's inner face at z 50.0"
           },
           "t_mm": {
             "v": 3.5,
@@ -1103,10 +1103,10 @@
         "kind": "angle",
         "base_mm": {
           "v": 3.18,
-          "src": "est",
+          "src": "meas",
           "low": 3.16,
           "high": 3.2,
-          "note": "not printed: read off p. 31's vector drawing, scaled by its printed 25,40 (3.2507 pt/mm): 3.175, as thick as the standing leg's printed 3,18; sharp corners, as drawn"
+          "note": "measured on p. 31's vector drawing, ±0.02 mm, not printed: read off p. 31's vector drawing, scaled by its printed 25,40 (3.2507 pt/mm): 3.175, as thick as the standing leg's printed 3,18; sharp corners, as drawn"
         },
         "stand_mm": {
           "v": 3.18,

@@ -650,9 +650,10 @@ update` now says when a refresh moves machining ([`ct38-boxes.md`](ct38-boxes.md
 the plan's §1.2 and in "Vendor data" above are as they were before.
 
 *2026-12-04, later:* this supersedes "No Forseti connector has a `shape`" above. Sixteen brackets
-are drawn as L shapes read off the vendor's drawings, each `estimated`: CT38-03, -06, -07, -08,
--09, -09-PP, -11-4 and -11-24 (with a solid chamfer in the inside corner), CT75-05, -06 and -07,
-the four CT100s (with their struts) and CTP01-01. CT38-11's two packs, the CT75s and CTP01-01 got
+are drawn as L shapes read off the vendor's drawings: CT38-03, -06, -07, -08, -09, -09-PP, -11-4
+and -11-24 (with a solid chamfer in the inside corner), CT75-05, -06 and -07 and CTP01-01 are
+`parametric`, their unprinted sizes measured on the catalogue's vector drawings, and the four
+CT100s (with their struts, as the CT75s have) `estimated`, read off raster drawings. CT38-11's two packs, the CT75s and CTP01-01 got
 their printed boxes first. CN30-01, CN30-01R, CN45-01 and CN50-01 are pins, like CN40-01. So 22
 of Forseti's 100 connectors are drawn: 16 L shapes, PLU40-01's box (it has one mount, so it is
 never placed) and 5 pins (**measured**, `src/server/picture-coverage.test.ts`). CT38-10 and

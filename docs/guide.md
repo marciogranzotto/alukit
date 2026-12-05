@@ -362,19 +362,25 @@ bracket's hover also gives its side.
 
 A placed one can still have nothing to draw: a pin isn't drawn without its head and neck sizes, even
 if its data has a box. The body is see-through when its data gives only its box. Hatching means that
-some of its sizes are estimated, or that none of a pin's neck is known. A dashed ring shows where
+some of its sizes are estimated, or that none of a pin's neck is known; a size measured on the
+vendor's drawing isn't an estimate. A dashed ring shows where
 the known part of a pin's neck stops. Each edge has a thin outline in the opposite shade, so it
 shows over bars of any finish.
 
 In the Forseti catalog, AluKit draws sixteen brackets as L shapes: CT38-03, CT38-06, CT38-07,
 CT38-08, CT38-09, CT38-09-PP, CT38-11-4 and CT38-11-24 (with the solid metal in their inside
 corner), CT75-05, CT75-06 and CT75-07, CT100-286, CT100-388, CT100-788 and CT100-888 (with their
-struts), and CTP01-01. Their boxes and holes are the ones the vendor prints; some sizes of each
-shape are read off the vendor's drawings, so each is hatched as estimated, and its sizes and ranges
-are in the inspector. The quick connectors CN30-01, CN30-01R, CN40-01, CN45-01 and CN50-01 are drawn
-as their heads and the part of their necks that is known. So the start card's default frame, joined
-with CT38-06, shows its 16 brackets, and a shelf adds its brackets as assumed ones. CT38-08 and
-CT38-11 fit base 45 parafuso profiles as well as básico ones. The other Forseti connectors aren't
+struts), and CTP01-01. Their boxes and holes are the ones the vendor prints. The rule for the rest
+of their sizes: a size measured to scale on the vendor's own vector drawing, which agrees with every
+size that drawing prints, is sourced, not a guess, so the CT38s, the CT75s and CTP01-01 are drawn
+as plain metal, like the bars; the CT100s' sizes are read off low-resolution pictures, so they are
+estimates and the CT100s are hatched. Hatching is only for sizes that are guessed. Either way, the
+inspector lists each size that wasn't printed, with its range and where it came from ("Measured"
+or "Estimated"). The quick connectors CN30-01, CN30-01R, CN40-01, CN45-01 and CN50-01 are drawn as
+their heads and the part of their necks that is known. So a box frame joined with CT38-06 shows its
+16 brackets, and a shelf adds its brackets as assumed ones. The start card suggests CT38-08, the
+same bracket for M8 screws, as it fits the most systems. CT38-08 and CT38-11 fit base 45 parafuso
+profiles as well as básico ones. The other Forseti connectors aren't
 drawn in the 3D view: CT38-10, CTA20-01 and CTA20-01P among them. PLU40-01 has only one mount, so
 AluKit can't place it.
 

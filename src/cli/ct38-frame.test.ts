@@ -7,8 +7,9 @@ import { capture } from "./testing.ts";
 /**
  * Box frames of real Forseti profiles joined with Forseti's brackets, built with the real catalog.
  * The start card's default frame is 600 × 400 × 800 of PF40-01 joined with CT38-06. Each bracket's
- * box and two mounts are printed, so its 16 brackets are placed; its L shape is read off the
- * vendor's drawings, so each is drawn as an estimated angle. Placing and drawing them is for
+ * box and two mounts are printed, so its 16 brackets are placed. Its L shape's other sizes are
+ * read off the vendor's drawings: measured to scale on a vector one (CT38, CT75, CTP01-01), it is
+ * sourced, `parametric`; read off a raster one (CT100), `estimated`. Placing and drawing them is for
  * display only (§5.1): everything else derive gives is byte for byte what it gives with the item's
  * geometry taken out of the lock, as the catalog had it before, and with its shape alone taken out.
  */
@@ -77,18 +78,18 @@ describe("box frames with Forseti's brackets as L shapes", () => {
   // CT100-388's mounts carry its fastener sets, so taking its geometry out takes them out too:
   // only its shape is taken out for it.
   it.each([
-    ["PF40-01", "CT38-06", true],
-    ["PF40-01", "CT75-06", true],
-    ["PF40-01", "CT100-388", false],
-    ["PF30-01", "CTP01-01", true],
-    ["PF30-01", "CT75-05", true],
+    ["PF40-01", "CT38-06", "parametric", true],
+    ["PF40-01", "CT75-06", "parametric", true],
+    ["PF40-01", "CT100-388", "estimated", false],
+    ["PF30-01", "CTP01-01", "parametric", true],
+    ["PF30-01", "CT75-05", "parametric", true],
   ])(
     "a frame of %s places and draws 16 %s, and changes nothing else derive gives",
-    async (bar, item, bare) => {
+    async (bar, item, fidelity, bare) => {
       const dir = await frame(bar, item);
       const now = await derived(dir);
       expect(now.connectors.every((c) => c.item === `forseti:${item}`)).toBe(true);
-      expect(tally(now.connectors)).toEqual({ "placed estimated": 16 });
+      expect(tally(now.connectors)).toEqual({ [`placed ${fidelity}`]: 16 });
       expect(now.diagnostics).toEqual([]);
 
       // A shape is for drawing alone: with it taken out, the brackets are drawn as their boxes.
@@ -109,6 +110,6 @@ describe("box frames with Forseti's brackets as L shapes", () => {
 
   it("assumes the start card's shelf's eight, which have two sides to choose from", async () => {
     const now = await derived(await frame("PF40-01", "CT38-06", "400"));
-    expect(tally(now.connectors)).toEqual({ "placed estimated": 16, "assumed estimated": 8 });
+    expect(tally(now.connectors)).toEqual({ "placed parametric": 16, "assumed parametric": 8 });
   });
 });

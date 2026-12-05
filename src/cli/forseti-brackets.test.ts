@@ -81,11 +81,11 @@ describe("base 45 frames with CT38-08 and CT38-11 (Forseti p. 33, the importer's
     ["PF45-11", "CT38-11-24"],
     ["PF45-01", "CT38-11-4"],
   ])(
-    "a 600 × 400 × 800 frame of %s places and draws 16 %s as estimated L shapes",
+    "a 600 × 400 × 800 frame of %s places and draws 16 %s as sourced L shapes",
     async (bar, item) => {
       const now = await derived(await frame(bar, item));
       expect(now.connectors.every((c) => c.item === `forseti:${item}`)).toBe(true);
-      expect(tally(now.connectors)).toEqual({ "placed estimated": 16 });
+      expect(tally(now.connectors)).toEqual({ "placed parametric": 16 });
       expect(now.diagnostics).toEqual([]);
     },
   );
@@ -94,7 +94,7 @@ describe("base 45 frames with CT38-08 and CT38-11 (Forseti p. 33, the importer's
     const dir = await frame("PF45-11", "CT38-08");
     await oldFits(dir, "CT38-08", ["s30-c8", "s40-c8", "s45-c10", "s50-c8"]);
     const before = await derived(dir, 1);
-    expect(tally(before.connectors)).toEqual({ "unplaced estimated": 16 });
+    expect(tally(before.connectors)).toEqual({ "unplaced parametric": 16 });
     expect(before.diagnostics.length).toBeGreaterThan(0);
     for (const d of before.diagnostics) expect(d.message).toContain("CT38-08");
 

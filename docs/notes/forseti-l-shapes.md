@@ -20,8 +20,14 @@ shop snapshot of 2026-11-26, or the code), **measured** (read off a drawing or r
   darkness-weighted centre, ±0.5 px, and the scale comes from a printed size's extension lines.
 - No CAD file of any connector is published (read: the shop's media library).
 
-A size read off a drawing is an estimate, with its range and a note naming the drawing and its
-scale (call 188), so every shape below is `estimated`, drawn hatched.
+**The rule** (call 191, decision 9, which reverses call 188): a size measured to scale on the
+vendor's own vector drawing, scaled by a size printed on it and agreeing with every size it prints
+to about 0.05 mm, is **measured** (`meas`): a sourced value, with its range and a note naming the
+page and the scaling size. A size read off a raster picture with a wide range is an **estimate**
+(`est`). A shape whose every size is printed or measured is `parametric`, drawn as plain metal like
+the bars; one with any estimate is `estimated`, drawn hatched. Hatching is for genuine guesses only.
+So the CT38s, the CT75s and CTP01-01 are `parametric`, and the CT100s and the pins' read head
+heights are estimates.
 
 ## Decisions
 
@@ -56,7 +62,8 @@ scale (call 188), so every shape below is `estimated`, drawn hatched.
    both together turn the 90° a tip turns in 4, which keeps the most an angle takes under the bracket
    lattice's budget (bc §6: 1,344 × 104 triangles); a chord of a 45° chamfer's blend turns 22.5°,
    under the 30° that draws an edge.
-6. **Sixteen L shapes** (call 188). The values, and how each was read:
+6. **Sixteen L shapes** (call 188, then 191). The values, and how each was read; a "measured" one
+   off a vector drawing is `meas`, one off a raster drawing `est`:
 
    | Brackets | Value | Source | Range |
    |---|---|---|---|
@@ -108,6 +115,26 @@ scale (call 188), so every shape below is `estimated`, drawn hatched.
    their thickness further in (3.79 for base 40's groove), so 28.79 from the bush's axis. The two
    don't contradict each other, as the set screw draws the pin in, but the drawing's 25 isn't a
    joint's length: it is shorter than the joint's by the lip, and AluKit uses no axis-to-head length.
+9. **Measured is not estimated** (call 191, the owner's, after seeing the CT38s hatched; it reverses
+   call 188). A size measured to scale on a page's vector drawing, which agrees with every size
+   the drawing prints to about 0.05 mm, is `meas`: sourced, with its range and a note that starts
+   "measured on p. NN's vector drawing, ±U mm" and gives the scaling size. The CT38s' standing leg,
+   chamfer and its blends, the CT75s' base leg, tips and strut, and CTP01-01's base leg are such
+   sizes (45 values), so those twelve shapes are `parametric` and drawn as plain metal. The CT100s'
+   sizes, read off raster drawings with ranges of 0.5 to 0.9, and the pins' head heights read off the
+   shop's pictures stay `est`, so the CT100s are `estimated` and hatched. A measured value in a shape
+   needs its range and its note, as an estimate does (`catalog check` refuses one without); the
+   drawing lists such values in `measured`, beside `estimated`. The words still say where each came
+   from: the hover says "its shape is sourced, some of its sizes measured on the vendor's drawing",
+   the inspector has a "Measured" row with each value, its range and its note, and the catalog
+   picture's caption names the measured sizes. The dashed outline of an assumed side is unchanged.
+10. **The suggested bracket** (call 192, a coordinator's call). The box frame offers, as one click,
+    the bracket that fits the most systems. CT38-08 fits five since decision 2 (`s45-c8` from its
+    K45P kits; CT38-06 and CT38-07 have no base 45 kit at all in the snapshot), and CT38-06 four,
+    so the start card now suggests CT38-08 where it suggested CT38-06. The rule is kept, with no
+    case for one connector: the three are the same 38 × 38 × 28 bracket for M5, M6 and M8, and M8
+    suits an 8 mm groove at least as well. The editing scenarios' frame (A1 to A15) is joined with
+    CT38-08 now (measured: A1 failed on the suggestion until then).
 
 ## What moved
 
@@ -123,8 +150,8 @@ scale (call 188), so every shape below is `estimated`, drawn hatched.
   `s45-c8`, with their reason in the note; CBF40-01's note now says its `fits` come from the
   reviewed parent table. `offers.json` and the sections don't change.
 - **Real frames** (measured, `src/cli/ct38-frame.test.ts`, `forseti-brackets.test.ts`,
-  `forseti-pins.test.ts`): 600 × 400 × 800 box frames place 16 brackets, `placed estimated`, with
-  no diagnostics: PF40-01 with CT38-06, CT75-06 or CT100-388; PF30-01 with CTP01-01 or CT75-05;
+  `forseti-pins.test.ts`): 600 × 400 × 800 box frames place 16 brackets, `placed parametric` (CT100-388
+  `placed estimated`), with no diagnostics: PF40-01 with CT38-06, CT75-06 or CT100-388; PF30-01 with CTP01-01 or CT75-05;
   PF45-11 (base 45 parafuso) with CT38-08, CT38-11-4 or -24, which it couldn't place before; PF45-01
   with CT38-11-4. A shape is for drawing alone: with it taken out of the lock, derive's bars,
   butts, diagnostics, fastenings, hardware, parts and pieces are the same. Pin frames seat 16 heads

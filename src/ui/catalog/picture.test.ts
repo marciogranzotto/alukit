@@ -164,6 +164,27 @@ describe("what its label says", () => {
       },
     ],
     [
+      "parametric, with sizes measured on a drawing",
+      {
+        kind: "connector",
+        drawing: {
+          fidelity: "parametric",
+          shape: corner,
+          estimated: [],
+          measured: [
+            { field: "shape/stand_mm", value: 6 },
+            { field: "shape/chamfer/r_mm", value: 4 },
+          ],
+        },
+      },
+      {
+        caption:
+          "Drawing from the sizes its data gives, some of them measured on the vendor's drawing (standing leg thickness and chamfer blend radius): its real shape may have more detail.",
+        alt: "Drawing of Thing from the sizes its data gives, some of them measured on the vendor's drawing (standing leg thickness and chamfer blend radius): its real shape may have more detail",
+        list: "drawn from its sizes, some measured on a drawing",
+      },
+    ],
+    [
       "estimated",
       drawn("estimated", corner, "shape/stand_mm"),
       {
