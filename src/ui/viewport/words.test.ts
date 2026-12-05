@@ -675,6 +675,10 @@ describe("a connector's words (bc)", () => {
       name: "head height",
       value: "4.48 mm",
     });
+    expect(estimateWords({ field: "shape/chamfer/r_mm", value: 4, low: 3.9, high: 4.1 })).toEqual({
+      name: "radius blending the chamfer into the legs",
+      value: "4 mm (3.9 to 4.1 mm)",
+    });
     expect(estimateWords({ field, value: 4, low: 3 }).value).toBe("4 mm (3 mm or more)");
     expect(estimateWords({ field, value: 4, high: 5 }).value).toBe("4 mm (5 mm or less)");
     // A value no words are written for is named as its item names it, never left out.

@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { getAt, type Tree } from "#catalog/merge.ts";
 import { BUILTIN_DIR, openCatalog } from "#catalog/open.ts";
+import type { Valued } from "#catalog/schema/common.ts";
 import { ConnectorItem } from "#catalog/schema/items.ts";
 import { isValuedObject } from "#catalog/schema/valued.ts";
 import {
@@ -296,6 +297,114 @@ describe("an angle's profile (bc, §4)", () => {
     expect(at(108, 9, 5).shape.ring.length).toBe(at(107, 9, 5).shape.ring.length - 1);
     expect(at(82, 0.02).shape.holes).toHaveLength(1);
   });
+
+  it("fills the inside corner with a chamfer, and blends each of its ends into a leg", () => {
+    // The legs' inner faces meet at (9, 11). The chamfer runs from (27, 11) to (9, 29): p = q =
+    // 18, at 45°, so each end turns 45° and a blend of 5 runs 5 · tan 22.5° along both faces.
+    const t = 5 * Math.tan(Math.PI / 8);
+    const s = t / Math.SQRT2;
+    const item = connector({
+      ...PLAIN_FIELDS,
+      shape: {
+        ...PLAIN_FIELDS.shape,
+        chamfer: { base_at_mm: src(27), stand_at_mm: src(29), r_mm: src(5) },
+      },
+    });
+    expect(connectorShapeProblems(item)).toEqual([]);
+    const { shape, fidelity } = angleOf(item);
+    expect(fidelity).toBe("parametric");
+    expect(shape.holes).toEqual([]);
+    // The heel, the base's end, then the base end's blend in 2 chords, then the standing end's.
+    const ring = shape.ring;
+    expect(ring).toHaveLength(2 + 1 + 3 + 3 + 2);
+    closeTo(ring.slice(0, 3), [
+      [0, 0],
+      [61, 0],
+      [61, 11],
+    ]);
+    closeTo(
+      [ring[3] as P2, ring[5] as P2, ring[6] as P2, ring[8] as P2],
+      [
+        [27 + t, 11],
+        [27 - s, 11 + s],
+        [9 + s, 29 - s],
+        [9, 29 + t],
+      ],
+    );
+    // Each blend's middle point is 5 from its centre, which is 5 off the leg's face.
+    for (const [m, c] of [
+      [ring[4], [27 + t, 16]],
+      [ring[7], [14, 29 + t]],
+    ] as [P2, P2][]) {
+      expect(Math.hypot(m[0] - c[0], m[1] - c[1])).toBeCloseTo(5, 9);
+    }
+    closeTo(ring.slice(9), [
+      [9, 61],
+      [0, 61],
+    ]);
+    // The legs and the triangle the chamfer fills, and what each blend adds in its corner: r²
+    // (tan(φ/2) − φ/2) to the arc, for a turn φ of 45°, and to its 2 chords of 22.5° each the
+    // segments between them and the arc, r² (θ − sin θ) / 2 each.
+    const legs = 61 * 11 + 9 * 50;
+    const filled = (18 * 18) / 2;
+    const corner = 25 * (Math.tan(Math.PI / 8) - Math.PI / 8);
+    const segment = (25 * (Math.PI / 8 - Math.sin(Math.PI / 8))) / 2;
+    expect(net(shape)).toBeCloseTo(legs + filled + 2 * corner + 4 * segment, 9);
+  });
+
+  it("draws a chamfer with no blend as two corners, and with a blend of 0 refuses it", () => {
+    const sharp = (over: Record<string, unknown>) =>
+      connector({
+        ...PLAIN_FIELDS,
+        shape: {
+          ...PLAIN_FIELDS.shape,
+          chamfer: { base_at_mm: src(27), stand_at_mm: src(29), ...over },
+        },
+      });
+    closeTo(angleOf(sharp({})).shape.ring, [
+      [0, 0],
+      [61, 0],
+      [61, 11],
+      [27, 11],
+      [9, 29],
+      [9, 61],
+      [0, 61],
+    ]);
+    expect(connectorShapeProblems(sharp({ r_mm: src(0) })).map((p) => p.field)).toEqual([
+      "shape/chamfer/r_mm",
+    ]);
+  });
+
+  it("names a chamfer's estimates, so a CT38-like corner is drawn as estimated", () => {
+    const item = connector({
+      bbox_mm: [
+        [0, -14, 0],
+        [38, 14, 38],
+      ],
+      mounts: mounts(),
+      shape: {
+        kind: "angle",
+        base_mm: src(6),
+        stand_mm: est(6, 5.95, 6.05),
+        tip_r_mm: src(4),
+        chamfer: {
+          base_at_mm: est(12, 11.95, 12.05),
+          stand_at_mm: est(12, 11.95, 12.05),
+          r_mm: est(4, 3.9, 4.1),
+        },
+      },
+    });
+    expect(connectorShapeProblems(item)).toEqual([]);
+    const d = angleOf(item);
+    expect(d.fidelity).toBe("estimated");
+    expect(d.estimated.map((e) => e.field)).toEqual([
+      "shape/stand_mm",
+      "shape/chamfer/base_at_mm",
+      "shape/chamfer/stand_at_mm",
+      "shape/chamfer/r_mm",
+    ]);
+    expect(estimateProblems(item, d)).toEqual([]);
+  });
 });
 
 describe("what is not a shape is its box, or nothing (bc, §4)", () => {
@@ -350,6 +459,48 @@ describe("what is not a shape is its box, or nothing (bc, §4)", () => {
       withShape({ tip_r_mm: src(7), strut: { ...strut, stand_at_mm: src(54.1) } }),
       "shape/strut/stand_at_mm",
       "past",
+    ],
+    // Its chamfer.
+    [
+      "a chamfer and a strut in the one corner",
+      withShape({ strut, chamfer: { base_at_mm: src(27), stand_at_mm: src(29) } }),
+      "shape/chamfer",
+      "one or the other",
+    ],
+    [
+      "a chamfer that starts inside the standing leg",
+      withShape({ chamfer: { base_at_mm: src(9), stand_at_mm: src(29) } }),
+      "shape/chamfer/base_at_mm",
+      "standing leg",
+    ],
+    [
+      "a chamfer past the standing leg's end",
+      withShape({ chamfer: { base_at_mm: src(27), stand_at_mm: src(61.1) } }),
+      "shape/chamfer/stand_at_mm",
+      "past",
+    ],
+    [
+      "a chamfer whose blends are longer than it",
+      // 18.4 long at 45°: two blends of 23 run 9.5 each.
+      withShape({ chamfer: { base_at_mm: src(22), stand_at_mm: src(24), r_mm: src(23) } }),
+      "shape/chamfer/r_mm",
+      "whole length",
+    ],
+    [
+      "a chamfer blended past the base leg's flat face",
+      // It meets the base 0.2 short of its end, and a blend of 4 runs 0.53 along it.
+      withShape({ chamfer: { base_at_mm: src(60.8), stand_at_mm: src(25), r_mm: src(4) } }),
+      "shape/chamfer/r_mm",
+      "past the end of the base leg",
+    ],
+    [
+      "a chamfer blended onto the standing leg's rounded tip",
+      withShape({
+        tip_r_mm: src(7),
+        chamfer: { base_at_mm: src(25), stand_at_mm: src(53.5), r_mm: src(4) },
+      }),
+      "shape/chamfer/r_mm",
+      "past the end of the standing leg",
     ],
     // Its sources.
     ["a bare number", withShape({ base_mm: 11 }), "shape/base_mm", "src"],
@@ -488,6 +639,60 @@ describe("an estimate's range (bc, §4)", () => {
     expect(problem?.message).toContain("shape/strut/t_mm 22");
   });
 
+  it("holds a chamfer's blends to their ranges: no value inside an accepted range breaks it", () => {
+    // A fixed sequence (mulberry32). The check tries only each range's ends, which holds where each
+    // rule gets no better one way: here, every value inside must make a shape when the ends do.
+    let seed = 20261204;
+    const random = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const span = (v: number, w: number) => ({ v, lo: v - w * random(), hi: v + w * random() });
+    let accepted = 0;
+    for (let i = 0; i < 400; i++) {
+      const X = 30 + 60 * random();
+      const v = {
+        base: span(3 + 6 * random(), 2),
+        stand: span(3 + 6 * random(), 2),
+        tip: span(1 + 2 * random(), 1),
+        at: span(12 + 0.5 * X * random(), 6),
+        up: span(12 + 0.5 * X * random(), 6),
+        r: span(1 + 0.4 * X * random(), 6),
+      };
+      const item = (pick: (s: { v: number; lo: number; hi: number }) => Valued) =>
+        connector({
+          bbox_mm: [
+            [0, -5, 0],
+            [X, 5, X],
+          ],
+          mounts: mounts(),
+          shape: {
+            kind: "angle",
+            base_mm: pick(v.base),
+            stand_mm: pick(v.stand),
+            tip_r_mm: pick(v.tip),
+            chamfer: { base_at_mm: pick(v.at), stand_at_mm: pick(v.up), r_mm: pick(v.r) },
+          },
+        });
+      const ranged = item((s) => ({
+        v: s.v,
+        src: "est" as const,
+        low: s.lo,
+        high: s.hi,
+        note: "synthetic",
+      }));
+      if (connectorShapeProblems(ranged).length > 0) continue;
+      accepted++;
+      for (let k = 0; k < 20; k++) {
+        const inside = item((s) => src(s.lo + (s.hi - s.lo) * random()));
+        expect(connectorShapeProblems(inside), JSON.stringify(inside.shape)).toEqual([]);
+      }
+    }
+    expect(accepted).toBeGreaterThan(40);
+  });
+
   it("counts a printed value's range too", () => {
     const shape = { ...PLAIN_FIELDS.shape, stand_mm: { ...src(9), low: 6.9, high: 9.1 } };
     const item = connector({ ...PLAIN_FIELDS, shape: { ...shape, tip_r_mm: src(7) } });
@@ -596,6 +801,14 @@ describe("the whole profile's rules (bc, the contract)", () => {
               t_mm: src(pick(0.01, Math.min(X, Z) / 3)),
             }
           : undefined;
+      const chamfer =
+        !strut && random() < 0.6
+          ? {
+              base_at_mm: src(pick(ts, X - (r ?? 0))),
+              stand_at_mm: src(pick(tb, Z - (r ?? 0))),
+              ...(random() < 0.7 ? { r_mm: src(pick(0.01, Math.min(X, Z) / 4)) } : {}),
+            }
+          : undefined;
       const item = connector({
         bbox_mm: [
           [0, -5, 0],
@@ -608,6 +821,7 @@ describe("the whole profile's rules (bc, the contract)", () => {
           stand_mm: src(ts),
           ...(r === undefined ? {} : { tip_r_mm: src(r) }),
           ...(strut ? { strut } : {}),
+          ...(chamfer ? { chamfer } : {}),
         },
       });
       const problems = connectorShapeProblems(item);

@@ -168,6 +168,16 @@ const ConnectorShapeData = z.strictObject({
     })
     .optional()
     .describe("a strut between the legs, across the full width"),
+  chamfer: z
+    .strictObject({
+      base_at_mm: Valued.describe("x where its face leaves the base leg's inner face"),
+      stand_at_mm: Valued.describe("z where its face leaves the standing leg's inner face"),
+      r_mm: Valued.optional().describe("the radius that blends each of its ends into a leg"),
+    })
+    .optional()
+    .describe(
+      "solid metal across the inside corner, across the full width, up to a flat face between the legs; not with a strut",
+    ),
 });
 
 /**

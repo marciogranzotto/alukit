@@ -239,6 +239,10 @@ describe("what its label says", () => {
     expect(said(drawn("estimated", corner, ...all))).toContain(
       "(base leg thickness, standing leg thickness, tip radius, strut position on the base leg, strut position on the standing leg and strut thickness)",
     );
+    const chamfer = ["shape/chamfer/base_at_mm", "shape/chamfer/stand_at_mm", "shape/chamfer/r_mm"];
+    expect(said(drawn("estimated", corner, "shape/stand_mm", ...chamfer))).toContain(
+      "(standing leg thickness, chamfer position on the base leg, chamfer position on the standing leg and chamfer blend radius)",
+    );
     for (const size of ["dims/dw_mm", "dims/dk_mm"]) {
       expect(said(drawn("partial", pin, size))).toContain("(head diameter)");
     }
