@@ -187,8 +187,10 @@ def one(b, p: dict, x: dict, kind: str, subtype: str | None, a: dict[str, str], 
         thickness = thickness_of(p, a)
         if thickness is None:
             kind, subtype = "generic", None
+    reviewed = None
     if kind == "connector":
-        fits = tables.FITS_BY_PARENT.get(p["sku"], ([], ""))[0] or fits_of(store.name(p), a)
+        reviewed = tables.FITS_BY_ITEM.get(iid) or tables.FITS_BY_PARENT.get(p["sku"])
+        fits = reviewed[0] if reviewed else fits_of(store.name(p), a)
         if not fits:
             kind, subtype = "generic", None
             b.notes["connectors with no system they fit, kept as generic"].append(store.name(p)[:70])
@@ -257,7 +259,8 @@ def one(b, p: dict, x: dict, kind: str, subtype: str | None, a: dict[str, str], 
     if kind == "connector":
         # Layer 2 gives a connector its frame, mounts and fastener sets, or its machining and its
         # own head, by hand; until then it has none, and says so where a reader of the item looks.
-        fits_note = "`fits` is read from the product's name or its variation's profile attribute"
+        fits_note = (f"`fits` is from the importer's reviewed tables: {reviewed[1]}" if reviewed else
+                     "`fits` is read from the product's name or its variation's profile attribute")
         it["prov"]["note"] = (fits_note if modelled else
                               f"no mounting model yet: no frame, mounts or fastener sets; {fits_note}")
     if options:

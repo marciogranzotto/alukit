@@ -1609,7 +1609,7 @@
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/cantoneira-base-direita-para-fixacao-40-pintura-preta/",
         "read": "2026-11-26",
-        "note": "no mounting model yet: no frame, mounts or fastener sets; `fits` is read from the product's name or its variation's profile attribute"
+        "note": "no mounting model yet: no frame, mounts or fastener sets; `fits` is from the importer's reviewed tables: the name says 'Fixação 40' and the sibling kit CBF40-XX-K40 says base 40"
       }
     },
     "CBF40-01-K40": {
@@ -3310,12 +3310,12 @@
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/cantoneira-38x38x28mm-em-aluminio-p-perfis-base-30-40-45-e-50/",
       "docs": [{ "ref": "pdf:catalogo_forsetiA4.pdf#p33" }],
-      "fits": ["s30-c8", "s40-c8", "s45-c10", "s50-c8"],
+      "fits": ["s30-c8", "s40-c8", "s45-c10", "s45-c8", "s50-c8"],
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/cantoneira-38x38x28mm-em-aluminio-p-perfis-base-30-40-45-e-50/",
         "read": "2026-11-26",
-        "note": "`fits` is read from the product's name or its variation's profile attribute"
+        "note": "`fits` is from the importer's reviewed tables: the product's name says bases 30, 40, 45 and 50, and its kits are for base 45 básico (CT38-08-K45B) and base 45 parafuso (CT38-08-K45P)"
       }
     },
     "CT38-08-K45B": {
@@ -3475,12 +3475,13 @@
       "code": "CT38-11-4",
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/cantoneira-38x38x28-em-aluminio-p-montagem-de-tampo-ou-montagem-perpendicular/",
-      "fits": ["s45-c10"],
+      "docs": [{ "ref": "pdf:catalogo_forsetiA4.pdf#p33" }],
+      "fits": ["s45-c10", "s45-c8"],
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/cantoneira-38x38x28-em-aluminio-p-montagem-de-tampo-ou-montagem-perpendicular/",
         "read": "2026-11-26",
-        "note": "no mounting model yet: no frame, mounts or fastener sets; `fits` is read from the product's name or its variation's profile attribute"
+        "note": "`fits` is from the importer's reviewed tables: the product's text gives this row (base 45, A 22,5, B 22,5, C 9, D 9) for profiles 45x45 and 45x90 'Básico Parafuso', so both base 45 systems"
       }
     },
     "CT38-11-24": {
@@ -3490,12 +3491,13 @@
       "code": "CT38-11-24",
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/cantoneira-38x38x28-em-aluminio-p-montagem-de-tampo-ou-montagem-perpendicular/",
-      "fits": ["s45-c10"],
+      "docs": [{ "ref": "pdf:catalogo_forsetiA4.pdf#p33" }],
+      "fits": ["s45-c10", "s45-c8"],
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/cantoneira-38x38x28-em-aluminio-p-montagem-de-tampo-ou-montagem-perpendicular/",
         "read": "2026-11-26",
-        "note": "no mounting model yet: no frame, mounts or fastener sets; `fits` is read from the product's name or its variation's profile attribute"
+        "note": "`fits` is from the importer's reviewed tables: the product's text gives this row (base 45, A 22,5, B 22,5, C 9, D 9) for profiles 45x45 and 45x90 'Básico Parafuso', so both base 45 systems"
       }
     },
     "CT38-11-K45B": {

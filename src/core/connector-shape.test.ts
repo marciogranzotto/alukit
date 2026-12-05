@@ -1030,7 +1030,7 @@ describe("the catalogs' connectors (bc)", () => {
     }
   });
 
-  it("draws Forseti's fourteen L shapes, one box and one pin, and nothing else of its 100", () => {
+  it("draws Forseti's sixteen L shapes, one box and one pin, and nothing else of its 100", () => {
     const forseti = items.filter(([id]) => id.startsWith("forseti:"));
     expect(forseti).toHaveLength(100);
     const drawn = forseti.flatMap(([id, item]) => {
@@ -1049,6 +1049,8 @@ describe("the catalogs' connectors (bc)", () => {
       "forseti:CT38-08 estimated",
       "forseti:CT38-09 estimated",
       "forseti:CT38-09-PP estimated",
+      "forseti:CT38-11-24 estimated",
+      "forseti:CT38-11-4 estimated",
       "forseti:CT75-05 estimated",
       "forseti:CT75-06 estimated",
       "forseti:CT75-07 estimated",
@@ -1094,16 +1096,18 @@ describe("the catalogs' connectors (bc)", () => {
         }[family(id)],
       );
     }
-    expect(shaped).toHaveLength(14);
+    expect(shaped).toHaveLength(16);
   });
 
   // p. 33's table gives a CT38's box, planes and holes, and its section the legs, the tips and the
-  // solid chamfer in its inside corner. CT38-10's two sources disagree, and CT38-11's packs wait
-  // for their bases: neither is drawn.
-  it("draws six CT38s as L shapes, with their corner's chamfer, and no other CT38", () => {
+  // solid chamfer in its inside corner. CT38-10's two sources disagree: it is not drawn. CT38-11-4
+  // and -24 are row CT38-11's one part, in packs of 4 and 24.
+  it("draws eight CT38s as L shapes, with their corner's chamfer, and no other CT38", () => {
     const ct38 = items.filter(([id]) => id.startsWith("forseti:CT38-"));
     expect(ct38).toHaveLength(9);
-    const drawn = ["03", "06", "07", "08", "09", "09-PP"].map((n) => `forseti:CT38-${n}`);
+    const drawn = ["03", "06", "07", "08", "09", "09-PP", "11-4", "11-24"].map(
+      (n) => `forseti:CT38-${n}`,
+    );
     for (const [id, item] of ct38) {
       if (drawn.includes(id)) {
         expect(item.mounts, id).toHaveLength(2);

@@ -593,8 +593,8 @@ ITEM_PAGES: dict[str, list[int | str]] = {
 #: their heads are not read yet. The CT38 brackets whose printed box, planes and holes are in
 #: families/connectors.json: p. 33's one section and table draw them all, and CT38-09-PP's own
 #: shop page prints that table's CT38-09 row. CT38-10 is left out: the shop sells it only to fix
-#: tabletops, and gives its legs the other way round. So, for now, are CT38-11-4 and CT38-11-24,
-#: which wait for their bases. The CT75s, whose printed box and holes are p. 34's, one hole per
+#: tabletops, and gives its legs the other way round. CT38-11-4 and CT38-11-24 are one part,
+#: p. 33's row CT38-11, sold in packs of 4 and 24 (their fits are in FITS_BY_ITEM). The CT75s, whose printed box and holes are p. 34's, one hole per
 #: leg as it draws (CT75-07's own drawing prints the same), and CTP01-01, p. 31's, whose base hole
 #: its own drawing prints. An entry is a catalogue page (a number) or a shop drawing (a `url:` ref).
 MODELLED_CONNECTORS: dict[str, list[int | str]] = {
@@ -605,6 +605,8 @@ MODELLED_CONNECTORS: dict[str, list[int | str]] = {
     "CT38-08": [33],
     "CT38-09": [33],
     "CT38-09-PP": [33],
+    "CT38-11-4": [33],
+    "CT38-11-24": [33],
     "CT75-05": [34],
     "CT75-06": [34],
     "CT75-07": [34, f"url:{SHOP_DRAWINGS}/CT75-07-1.webp"],
@@ -719,6 +721,21 @@ DIM_ATTRIBUTES = {
 #: Systems a part fits when its name does not say but a sibling product does, by parent SKU.
 FITS_BY_PARENT = {
     "CBF40-01": (["s40-c8"], "the name says 'Fixação 40' and the sibling kit CBF40-XX-K40 says base 40"),
+}
+
+#: Systems a connector fits where its own name or attribute says less than its product's text or
+#: its kits, by item id. Wins over FITS_BY_PARENT and the name. Base 45 comes in two systems:
+#: básico (canal 10) and parafuso (canal 8), and a variation's "Base 45" names neither.
+FITS_BY_ITEM = {
+    "CT38-08": (["s30-c8", "s40-c8", "s45-c10", "s45-c8", "s50-c8"],
+                "the product's name says bases 30, 40, 45 and 50, and its kits are for base 45 básico "
+                "(CT38-08-K45B) and base 45 parafuso (CT38-08-K45P)"),
+    "CT38-11-4": (["s45-c10", "s45-c8"],
+                  "the product's text gives this row (base 45, A 22,5, B 22,5, C 9, D 9) for profiles "
+                  "45x45 and 45x90 'Básico Parafuso', so both base 45 systems"),
+    "CT38-11-24": (["s45-c10", "s45-c8"],
+                   "the product's text gives this row (base 45, A 22,5, B 22,5, C 9, D 9) for profiles "
+                   "45x45 and 45x90 'Básico Parafuso', so both base 45 systems"),
 }
 
 #: Profile bases in a name or attribute → the T-slot systems they fit; a "Canal <n>" alone names

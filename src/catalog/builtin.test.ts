@@ -359,15 +359,16 @@ describe("Forseti (design §12, M2b done-when)", () => {
       "CT38-08",
       "CT38-09",
       "CT38-09-PP",
+      "CT38-11-24",
+      "CT38-11-4",
       "CT75-05",
       "CT75-06",
       "CT75-07",
       "CTP01-01",
       "PLU40-01",
     ]);
-    // CT38-10's two sources give its legs the other way round, and CT38-11's packs wait for
-    // their bases: none of the three is modelled.
-    for (const id of ["CT38-10", "CT38-11-4", "CT38-11-24"]) {
+    // CT38-10's two sources give its legs the other way round: it is not modelled.
+    for (const id of ["CT38-10"]) {
       const c = connectors.find(([k]) => k === id)?.[1];
       expect(c?.prov.note, id).toMatch(/no mounting model yet/);
       expect([c?.bbox_mm, c?.mounts, c?.frame, c?.docs], id).toEqual([
@@ -382,7 +383,9 @@ describe("Forseti (design §12, M2b done-when)", () => {
   // p. 33's one table and lettered section, for legs of 38 x 38: A and C are the standing leg's
   // hole, B and D the base leg's, each distance from the heel, and E the width. The bases are what
   // the shop, or for CT38-09 the page too, says each is for. CT38-09-PP's own shop page prints
-  // CT38-09's A, B, C and D and its 38x38x28. p. 34's table, for legs of 75,00, gives each leg's
+  // CT38-09's A, B, C and D and its 38x38x28. CT38-11-4 and -24 are row CT38-11 in packs of 4 and
+  // 24, which the shop's text gives for 45x45 and 45x90 "Básico Parafuso": both base 45 systems;
+  // CT38-08's kits are for base 45 básico and parafuso (the importer's FITS_BY_ITEM). p. 34's table, for legs of 75,00, gives each leg's
   // hole A from the heel, the width B and the diameter C, one hole per leg as it draws. CTP01-01's
   // legs of 25,40, width 28 and Ø7 at 15 on both legs are p. 31's and its own shop drawing's.
   const P33 = { ref: "pdf:catalogo_forsetiA4.pdf#p33" };
@@ -400,9 +403,16 @@ describe("Forseti (design §12, M2b done-when)", () => {
       [P33, DRAWING("CT38-06")],
     ],
     ["CT38-07", { L: 38, A: 25, B: 25, C: 7, D: 7, E: 28 }, BASE_30_TO_50, [P33]],
-    ["CT38-08", { L: 38, A: 25, B: 25, C: 9, D: 9, E: 28 }, BASE_30_TO_50, [P33]],
+    [
+      "CT38-08",
+      { L: 38, A: 25, B: 25, C: 9, D: 9, E: 28 },
+      ["s30-c8", "s40-c8", "s45-c10", "s45-c8", "s50-c8"],
+      [P33],
+    ],
     ["CT38-09", { L: 38, A: 20, B: 20, C: 7, D: 7, E: 28 }, ["s40-c8"], [P33]],
     ["CT38-09-PP", { L: 38, A: 20, B: 20, C: 7, D: 7, E: 28 }, ["s40-c8"], [P33]],
+    ["CT38-11-4", { L: 38, A: 22.5, B: 22.5, C: 9, D: 9, E: 28 }, ["s45-c10", "s45-c8"], [P33]],
+    ["CT38-11-24", { L: 38, A: 22.5, B: 22.5, C: 9, D: 9, E: 28 }, ["s45-c10", "s45-c8"], [P33]],
     ["CT75-05", { L: 75, A: 60, B: 60, C: 7, D: 7, E: 28 }, ["s30-c8", "s40-c8"], [P34]],
     ["CT75-06", { L: 75, A: 60, B: 60, C: 9, D: 9, E: 28 }, ["s30-c8", "s40-c8"], [P34]],
     [
