@@ -322,8 +322,8 @@ The form beside the inspector (and on the start card) sets the rings, a shelf, t
 the connector, and whether W, D and H become params; it shows the cut lengths before you make it.
 On the start card, for a table frame of 40 × 40 with a shelf: click the **40 × 40** size, type
 `1000`, `600` and `750` in W, D and H, `250` in **Shelf at** (its top face that high above the
-base), tick **W, D and H as params**, click the bracket offered beside **Joined with** (CT38-06,
-the bracket made for the most profile series; the list beside it holds every connector that fits,
+base), tick **W, D and H as params**, click the bracket offered beside **Joined with** (CT38-08,
+the bracket that fits the most profile systems; the list beside it holds every connector that fits,
 and Nothing), then **Make a box frame**. **More options** holds the corner, the rings and the
 corner rule.
 

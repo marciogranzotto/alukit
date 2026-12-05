@@ -112,7 +112,9 @@ corners' joint was a select (two). Its keys and time were within the target.
 - **The common bracket is one click beside the full list.** While the project names no default
   butt connector, "Joined with" offers, before its select, a chip for the bracket that fits the
   most systems among those that fit the frame's bar (`suggestedJoint`; Forseti's 40 × 40: CT38-06,
-  made for the 30, 40, 45 and 50 series; **measured**, `editing.spec` A1). It is offered, never
+  made for the 30, 40, 45 and 50 series; **measured**, `editing.spec` A1; *2026-12-04:* CT38-08,
+  which fits base 45 parafuso too, five systems, since design call 186, so the same rule offers it;
+  call 192). It is offered, never
   chosen: review B1's rule that the corners' joint is the person's choice holds, and the select
   still lists every connector that fits, then Nothing. The rank is review M8's for profiles turned
   round: what is made for the most of the catalog is the common piece; a bracket because it holds
