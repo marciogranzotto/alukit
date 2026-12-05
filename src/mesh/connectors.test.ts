@@ -145,10 +145,14 @@ function angle(
   [X, W, Z]: readonly [number, number, number],
   base: number,
   stand: number,
-  more: { tip?: number; strut?: readonly [number, number, number] } = {},
+  more: {
+    tip?: number;
+    strut?: readonly [number, number, number];
+    chamfer?: readonly [number, number, number?];
+  } = {},
 ): Angle {
   const src = (v: number) => ({ v, src: "src" });
-  const { tip, strut } = more;
+  const { tip, strut, chamfer } = more;
   const item = ConnectorItem.parse({
     kind: "connector",
     subtype: "bracket",
@@ -177,6 +181,15 @@ function angle(
       ...(strut
         ? { strut: { base_at_mm: src(strut[0]), stand_at_mm: src(strut[1]), t_mm: src(strut[2]) } }
         : {}),
+      ...(chamfer
+        ? {
+            chamfer: {
+              base_at_mm: src(chamfer[0]),
+              stand_at_mm: src(chamfer[1]),
+              ...(chamfer[2] !== undefined ? { r_mm: src(chamfer[2]) } : {}),
+            },
+          }
+        : {}),
     },
   });
   const d = connectorDrawing(item);
@@ -189,6 +202,10 @@ const PLAIN = angle([61, 26, 61], 11, 9);
 const ROUNDED = angle([61, 26, 61], 11, 9, { tip: 7 });
 const STRUTTED = angle([113, 34, 113], 13, 12.4, { tip: 5, strut: [82, 76, 9] });
 const THIN = angle([113, 34, 113], 13, 12, { strut: [82, 79, 0.05] });
+/** A solid chamfer across the inside corner, blended into both legs, and rounded tips. */
+const CHAMFERED = angle([61, 26, 61], 11, 9, { tip: 7, chamfer: [27, 29, 5] });
+/** The same chamfer with sharp ends. */
+const SHARP_CHAMFER = angle([61, 26, 61], 11, 9, { chamfer: [27, 29] });
 /** An outline with two concave corners and two openings, one of them concave. */
 const CONCAVE: Angle = {
   kind: "angle",
@@ -232,6 +249,8 @@ const ANGLES = {
   "rounded tips": ROUNDED,
   "a strut": STRUTTED,
   "a thin strut": THIN,
+  "a blended chamfer": CHAMFERED,
+  "a sharp chamfer": SHARP_CHAMFER,
   "a concave outline and openings": CONCAVE,
   "reversed winding": REVERSED,
 } satisfies Record<string, Angle>;
@@ -488,8 +507,9 @@ describe("a connector's triangles (bc)", () => {
   });
 
   it("keep the bracket lattice's 1,344 under its 150,000", () => {
-    // The most an angle takes: a strut and rounded tips.
+    // The most an angle takes: a strut and rounded tips, or a blended chamfer and rounded tips.
     expect(triangles(connectorMesh(STRUTTED)).length * 1344).toBeLessThan(150_000);
+    expect(triangles(connectorMesh(CHAMFERED)).length * 1344).toBeLessThan(150_000);
   });
 });
 
@@ -520,6 +540,11 @@ describe("a connector's edges (bc)", () => {
       // Of the L's 6, the tips' 2 are smooth and the strut's 2 ends stand for the inside 1; then
       // the opening's 3.
       [STRUTTED, 23 + 3, 5 + 3],
+      // A chamfer's blends, 3 points each, turn 22.5° a chord: smooth, as are the tips. Only the
+      // three corners on the mounting faces are sharp: ROUNDED's inside corner is gone.
+      [CHAMFERED, 2 + 9 + 3 + 3 + 9 + 1, 3],
+      // With sharp ends, each end of the chamfer turns 45°: all 7 corners are sharp.
+      [SHARP_CHAMFER, 7, 7],
       [CONCAVE, 8 + 6 + 4, 8 + 6 + 4],
     ] as const) {
       const all = segments(connectorEdges(shape).edges);

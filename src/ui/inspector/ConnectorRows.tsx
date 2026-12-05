@@ -10,6 +10,7 @@ import { type CommandOutcome, sendCommands } from "../store.ts";
 import {
   choiceWords,
   connectorEstimates,
+  connectorMeasured,
   connectorShapeWords,
   estimateWords,
   itemCode,
@@ -119,26 +120,41 @@ export function connectorLines(m: Model, connection: string, end: string): Conne
     });
 }
 
-/** The estimated values of one item's shape, and the records they apply to. */
+/**
+ * The estimated, or the measured, values of one item's shape, and the records they apply to. A
+ * measured value is sourced, taken to scale off the vendor's drawing; an estimate is a guess.
+ */
 export interface ItemEstimates {
   item: string;
+  how: "estimated" | "measured";
   records: string[];
   list: ReturnType<typeof estimateWords>[];
 }
 
-/** The estimates of a connection's connectors, placed or not, each item's once. */
+/**
+ * The estimates of a connection's connectors, placed or not, each item's once, then their measured
+ * sizes, each item's once.
+ */
 export function estimatesOf(m: Model, connection: string): ItemEstimates[] {
   const by = new Map<string, ItemEstimates>();
-  for (const r of recordsOf(m, connection)) {
-    const list = connectorEstimates(m, r);
-    if (list.length === 0) continue;
-    const of = by.get(r.item) ?? {
-      item: itemCode(m, r.item),
-      records: [],
-      list: list.map(estimateWords),
-    };
-    of.records.push(r.id);
-    by.set(r.item, of);
+  const lists = [
+    ["estimated", connectorEstimates],
+    ["measured", connectorMeasured],
+  ] as const;
+  for (const [how, values] of lists) {
+    for (const r of recordsOf(m, connection)) {
+      const list = values(m, r);
+      if (list.length === 0) continue;
+      const key = `${how} ${r.item}`;
+      const of = by.get(key) ?? {
+        item: itemCode(m, r.item),
+        how,
+        records: [],
+        list: list.map(estimateWords),
+      };
+      of.records.push(r.id);
+      by.set(key, of);
+    }
   }
   return [...by.values()];
 }
@@ -447,12 +463,19 @@ function Lines({ m, id, end }: { m: Model; id: string; end: string }) {
   );
 }
 
-/** The items' estimated sizes. Each note is in its value's own description, so they are read together. */
+/**
+ * The items' estimated sizes, then their measured ones. Each note is in its value's own
+ * description, so they are read together.
+ */
 function Estimates({ list }: { list: readonly ItemEstimates[] }) {
   return (
     <>
       {list.map((e) => (
-        <Row key={e.item} label="Estimated" testid={`estimates-${e.item}`}>
+        <Row
+          key={`${e.how} ${e.item}`}
+          label={e.how === "estimated" ? "Estimated" : "Measured"}
+          testid={`${e.how === "estimated" ? "estimates" : "measured"}-${e.item}`}
+        >
           <p>
             {e.item}'s sizes, for {listWords(e.records)}:
           </p>

@@ -558,6 +558,10 @@ STANDARDS: list[tuple[str, str, str]] = [
      "a hexagon head (\"cabeça sextavada\"), ISO 4017's (DIN 933's is as wide across flats at M8)"),
 ]
 
+#: Where the shop keeps its per-code drawings, read for sizes the catalogue doesn't print (the
+#: README's "Shop drawings"; the files are kept in .cache/forseti/raw/drawings/ with a manifest).
+SHOP_DRAWINGS = "https://loja.forsetisolucoes.com.br/wp-content/uploads/2026/03"
+
 #: Catalogue pages of the hardware families, for `docs`: the page whose "COD:" heading names the
 #: family (CT100-XXX "base simples" on p. 34 and "base dupla" on p. 35; PRTXX-XX "bloco corrediço
 #: - porca T" on p. 56; PAMXXX-XX "parafuso martelo - canal 8" on p. 58; PCIX-XX on p. 62).
@@ -571,11 +575,13 @@ FAMILY_PAGES = {
     "socket-screw": [62],
     "reducing-bush": [41],
 }
-ITEM_PAGES = {
-    "CT100-286": [34],
-    "CT100-388": [34],
-    "CT100-788": [35],
-    "CT100-888": [35],
+#: An item's own sources, which win over its family's: a catalogue page (a number) or a `url:` ref.
+#: Each CT100's shape is read off the shop's drawing of the code its page draws with it.
+ITEM_PAGES: dict[str, list[int | str]] = {
+    "CT100-286": [34, f"url:{SHOP_DRAWINGS}/CT100-388.webp"],
+    "CT100-388": [34, f"url:{SHOP_DRAWINGS}/CT100-388.webp"],
+    "CT100-788": [35, f"url:{SHOP_DRAWINGS}/CT100-788.webp"],
+    "CT100-888": [35, f"url:{SHOP_DRAWINGS}/CT100-788.webp"],
 }
 
 #: Connectors of the rest of the shop (M2b) that layer 2 models by hand in families/, each with the
@@ -583,20 +589,34 @@ ITEM_PAGES = {
 #: "no mounting model yet" note, which the family file would contradict. The quick connector for
 #: base 40 (the shop's "Conector Rápido 90°", the catalogue's "Conector Universal", CNX0-01 on
 #: p. 24): its cross hole and its pin's head are in families/quick-connectors.json (after the
-#: round-3 acceptance, X7 and X8). Its other bases are not modelled: the depth of their holes and
-#: their heads are not read yet. The CT38 brackets whose printed box, planes and holes are in
+#: round-3 acceptance, X7 and X8). Its pins for bases 30 (CN30-01, and CN30-01R with a domed
+#: head), 45 básico (CN45-01) and 50 (CN50-01, the same part as CN40-01) have their heads there
+#: too, read off p. 24 and each code's own shop drawing; their access holes' depths are not read
+#: yet, so they have none. The CT38 brackets whose printed box, planes and holes are in
 #: families/connectors.json: p. 33's one section and table draw them all, and CT38-09-PP's own
 #: shop page prints that table's CT38-09 row. CT38-10 is left out: the shop sells it only to fix
-#: tabletops, and gives its legs the other way round. So, for now, are CT38-11-4 and CT38-11-24,
-#: which wait for their bases.
-MODELLED_CONNECTORS: dict[str, list[int]] = {
-    "CN40-01": [24],
+#: tabletops, and gives its legs the other way round. CT38-11-4 and CT38-11-24 are one part,
+#: p. 33's row CT38-11, sold in packs of 4 and 24 (their fits are in FITS_BY_ITEM). The CT75s,
+#: whose printed box and holes are p. 34's, one hole per leg as it draws (CT75-07's own drawing prints the same), and CTP01-01, p. 31's, whose base hole
+#: its own drawing prints. An entry is a catalogue page (a number) or a shop drawing (a `url:` ref).
+MODELLED_CONNECTORS: dict[str, list[int | str]] = {
+    "CN30-01": [24, f"url:{SHOP_DRAWINGS}/CN30-01.webp"],
+    "CN30-01R": [24, f"url:{SHOP_DRAWINGS}/CN30-01R.webp"],
+    "CN40-01": [24, f"url:{SHOP_DRAWINGS}/CN40-01.webp"],
+    "CN45-01": [24, f"url:{SHOP_DRAWINGS}/CN45-01.webp"],
+    "CN50-01": [24, f"url:{SHOP_DRAWINGS}/CN50-01-1.webp"],
     "CT38-03": [33],
-    "CT38-06": [33],
+    "CT38-06": [33, f"url:{SHOP_DRAWINGS}/CT38-06.webp"],
     "CT38-07": [33],
     "CT38-08": [33],
     "CT38-09": [33],
     "CT38-09-PP": [33],
+    "CT38-11-4": [33],
+    "CT38-11-24": [33],
+    "CT75-05": [34],
+    "CT75-06": [34],
+    "CT75-07": [34, f"url:{SHOP_DRAWINGS}/CT75-07-1.webp"],
+    "CTP01-01": [31, f"url:{SHOP_DRAWINGS}/CTP01-01.webp"],
 }
 
 # --- Material ----------------------------------------------------------------------------------
@@ -707,6 +727,21 @@ DIM_ATTRIBUTES = {
 #: Systems a part fits when its name does not say but a sibling product does, by parent SKU.
 FITS_BY_PARENT = {
     "CBF40-01": (["s40-c8"], "the name says 'Fixação 40' and the sibling kit CBF40-XX-K40 says base 40"),
+}
+
+#: Systems a connector fits where its own name or attribute says less than its product's text or
+#: its kits, by item id. Wins over FITS_BY_PARENT and the name. Base 45 comes in two systems:
+#: básico (canal 10) and parafuso (canal 8), and a variation's "Base 45" names neither.
+FITS_BY_ITEM = {
+    "CT38-08": (["s30-c8", "s40-c8", "s45-c10", "s45-c8", "s50-c8"],
+                "the product's name says bases 30, 40, 45 and 50, and its kits are for base 45 básico "
+                "(CT38-08-K45B) and base 45 parafuso (CT38-08-K45P)"),
+    "CT38-11-4": (["s45-c10", "s45-c8"],
+                  "the product's text gives this row (base 45, A 22,5, B 22,5, C 9, D 9) for profiles "
+                  "45x45 and 45x90 'Básico Parafuso', so both base 45 systems"),
+    "CT38-11-24": (["s45-c10", "s45-c8"],
+                   "the product's text gives this row (base 45, A 22,5, B 22,5, C 9, D 9) for profiles "
+                   "45x45 and 45x90 'Básico Parafuso', so both base 45 systems"),
 }
 
 #: Profile bases in a name or attribute → the T-slot systems they fit; a "Canal <n>" alone names

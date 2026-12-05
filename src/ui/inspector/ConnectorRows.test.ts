@@ -481,6 +481,7 @@ describe("a shape's estimates", () => {
     expect(estimatesOf(m, "c1")).toEqual([
       {
         item: "B38-EST",
+        how: "estimated",
         records: ["c1.k1"],
         list: [
           { name: "base leg's thickness", value: "4 mm (3.8 to 4.2 mm)", note: LONG },
@@ -530,6 +531,35 @@ describe("a shape's estimates", () => {
       },
     };
     expect(estimatesOf(bare, "c1")[0]?.list).toEqual([{ name: "head height", value: "4.48 mm" }]);
+  });
+
+  it("gives a sourced shape's measured sizes, each with its range and where it came from", async () => {
+    const m = await golden("G56", estimated);
+    const drawing = m.display.connectors[EST];
+    if (!drawing) throw new Error("B38-EST has no drawing");
+    const note = "measured on p. 9's vector drawing, ±0.05 mm";
+    const sourced: Model = {
+      ...m,
+      display: {
+        ...m.display,
+        connectors: {
+          [EST]: {
+            ...drawing,
+            fidelity: "parametric",
+            estimated: [],
+            measured: [{ field: "shape/stand_mm", value: 6, low: 5.95, high: 6.05, note }],
+          },
+        },
+      },
+    };
+    expect(estimatesOf(sourced, "c1")).toEqual([
+      {
+        item: "B38-EST",
+        how: "measured",
+        records: ["c1.k1"],
+        list: [{ name: "standing leg's thickness", value: "6 mm (5.95 to 6.05 mm)", note }],
+      },
+    ]);
   });
 });
 

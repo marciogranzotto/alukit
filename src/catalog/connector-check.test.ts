@@ -47,6 +47,7 @@ const BRACKET = {
   shape: { kind: "angle", base_mm: src(11), stand_mm: src(9) },
 };
 const strut = { base_at_mm: src(45), stand_at_mm: src(45), t_mm: src(3) };
+const chamfer = { base_at_mm: src(25), stand_at_mm: src(25), r_mm: src(4) };
 
 /** The check's shape diagnostics for the test catalog with one more item. */
 async function checkWith(item: Record<string, unknown>) {
@@ -76,6 +77,7 @@ describe("catalog check on a connector's shape (bc)", () => {
     ["all printed", {}],
     ["a rounded tip", { tip_r_mm: src(7) }],
     ["a strut", { strut }],
+    ["a solid chamfer, blended", { chamfer }],
     ["an estimate with its range and note", { stand_mm: est(9, 8.8, 9.2) }],
   ])("passes a shape that can be drawn: %s", async (_, over) => {
     const { report, shape, item } = await checkWith({
@@ -123,6 +125,17 @@ describe("catalog check on a connector's shape (bc)", () => {
       "a strut past a leg's end",
       { shape: { ...BRACKET.shape, strut: { ...strut, base_at_mm: src(62) } } },
       "shape/strut/base_at_mm",
+    ],
+    [
+      "a chamfer and a strut in the one corner",
+      { shape: { ...BRACKET.shape, strut, chamfer } },
+      "shape/chamfer",
+    ],
+    [
+      "a chamfer blended past a leg's flat face",
+      // It meets the base leg 0.2 short of its end, and the blend runs 0.53 along it.
+      { shape: { ...BRACKET.shape, chamfer: { ...chamfer, base_at_mm: src(60.8) } } },
+      "shape/chamfer/r_mm",
     ],
     // Its own value makes a shape, but one in its range does not.
     [

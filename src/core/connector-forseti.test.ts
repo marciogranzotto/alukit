@@ -388,7 +388,7 @@ describe("Forseti's CT100 brackets on every ordered pair of its systems (bc)", (
         expect(either, label).toMatchObject({
           status: "assumed",
           why: "sides",
-          fidelity: "box",
+          fidelity: "estimated",
           choices: [{ face: "+x" }, { face: "-x" }],
         });
         expectStands(either, b, T, K, 1, up);
@@ -400,7 +400,7 @@ describe("Forseti's CT100 brackets on every ordered pair of its systems (bc)", (
         expect(only, label).toMatchObject({
           status: "placed",
           by: "fit",
-          fidelity: "box",
+          fidelity: "estimated",
           side: { face: "-x" },
         });
         expectStands(only, b, T, K, -1, up);

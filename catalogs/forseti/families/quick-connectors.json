@@ -5,7 +5,7 @@
     "src": "src",
     "ref": "pdf:catalogo_forsetiA4.pdf#p24",
     "read": "2026-11-26",
-    "note": "the base-40 quick connector (the shop's \"Conector Rápido 90°\", the catalogue's \"Conector Universal\", CNX0-01 on p. 24): a pin in the butting bar's core, untapped, its head under the through bar's groove lips, held by a cross bush in a hole in the butting bar's side over the pin's core, through which its set screw is turned (Allen 6). The head's diameter and the neck under it are the table's A and B for CN40-01; its height and its dome are not printed, and are measured on the page's vector drawing of the pin. The hole is the shop page's and the machining article's. The requirement stands at the connector's own core: a recipe that places connectors at a two-core end's cores (a connector in its fastener set at each hole of its mount) brings one hole to each"
+    "note": "the base-40 quick connector (the shop's \"Conector Rápido 90°\", the catalogue's \"Conector Universal\", CNX0-01 on p. 24): a pin in the butting bar's core, untapped, its head under the through bar's groove lips, held by a cross bush in a hole in the butting bar's side over the pin's core, through which its set screw is turned (Allen 6). The head's diameter and the neck under it are the table's A and B for CN40-01; its height and its dome are not printed, and are measured on the page's vector drawing of the pin. The hole is the shop page's and the machining article's. The requirement stands at the connector's own core: a recipe that places connectors at a two-core end's cores (a connector in its fastener set at each hole of its mount) brings one hole to each. Added 2026-12-04: the pins for bases 30 (CN30-01, and CN30-01R with a domed head), 45 básico (CN45-01) and 50 (CN50-01), each with its own provenance; their heads' heights and domes are read off each code's own shop drawing, and they have no access hole yet, as its depth for those bases is not read. Each drawing prints its length (25 for bases 40 and 50, 26 for 45) from the cross bush's axis to the head's flat underside, not its top"
   },
   "review": {
     "by": "a second reader (agent)",
@@ -24,9 +24,9 @@
         "k_mm": {
           "v": 4.48,
           "src": "est",
-          "low": 4.3,
+          "low": 3.7,
           "high": 4.7,
-          "note": "not printed: the head's height, flat underside to the dome's apex, measured on the vector drawing of the pin on p. 24 and scaled by its ØA (18): a 2.01 rim and a 2.47 dome. The drawing's other diameters stand up to 0.21 off their printed values (ØB drawn 8.01 for 7.8, ØD 11.19 for 11), so the reading is taken as ±0.2"
+          "note": "not printed: the head's height, flat underside to the dome's apex, measured on the vector drawing of the pin on p. 24 and scaled by its ØA (18): a 2.01 rim and a 2.47 dome. The drawing's other diameters stand up to 0.21 off their printed values (ØB drawn 8.01 for 7.8, ØD 11.19 for 11), so that reading is ±0.2. The shop's own drawing of CN40-01 (url:https://loja.forsetisolucoes.com.br/wp-content/uploads/2026/03/CN40-01.webp, read 2026-12-04), scaled by its printed 25 and Ø18 (3.39 px/mm), gives 4.07 (rim 1.6), and CN50-01's, the same part, 3.93; the range runs down to 3.7 to hold both readings, ±0.3 at that scale"
         },
         "rf_mm": {
           "v": 17.5,
@@ -62,6 +62,120 @@
           "note": "the cross bush's hole, in the butting bar's side over the core the pin is in; which face is not stated, so a hole at a position goes in from the face nearest it"
         }
       ]
+    },
+    "CN30-01": {
+      "prov": {
+        "src": "src",
+        "ref": "url:https://loja.forsetisolucoes.com.br/wp-content/uploads/2026/03/CN30-01.webp",
+        "read": "2026-12-04",
+        "note": "the base-30 quick connector: p. 24's table row CN30-01 prints the head's diameter (A 13,5) and the neck's (B 8); the shop's own drawing of the code prints them too, and its overall length 42,00, from which the head's height and dome are read. No access hole: its depth for base 30 is not read"
+      },
+      "dims": {
+        "dk_mm": { "v": 13.5, "src": "src", "note": "A: the pin's head (p. 24, and Ø13,50 on the shop's drawing)" },
+        "d_mm": {
+          "v": 8,
+          "src": "src",
+          "note": "B: the neck under the head, which passes the groove's opening (p. 24, and Ø8,00 on the shop's drawing)"
+        },
+        "k_mm": {
+          "v": 3.5,
+          "src": "est",
+          "low": 3.35,
+          "high": 3.65,
+          "note": "not printed: the head's height, its flat underside to its top, read off the shop's drawing of CN30-01 (639 x 632 px) scaled by its printed 42,00 (6.147 px/mm; its printed Ø15,00, 8,00, 4,50 and 26,00 read within 0.2 %): 21.5 px, line centre to line centre, ±0.5 px on each line"
+        },
+        "rf_mm": {
+          "v": 10.4,
+          "src": "est",
+          "low": 10.1,
+          "high": 10.7,
+          "note": "not printed: the dome's radius, the cap through the edge of a 1.0 rim and the head's top 2.5 above it, on the same drawing. The drawn arc itself fits a radius of 9.5 and stops at a flat about 4.9 across at the top, which a pin's head here can't say; this cap gives the rim and the height as drawn"
+        }
+      }
+    },
+    "CN30-01R": {
+      "prov": {
+        "src": "src",
+        "ref": "url:https://loja.forsetisolucoes.com.br/wp-content/uploads/2026/03/CN30-01R.webp",
+        "read": "2026-12-04",
+        "note": "the base-30 quick connector with a domed head (the shop's \"Cabeça Abaulada\"): p. 24's table row CN30-01R prints the same A 13,5 and B 8 as CN30-01, and the shop's own drawing of the code prints them too, and its overall length 42,00, from which the head's height and dome are read. No access hole: its depth for base 30 is not read"
+      },
+      "dims": {
+        "dk_mm": { "v": 13.5, "src": "src", "note": "A: the pin's head (p. 24, and Ø13,50 on the shop's drawing)" },
+        "d_mm": {
+          "v": 8,
+          "src": "src",
+          "note": "B: the neck under the head, which passes the groove's opening (p. 24, and Ø8,00 on the shop's drawing)"
+        },
+        "k_mm": {
+          "v": 3.5,
+          "src": "est",
+          "low": 3.35,
+          "high": 3.65,
+          "note": "not printed: the head's height, its flat underside to its top, read off the shop's drawing of CN30-01R (639 x 632 px) scaled by its printed 42,00 (6.086 px/mm; its printed Ø15,00, 8,00, 4,50 and 26,00 read within 0.3 %): 21.2 px, or 3.48, line centre to line centre, ±0.5 px on each line"
+        },
+        "rf_mm": {
+          "v": 10.4,
+          "src": "est",
+          "low": 10.1,
+          "high": 10.7,
+          "note": "not printed: the dome's radius, the cap through the edge of a 1.0 rim and the head's top 2.5 above it, on the same drawing (10.5 on it, 10.35 on CN30-01's). The drawn arc stops at a flat at the top, as on CN30-01's drawing, which a pin's head here can't say"
+        }
+      }
+    },
+    "CN45-01": {
+      "prov": {
+        "src": "src",
+        "ref": "url:https://loja.forsetisolucoes.com.br/wp-content/uploads/2026/03/CN45-01.webp",
+        "read": "2026-12-04",
+        "note": "the base-45 quick connector: p. 24's table row CN45-01 prints the head's diameter (A 18) and the neck's (B 10). The shop's own drawing of the code prints 26, from the cross bush's axis to the head's flat underside, which scales it for the head's height and dome. No access hole: its depth for base 45 is not read"
+      },
+      "dims": {
+        "dk_mm": { "v": 18, "src": "src", "note": "A: the pin's head (p. 24)" },
+        "d_mm": { "v": 10, "src": "src", "note": "B: the neck under the head, which passes the groove's opening (p. 24)" },
+        "k_mm": {
+          "v": 4,
+          "src": "est",
+          "low": 3.7,
+          "high": 4.3,
+          "note": "not printed: the head's height, its flat underside to the dome's apex, read off the shop's drawing of CN45-01 (639 x 632 px) scaled by its printed 26 (3.405 px/mm; the head then reads 17.94 across for 18): 13.65 px, line centre to line centre, ±0.5 px on each line"
+        },
+        "rf_mm": {
+          "v": 17.9,
+          "src": "est",
+          "low": 17,
+          "high": 19,
+          "note": "not printed: the dome's radius, the cap through the edge of a 1.6 rim and the apex 2.4 above it, on the same drawing, ±0.5 px on the rim's line"
+        }
+      }
+    },
+    "CN50-01": {
+      "prov": {
+        "src": "src",
+        "ref": "pdf:catalogo_forsetiA4.pdf#p24",
+        "read": "2026-12-04",
+        "note": "the base-50 quick connector is the same part as CN40-01: p. 24's rows for the two print the same A 18, B 7,8, C 13,5, D 11, E 18 and Allen 6, and the shop sells both from one page with one drawing of the part, which prints 25 from the cross bush's axis to the head's flat underside. So it has CN40-01's head and neck exactly. Its own drawing (url:https://loja.forsetisolucoes.com.br/wp-content/uploads/2026/03/CN50-01-1.webp, read 2026-12-04) gives a head 3.93 high at 3.44 px/mm, within k's range. No access hole: its depth for base 50 is not read"
+      },
+      "dims": {
+        "dk_mm": { "v": 18, "src": "src", "note": "A: the pin's head" },
+        "d_mm": {
+          "v": 7.8,
+          "src": "src",
+          "note": "B: the neck under the head, which passes the groove's opening"
+        },
+        "k_mm": {
+          "v": 4.48,
+          "src": "est",
+          "low": 3.7,
+          "high": 4.7,
+          "note": "CN40-01's: not printed, the head's height, flat underside to the dome's apex, measured on the vector drawing of the pin on p. 24 and scaled by its ØA (18): a 2.01 rim and a 2.47 dome, ±0.2. The shop's drawings give 4.07 (CN40-01's) and 3.93 (CN50-01's) at about 3.4 px/mm, ±0.3, and the range holds them"
+        },
+        "rf_mm": {
+          "v": 17.5,
+          "src": "est",
+          "note": "CN40-01's: not printed, the radius of the head's domed top, a circle fitted to the drawn arc on p. 24 (rms 0.01 mm), scaled by its ØA (18)"
+        }
+      }
     }
   }
 }

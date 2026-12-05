@@ -38,22 +38,35 @@ const NO_PICTURE: Readonly<Record<string, string>> = {
  * own files with a separate script, by the rules of docs/notes/butt-connectors-3d-plan.md (§4) and
  * the contract in docs/ux/contracts.md, and not from what AluKit draws (bc):
  *
- * - CN40-01 is a pin: it gives its head's diameter and height, and its neck's diameter.
- * - The four CT100s, six CT38s and PLU40-01 give a box, and no shape.
- * - None of the other 88 gives a head, a shape or a box.
+ * - CN30-01, CN30-01R, CN40-01, CN45-01 and CN50-01 are pins: each gives its head's diameter
+ *   and height, and its neck's diameter.
+ * - The eight CT38s, three CT75s and CTP01-01 give an L shape whose every size is printed or
+ *   measured on a vector drawing; the four CT100s one with estimates, read off raster drawings.
+ * - PLU40-01 gives a box, and no shape.
+ * - None of the other 78 gives a head, a shape or a box.
  */
-const DRAWN_CONNECTORS: Readonly<Record<string, "partial" | "box">> = {
+const DRAWN_CONNECTORS: Readonly<Record<string, "partial" | "parametric" | "estimated" | "box">> = {
+  "forseti:CN30-01": "partial",
+  "forseti:CN30-01R": "partial",
   "forseti:CN40-01": "partial",
-  "forseti:CT100-286": "box",
-  "forseti:CT100-388": "box",
-  "forseti:CT100-788": "box",
-  "forseti:CT100-888": "box",
-  "forseti:CT38-03": "box",
-  "forseti:CT38-06": "box",
-  "forseti:CT38-07": "box",
-  "forseti:CT38-08": "box",
-  "forseti:CT38-09": "box",
-  "forseti:CT38-09-PP": "box",
+  "forseti:CN45-01": "partial",
+  "forseti:CN50-01": "partial",
+  "forseti:CT100-286": "estimated",
+  "forseti:CT100-388": "estimated",
+  "forseti:CT100-788": "estimated",
+  "forseti:CT100-888": "estimated",
+  "forseti:CT38-03": "parametric",
+  "forseti:CT38-06": "parametric",
+  "forseti:CT38-07": "parametric",
+  "forseti:CT38-08": "parametric",
+  "forseti:CT38-09": "parametric",
+  "forseti:CT38-09-PP": "parametric",
+  "forseti:CT38-11-4": "parametric",
+  "forseti:CT38-11-24": "parametric",
+  "forseti:CT75-05": "parametric",
+  "forseti:CT75-06": "parametric",
+  "forseti:CT75-07": "parametric",
+  "forseti:CTP01-01": "parametric",
   "forseti:PLU40-01": "box",
 };
 
@@ -77,7 +90,7 @@ const WITHOUT_PHOTOS = {
     accessory: { none: 151 },
     bar: { drawing: 31 },
     carriage: { drawing: 8 },
-    connector: { drawing: 12, none: 88 },
+    connector: { drawing: 22, none: 78 },
     fastener: { drawing: 99, none: 136 },
     generic: { none: 497 },
     panel: { none: 12 },

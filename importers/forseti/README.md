@@ -103,6 +103,23 @@ The tests of the commands themselves need only Python's standard library and rea
 (`python3 -I importers/forseti/tests/test_pictures.py`); `pnpm test` runs them. Why each choice was
 made is in [`docs/notes/catalog-pictures.md`](../../docs/notes/catalog-pictures.md).
 
+## Shop drawings
+
+Some variations' pictures on the shop are dimensioned drawings of the part, named by its SKU
+(`/wp-content/uploads/2026/03/CT100-388.webp`, `CN30-01.webp`, …). Ten of them were read for the
+brackets' and quick connectors' sizes that the catalogue doesn't print: CN30-01, CN30-01R,
+CN40-01, CN45-01, CN50-01-1, CT100-388, CT100-788, CT38-06, CT75-07-1 and CTP01-01, fetched on
+2026-12-04, one request every 2 s, https on the shop's own host only. They are kept in
+`.cache/forseti/raw/drawings/` with a `manifest.json` that gives each file's URL, fetch date,
+SHA-256 and size; like every raw download, they are not committed.
+
+The build reads none of them. A size read off one is a reviewed value in `families/` (by hand,
+layer 2), an estimate with its range, and its note names the drawing and the printed size that
+scales it; the item's `docs` cite the drawing's URL through `MODELLED_CONNECTORS` in `tables.py`
+(an entry there is a catalogue page or a `url:` ref). How each was read is in
+[`docs/notes/forseti-l-shapes.md`](../../docs/notes/forseti-l-shapes.md). To read one again,
+fetch it into a new folder the same way and compare its hash with the manifest's.
+
 ## What it reads
 
 **The shop**, through the WooCommerce Store API (`/wp-json/wc/store/v1/`): categories, every

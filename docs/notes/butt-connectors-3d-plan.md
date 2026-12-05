@@ -116,7 +116,10 @@ drawing:
   drawing and which lists PL45-4080 twice with different values; and the dual-base plates'
   thickness, 2.50 printed against 2.65 in the shop.
 
-**How many connectors can be drawn:**
+**How many connectors can be drawn** (as planned; *2026-12-04*: 21 are drawn on a butt now, the 16
+L shapes and 5 pins of [`forseti-l-shapes.md`](forseti-l-shapes.md): all 17 of the first three
+rows, and CN30-01, CN30-01R, CN45-01 and CN50-01 from "Everything else"; CTA20-01 and -01P are
+not drawn):
 
 | Group | Number | Shown as |
 |---|---|---|

@@ -1609,7 +1609,7 @@
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/cantoneira-base-direita-para-fixacao-40-pintura-preta/",
         "read": "2026-11-26",
-        "note": "no mounting model yet: no frame, mounts or fastener sets; `fits` is read from the product's name or its variation's profile attribute"
+        "note": "no mounting model yet: no frame, mounts or fastener sets; `fits` is from the importer's reviewed tables: the name says 'Fixação 40' and the sibling kit CBF40-XX-K40 says base 40"
       }
     },
     "CBF40-01-K40": {
@@ -2748,12 +2748,18 @@
       "code": "CN30-01",
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/conector-rapido-90-p-perfis-base-30-40-45-e-50/",
+      "docs": [
+        { "ref": "pdf:catalogo_forsetiA4.pdf#p24" },
+        {
+          "ref": "url:https://loja.forsetisolucoes.com.br/wp-content/uploads/2026/03/CN30-01.webp"
+        }
+      ],
       "fits": ["s30-c8"],
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/conector-rapido-90-p-perfis-base-30-40-45-e-50/",
         "read": "2026-11-26",
-        "note": "no mounting model yet: no frame, mounts or fastener sets; `fits` is read from the product's name or its variation's profile attribute"
+        "note": "`fits` is read from the product's name or its variation's profile attribute"
       }
     },
     "CN30-01R": {
@@ -2763,12 +2769,18 @@
       "code": "CN30-01R",
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/conector-rapido-cabeca-abaulada-90-p-perfis-base-30/",
+      "docs": [
+        { "ref": "pdf:catalogo_forsetiA4.pdf#p24" },
+        {
+          "ref": "url:https://loja.forsetisolucoes.com.br/wp-content/uploads/2026/03/CN30-01R.webp"
+        }
+      ],
       "fits": ["s30-c8"],
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/conector-rapido-cabeca-abaulada-90-p-perfis-base-30/",
         "read": "2026-11-26",
-        "note": "no mounting model yet: no frame, mounts or fastener sets; `fits` is read from the product's name or its variation's profile attribute"
+        "note": "`fits` is read from the product's name or its variation's profile attribute"
       }
     },
     "CN30-02": {
@@ -2868,7 +2880,12 @@
       "code": "CN40-01",
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/conector-rapido-90-p-perfis-base-30-40-45-e-50/",
-      "docs": [{ "ref": "pdf:catalogo_forsetiA4.pdf#p24" }],
+      "docs": [
+        { "ref": "pdf:catalogo_forsetiA4.pdf#p24" },
+        {
+          "ref": "url:https://loja.forsetisolucoes.com.br/wp-content/uploads/2026/03/CN40-01.webp"
+        }
+      ],
       "fits": ["s40-c8"],
       "prov": {
         "src": "src",
@@ -2974,12 +2991,18 @@
       "code": "CN45-01",
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/conector-rapido-90-p-perfis-base-30-40-45-e-50/",
+      "docs": [
+        { "ref": "pdf:catalogo_forsetiA4.pdf#p24" },
+        {
+          "ref": "url:https://loja.forsetisolucoes.com.br/wp-content/uploads/2026/03/CN45-01.webp"
+        }
+      ],
       "fits": ["s45-c10"],
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/conector-rapido-90-p-perfis-base-30-40-45-e-50/",
         "read": "2026-11-26",
-        "note": "no mounting model yet: no frame, mounts or fastener sets; `fits` is read from the product's name or its variation's profile attribute"
+        "note": "`fits` is read from the product's name or its variation's profile attribute"
       }
     },
     "CN45-02": {
@@ -3064,12 +3087,18 @@
       "code": "CN50-01",
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/conector-rapido-90-p-perfis-base-30-40-45-e-50/",
+      "docs": [
+        { "ref": "pdf:catalogo_forsetiA4.pdf#p24" },
+        {
+          "ref": "url:https://loja.forsetisolucoes.com.br/wp-content/uploads/2026/03/CN50-01-1.webp"
+        }
+      ],
       "fits": ["s50-c8"],
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/conector-rapido-90-p-perfis-base-30-40-45-e-50/",
         "read": "2026-11-26",
-        "note": "no mounting model yet: no frame, mounts or fastener sets; `fits` is read from the product's name or its variation's profile attribute"
+        "note": "`fits` is read from the product's name or its variation's profile attribute"
       }
     },
     "CN50-02": {
@@ -3246,7 +3275,12 @@
       "code": "CT38-06",
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/cantoneira-38x38x28mm-em-aluminio-p-perfis-base-30-40-45-e-50/",
-      "docs": [{ "ref": "pdf:catalogo_forsetiA4.pdf#p33" }],
+      "docs": [
+        { "ref": "pdf:catalogo_forsetiA4.pdf#p33" },
+        {
+          "ref": "url:https://loja.forsetisolucoes.com.br/wp-content/uploads/2026/03/CT38-06.webp"
+        }
+      ],
       "fits": ["s30-c8", "s40-c8", "s45-c10", "s50-c8"],
       "prov": {
         "src": "src",
@@ -3305,12 +3339,12 @@
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/cantoneira-38x38x28mm-em-aluminio-p-perfis-base-30-40-45-e-50/",
       "docs": [{ "ref": "pdf:catalogo_forsetiA4.pdf#p33" }],
-      "fits": ["s30-c8", "s40-c8", "s45-c10", "s50-c8"],
+      "fits": ["s30-c8", "s40-c8", "s45-c10", "s45-c8", "s50-c8"],
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/cantoneira-38x38x28mm-em-aluminio-p-perfis-base-30-40-45-e-50/",
         "read": "2026-11-26",
-        "note": "`fits` is read from the product's name or its variation's profile attribute"
+        "note": "`fits` is from the importer's reviewed tables: the product's name says bases 30, 40, 45 and 50, and its kits are for base 45 básico (CT38-08-K45B) and base 45 parafuso (CT38-08-K45P)"
       }
     },
     "CT38-08-K45B": {
@@ -3470,12 +3504,13 @@
       "code": "CT38-11-4",
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/cantoneira-38x38x28-em-aluminio-p-montagem-de-tampo-ou-montagem-perpendicular/",
-      "fits": ["s45-c10"],
+      "docs": [{ "ref": "pdf:catalogo_forsetiA4.pdf#p33" }],
+      "fits": ["s45-c10", "s45-c8"],
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/cantoneira-38x38x28-em-aluminio-p-montagem-de-tampo-ou-montagem-perpendicular/",
         "read": "2026-11-26",
-        "note": "no mounting model yet: no frame, mounts or fastener sets; `fits` is read from the product's name or its variation's profile attribute"
+        "note": "`fits` is from the importer's reviewed tables: the product's text gives this row (base 45, A 22,5, B 22,5, C 9, D 9) for profiles 45x45 and 45x90 'Básico Parafuso', so both base 45 systems"
       }
     },
     "CT38-11-24": {
@@ -3485,12 +3520,13 @@
       "code": "CT38-11-24",
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/cantoneira-38x38x28-em-aluminio-p-montagem-de-tampo-ou-montagem-perpendicular/",
-      "fits": ["s45-c10"],
+      "docs": [{ "ref": "pdf:catalogo_forsetiA4.pdf#p33" }],
+      "fits": ["s45-c10", "s45-c8"],
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/cantoneira-38x38x28-em-aluminio-p-montagem-de-tampo-ou-montagem-perpendicular/",
         "read": "2026-11-26",
-        "note": "no mounting model yet: no frame, mounts or fastener sets; `fits` is read from the product's name or its variation's profile attribute"
+        "note": "`fits` is from the importer's reviewed tables: the product's text gives this row (base 45, A 22,5, B 22,5, C 9, D 9) for profiles 45x45 and 45x90 'Básico Parafuso', so both base 45 systems"
       }
     },
     "CT38-11-K45B": {
@@ -3513,12 +3549,13 @@
       "code": "CT75-05",
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/cantoneira-75x75x28mm-em-aluminio-p-perfis-base-30-e-40-2/",
+      "docs": [{ "ref": "pdf:catalogo_forsetiA4.pdf#p34" }],
       "fits": ["s30-c8", "s40-c8"],
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/cantoneira-75x75x28mm-em-aluminio-p-perfis-base-30-e-40-2/",
         "read": "2026-11-26",
-        "note": "no mounting model yet: no frame, mounts or fastener sets; `fits` is read from the product's name or its variation's profile attribute"
+        "note": "`fits` is read from the product's name or its variation's profile attribute"
       }
     },
     "CT75-05-K30": {
@@ -3541,12 +3578,13 @@
       "code": "CT75-06",
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/cantoneira-75x75x28mm-em-aluminio-p-perfis-base-30-e-40-2/",
+      "docs": [{ "ref": "pdf:catalogo_forsetiA4.pdf#p34" }],
       "fits": ["s30-c8", "s40-c8"],
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/cantoneira-75x75x28mm-em-aluminio-p-perfis-base-30-e-40-2/",
         "read": "2026-11-26",
-        "note": "no mounting model yet: no frame, mounts or fastener sets; `fits` is read from the product's name or its variation's profile attribute"
+        "note": "`fits` is read from the product's name or its variation's profile attribute"
       }
     },
     "CT75-06-K40-50": {
@@ -3569,12 +3607,18 @@
       "code": "CT75-07",
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/cantoneira-75x75x43mm-em-aluminio-p-perfis-base-45-e-50/",
+      "docs": [
+        { "ref": "pdf:catalogo_forsetiA4.pdf#p34" },
+        {
+          "ref": "url:https://loja.forsetisolucoes.com.br/wp-content/uploads/2026/03/CT75-07-1.webp"
+        }
+      ],
       "fits": ["s45-c10", "s50-c8"],
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/cantoneira-75x75x43mm-em-aluminio-p-perfis-base-45-e-50/",
         "read": "2026-11-26",
-        "note": "no mounting model yet: no frame, mounts or fastener sets; `fits` is read from the product's name or its variation's profile attribute"
+        "note": "`fits` is read from the product's name or its variation's profile attribute"
       }
     },
     "CT75-07-K45B": {
@@ -3610,7 +3654,12 @@
       "code": "CT100-286",
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/cantoneira-em-aluminio-100x100mm-base-simples-p-perfil-base-30-40-45-e-50/",
-      "docs": [{ "ref": "pdf:catalogo_forsetiA4.pdf#p34" }],
+      "docs": [
+        { "ref": "pdf:catalogo_forsetiA4.pdf#p34" },
+        {
+          "ref": "url:https://loja.forsetisolucoes.com.br/wp-content/uploads/2026/03/CT100-388.webp"
+        }
+      ],
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/cantoneira-em-aluminio-100x100mm-base-simples-p-perfil-base-30-40-45-e-50/",
@@ -3624,7 +3673,12 @@
       "code": "CT100-388",
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/cantoneira-em-aluminio-100x100mm-base-simples-p-perfil-base-30-40-45-e-50/",
-      "docs": [{ "ref": "pdf:catalogo_forsetiA4.pdf#p34" }],
+      "docs": [
+        { "ref": "pdf:catalogo_forsetiA4.pdf#p34" },
+        {
+          "ref": "url:https://loja.forsetisolucoes.com.br/wp-content/uploads/2026/03/CT100-388.webp"
+        }
+      ],
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/cantoneira-em-aluminio-100x100mm-base-simples-p-perfil-base-30-40-45-e-50/",
@@ -3638,7 +3692,12 @@
       "code": "CT100-788",
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/cantoneira-em-aluminio-100x100mm-base-dupla-p-perfil-base-80-e-90/",
-      "docs": [{ "ref": "pdf:catalogo_forsetiA4.pdf#p35" }],
+      "docs": [
+        { "ref": "pdf:catalogo_forsetiA4.pdf#p35" },
+        {
+          "ref": "url:https://loja.forsetisolucoes.com.br/wp-content/uploads/2026/03/CT100-788.webp"
+        }
+      ],
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/cantoneira-em-aluminio-100x100mm-base-dupla-p-perfil-base-80-e-90/",
@@ -3652,7 +3711,12 @@
       "code": "CT100-888",
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/cantoneira-em-aluminio-100x100mm-base-dupla-p-perfil-base-80-e-90/",
-      "docs": [{ "ref": "pdf:catalogo_forsetiA4.pdf#p35" }],
+      "docs": [
+        { "ref": "pdf:catalogo_forsetiA4.pdf#p35" },
+        {
+          "ref": "url:https://loja.forsetisolucoes.com.br/wp-content/uploads/2026/03/CT100-788.webp"
+        }
+      ],
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/cantoneira-em-aluminio-100x100mm-base-dupla-p-perfil-base-80-e-90/",
@@ -3752,12 +3816,18 @@
       "code": "CTP01-01",
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/cantoneira-em-aluminio-1-x-1-x-28mm-m6-p-montagem-perpendicular-e-fixacao-de-tampo-p-perfil-base-30/",
+      "docs": [
+        { "ref": "pdf:catalogo_forsetiA4.pdf#p31" },
+        {
+          "ref": "url:https://loja.forsetisolucoes.com.br/wp-content/uploads/2026/03/CTP01-01.webp"
+        }
+      ],
       "fits": ["s30-c8"],
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/cantoneira-em-aluminio-1-x-1-x-28mm-m6-p-montagem-perpendicular-e-fixacao-de-tampo-p-perfil-base-30/",
         "read": "2026-11-26",
-        "note": "no mounting model yet: no frame, mounts or fastener sets; `fits` is read from the product's name or its variation's profile attribute"
+        "note": "`fits` is read from the product's name or its variation's profile attribute"
       }
     },
     "CTP01-01-K30": {

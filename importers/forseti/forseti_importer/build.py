@@ -713,7 +713,7 @@ class Build:
         it["url"] = parent["permalink"]
         pages = tables.ITEM_PAGES.get(iid) or tables.FAMILY_PAGES.get(family)
         if pages:
-            it["docs"] = [{"ref": pdf_ref(pg)} for pg in pages]
+            it["docs"] = [{"ref": pdf_ref(pg) if isinstance(pg, int) else pg} for pg in pages]
         desc = store.text(parent.get("description"))
         if kind == "bar":
             it["shape"] = "rail"

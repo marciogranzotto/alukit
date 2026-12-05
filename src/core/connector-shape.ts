@@ -24,7 +24,8 @@ import type { V3 } from "./vec.ts";
  * How much of a connector's shape is sourced: the first that applies.
  *
  * - `partial`: a pin's head, and its neck as far as its joint says;
- * - `parametric`: a valid `shape` with no estimated value;
+ * - `parametric`: a valid `shape` with no estimated value: each is printed (`src`), or measured to
+ *   scale on the vendor's own drawing (`meas`, with its uncertainty and how it was measured);
  * - `estimated`: a valid `shape` with at least one;
  * - `box`: a `bbox_mm`, and no valid `shape`. A pin has this only if it is a corner too, and then
  *   it never has a pose (`connectorDrawing`);
@@ -40,7 +41,8 @@ export type ConnectorFidelity = "parametric" | "estimated" | "partial" | "box" |
  *
  * - `angle`: a profile in the x–z plane, swept along y from `y0` to `y1`. Each point is `[x, z]`.
  *   `ring` is its outline and `holes` its openings, such as the one a strut closes off: none is
- *   `[]`, never absent. By the sign of `area2` of those points, `ring` runs counter-clockwise
+ *   `[]`, never absent. A solid chamfer across the inside corner is part of the outline, and
+ *   makes no opening. By the sign of `area2` of those points, `ring` runs counter-clockwise
  *   (positive) and each hole clockwise (negative). The outline and each hole are simple; each
  *   hole lies strictly inside the outline, and no two holes touch or overlap; and the area left,
  *   the sum of their `area2`, is positive. A shape that breaks any of this is not made: its item
@@ -55,7 +57,7 @@ export type ConnectorShape =
   | { kind: "pin"; head_d: number; head_h: number; dome_r?: number; neck_d: number }
   | { kind: "box"; box: readonly [V3, V3] };
 
-/** An estimated value a shape uses, with its uncertainty where its item gives one. */
+/** An estimated or measured value a shape uses, with its uncertainty where its item gives one. */
 export interface ConnectorEstimate {
   /**
    * Where the item holds it: the keys down to the value from the item itself, joined by "/", as
@@ -72,8 +74,13 @@ export interface ConnectorEstimate {
 export interface ConnectorDrawing {
   fidelity: Exclude<ConnectorFidelity, "none">;
   shape: ConnectorShape;
-  /** The estimated values this shape uses, for the app's words. */
+  /** The estimated values this shape uses, for the app's words. They make it `estimated`. */
   estimated: readonly ConnectorEstimate[];
+  /**
+   * The measured values it uses, for the app's words, when it uses any: sourced, not estimates,
+   * so they don't make it `estimated`, and the words still say where each came from.
+   */
+  measured?: readonly ConnectorEstimate[];
 }
 
 /**
@@ -127,8 +134,24 @@ function boxOf(item: ConnectorItem): readonly [V3, V3] | undefined {
 
 /** The estimates among the values a shape uses, in order. */
 function estimates(used: readonly (readonly [string, Valued])[]): ConnectorEstimate[] {
+  return sourced(used, "est");
+}
+
+/** The measured values among those a shape uses, in order: a drawing's `measured`, if any. */
+function measured(used: readonly (readonly [string, Valued])[]): {
+  measured?: ConnectorEstimate[];
+} {
+  const list = sourced(used, "meas");
+  return list.length > 0 ? { measured: list } : {};
+}
+
+/** The values among those a shape uses whose source is `src`, in order. */
+function sourced(
+  used: readonly (readonly [string, Valued])[],
+  src: "est" | "meas",
+): ConnectorEstimate[] {
   return used.flatMap(([field, v]) =>
-    isValuedObject(v) && v.src === "est"
+    isValuedObject(v) && v.src === src
       ? [
           {
             field,
@@ -164,15 +187,17 @@ function pinDrawing(item: ConnectorItem): ConnectorDrawing | undefined {
   const [head_d, head_h, neck_d] = [num(head), num(k), num(d)];
   if (!(head_h >= TOL.len && neck_d >= TOL.len && head_d > neck_d)) return undefined;
   const domed = rf !== undefined && domeHeight(head_d / 2, num(rf), head_h) !== undefined;
+  const used = [
+    [dw === undefined ? "dims/dk_mm" : "dims/dw_mm", head],
+    ["dims/k_mm", k],
+    ["dims/d_mm", d],
+    ...(domed ? [["dims/rf_mm", rf] as const] : []),
+  ] as const;
   return {
     fidelity: "partial",
     shape: { kind: "pin", head_d, head_h, ...(domed ? { dome_r: num(rf) } : {}), neck_d },
-    estimated: estimates([
-      [dw === undefined ? "dims/dk_mm" : "dims/dw_mm", head],
-      ["dims/k_mm", k],
-      ["dims/d_mm", d],
-      ...(domed ? [["dims/rf_mm", rf] as const] : []),
-    ]),
+    estimated: estimates(used),
+    ...measured(used),
   };
 }
 
@@ -205,11 +230,15 @@ type ShapeField =
   | "shape/tip_r_mm"
   | "shape/strut/base_at_mm"
   | "shape/strut/stand_at_mm"
-  | "shape/strut/t_mm";
+  | "shape/strut/t_mm"
+  | "shape/chamfer/base_at_mm"
+  | "shape/chamfer/stand_at_mm"
+  | "shape/chamfer/r_mm";
 type Lengths = Partial<Record<ShapeField, number>>;
 
 function shapeValues(shape: NonNullable<ConnectorItem["shape"]>): [ShapeField, Valued][] {
-  const { tip_r_mm: tip, strut } = shape;
+  const { tip_r_mm: tip, strut, chamfer } = shape;
+  const blend = chamfer?.r_mm;
   return [
     ["shape/base_mm", shape.base_mm],
     ["shape/stand_mm", shape.stand_mm],
@@ -219,6 +248,13 @@ function shapeValues(shape: NonNullable<ConnectorItem["shape"]>): [ShapeField, V
           ["shape/strut/base_at_mm", strut.base_at_mm],
           ["shape/strut/stand_at_mm", strut.stand_at_mm],
           ["shape/strut/t_mm", strut.t_mm],
+        ] as [ShapeField, Valued][])
+      : []),
+    ...(chamfer
+      ? ([
+          ["shape/chamfer/base_at_mm", chamfer.base_at_mm],
+          ["shape/chamfer/stand_at_mm", chamfer.stand_at_mm],
+          ...(blend !== undefined ? [["shape/chamfer/r_mm", blend]] : []),
         ] as [ShapeField, Valued][])
       : []),
   ];
@@ -264,6 +300,11 @@ export function connectorShapeProblems(item: ConnectorItem): ConnectorShapeProbl
     const message = "gives it a pin's head, but its two mounts make it a corner: it can't be both";
     problems.unshift({ field: head, message });
   }
+  if (item.shape.strut && item.shape.chamfer) {
+    // Both stand in the one inside corner: a strut leaves an opening there and a chamfer fills it.
+    const message = "fills the inside corner, where its strut stands too: give it one or the other";
+    return [...problems, { field: "shape/chamfer", message }];
+  }
   const corner = cornerOf(item);
   if ("field" in corner) return [...problems, corner];
   const lengths: Lengths = Object.fromEntries(values.map(([f, v]) => [f, num(v)]));
@@ -292,22 +333,27 @@ function angleDrawing(item: ConnectorItem): ConnectorDrawing | undefined {
     fidelity: estimated.length > 0 ? "estimated" : "parametric",
     shape: { kind: "angle", ring, holes, y0: corner.y0, y1: corner.y1 },
     estimated,
+    ...measured(values),
   };
 }
 
-/** A value with no source of its own, or an estimate that does not say how sure it is. */
+/**
+ * A value with no source of its own, or an estimate or a measurement that does not say how sure it
+ * is and how it was found.
+ */
 function sourceProblems(field: string, v: Valued): ConnectorShapeProblem[] {
   if (!isValuedObject(v) || v.src === undefined) {
     return [{ field, message: "needs its own src: no default says where a drawn length is from" }];
   }
-  if (v.src !== "est") return [];
+  if (v.src !== "est" && v.src !== "meas") return [];
   const missing = [
     ...(v.low === undefined ? ["low"] : []),
     ...(v.high === undefined ? ["high"] : []),
     ...(v.note === undefined || v.note.trim() === "" ? ["note"] : []),
   ];
+  const what = v.src === "est" ? "an estimate" : "measured";
   return missing.length > 0
-    ? [{ field, message: `is an estimate, so it also needs ${missing.join(", ")}` }]
+    ? [{ field, message: `is ${what}, so it also needs ${missing.join(", ")}` }]
     : [];
 }
 
@@ -348,17 +394,25 @@ function cornerOf(item: ConnectorItem): Corner | ConnectorShapeProblem {
 /**
  * The first length that can't be what it says, or undefined when they make a profile. Each rule
  * gets no better as any one length grows, or no better as it shrinks: `connectorShapeProblems`
- * relies on that, so keep it true.
+ * relies on that, so keep it true. The one rule that holds it only in part is a chamfer's blend
+ * past a leg's flat face: there the blend's end moves out with the chamfer's own end wherever the
+ * blend is shorter than the chamfer, which the rule before it requires.
  */
 function lengthProblem(c: Corner, L: Lengths): ConnectorShapeProblem | undefined {
-  const thick = ["shape/base_mm", "shape/stand_mm", "shape/tip_r_mm", "shape/strut/t_mm"] as const;
+  const thick = [
+    "shape/base_mm",
+    "shape/stand_mm",
+    "shape/tip_r_mm",
+    "shape/strut/t_mm",
+    "shape/chamfer/r_mm",
+  ] as const;
   for (const field of thick) {
     const v = L[field];
     if (v !== undefined && !(v >= TOL.len)) {
       return { field, message: `${v} is less than ${TOL.len}, the least length there is` };
     }
   }
-  const { base, stand, tip, strut } = named(L);
+  const { base, stand, tip, strut, chamfer } = named(L);
   if (tip > base || tip > stand) {
     return {
       field: "shape/tip_r_mm",
@@ -376,37 +430,64 @@ function lengthProblem(c: Corner, L: Lengths): ConnectorShapeProblem | undefined
   if (!(xe - xs >= TOL.len)) {
     return { field: "shape/stand_mm", message: `${stand} leaves no leg between it and the tip` };
   }
-  if (!strut) return undefined;
-  const p = strut.baseAt - xs;
-  const q = strut.standAt - zb;
+  // A strut's outer face and a chamfer both run from the base leg's inner face to the standing
+  // leg's, so the same rules place them.
+  const across = strut ?? chamfer;
+  if (!across) return undefined;
+  const of = strut ? "strut" : "chamfer";
+  const p = across.baseAt - xs;
+  const q = across.standAt - zb;
   if (!(p >= TOL.len)) {
     return {
-      field: "shape/strut/base_at_mm",
-      message: `${strut.baseAt} is not past the standing leg, whose inner face is at x ${xs}`,
+      field: `shape/${of}/base_at_mm`,
+      message: `${across.baseAt} is not past the standing leg, whose inner face is at x ${xs}`,
     };
   }
   if (!(q >= TOL.len)) {
     return {
-      field: "shape/strut/stand_at_mm",
-      message: `${strut.standAt} is not past the base leg, whose inner face is at z ${zb}`,
+      field: `shape/${of}/stand_at_mm`,
+      message: `${across.standAt} is not past the base leg, whose inner face is at z ${zb}`,
     };
   }
-  if (strut.baseAt > xe + EXACT) {
+  if (across.baseAt > xe + EXACT) {
     return {
-      field: "shape/strut/base_at_mm",
-      message: `${strut.baseAt} is past the end of the base leg's flat inner face, x ${xe}`,
+      field: `shape/${of}/base_at_mm`,
+      message: `${across.baseAt} is past the end of the base leg's flat inner face, x ${xe}`,
     };
   }
-  if (strut.standAt > ze + EXACT) {
+  if (across.standAt > ze + EXACT) {
     return {
-      field: "shape/strut/stand_at_mm",
-      message: `${strut.standAt} is past the end of the standing leg's flat inner face, z ${ze}`,
+      field: `shape/${of}/stand_at_mm`,
+      message: `${across.standAt} is past the end of the standing leg's flat inner face, z ${ze}`,
     };
   }
-  if (!(strutDepth(p, q) - strut.t >= TOL.len)) {
+  if (strut) {
+    if (!(strutDepth(p, q) - strut.t >= TOL.len)) {
+      return {
+        field: "shape/strut/t_mm",
+        message: `${strut.t} leaves no opening between the strut and the legs`,
+      };
+    }
+    return undefined;
+  }
+  if (!chamfer || chamfer.r === 0) return undefined;
+  const { atBase, atStand, length } = blends(p, q, chamfer.r);
+  if (atBase + atStand > length + EXACT) {
     return {
-      field: "shape/strut/t_mm",
-      message: `${strut.t} leaves no opening between the strut and the legs`,
+      field: "shape/chamfer/r_mm",
+      message: `${chamfer.r} blends more than the chamfer's whole length (${length}) at its two ends`,
+    };
+  }
+  if (chamfer.baseAt + atBase > xe + EXACT) {
+    return {
+      field: "shape/chamfer/r_mm",
+      message: `${chamfer.r} blends past the end of the base leg's flat inner face, x ${xe}`,
+    };
+  }
+  if (chamfer.standAt + atStand > ze + EXACT) {
+    return {
+      field: "shape/chamfer/r_mm",
+      message: `${chamfer.r} blends past the end of the standing leg's flat inner face, z ${ze}`,
     };
   }
   return undefined;
@@ -416,6 +497,8 @@ function named(L: Lengths) {
   const baseAt = L["shape/strut/base_at_mm"];
   const standAt = L["shape/strut/stand_at_mm"];
   const t = L["shape/strut/t_mm"];
+  const cBase = L["shape/chamfer/base_at_mm"];
+  const cStand = L["shape/chamfer/stand_at_mm"];
   return {
     base: L["shape/base_mm"] as number,
     stand: L["shape/stand_mm"] as number,
@@ -423,7 +506,22 @@ function named(L: Lengths) {
     ...(baseAt !== undefined && standAt !== undefined && t !== undefined
       ? { strut: { baseAt, standAt, t } }
       : {}),
+    ...(cBase !== undefined && cStand !== undefined
+      ? { chamfer: { baseAt: cBase, standAt: cStand, r: L["shape/chamfer/r_mm"] ?? 0 } }
+      : {}),
   };
+}
+
+/**
+ * Where a chamfer's blends leave it, when it meets the legs `p` and `q` from the inside corner and
+ * each of its two ends is rounded to radius `r`: how far each blend runs, from that end, along the
+ * chamfer and along the leg's face alike (`atBase`, `atStand`), and the chamfer's length. An end
+ * turns by the angle φ between the chamfer and the leg's face, and a blend there runs r·tan(φ/2):
+ * q / (L + p) at the base, where tan φ = q / p, and p / (L + q) at the standing leg.
+ */
+function blends(p: number, q: number, r: number) {
+  const length = Math.sqrt(p * p + q * q);
+  return { atBase: (r * q) / (length + p), atStand: (r * p) / (length + q), length };
 }
 
 /**
@@ -464,7 +562,7 @@ function rangeProblem(
  * on the leg's inner side is rounded, and its corner on the mounting face is square.
  */
 function angleProfile(c: Corner, L: Lengths): { ring: P2[]; holes: P2[][] } {
-  const { base, stand, tip, strut } = named(L);
+  const { base, stand, tip, strut, chamfer } = named(L);
   const { x0, x1, z0, z1 } = c;
   const xs = x0 + stand;
   const zb = z0 + base;
@@ -478,7 +576,9 @@ function angleProfile(c: Corner, L: Lengths): { ring: P2[]; holes: P2[][] } {
         [strut.baseAt, zb],
         [xs, strut.standAt],
       ]
-    : [[xs, zb]];
+    : chamfer
+      ? chamferPath(xs, zb, chamfer)
+      : [[xs, zb]];
   const ring = distinct([[x0, z0], [x1, z0], ...baseTip, ...inside, ...standTip, [x0, z1]]);
   if (!strut) return { ring, holes: [] };
   // The strut's inner face is parallel to its outer one, so the opening is the triangle between
@@ -496,6 +596,47 @@ function angleProfile(c: Corner, L: Lengths): { ring: P2[]; holes: P2[][] } {
       ],
     ],
   };
+}
+
+/**
+ * Halvings of each blend of a chamfer: 2 chords. A chamfer's two ends turn 90° between them, a
+ * tip's turn, so its blends together take 4 chords where a tip takes `ARC_CHORDS`. That keeps the
+ * most an angle can take, two rounded tips and a blended chamfer, under the bracket lattice's
+ * budget (150,000 triangles for 1,344 brackets: docs/notes/butt-connectors-3d-plan.md §6), and a
+ * chord of a 45° chamfer's blend turns 22.5°, under the 30° that shows an edge.
+ */
+const BLEND_HALVINGS = 1;
+
+/**
+ * A chamfer's path across the inside corner (`xs`, `zb`: where the legs' inner faces meet), as the
+ * ring runs: from the base leg's face to the standing leg's, each end rounded to `r` when it has
+ * one. The material is on the heel's side, so each blend's centre is on the other side, `r` from
+ * the leg's face where its blend leaves it (`blends`).
+ */
+function chamferPath(
+  xs: number,
+  zb: number,
+  { baseAt, standAt, r }: { baseAt: number; standAt: number; r: number },
+): P2[] {
+  if (r === 0) {
+    return [
+      [baseAt, zb],
+      [xs, standAt],
+    ];
+  }
+  const p = baseAt - xs;
+  const q = standAt - zb;
+  const { atBase, atStand, length } = blends(p, q, r);
+  // Along the chamfer, from its base end to its standing end.
+  const [ux, uz] = [-p / length, q / length];
+  const onBase: P2 = [baseAt + atBase, zb];
+  const fromBase: P2 = [baseAt + ux * atBase, zb + uz * atBase];
+  const toStand: P2 = [xs - ux * atStand, standAt - uz * atStand];
+  const onStand: P2 = [xs, standAt + atStand];
+  return [
+    ...arc([baseAt + atBase, zb + r], onBase, fromBase, BLEND_HALVINGS),
+    ...arc([xs + r, standAt + atStand], toStand, onStand, BLEND_HALVINGS),
+  ];
 }
 
 /**

@@ -35,14 +35,15 @@ const NEW = ["--catalog", "forseti", "--currency", "BRL"];
 
 /**
  * What the start card's box frame sends for A1 (measured: A1's test reads it off the request): the
- * 40 × 40 profile and the bracket become the defaults, then the frame, W, D and H as params.
+ * 40 × 40 profile and the bracket become the defaults, then the frame, W, D and H as params. The
+ * bracket is the one it suggests, CT38-08, which fits the most systems (design call 192).
  */
 const DEFAULTS = {
   cmd: "setProject",
   args: {
     defaults: {
       bar: { item: "forseti:PF40-01", opt: { finish: "anodised" } },
-      butt: { connector: "forseti:CT38-06" },
+      butt: { connector: "forseti:CT38-08" },
     },
   },
 };
@@ -284,7 +285,7 @@ test("A1: a 1000 × 600 × 750 table frame of 40 × 40, a shelf ring 250 up, W, 
   await u.fill(form.getByTestId("frame-shelf"), "250");
   await u.check(form.getByTestId("frame-params"));
   const suggested = form.getByTestId("frame-joint-suggested");
-  await expect(suggested).toHaveAttribute("value", "forseti:CT38-06");
+  await expect(suggested).toHaveAttribute("value", "forseti:CT38-08");
   await u.check(suggested);
   await expect(form.getByTestId("frame-numbers")).toContainText("posts 4 × 750");
   await u.click(form.getByTestId("frame-create"));
@@ -314,7 +315,7 @@ test("A1: a 1000 × 600 × 750 table frame of 40 × 40, a shelf ring 250 up, W, 
       "--opt",
       "finish=anodised",
       "--connector",
-      "forseti:CT38-06",
+      "forseti:CT38-08",
     ]);
     expect(r.code, r.err).toBe(0);
   });
@@ -343,7 +344,7 @@ async function frameCutList(width: number, params: boolean): Promise<string> {
       "--opt",
       "finish=anodised",
       "--connector",
-      "forseti:CT38-06",
+      "forseti:CT38-08",
     ]);
     expect(r.code, r.err).toBe(0);
   });
@@ -923,7 +924,7 @@ test("A11: hide the top ring, isolate one corner, show all: no step", async ({ p
   await u.clickAt(await screen(page, corner.at as V3));
   await expect(page.getByTestId("properties")).toHaveAttribute("data-corner", "0,0,0");
   await u.press("Shift+H");
-  // A corner draws its bars (§8), and a joint's CT38-06 brackets, drawn since p. 33 gave them a
+  // A corner draws its bars (§8), and a joint's CT38-08 brackets, drawn since p. 33 gave them a
   // box, follow their own connection's visibility, not their bars': isolating the corner's bars
   // hides every butt's brackets, c1 to c12, the corner's own among them.
   const butts = Array.from({ length: 12 }, (_, i) => `c${i + 1}`);
@@ -1027,7 +1028,7 @@ test("A13: undo all of it, one key per step, each Undo naming its step", async (
     await form.locator("summary").click();
     await form.getByTestId("frame-shelf").fill("250");
     await form.getByTestId("frame-params").check();
-    await form.getByTestId("frame-joint").selectOption("forseti:CT38-06");
+    await form.getByTestId("frame-joint").selectOption("forseti:CT38-08");
     await expect(form.getByTestId("frame-numbers")).toContainText("posts 4 × 750");
     await form.getByTestId("frame-create").click();
     await waitDrawn(page, 1);
@@ -1159,7 +1160,7 @@ test("A15: agent parity: the session's commands replayed with alukit do give the
   await form.locator("summary").click();
   await form.getByTestId("frame-shelf").fill("250");
   await form.getByTestId("frame-params").check();
-  await form.getByTestId("frame-joint").selectOption("forseti:CT38-06");
+  await form.getByTestId("frame-joint").selectOption("forseti:CT38-08");
   await expect(form.getByTestId("frame-numbers")).toContainText("posts 4 × 750");
   await form.getByTestId("frame-create").click();
   await waitDrawn(page, 1);

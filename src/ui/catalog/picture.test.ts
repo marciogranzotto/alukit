@@ -164,6 +164,27 @@ describe("what its label says", () => {
       },
     ],
     [
+      "parametric, with sizes measured on a drawing",
+      {
+        kind: "connector",
+        drawing: {
+          fidelity: "parametric",
+          shape: corner,
+          estimated: [],
+          measured: [
+            { field: "shape/stand_mm", value: 6 },
+            { field: "shape/chamfer/r_mm", value: 4 },
+          ],
+        },
+      },
+      {
+        caption:
+          "Drawing from the sizes its data gives, some of them measured on the vendor's drawing (standing leg thickness and chamfer blend radius): its real shape may have more detail.",
+        alt: "Drawing of Thing from the sizes its data gives, some of them measured on the vendor's drawing (standing leg thickness and chamfer blend radius): its real shape may have more detail",
+        list: "drawn from its sizes, some measured on a drawing",
+      },
+    ],
+    [
       "estimated",
       drawn("estimated", corner, "shape/stand_mm"),
       {
@@ -238,6 +259,10 @@ describe("what its label says", () => {
     const all = ["shape/base_mm", "shape/stand_mm", "shape/tip_r_mm", ...strut];
     expect(said(drawn("estimated", corner, ...all))).toContain(
       "(base leg thickness, standing leg thickness, tip radius, strut position on the base leg, strut position on the standing leg and strut thickness)",
+    );
+    const chamfer = ["shape/chamfer/base_at_mm", "shape/chamfer/stand_at_mm", "shape/chamfer/r_mm"];
+    expect(said(drawn("estimated", corner, "shape/stand_mm", ...chamfer))).toContain(
+      "(standing leg thickness, chamfer position on the base leg, chamfer position on the standing leg and chamfer blend radius)",
     );
     for (const size of ["dims/dw_mm", "dims/dk_mm"]) {
       expect(said(drawn("partial", pin, size))).toContain("(head diameter)");

@@ -459,6 +459,25 @@ describe("a connector's words (bc)", () => {
     expect(connectorShapeWords(est, placed({ fidelity: "partial", neck_mm: 3.79 }))).toBe(
       "head and 3.79 mm of its neck; the rest isn't sourced; some of its sizes are estimated",
     );
+    // A sourced shape with sizes measured on the vendor's drawing still says where they came from.
+    const drawing = est.display.connectors["t:B38"];
+    if (!drawing) throw new Error("no drawing");
+    const measured: Model = {
+      ...est,
+      display: {
+        ...est.display,
+        connectors: {
+          "t:B38": { ...drawing, fidelity: "parametric", estimated: [], measured: [estimate] },
+        },
+      },
+    };
+    const sourced = placed({ fidelity: "parametric" });
+    expect(connectorShapeWords(measured, sourced)).toBe(
+      "its shape is sourced, some of its sizes measured on the vendor's drawing",
+    );
+    expect(connectorShapeWords(measured, sourced, "details in the inspector")).toBe(
+      "its shape is sourced, some of its sizes measured on the vendor's drawing; details in the inspector",
+    );
   });
 
   it("says what its box reaches, and that the shape itself may clear it", () => {
@@ -674,6 +693,10 @@ describe("a connector's words (bc)", () => {
     expect(estimateWords({ field, value: 4.48 })).toEqual({
       name: "head height",
       value: "4.48 mm",
+    });
+    expect(estimateWords({ field: "shape/chamfer/r_mm", value: 4, low: 3.9, high: 4.1 })).toEqual({
+      name: "radius blending the chamfer into the legs",
+      value: "4 mm (3.9 to 4.1 mm)",
     });
     expect(estimateWords({ field, value: 4, low: 3 }).value).toBe("4 mm (3 mm or more)");
     expect(estimateWords({ field, value: 4, high: 5 }).value).toBe("4 mm (5 mm or less)");
