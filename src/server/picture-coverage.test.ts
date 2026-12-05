@@ -38,13 +38,18 @@ const NO_PICTURE: Readonly<Record<string, string>> = {
  * own files with a separate script, by the rules of docs/notes/butt-connectors-3d-plan.md (§4) and
  * the contract in docs/ux/contracts.md, and not from what AluKit draws (bc):
  *
- * - CN40-01 is a pin: it gives its head's diameter and height, and its neck's diameter.
+ * - CN30-01, CN30-01R, CN40-01, CN45-01 and CN50-01 are pins: each gives its head's diameter
+ *   and height, and its neck's diameter.
  * - The four CT100s, eight CT38s, three CT75s and CTP01-01 give an L shape, each with an estimate.
  * - PLU40-01 gives a box, and no shape.
- * - None of the other 82 gives a head, a shape or a box.
+ * - None of the other 78 gives a head, a shape or a box.
  */
 const DRAWN_CONNECTORS: Readonly<Record<string, "partial" | "estimated" | "box">> = {
+  "forseti:CN30-01": "partial",
+  "forseti:CN30-01R": "partial",
   "forseti:CN40-01": "partial",
+  "forseti:CN45-01": "partial",
+  "forseti:CN50-01": "partial",
   "forseti:CT100-286": "estimated",
   "forseti:CT100-388": "estimated",
   "forseti:CT100-788": "estimated",
@@ -84,7 +89,7 @@ const WITHOUT_PHOTOS = {
     accessory: { none: 151 },
     bar: { drawing: 31 },
     carriage: { drawing: 8 },
-    connector: { drawing: 18, none: 82 },
+    connector: { drawing: 22, none: 78 },
     fastener: { drawing: 99, none: 136 },
     generic: { none: 497 },
     panel: { none: 12 },

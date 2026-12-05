@@ -324,9 +324,10 @@ describe("Forseti (design §12, M2b done-when)", () => {
       ["accessory", "bar", "carriage", "connector", "fastener", "generic", "panel"].sort(),
     );
     // A connector the build modelled says it has no mounting model yet; one layer 2 models with
-    // its machining and its own head (the quick connector, after the round-3 acceptance) does not.
+    // its machining or its own head (the quick connectors, after the round-3 acceptance) does not.
     for (const [id, li] of cat.items) {
-      if (li.item.kind !== "connector" || li.item.mounts || li.item.requires) continue;
+      const c = li.item;
+      if (c.kind !== "connector" || c.mounts || c.requires || c.dims?.dk_mm) continue;
       expect(li.item.prov.note, `${id} does not say it has no mounting model`).toMatch(
         /no mounting model yet/,
       );
@@ -335,7 +336,36 @@ describe("Forseti (design §12, M2b done-when)", () => {
     expect(qc?.kind).toBe("connector");
     if (qc?.kind !== "connector") return;
     expect(qc.prov.note).not.toMatch(/no mounting model/);
-    expect(qc.docs).toEqual([{ ref: "pdf:catalogo_forsetiA4.pdf#p24" }]);
+    expect(qc.docs).toEqual([{ ref: "pdf:catalogo_forsetiA4.pdf#p24" }, DRAWING("CN40-01")]);
+    // Its other bases' pins have their heads, read off each code's own drawing, and no hole yet.
+    const src = (v: number | { src?: string } | undefined) => (typeof v === "object" ? v.src : v);
+    for (const [id, drawing] of [
+      ["CN30-01", "CN30-01"],
+      ["CN30-01R", "CN30-01R"],
+      ["CN45-01", "CN45-01"],
+      ["CN50-01", "CN50-01-1"],
+    ] as const) {
+      const pin = cat.items.get(id)?.item;
+      if (pin?.kind !== "connector") throw new Error(`${id} is not a connector`);
+      expect(pin.prov.note, id).not.toMatch(/no mounting model/);
+      expect(pin.docs, id).toEqual([{ ref: "pdf:catalogo_forsetiA4.pdf#p24" }, DRAWING(drawing)]);
+      expect([src(pin.dims?.dk_mm), src(pin.dims?.k_mm), pin.requires], id).toEqual([
+        "src",
+        "est",
+        undefined,
+      ]);
+    }
+    // CN50-01 is CN40-01's part, sold for base 50: the same head and neck.
+    const cn50 = cat.items.get("CN50-01")?.item;
+    if (cn50?.kind !== "connector") throw new Error("CN50-01 is not a connector");
+    const values = (dims: typeof qc.dims) =>
+      Object.fromEntries(
+        Object.entries(dims ?? {}).map(([k, v]) => [
+          k,
+          typeof v === "object" ? [v.v, v.low, v.high] : [v],
+        ]),
+      );
+    expect(values(cn50.dims)).toEqual(values(qc.dims));
   });
 
   it("never says a connector has no mounting model when a family gives it one (bc)", async () => {

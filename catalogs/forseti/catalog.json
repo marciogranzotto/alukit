@@ -2748,12 +2748,18 @@
       "code": "CN30-01",
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/conector-rapido-90-p-perfis-base-30-40-45-e-50/",
+      "docs": [
+        { "ref": "pdf:catalogo_forsetiA4.pdf#p24" },
+        {
+          "ref": "url:https://loja.forsetisolucoes.com.br/wp-content/uploads/2026/03/CN30-01.webp"
+        }
+      ],
       "fits": ["s30-c8"],
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/conector-rapido-90-p-perfis-base-30-40-45-e-50/",
         "read": "2026-11-26",
-        "note": "no mounting model yet: no frame, mounts or fastener sets; `fits` is read from the product's name or its variation's profile attribute"
+        "note": "`fits` is read from the product's name or its variation's profile attribute"
       }
     },
     "CN30-01R": {
@@ -2763,12 +2769,18 @@
       "code": "CN30-01R",
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/conector-rapido-cabeca-abaulada-90-p-perfis-base-30/",
+      "docs": [
+        { "ref": "pdf:catalogo_forsetiA4.pdf#p24" },
+        {
+          "ref": "url:https://loja.forsetisolucoes.com.br/wp-content/uploads/2026/03/CN30-01R.webp"
+        }
+      ],
       "fits": ["s30-c8"],
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/conector-rapido-cabeca-abaulada-90-p-perfis-base-30/",
         "read": "2026-11-26",
-        "note": "no mounting model yet: no frame, mounts or fastener sets; `fits` is read from the product's name or its variation's profile attribute"
+        "note": "`fits` is read from the product's name or its variation's profile attribute"
       }
     },
     "CN30-02": {
@@ -2868,7 +2880,12 @@
       "code": "CN40-01",
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/conector-rapido-90-p-perfis-base-30-40-45-e-50/",
-      "docs": [{ "ref": "pdf:catalogo_forsetiA4.pdf#p24" }],
+      "docs": [
+        { "ref": "pdf:catalogo_forsetiA4.pdf#p24" },
+        {
+          "ref": "url:https://loja.forsetisolucoes.com.br/wp-content/uploads/2026/03/CN40-01.webp"
+        }
+      ],
       "fits": ["s40-c8"],
       "prov": {
         "src": "src",
@@ -2974,12 +2991,18 @@
       "code": "CN45-01",
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/conector-rapido-90-p-perfis-base-30-40-45-e-50/",
+      "docs": [
+        { "ref": "pdf:catalogo_forsetiA4.pdf#p24" },
+        {
+          "ref": "url:https://loja.forsetisolucoes.com.br/wp-content/uploads/2026/03/CN45-01.webp"
+        }
+      ],
       "fits": ["s45-c10"],
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/conector-rapido-90-p-perfis-base-30-40-45-e-50/",
         "read": "2026-11-26",
-        "note": "no mounting model yet: no frame, mounts or fastener sets; `fits` is read from the product's name or its variation's profile attribute"
+        "note": "`fits` is read from the product's name or its variation's profile attribute"
       }
     },
     "CN45-02": {
@@ -3064,12 +3087,18 @@
       "code": "CN50-01",
       "brand": "Forseti",
       "url": "https://loja.forsetisolucoes.com.br/produto/conector-rapido-90-p-perfis-base-30-40-45-e-50/",
+      "docs": [
+        { "ref": "pdf:catalogo_forsetiA4.pdf#p24" },
+        {
+          "ref": "url:https://loja.forsetisolucoes.com.br/wp-content/uploads/2026/03/CN50-01-1.webp"
+        }
+      ],
       "fits": ["s50-c8"],
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/produto/conector-rapido-90-p-perfis-base-30-40-45-e-50/",
         "read": "2026-11-26",
-        "note": "no mounting model yet: no frame, mounts or fastener sets; `fits` is read from the product's name or its variation's profile attribute"
+        "note": "`fits` is read from the product's name or its variation's profile attribute"
       }
     },
     "CN50-02": {

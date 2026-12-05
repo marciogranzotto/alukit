@@ -589,16 +589,22 @@ ITEM_PAGES: dict[str, list[int | str]] = {
 #: "no mounting model yet" note, which the family file would contradict. The quick connector for
 #: base 40 (the shop's "Conector Rápido 90°", the catalogue's "Conector Universal", CNX0-01 on
 #: p. 24): its cross hole and its pin's head are in families/quick-connectors.json (after the
-#: round-3 acceptance, X7 and X8). Its other bases are not modelled: the depth of their holes and
-#: their heads are not read yet. The CT38 brackets whose printed box, planes and holes are in
+#: round-3 acceptance, X7 and X8). Its pins for bases 30 (CN30-01, and CN30-01R with a domed
+#: head), 45 básico (CN45-01) and 50 (CN50-01, the same part as CN40-01) have their heads there
+#: too, read off p. 24 and each code's own shop drawing; their access holes' depths are not read
+#: yet, so they have none. The CT38 brackets whose printed box, planes and holes are in
 #: families/connectors.json: p. 33's one section and table draw them all, and CT38-09-PP's own
 #: shop page prints that table's CT38-09 row. CT38-10 is left out: the shop sells it only to fix
 #: tabletops, and gives its legs the other way round. CT38-11-4 and CT38-11-24 are one part,
-#: p. 33's row CT38-11, sold in packs of 4 and 24 (their fits are in FITS_BY_ITEM). The CT75s, whose printed box and holes are p. 34's, one hole per
-#: leg as it draws (CT75-07's own drawing prints the same), and CTP01-01, p. 31's, whose base hole
+#: p. 33's row CT38-11, sold in packs of 4 and 24 (their fits are in FITS_BY_ITEM). The CT75s,
+#: whose printed box and holes are p. 34's, one hole per leg as it draws (CT75-07's own drawing prints the same), and CTP01-01, p. 31's, whose base hole
 #: its own drawing prints. An entry is a catalogue page (a number) or a shop drawing (a `url:` ref).
 MODELLED_CONNECTORS: dict[str, list[int | str]] = {
-    "CN40-01": [24],
+    "CN30-01": [24, f"url:{SHOP_DRAWINGS}/CN30-01.webp"],
+    "CN30-01R": [24, f"url:{SHOP_DRAWINGS}/CN30-01R.webp"],
+    "CN40-01": [24, f"url:{SHOP_DRAWINGS}/CN40-01.webp"],
+    "CN45-01": [24, f"url:{SHOP_DRAWINGS}/CN45-01.webp"],
+    "CN50-01": [24, f"url:{SHOP_DRAWINGS}/CN50-01-1.webp"],
     "CT38-03": [33],
     "CT38-06": [33, f"url:{SHOP_DRAWINGS}/CT38-06.webp"],
     "CT38-07": [33],

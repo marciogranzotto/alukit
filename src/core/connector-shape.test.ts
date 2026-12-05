@@ -1030,7 +1030,7 @@ describe("the catalogs' connectors (bc)", () => {
     }
   });
 
-  it("draws Forseti's sixteen L shapes, one box and one pin, and nothing else of its 100", () => {
+  it("draws Forseti's sixteen L shapes, one box and five pins, and nothing else of its 100", () => {
     const forseti = items.filter(([id]) => id.startsWith("forseti:"));
     expect(forseti).toHaveLength(100);
     const drawn = forseti.flatMap(([id, item]) => {
@@ -1038,7 +1038,11 @@ describe("the catalogs' connectors (bc)", () => {
       return d ? [`${id} ${d.fidelity}`] : [];
     });
     expect(drawn.sort()).toEqual([
+      "forseti:CN30-01 partial",
+      "forseti:CN30-01R partial",
       "forseti:CN40-01 partial",
+      "forseti:CN45-01 partial",
+      "forseti:CN50-01 partial",
       "forseti:CT100-286 estimated",
       "forseti:CT100-388 estimated",
       "forseti:CT100-788 estimated",
@@ -1068,6 +1072,33 @@ describe("the catalogs' connectors (bc)", () => {
       neck_d: 7.8,
     });
     expect(pin?.estimated.map((e) => e.field)).toEqual(["dims/k_mm", "dims/rf_mm"]);
+    // Each other base's pin is drawn from p. 24's head and neck and the height and dome read off
+    // its own drawing; CN50-01 is CN40-01's part.
+    const pins = Object.fromEntries(
+      ["CN30-01", "CN30-01R", "CN45-01", "CN50-01"].map((code) => {
+        const item = forseti.find(([id]) => id === `forseti:${code}`)?.[1] as ConnectorItem;
+        const d = connectorDrawing(item);
+        expect(d && estimateProblems(item, d), code).toEqual([]);
+        expect(
+          d?.estimated.map((e) => e.field),
+          code,
+        ).toEqual(["dims/k_mm", "dims/rf_mm"]);
+        return [code, d?.shape];
+      }),
+    );
+    const head = (head_d: number, head_h: number, dome_r: number, neck_d: number) => ({
+      kind: "pin",
+      head_d,
+      head_h,
+      dome_r,
+      neck_d,
+    });
+    expect(pins).toEqual({
+      "CN30-01": head(13.5, 3.5, 10.4, 8),
+      "CN30-01R": head(13.5, 3.5, 10.4, 8),
+      "CN45-01": head(18, 4, 17.9, 10),
+      "CN50-01": pin?.shape,
+    });
   });
 
   // Every L shape is read off the vendor's drawings, vector or raster: each size read off one is
