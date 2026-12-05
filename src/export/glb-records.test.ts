@@ -262,15 +262,15 @@ describe("Forseti's own connectors in the display model and the GLB (bc)", () =>
         c.context,
       ]),
     ).toEqual([
-      ["c1.k1", "forseti:CT100-388", "box", "placed", "fit", undefined],
-      ["c2.k1", "forseti:CT100-388", "box", "assumed", "sides", undefined],
-      ["c3.k1", "forseti:CT100-388", "box", "unplaced", "fit", undefined],
+      ["c1.k1", "forseti:CT100-388", "estimated", "placed", "fit", undefined],
+      ["c2.k1", "forseti:CT100-388", "estimated", "assumed", "sides", undefined],
+      ["c3.k1", "forseti:CT100-388", "estimated", "unplaced", "fit", undefined],
       ["c4.k1", "forseti:CN40-01", "partial", "placed", "seat", undefined],
-      ["c5.k1", "forseti:CT100-388", "box", "placed", "fit", true],
+      ["c5.k1", "forseti:CT100-388", "estimated", "placed", "fit", true],
     ]);
   });
 
-  it("shows each item's drawing once: CT100's printed box, and CN40-01's partial pin", () => {
+  it("shows each item's drawing once: CT100's estimated L shape, and CN40-01's partial pin", () => {
     const display = meshDisplay(ex.derived, items).connectors;
     expect(Object.keys(display).sort()).toEqual(["forseti:CN40-01", "forseti:CT100-388"]);
     for (const [id, drawing] of Object.entries(display)) {
@@ -279,8 +279,8 @@ describe("Forseti's own connectors in the display model and the GLB (bc)", () =>
       expect(drawing, id).toEqual(connectorDrawing(found.item));
     }
     expect(display["forseti:CT100-388"]).toMatchObject({
-      fidelity: "box",
-      shape: { kind: "box" },
+      fidelity: "estimated",
+      shape: { kind: "angle" },
     });
     expect(display["forseti:CN40-01"]).toMatchObject({
       fidelity: "partial",
@@ -291,9 +291,9 @@ describe("Forseti's own connectors in the display model and the GLB (bc)", () =>
   it("exports the three placed ones, on the faces that the layout gives by hand", () => {
     const nodes = connectorNodes(ex.after);
     expect(nodes.map((n) => [n.extras?.id, n.extras?.fidelity, n.extras?.placed_by])).toEqual([
-      ["c1.k1", "box", "fit"],
+      ["c1.k1", "estimated", "fit"],
       ["c4.k1", "partial", "seat"],
-      ["c5.k1", "box", "fit"],
+      ["c5.k1", "estimated", "fit"],
     ]);
     // On each post's −x side, its heel on the rail's top: x is −X, y is −Y and z is Z.
     const facing = [-1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0];
@@ -338,9 +338,9 @@ describe("Forseti's own connectors in the display model and the GLB (bc)", () =>
       (o) => o.userData.kind === "connector",
     );
     expect(shown.map((o) => [o.userData.name, o.userData.fidelity, o.userData.context])).toEqual([
-      ["c1.k1 forseti:CT100-388", "box", undefined],
+      ["c1.k1 forseti:CT100-388", "estimated", undefined],
       ["c4.k1 forseti:CN40-01", "partial", undefined],
-      ["c5.k1 forseti:CT100-388", "box", true],
+      ["c5.k1 forseti:CT100-388", "estimated", true],
     ]);
   });
 });

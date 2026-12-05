@@ -168,6 +168,8 @@ function shownBy(l: ConnectorLayer): string[] {
 }
 
 const BOX = "box only, its shape isn't sourced";
+/** What a CT100 says of its L shape, read off the vendor's drawings. */
+const ESTIMATED = "some of its sizes are estimated; details in the inspector";
 /** The minus sign that the words write for a face's or a world direction's minus. */
 const M = "−";
 /**
@@ -562,7 +564,10 @@ describe("Forseti's own connectors", () => {
     m = await viewOf(dir);
   });
 
-  /** A CT100-388's box, from its least x and its post's y. */
+  /**
+   * A CT100-388's box, from its least x and its post's y. A ray straight down 50 along its base leg
+   * meets its strut's outer face, x + z = 87.9 from the heel, at 37.9 above the rail's top, z 20.
+   */
   const box = (x: number, y: number): Box => [
     [x, y - 19, 20],
     [x + 100, y + 19, 120],
@@ -570,7 +575,7 @@ describe("Forseti's own connectors", () => {
   const minus = (post: string, more = ""): Want["says"] => [
     "CT100-388 · placed",
     onPost(post, "-x"),
-    `${BOX}${more}`,
+    `${ESTIMATED}${more}`,
   ];
 
   it("are drawn, picked and named where they are placed", () => {
@@ -578,10 +583,11 @@ describe("Forseti's own connectors", () => {
       {
         id: "c1.k1",
         status: "placed",
-        fill: "translucent",
+        fill: "opaque",
         line: "solid",
+        hatched: true,
         box: box(2180, 0),
-        at: [2230, 1, 120],
+        at: [2230, 1, 57.9],
         says: minus("b2"),
       },
       {
@@ -589,12 +595,13 @@ describe("Forseti's own connectors", () => {
         status: "assumed",
         fill: "faint",
         line: "dashed",
+        hatched: true,
         box: box(1220, 0),
-        at: [1270, 1, 120],
+        at: [1270, 1, 57.9],
         says: [
           "CT100-388 · side assumed",
           onPost("b3", "+x"),
-          `+X or ${M}X fits; choose it in the inspector · ${BOX}`,
+          `+X or ${M}X fits; choose it in the inspector · ${ESTIMATED}`,
         ],
       },
       {
@@ -620,16 +627,17 @@ describe("Forseti's own connectors", () => {
         status: "placed",
         fill: "translucent",
         line: "solid",
+        hatched: true,
         context: true,
         box: box(780, 3000),
-        at: [830, 3001, 120],
+        at: [830, 3001, 57.9],
         says: minus("b7", " · context, not part of the build"),
       },
     ]);
     // c3's bracket is counted all the same, and has a drawing, but no place.
     expect(m.derived.connectors?.find((r) => r.id === "c3.k1")).toMatchObject({
       item: "forseti:CT100-388",
-      fidelity: "box",
+      fidelity: "estimated",
       status: "unplaced",
       reason: "fit",
     });

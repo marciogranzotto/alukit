@@ -211,7 +211,8 @@ def one(b, p: dict, x: dict, kind: str, subtype: str | None, a: dict[str, str], 
     it["url"] = p["permalink"]
     modelled = kind == "connector" and iid in tables.MODELLED_CONNECTORS
     if modelled:
-        it["docs"] = [{"ref": f"pdf:{tables.PDF}#p{pg}"} for pg in tables.MODELLED_CONNECTORS[iid]]
+        it["docs"] = [{"ref": f"pdf:{tables.PDF}#p{d}" if isinstance(d, int) else d}
+                      for d in tables.MODELLED_CONNECTORS[iid]]
     desc = store.text(p.get("description"))
 
     if kind in ("connector", "accessory") or (kind == "fastener" and subtype in ("t-nut", "hammer-screw")):

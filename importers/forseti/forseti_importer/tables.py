@@ -558,6 +558,10 @@ STANDARDS: list[tuple[str, str, str]] = [
      "a hexagon head (\"cabeça sextavada\"), ISO 4017's (DIN 933's is as wide across flats at M8)"),
 ]
 
+#: Where the shop keeps its per-code drawings, read for sizes the catalogue doesn't print (the
+#: README's "Shop drawings"; the files are kept in .cache/forseti/raw/drawings/ with a manifest).
+SHOP_DRAWINGS = "https://loja.forsetisolucoes.com.br/wp-content/uploads/2026/03"
+
 #: Catalogue pages of the hardware families, for `docs`: the page whose "COD:" heading names the
 #: family (CT100-XXX "base simples" on p. 34 and "base dupla" on p. 35; PRTXX-XX "bloco corrediço
 #: - porca T" on p. 56; PAMXXX-XX "parafuso martelo - canal 8" on p. 58; PCIX-XX on p. 62).
@@ -571,11 +575,13 @@ FAMILY_PAGES = {
     "socket-screw": [62],
     "reducing-bush": [41],
 }
-ITEM_PAGES = {
-    "CT100-286": [34],
-    "CT100-388": [34],
-    "CT100-788": [35],
-    "CT100-888": [35],
+#: An item's own sources, which win over its family's: a catalogue page (a number) or a `url:` ref.
+#: Each CT100's shape is read off the shop's drawing of the code its page draws with it.
+ITEM_PAGES: dict[str, list[int | str]] = {
+    "CT100-286": [34, f"url:{SHOP_DRAWINGS}/CT100-388.webp"],
+    "CT100-388": [34, f"url:{SHOP_DRAWINGS}/CT100-388.webp"],
+    "CT100-788": [35, f"url:{SHOP_DRAWINGS}/CT100-788.webp"],
+    "CT100-888": [35, f"url:{SHOP_DRAWINGS}/CT100-788.webp"],
 }
 
 #: Connectors of the rest of the shop (M2b) that layer 2 models by hand in families/, each with the
@@ -588,15 +594,21 @@ ITEM_PAGES = {
 #: families/connectors.json: p. 33's one section and table draw them all, and CT38-09-PP's own
 #: shop page prints that table's CT38-09 row. CT38-10 is left out: the shop sells it only to fix
 #: tabletops, and gives its legs the other way round. So, for now, are CT38-11-4 and CT38-11-24,
-#: which wait for their bases.
-MODELLED_CONNECTORS: dict[str, list[int]] = {
+#: which wait for their bases. The CT75s, whose printed box and holes are p. 34's, one hole per
+#: leg as it draws (CT75-07's own drawing prints the same), and CTP01-01, p. 31's, whose base hole
+#: its own drawing prints. An entry is a catalogue page (a number) or a shop drawing (a `url:` ref).
+MODELLED_CONNECTORS: dict[str, list[int | str]] = {
     "CN40-01": [24],
     "CT38-03": [33],
-    "CT38-06": [33],
+    "CT38-06": [33, f"url:{SHOP_DRAWINGS}/CT38-06.webp"],
     "CT38-07": [33],
     "CT38-08": [33],
     "CT38-09": [33],
     "CT38-09-PP": [33],
+    "CT75-05": [34],
+    "CT75-06": [34],
+    "CT75-07": [34, f"url:{SHOP_DRAWINGS}/CT75-07-1.webp"],
+    "CTP01-01": [31, f"url:{SHOP_DRAWINGS}/CTP01-01.webp"],
 }
 
 # --- Material ----------------------------------------------------------------------------------

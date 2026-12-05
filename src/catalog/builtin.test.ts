@@ -359,6 +359,10 @@ describe("Forseti (design §12, M2b done-when)", () => {
       "CT38-08",
       "CT38-09",
       "CT38-09-PP",
+      "CT75-05",
+      "CT75-06",
+      "CT75-07",
+      "CTP01-01",
       "PLU40-01",
     ]);
     // CT38-10's two sources give its legs the other way round, and CT38-11's packs wait for
@@ -378,24 +382,51 @@ describe("Forseti (design §12, M2b done-when)", () => {
   // p. 33's one table and lettered section, for legs of 38 x 38: A and C are the standing leg's
   // hole, B and D the base leg's, each distance from the heel, and E the width. The bases are what
   // the shop, or for CT38-09 the page too, says each is for. CT38-09-PP's own shop page prints
-  // CT38-09's A, B, C and D and its 38x38x28.
+  // CT38-09's A, B, C and D and its 38x38x28. p. 34's table, for legs of 75,00, gives each leg's
+  // hole A from the heel, the width B and the diameter C, one hole per leg as it draws. CTP01-01's
+  // legs of 25,40, width 28 and Ø7 at 15 on both legs are p. 31's and its own shop drawing's.
+  const P33 = { ref: "pdf:catalogo_forsetiA4.pdf#p33" };
+  const P34 = { ref: "pdf:catalogo_forsetiA4.pdf#p34" };
+  const DRAWING = (f: string) => ({
+    ref: `url:https://loja.forsetisolucoes.com.br/wp-content/uploads/2026/03/${f}.webp`,
+  });
+  const BASE_30_TO_50 = ["s30-c8", "s40-c8", "s45-c10", "s50-c8"];
   it.each([
-    ["CT38-03", { A: 25, B: 25, C: 6, D: 6, E: 15 }, ["s20-c6"]],
-    ["CT38-06", { A: 25, B: 25, C: 6, D: 6, E: 28 }, ["s30-c8", "s40-c8", "s45-c10", "s50-c8"]],
-    ["CT38-07", { A: 25, B: 25, C: 7, D: 7, E: 28 }, ["s30-c8", "s40-c8", "s45-c10", "s50-c8"]],
-    ["CT38-08", { A: 25, B: 25, C: 9, D: 9, E: 28 }, ["s30-c8", "s40-c8", "s45-c10", "s50-c8"]],
-    ["CT38-09", { A: 20, B: 20, C: 7, D: 7, E: 28 }, ["s40-c8"]],
-    ["CT38-09-PP", { A: 20, B: 20, C: 7, D: 7, E: 28 }, ["s40-c8"]],
+    ["CT38-03", { L: 38, A: 25, B: 25, C: 6, D: 6, E: 15 }, ["s20-c6"], [P33]],
+    [
+      "CT38-06",
+      { L: 38, A: 25, B: 25, C: 6, D: 6, E: 28 },
+      BASE_30_TO_50,
+      [P33, DRAWING("CT38-06")],
+    ],
+    ["CT38-07", { L: 38, A: 25, B: 25, C: 7, D: 7, E: 28 }, BASE_30_TO_50, [P33]],
+    ["CT38-08", { L: 38, A: 25, B: 25, C: 9, D: 9, E: 28 }, BASE_30_TO_50, [P33]],
+    ["CT38-09", { L: 38, A: 20, B: 20, C: 7, D: 7, E: 28 }, ["s40-c8"], [P33]],
+    ["CT38-09-PP", { L: 38, A: 20, B: 20, C: 7, D: 7, E: 28 }, ["s40-c8"], [P33]],
+    ["CT75-05", { L: 75, A: 60, B: 60, C: 7, D: 7, E: 28 }, ["s30-c8", "s40-c8"], [P34]],
+    ["CT75-06", { L: 75, A: 60, B: 60, C: 9, D: 9, E: 28 }, ["s30-c8", "s40-c8"], [P34]],
+    [
+      "CT75-07",
+      { L: 75, A: 60, B: 60, C: 9, D: 9, E: 43 },
+      ["s45-c10", "s50-c8"],
+      [P34, DRAWING("CT75-07-1")],
+    ],
+    [
+      "CTP01-01",
+      { L: 25.4, A: 15, B: 15, C: 7, D: 7, E: 28 },
+      ["s30-c8"],
+      [{ ref: "pdf:catalogo_forsetiA4.pdf#p31" }, DRAWING("CTP01-01")],
+    ],
   ])(
-    "gives %s its printed box and holes, with no shape or fastener set (bc)",
-    async (id, t, fits) => {
+    "gives %s its printed box and holes, an L shape and no fastener set (bc)",
+    async (id, t, fits, docs) => {
       const { set } = await check("forseti");
       const c = set.catalogs.get("forseti")?.items.get(id)?.item;
       if (c?.kind !== "connector") throw new Error(`${id} is not a connector`);
       expect(c.fits).toEqual(fits);
       expect(c.bbox_mm).toEqual([
         [0, -t.E / 2, 0],
-        [38, t.E / 2, 38],
+        [t.L, t.E / 2, t.L],
       ]);
       expect(c.mounts).toEqual([
         {
@@ -407,13 +438,27 @@ describe("Forseti (design §12, M2b done-when)", () => {
           holes: [{ at_mm: [0, 0, t.A], d_mm: t.C }],
         },
       ]);
-      expect(c.shape).toBeUndefined();
+      expect(c.shape?.kind).toBe("angle");
       expect(c.requires).toBeUndefined();
-      expect(c.docs).toEqual([{ ref: "pdf:catalogo_forsetiA4.pdf#p33" }]);
+      expect(c.docs).toEqual(docs);
       expect(c.prov.note).not.toMatch(/no mounting model/);
     },
   );
 
+  // Each page draws one section for its two CT100s, and the shop's drawing of one of them gives
+  // the shape's sizes that the page doesn't print.
+  it.each([
+    ["CT100-286", 34, "CT100-388"],
+    ["CT100-388", 34, "CT100-388"],
+    ["CT100-788", 35, "CT100-788"],
+    ["CT100-888", 35, "CT100-788"],
+  ])("cites the page and the drawing %s's shape is read from", async (id, page, drawing) => {
+    const { set } = await check("forseti");
+    const c = set.catalogs.get("forseti")?.items.get(id)?.item;
+    if (c?.kind !== "connector") throw new Error(`${id} is not a connector`);
+    expect(c.docs).toEqual([{ ref: `pdf:catalogo_forsetiA4.pdf#p${page}` }, DRAWING(drawing)]);
+    expect(c.shape?.strut?.t_mm).toMatchObject({ v: 8, src: "src" });
+  });
   it("models the base-40 quick connector's cross hole and head from Forseti's published data", async () => {
     const { set } = await check("forseti");
     const li = set.catalogs.get("forseti")?.items.get("CN40-01");

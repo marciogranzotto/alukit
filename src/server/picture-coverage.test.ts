@@ -39,21 +39,26 @@ const NO_PICTURE: Readonly<Record<string, string>> = {
  * the contract in docs/ux/contracts.md, and not from what AluKit draws (bc):
  *
  * - CN40-01 is a pin: it gives its head's diameter and height, and its neck's diameter.
- * - The four CT100s, six CT38s and PLU40-01 give a box, and no shape.
- * - None of the other 88 gives a head, a shape or a box.
+ * - The four CT100s, six CT38s, three CT75s and CTP01-01 give an L shape, each with an estimate.
+ * - PLU40-01 gives a box, and no shape.
+ * - None of the other 84 gives a head, a shape or a box.
  */
-const DRAWN_CONNECTORS: Readonly<Record<string, "partial" | "box">> = {
+const DRAWN_CONNECTORS: Readonly<Record<string, "partial" | "estimated" | "box">> = {
   "forseti:CN40-01": "partial",
-  "forseti:CT100-286": "box",
-  "forseti:CT100-388": "box",
-  "forseti:CT100-788": "box",
-  "forseti:CT100-888": "box",
-  "forseti:CT38-03": "box",
-  "forseti:CT38-06": "box",
-  "forseti:CT38-07": "box",
-  "forseti:CT38-08": "box",
-  "forseti:CT38-09": "box",
-  "forseti:CT38-09-PP": "box",
+  "forseti:CT100-286": "estimated",
+  "forseti:CT100-388": "estimated",
+  "forseti:CT100-788": "estimated",
+  "forseti:CT100-888": "estimated",
+  "forseti:CT38-03": "estimated",
+  "forseti:CT38-06": "estimated",
+  "forseti:CT38-07": "estimated",
+  "forseti:CT38-08": "estimated",
+  "forseti:CT38-09": "estimated",
+  "forseti:CT38-09-PP": "estimated",
+  "forseti:CT75-05": "estimated",
+  "forseti:CT75-06": "estimated",
+  "forseti:CT75-07": "estimated",
+  "forseti:CTP01-01": "estimated",
   "forseti:PLU40-01": "box",
 };
 
@@ -77,7 +82,7 @@ const WITHOUT_PHOTOS = {
     accessory: { none: 151 },
     bar: { drawing: 31 },
     carriage: { drawing: 8 },
-    connector: { drawing: 12, none: 88 },
+    connector: { drawing: 16, none: 84 },
     fastener: { drawing: 99, none: 136 },
     generic: { none: 497 },
     panel: { none: 12 },
