@@ -367,9 +367,15 @@ the known part of a pin's neck stops. Each edge has a thin outline in the opposi
 shows over bars of any finish.
 
 In the Forseti catalog, AluKit can draw CT100-286, CT100-388, CT100-788 and CT100-888 as boxes, and
-CN40-01 as its head and the part of its neck that is known. The other Forseti connectors aren't
-drawn in the 3D view. PLU40-01 has only one mount, so AluKit can't place it. The CT38 brackets, such
-as CT38-06, which the start card offers, are counted but not drawn.
+CN40-01 as its head and the part of its neck that is known. The CT38 brackets CT38-03, CT38-06,
+CT38-07, CT38-08, CT38-09 and CT38-09-PP are drawn as boxes too, from the sizes the vendor's
+catalogue prints. So the start card's default frame, joined with CT38-06, shows its 16 brackets, and
+a shelf adds its brackets as assumed ones. The other Forseti connectors aren't drawn in the 3D view:
+CT38-10 and CT38-11 among them. PLU40-01 has only one mount, so AluKit can't place it.
+
+A bracket placed as a part is a body of its box: it can stand in front of a quick connector's access
+hole, so that the hole is drilled from another face. A project made before a bracket had its box
+keeps the old data until `alukit lock update`, which says which holes move (see [Locks](#locks)).
 
 AluKit also doesn't draw a butt's through body or connector plates, or the screws, nuts, washers,
 T-nuts and sleeves in its connectors' fastener sets. Connectors on mitres, splices, pivots and face
@@ -773,8 +779,20 @@ alukit lock update my-frame              # refresh every item
 alukit lock update my-frame --item forseti:PF40-01
 ```
 
-The output lists each change (a price, a section, a stock length) and what it does to cut
-lengths. An entry that live catalogs no longer have is kept and reported, never dropped
+The output lists each change (a price, a section, a stock length) and what it does: how cut
+lengths move, which holes and taps on which bar are added, removed or moved, and which of the
+derived model's diagnostics come or go. A catalog box given to a bracket can move an access hole to
+another face of a bar, for example:
+
+```text
+machining:
+  b2 (c1): Ø18.00 hole 25.00 mm from end a on face +y, 28.00 deep -> Ø18.00 hole 25.00 mm from end a on face -y, 28.00 deep
+```
+
+`lock update` writes all the same: run it with `--dry-run` first to see what it would change.
+`--json` gives the same as `machining` and `diagnostics`, beside `cut`. In the app, the problems'
+**Update the price…** fix tells the same in a notice that stays until you close it, with the places
+it names to select. An entry that live catalogs no longer have is kept and reported, never dropped
 silently, and `lock update` refuses to write when the catalogs have errors. Add `--frozen` to any
 output to make an unpinned item an error rather than reading it live, which is what you want in a
 build you must reproduce.

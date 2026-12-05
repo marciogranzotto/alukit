@@ -338,6 +338,82 @@ describe("Forseti (design §12, M2b done-when)", () => {
     expect(qc.docs).toEqual([{ ref: "pdf:catalogo_forsetiA4.pdf#p24" }]);
   });
 
+  it("never says a connector has no mounting model when a family gives it one (bc)", async () => {
+    const { set } = await check("forseti");
+    const connectors = [...(set.catalogs.get("forseti")?.items ?? [])].flatMap(([id, li]) =>
+      li.item.kind === "connector" ? [[id, li.item] as const] : [],
+    );
+    const says = (note: string | undefined) => /no mounting model yet/.test(note ?? "");
+    const both = connectors.filter(([, c]) => (c.mounts || c.requires) && says(c.prov.note));
+    expect(both.map(([id]) => id)).toEqual([]);
+    // The two ways of it are both there to compare.
+    const modelled = connectors.filter(([, c]) => c.mounts);
+    expect(modelled.map(([id]) => id).sort()).toEqual([
+      "CT100-286",
+      "CT100-388",
+      "CT100-788",
+      "CT100-888",
+      "CT38-03",
+      "CT38-06",
+      "CT38-07",
+      "CT38-08",
+      "CT38-09",
+      "CT38-09-PP",
+      "PLU40-01",
+    ]);
+    // CT38-10's two sources give its legs the other way round, and CT38-11's packs wait for
+    // their bases: none of the three is modelled.
+    for (const id of ["CT38-10", "CT38-11-4", "CT38-11-24"]) {
+      const c = connectors.find(([k]) => k === id)?.[1];
+      expect(c?.prov.note, id).toMatch(/no mounting model yet/);
+      expect([c?.bbox_mm, c?.mounts, c?.frame, c?.docs], id).toEqual([
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+      ]);
+    }
+  });
+
+  // p. 33's one table and lettered section, for legs of 38 x 38: A and C are the standing leg's
+  // hole, B and D the base leg's, each distance from the heel, and E the width. The bases are what
+  // the shop, or for CT38-09 the page too, says each is for. CT38-09-PP's own shop page prints
+  // CT38-09's A, B, C and D and its 38x38x28.
+  it.each([
+    ["CT38-03", { A: 25, B: 25, C: 6, D: 6, E: 15 }, ["s20-c6"]],
+    ["CT38-06", { A: 25, B: 25, C: 6, D: 6, E: 28 }, ["s30-c8", "s40-c8", "s45-c10", "s50-c8"]],
+    ["CT38-07", { A: 25, B: 25, C: 7, D: 7, E: 28 }, ["s30-c8", "s40-c8", "s45-c10", "s50-c8"]],
+    ["CT38-08", { A: 25, B: 25, C: 9, D: 9, E: 28 }, ["s30-c8", "s40-c8", "s45-c10", "s50-c8"]],
+    ["CT38-09", { A: 20, B: 20, C: 7, D: 7, E: 28 }, ["s40-c8"]],
+    ["CT38-09-PP", { A: 20, B: 20, C: 7, D: 7, E: 28 }, ["s40-c8"]],
+  ])(
+    "gives %s its printed box and holes, with no shape or fastener set (bc)",
+    async (id, t, fits) => {
+      const { set } = await check("forseti");
+      const c = set.catalogs.get("forseti")?.items.get(id)?.item;
+      if (c?.kind !== "connector") throw new Error(`${id} is not a connector`);
+      expect(c.fits).toEqual(fits);
+      expect(c.bbox_mm).toEqual([
+        [0, -t.E / 2, 0],
+        [38, t.E / 2, 38],
+      ]);
+      expect(c.mounts).toEqual([
+        {
+          plane: { point_mm: [0, 0, 0], normal: [0, 0, -1] },
+          holes: [{ at_mm: [t.B, 0, 0], d_mm: t.D }],
+        },
+        {
+          plane: { point_mm: [0, 0, 0], normal: [-1, 0, 0] },
+          holes: [{ at_mm: [0, 0, t.A], d_mm: t.C }],
+        },
+      ]);
+      expect(c.shape).toBeUndefined();
+      expect(c.requires).toBeUndefined();
+      expect(c.docs).toEqual([{ ref: "pdf:catalogo_forsetiA4.pdf#p33" }]);
+      expect(c.prov.note).not.toMatch(/no mounting model/);
+    },
+  );
+
   it("models the base-40 quick connector's cross hole and head from Forseti's published data", async () => {
     const { set } = await check("forseti");
     const li = set.catalogs.get("forseti")?.items.get("CN40-01");

@@ -638,8 +638,16 @@ Two things are still open:
 
 ## CT100 and CT38
 
-All four CT100s are drawn as their boxes. No Forseti connector has a `shape`. CT38 isn't in this
+All four CT100s are drawn as their boxes. No Forseti connector has a `shape`. CT38 wasn't in this
 version.
+
+*2026-12-04:* six CT38s now have their printed box, planes and holes, and are drawn as their
+boxes: CT38-03, -06, -07, -08 and -09 from p. 33's table, and CT38-09-PP from the same table's
+CT38-09 row, which its own shop page prints. CT38-10 and CT38-11 still have none. The start card's
+default frame (600 × 400 × 800 of PF40-01 with CT38-06) now places 16 brackets, and a shelf adds 8
+assumed ones (**measured**, `src/cli/ct38-frame.test.ts`). A box is also a part's body, so `lock
+update` now says when a refresh moves machining ([`ct38-boxes.md`](ct38-boxes.md)). The counts in
+the plan's §1.2 and in "Vendor data" above are as they were before.
 
 ## Separate findings
 

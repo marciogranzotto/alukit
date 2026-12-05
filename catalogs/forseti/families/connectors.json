@@ -10,7 +10,7 @@
   "review": {
     "by": "a second reader (agent)",
     "date": "2026-11-26",
-    "note": "drawings of pp. 29, 34, 35 and the kits checked; the kits' main item and the per-hole reading of the fastener sets settled after it. 2026-11-30, for drawing the CT100 brackets in 3D: neither p. 34 nor p. 35 prints the standing leg's thickness or where the strut meets the two legs, and p. 35 doesn't print the base leg's thickness either. The 8 on p. 34 is for that page's own section, so it isn't used for CT100-788 and CT100-888. Two readers, working apart, tried to measure these sizes from the drawings. Neither could follow the rules fixed in advance: on each page, at least one of the edges that set the scale is too short in the picture. Some of the rules were also unclear, and neither reader chose a meaning for them. For the first reader, these were: beside a recess, whether the bearing face is the nearest raised part or one line through all the raised parts; whether positions across a hole's opening count for the bearing face; and which raised part sets the scale if they differ. For the second reader, these were: on the sloping strut, which positions to leave out, and whether to read down each column or square to the stroke; whether a stroke's width is a count of whole pixels or is worked out between them; whether the line across a hole's opening splits the inner face, and whether a clear stretch may have gaps; how dark another line must be to count as meeting a stroke; where to centre the window on a stroke that lies evenly between two rows of pixels; and how to tell the strut's raised parts from its recesses. So no size was measured, none of the four has a shape, and each is drawn as its box. The pages also show a round channel near the heel, and rounded corners in the strut's opening; a shape would have to say that it leaves them out. CT100-286's hole F is 6 on p. 34 and 7 in the shop. It stays 6 here, as printed, until the vendor or a sample settles it"
+    "note": "drawings of pp. 29, 34, 35 and the kits checked; the kits' main item and the per-hole reading of the fastener sets settled after it. 2026-11-30, for drawing the CT100 brackets in 3D: neither p. 34 nor p. 35 prints the standing leg's thickness or where the strut meets the two legs, and p. 35 doesn't print the base leg's thickness either. The 8 on p. 34 is for that page's own section, so it isn't used for CT100-788 and CT100-888. Two readers, working apart, tried to measure these sizes from the drawings. Neither could follow the rules fixed in advance: on each page, at least one of the edges that set the scale is too short in the picture. Some of the rules were also unclear, and neither reader chose a meaning for them. For the first reader, these were: beside a recess, whether the bearing face is the nearest raised part or one line through all the raised parts; whether positions across a hole's opening count for the bearing face; and which raised part sets the scale if they differ. For the second reader, these were: on the sloping strut, which positions to leave out, and whether to read down each column or square to the stroke; whether a stroke's width is a count of whole pixels or is worked out between them; whether the line across a hole's opening splits the inner face, and whether a clear stretch may have gaps; how dark another line must be to count as meeting a stroke; where to centre the window on a stroke that lies evenly between two rows of pixels; and how to tell the strut's raised parts from its recesses. So no size was measured, none of the four has a shape, and each is drawn as its box. The pages also show a round channel near the heel, and rounded corners in the strut's opening; a shape would have to say that it leaves them out. CT100-286's hole F is 6 on p. 34 and 7 in the shop. It stays 6 here, as printed, until the vendor or a sample settles it. 2026-12-04, for the CT38 brackets: p. 33's table was read again, from the positions of its printed text and by eye on a render of the page, and checked against the shop. CT38-03, -06, -07, -08 and -09 have their printed box, planes and holes, for the uses and bases their own sources give. CT38-09-PP is not in the catalogue: its own shop page prints the CT38-09 row's A, B, C and D for base 40 and names it 38x38x28, and its photo shows the same bracket, black, so it has that row's data. Page 33 also prints the base leg's thickness, 6, and each tip's radius, 4, but not the standing leg's thickness, so none of the six has a shape, and each is drawn as its box. A shape would also have to say that it leaves out the large fillet inside the corner, where the real part takes up more space, and the grooves and recesses. CT38-10 has no placement data: the shop sells it only to fix tabletops on base 45 (its kits say \"PARA TAMPO\"), and the two sources give its legs the opposite way round (p. 33: A 25, B 22.5, C 7, D 9; the shop: A 22.5, B 25, C 9, D 7). CT38-11-4 and CT38-11-24 follow p. 33's row CT38-11, which the shop's base 45 text matches (A 22.5, B 22.5, C 9, D 9), and are left for now: they wait for the choice of their base 45 grooves"
   },
   "items": {
     "CT100-286": {
@@ -186,6 +186,156 @@
               { "item": "PSM-8", "qty": 1 }
             ]
           }
+        }
+      ]
+    },
+    "CT38-03": {
+      "prov": {
+        "src": "src",
+        "ref": "pdf:catalogo_forsetiA4.pdf#p33",
+        "read": "2026-12-04",
+        "note": "p. 33's table row CT38-03: A 25, B 25, C 6, D 6, E 15. Its one lettered section, for the whole table, has legs of 38 x 38; A and B are the holes' distances from the heel on the standing and base legs, C and D their diameters, and E the width. The front view draws each hole on the width's centre line. The shop says this bracket is for assembling and reinforcing 90° joints in frames of base 20 bars, with M5 screws, which is what its fits says. No fastener sets"
+      },
+      "bbox_mm": [[0, -7.5, 0], [38, 7.5, 38]],
+      "datums": { "mount": [0, 0, 0] },
+      "frame": {
+        "x": [1, 0, 0],
+        "y": [0, 1, 0],
+        "note": "origin at the heel; x along the base leg, z up the standing leg"
+      },
+      "mounts": [
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] },
+          "holes": [{ "at_mm": [25, 0, 0], "d_mm": 6 }]
+        },
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [-1, 0, 0] },
+          "holes": [{ "at_mm": [0, 0, 25], "d_mm": 6 }]
+        }
+      ]
+    },
+    "CT38-06": {
+      "prov": {
+        "src": "src",
+        "ref": "pdf:catalogo_forsetiA4.pdf#p33",
+        "read": "2026-12-04",
+        "note": "p. 33's table row CT38-06: A 25, B 25, C 6, D 6, E 28. Its one lettered section, for the whole table, has legs of 38 x 38; A and B are the holes' distances from the heel on the standing and base legs, C and D their diameters, and E the width. The front view draws each hole on the width's centre line. The shop says this bracket is for assembling and reinforcing 90° joints in frames of bars of bases 30, 40, 45 and 50, with M5 screws through a 6 hole. No fastener sets"
+      },
+      "bbox_mm": [[0, -14, 0], [38, 14, 38]],
+      "datums": { "mount": [0, 0, 0] },
+      "frame": {
+        "x": [1, 0, 0],
+        "y": [0, 1, 0],
+        "note": "origin at the heel; x along the base leg, z up the standing leg"
+      },
+      "mounts": [
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] },
+          "holes": [{ "at_mm": [25, 0, 0], "d_mm": 6 }]
+        },
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [-1, 0, 0] },
+          "holes": [{ "at_mm": [0, 0, 25], "d_mm": 6 }]
+        }
+      ]
+    },
+    "CT38-07": {
+      "prov": {
+        "src": "src",
+        "ref": "pdf:catalogo_forsetiA4.pdf#p33",
+        "read": "2026-12-04",
+        "note": "p. 33's table row CT38-07: A 25, B 25, C 7, D 7, E 28. Its one lettered section, for the whole table, has legs of 38 x 38; A and B are the holes' distances from the heel on the standing and base legs, C and D their diameters, and E the width. The front view draws each hole on the width's centre line. The shop says this bracket is for assembling and reinforcing 90° joints in frames of bars of bases 30, 40, 45 and 50, with M6 screws through a 7 hole. No fastener sets"
+      },
+      "bbox_mm": [[0, -14, 0], [38, 14, 38]],
+      "datums": { "mount": [0, 0, 0] },
+      "frame": {
+        "x": [1, 0, 0],
+        "y": [0, 1, 0],
+        "note": "origin at the heel; x along the base leg, z up the standing leg"
+      },
+      "mounts": [
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] },
+          "holes": [{ "at_mm": [25, 0, 0], "d_mm": 7 }]
+        },
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [-1, 0, 0] },
+          "holes": [{ "at_mm": [0, 0, 25], "d_mm": 7 }]
+        }
+      ]
+    },
+    "CT38-08": {
+      "prov": {
+        "src": "src",
+        "ref": "pdf:catalogo_forsetiA4.pdf#p33",
+        "read": "2026-12-04",
+        "note": "p. 33's table row CT38-08: A 25, B 25, C 9, D 9, E 28. Its one lettered section, for the whole table, has legs of 38 x 38; A and B are the holes' distances from the heel on the standing and base legs, C and D their diameters, and E the width. The front view draws each hole on the width's centre line. The shop says this bracket is for assembling and reinforcing 90° joints in frames of bars of bases 30, 40, 45 and 50, with M8 screws through a 9 hole. No fastener sets"
+      },
+      "bbox_mm": [[0, -14, 0], [38, 14, 38]],
+      "datums": { "mount": [0, 0, 0] },
+      "frame": {
+        "x": [1, 0, 0],
+        "y": [0, 1, 0],
+        "note": "origin at the heel; x along the base leg, z up the standing leg"
+      },
+      "mounts": [
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] },
+          "holes": [{ "at_mm": [25, 0, 0], "d_mm": 9 }]
+        },
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [-1, 0, 0] },
+          "holes": [{ "at_mm": [0, 0, 25], "d_mm": 9 }]
+        }
+      ]
+    },
+    "CT38-09": {
+      "prov": {
+        "src": "src",
+        "ref": "pdf:catalogo_forsetiA4.pdf#p33",
+        "read": "2026-12-04",
+        "note": "p. 33's table row CT38-09: A 20, B 20, C 7, D 7, E 28. Its one lettered section, for the whole table, has legs of 38 x 38; A and B are the holes' distances from the heel on the standing and base legs, C and D their diameters, and E the width. The front view draws each hole on the width's centre line. The page says it can join base 40 bars at right angles. The shop gives the same A, B, C and D, and says it fixes a tabletop on base 40 or joins base 40 bars at right angles, both level. One of its kits also says bases 30 and 50, and another says only base 40, so only base 40 is used. No fastener sets"
+      },
+      "bbox_mm": [[0, -14, 0], [38, 14, 38]],
+      "datums": { "mount": [0, 0, 0] },
+      "frame": {
+        "x": [1, 0, 0],
+        "y": [0, 1, 0],
+        "note": "origin at the heel; x along the base leg, z up the standing leg"
+      },
+      "mounts": [
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] },
+          "holes": [{ "at_mm": [20, 0, 0], "d_mm": 7 }]
+        },
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [-1, 0, 0] },
+          "holes": [{ "at_mm": [0, 0, 20], "d_mm": 7 }]
+        }
+      ]
+    },
+    "CT38-09-PP": {
+      "prov": {
+        "src": "src",
+        "ref": "pdf:catalogo_forsetiA4.pdf#p33",
+        "read": "2026-12-04",
+        "note": "p. 33's table row CT38-09: A 20, B 20, C 7, D 7, E 28, with the table's one lettered section, legs of 38 x 38 (as for CT38-09). The catalogue doesn't name CT38-09-PP: what ties it to that row is read from the shop. Its own product page prints, for base 40, A 20, B 20, C 7 and D 7, and names it 38x38x28, the row's legs and width; it says it fixes a tabletop on base 40 or joins base 40 bars at right angles, both level, and that it is painted black. Its photo shows the same bracket, black, with one hole in each leg. No fastener sets"
+      },
+      "bbox_mm": [[0, -14, 0], [38, 14, 38]],
+      "datums": { "mount": [0, 0, 0] },
+      "frame": {
+        "x": [1, 0, 0],
+        "y": [0, 1, 0],
+        "note": "origin at the heel; x along the base leg, z up the standing leg"
+      },
+      "mounts": [
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] },
+          "holes": [{ "at_mm": [20, 0, 0], "d_mm": 7 }]
+        },
+        {
+          "plane": { "point_mm": [0, 0, 0], "normal": [-1, 0, 0] },
+          "holes": [{ "at_mm": [0, 0, 20], "d_mm": 7 }]
         }
       ]
     },

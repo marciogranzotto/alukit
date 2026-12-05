@@ -258,6 +258,10 @@ S2 ([s2-decisions.md](s2-decisions.md)) changed these contracts. Each adds, exce
   `inline` keeps a refusal out of the toasts, for a form that shows it under itself; S4's and S5's
   forms do not pass it yet. *Since bc*, it also takes `baseRev?`, the revision the commands were
   built from (the drawn one by default), and `strict` refuses them when another step came since.
+  *Since the CT38 boxes*, an applied outcome also has `info`, each command's info in the batch's
+  order (a `lockUpdate`'s diff and effect), and `tell(text, error, refs?, { keep? })` takes `keep`:
+  a notice that is no failure but waits to be dismissed, with Copy and its places to select
+  (`Notice.keep`; the update fix's effect, `problems/Fixes.tsx`).
   `heard` holds the `rev` events the tab heard, with when (`heardAt(rev)`).
   `restore()` answers `{ ok, rev?, kept: string[], message? }`.
 - **Keys** (`keys.ts`): `letterKeys` and `setLetterKeys(on)`, the single-key switch (app-scope

@@ -341,7 +341,9 @@ alukit query <dir> <selector> [--fields a,b] [--limit n] [--summary] [--json]
 alukit fmt <dir>... [--check]
     rewrite alukit.json and alukit.lock.json into canonical form; --check: exit 1 if one would change
 alukit lock update <dir> [--item <id>]... [--dry-run] [--json]
-    refresh alukit.lock.json from the live catalogs; print the changes and their effect on cut lengths
+    refresh alukit.lock.json from the live catalogs; print the changes and their effect: cut lengths,
+    each hole or tap on a bar added, removed or moved, and the diagnostics that come or go
+    (--json: cut, machining, diagnostics); it writes all the same, so --dry-run first
 alukit diff <a> [<b>] [--variant v]... [--as-of YYYY-MM-DD] [--format md|json]
     what moved between two sides: entities, cut lengths, BOM and order lines, prices and
     totals, and the lock. A side is a project folder or its alukit.json, a revision file,
@@ -574,7 +576,7 @@ string; `<…>` is a string of that form; `?` marks an optional field.
 - **`saveView`** (views): save a named camera view (snapshots render named views, §7.3)
   - `name`: `string`
   - `view`: `{ <key>: any } | null` — { "pos": [x, y, z], "target": [x, y, z] }; null removes it
-- **`lockUpdate`** (lock): refresh the lock from the live catalogs, as one step of the log (§4.13)
+- **`lockUpdate`** (lock): refresh the lock from the live catalogs, as one step of the log (§4.13); its info says what changes and its effect: cut lengths, machining and diagnostics
   - `items` (optional): `[<a catalog item: "<catalog>:<code>">, …]` — refresh only these items; all when absent
 
 <!-- end of the generated reference -->

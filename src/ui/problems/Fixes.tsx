@@ -1,10 +1,11 @@
 import { useState } from "preact/hooks";
+import type { LockUpdateInfo } from "#core/lock/effect.ts";
 import type { Fix, Problem } from "#core/problems/types.ts";
 import { ConnectorSelect } from "../common/ConnectorSelect.tsx";
 import { Errors } from "../Feedback.tsx";
 import { pointParam } from "../records/Params.tsx";
 import { ResolveForm } from "../records/ResolveForm.tsx";
-import { busy, type CommandOutcome, model, sendCommands, summary } from "../store.ts";
+import { busy, type CommandOutcome, model, sendCommands, summary, tell } from "../store.ts";
 
 /**
  * A problem's fixes (docs/ux/heuristics-and-first-run.md §5.4, principle 4): each a button, and
@@ -148,6 +149,27 @@ function ConnectorForm({
 }
 
 /**
+ * What an applied lock update changed beyond the lock (design §4.13, principle 2): cut lengths,
+ * the machining on the bars and derive's diagnostics, told in a notice that waits to be read,
+ * with the places it names. A new catalog box can move an access hole, and the problem row that
+ * offered the fix can go with the update, so the notice is the toast, not the row. Its words
+ * load only when there is something to tell.
+ */
+export async function tellLockEffect(item: string, info: LockUpdateInfo | undefined) {
+  if (!info) return;
+  const words = await import("#core/lock/effect-text.ts");
+  if (words.isEmptyEffect(info)) return;
+  tell(
+    `Updating the lock for ${item} also changed: ${words.effectText(info)}`,
+    false,
+    words.effectRefs(info),
+    {
+      keep: true,
+    },
+  );
+}
+
+/**
  * A problem's actions: what the row passes (its Show), the buttons of its fixes, and under the
  * row the form of the fix that opened one, or what a command refused.
  */
@@ -159,9 +181,9 @@ export function FixControls({ p, children }: { p: Problem; children?: preact.Com
     if (fix.kind === "commands") {
       setOutcome(await sendCommands(fix.commands, fix.label));
     } else if (fix.kind === "lock-update") {
-      setOutcome(
-        await sendCommands([{ cmd: "lockUpdate", args: { items: [fix.item] } }], fix.label),
-      );
+      const r = await sendCommands([{ cmd: "lockUpdate", args: { items: [fix.item] } }], fix.label);
+      setOutcome(r);
+      if (r.ok) await tellLockEffect(fix.item, r.info[0] as LockUpdateInfo | undefined);
     } else if (fix.kind === "param") {
       // The params are in the project panel (D-UX-4): the fix opens the param's row there.
       pointParam(fix.param);

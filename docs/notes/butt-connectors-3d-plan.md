@@ -31,7 +31,8 @@ comments, where § means the design, and in the table of design changes in §8.
   their bytes. `derive --json` gains a `connectors` list, and the GLB gains placed connectors.
 - **5 of Forseti's 100 connectors** can be placed and drawn from today's data: four brackets as
   their boxes, and one quick connector in part. Five CT38 brackets are candidates, from p. 33's
-  printed sizes, and none was added.
+  printed sizes, and none was added. (*2026-12-04:* they were, with CT38-09-PP: 11 of the 100,
+  §1.2.)
 
 ## 1. What exists today
 
@@ -124,6 +125,11 @@ drawing:
 | **Print, once one question is settled** | **+7** | CT38-09-PP, -11-4 and -11-24; CT75 × 3; CTP01-01 |
 | **After one measurement** | **+2** | CTA20-01 and -01P |
 | **Everything else** | **81** | never drawn on a butt by this plan: 36 plates (PLU40-01 among them), 30 end connectors, 5 other brackets (CBF40-01, CCA20-01, CTI20-01, CTI50-01 and CT38-10), 3 cubes, 4 splices, 3 hinges. Where a butt uses one, its inspector gives the reason |
+
+*2026-12-04:* the five candidates from p. 33 were added as boxes, and CT38-09-PP with them: its own
+shop page prints the CT38-09 row's sizes, which settled its question. That makes the groups 11, 0,
+6, 2 and 81: the brackets CT38-11-4 and -11-24, CT75 × 3 and CTP01-01 are still to settle
+([`ct38-boxes.md`](ct38-boxes.md)).
 
 Being able to place an item doesn't make every joint suit it. CT38-10 isn't a candidate. The
 bracketed part of its catalog name gives only table tops ("Cantoneira Para: Montagem de Tampo").

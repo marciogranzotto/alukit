@@ -2,6 +2,7 @@ import { z } from "zod";
 import { LocalId } from "#catalog/schema/common.ts";
 import { compareIds } from "../ids.ts";
 import { diffLocks } from "../lock/diff.ts";
+import { effectOf, type LockUpdateInfo } from "../lock/effect.ts";
 import { pinLock } from "../lock/pin.ts";
 import { documentRefs } from "../lock/refs.ts";
 import { ItemRef, OrderChoice, Param, ParamName, Variant, VariantName } from "../project/schema.ts";
@@ -536,7 +537,8 @@ const LockUpdate = z.strictObject({
 export const lockUpdate: CommandDef<z.infer<typeof LockUpdate>> = {
   name: "lockUpdate",
   group: "Lock",
-  summary: "refresh the lock from the live catalogs, as one step of the log (§4.13)",
+  summary:
+    "refresh the lock from the live catalogs, as one step of the log (§4.13); its info says what changes and its effect: cut lengths, machining and diagnostics",
   args: LockUpdate,
   describe: (a) => (a.items ? `update the lock for ${idList(a.items)}` : "update the lock"),
   apply(ctx, a) {
@@ -549,10 +551,15 @@ export const lockUpdate: CommandDef<z.infer<typeof LockUpdate>> = {
       a.items ? { kind: "refresh", only: a.items } : { kind: "refresh" },
     );
     const diff = diffLocks(ctx.state.lock, r.lock);
-    return done(
-      { doc: ctx.state.doc, lock: r.lock },
-      {},
-      { ...diff, kept: r.kept, missing: r.missing },
-    );
+    const next = { doc: ctx.state.doc, lock: r.lock };
+    // Its effect, from the two states derived (shared with the batch, so the step's own derive
+    // of the new state is this one): a new box can move an access hole, and nothing else says so.
+    const info: LockUpdateInfo = {
+      ...diff,
+      ...effectOf(ctx.derived(), ctx.deriveOf(next)),
+      kept: r.kept,
+      missing: r.missing,
+    };
+    return done(next, {}, info);
   },
 };
