@@ -424,7 +424,37 @@ describe("Forseti (design §12, M2b done-when)", () => {
     ref: `url:https://loja.forsetisolucoes.com.br/wp-content/uploads/2026/03/${f}.webp`,
   });
   const BASE_30_TO_50 = ["s30-c8", "s40-c8", "s45-c10", "s50-c8"];
-  it.each([
+  // CT38-08's sets, one per hole and the same on both legs: each kit's screw and nut with a plain
+  // and a spring washer. The shop sells three kits for the bases they name; no kit or page gives
+  // base 30's, so that one is inferred from the T-nut and the screws sold for it (call 198).
+  type Sets = {
+    fasteners: Record<string, { item: string; qty: number }[]>;
+    prov: Record<string, { src: string; ref?: string }>;
+  };
+  const KIT = (slug: string) => ({
+    src: "src",
+    ref: `url:https://loja.forsetisolucoes.com.br/produto/kit-cantoneiras-90-m8-${slug}/`,
+  });
+  const kit = (screw: string, nut: string) =>
+    [screw, "ALM-8", "APM-8", nut].map((item) => ({ item, qty: 1 }));
+  const CT38_08_SETS: Sets = {
+    fasteners: {
+      "s30-c8": kit("PCI8-16", "PRT30-08"),
+      "s40-c8": kit("PAM408-20", "PSM-8"),
+      "s45-c10": kit("PAM458-20", "PSM-8"),
+      "s45-c8": kit("PCI8-20", "PSM-8"),
+      "s50-c8": kit("PAM408-20", "PSM-8"),
+    },
+    prov: {
+      "s30-c8": { src: "est" },
+      "s40-c8": KIT("base-40-50"),
+      "s45-c10": KIT("base-45-basico"),
+      "s45-c8": KIT("base-45-parafuso"),
+      "s50-c8": KIT("base-40-50"),
+    },
+  };
+  type Sizes = { L: number; A: number; B: number; C: number; D: number; E: number };
+  it.each<[string, Sizes, string[], { ref: string }[], Sets?]>([
     ["CT38-03", { L: 38, A: 25, B: 25, C: 6, D: 6, E: 15 }, ["s20-c6"], [P33]],
     [
       "CT38-06",
@@ -438,6 +468,7 @@ describe("Forseti (design §12, M2b done-when)", () => {
       { L: 38, A: 25, B: 25, C: 9, D: 9, E: 28 },
       ["s30-c8", "s40-c8", "s45-c10", "s45-c8", "s50-c8"],
       [P33],
+      CT38_08_SETS,
     ],
     ["CT38-09", { L: 38, A: 20, B: 20, C: 7, D: 7, E: 28 }, ["s40-c8"], [P33]],
     ["CT38-09-PP", { L: 38, A: 20, B: 20, C: 7, D: 7, E: 28 }, ["s40-c8"], [P33]],
@@ -458,8 +489,8 @@ describe("Forseti (design §12, M2b done-when)", () => {
       [{ ref: "pdf:catalogo_forsetiA4.pdf#p31" }, DRAWING("CTP01-01")],
     ],
   ])(
-    "gives %s its printed box and holes, an L shape and no fastener set (bc)",
-    async (id, t, fits, docs) => {
+    "gives %s its printed box and holes, an L shape, and the fastener sets its kits give (bc)",
+    async (id, t, fits, docs, sets) => {
       const { set } = await check("forseti");
       const c = set.catalogs.get("forseti")?.items.get(id)?.item;
       if (c?.kind !== "connector") throw new Error(`${id} is not a connector`);
@@ -468,7 +499,7 @@ describe("Forseti (design §12, M2b done-when)", () => {
         [0, -t.E / 2, 0],
         [t.L, t.E / 2, t.L],
       ]);
-      expect(c.mounts).toEqual([
+      expect(c.mounts?.map(({ fasteners, fasteners_prov, ...m }) => m)).toEqual([
         {
           plane: { point_mm: [0, 0, 0], normal: [0, 0, -1] },
           holes: [{ at_mm: [t.B, 0, 0], d_mm: t.D }],
@@ -478,6 +509,18 @@ describe("Forseti (design §12, M2b done-when)", () => {
           holes: [{ at_mm: [0, 0, t.A], d_mm: t.C }],
         },
       ]);
+      // A bracket whose kits aren't read gives no set. CT38-08 gives one per system on each leg,
+      // each saying where it comes from: its kit's shop page, or an estimate that says why.
+      const legs = <T>(x: T) => [x, x];
+      expect(c.mounts?.map((m) => m.fasteners)).toEqual(legs(sets?.fasteners));
+      if (!sets) expect(c.mounts?.map((m) => m.fasteners_prov)).toEqual(legs(undefined));
+      else {
+        expect(c.mounts?.map((m) => m.fasteners_prov)).toMatchObject(legs(sets.prov));
+        for (const m of c.mounts ?? []) {
+          expect(Object.keys(m.fasteners_prov ?? {}).sort()).toEqual(fits);
+          expect(m.fasteners_prov?.["s30-c8"]?.note).toMatch(/inferred/);
+        }
+      }
       expect(c.shape?.kind).toBe("angle");
       expect(c.requires).toBeUndefined();
       expect(c.docs).toEqual(docs);

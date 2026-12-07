@@ -3,6 +3,7 @@ import { type GLTF, GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { beforeAll, describe, expect, it } from "vitest";
 import { BUILTIN_DIR, openCatalog } from "#catalog/open.ts";
 import { connectorDrawing } from "#core/connector-shape.ts";
+import { mountSets, refIn } from "#core/derive/mount-sets.ts";
 import { compareIds } from "#core/ids.ts";
 import type { ItemSource } from "#core/items.ts";
 import { pinLock } from "#core/lock/pin.ts";
@@ -57,6 +58,10 @@ type Exported = ReturnType<typeof exported>;
 const connectorNodes = (scene: GltfScene) =>
   scene.nodes.filter((n) => n.extras?.kind === "connector");
 
+/** The parts of placed connectors' fastener sets: fasteners that name their connector. */
+const setNodes = (scene: GltfScene) =>
+  scene.nodes.filter((n) => n.extras?.kind === "fastener" && n.extras.connector !== undefined);
+
 /** What a node says of its connector. */
 const told = (n: GltfNode) => ({
   name: n.name,
@@ -87,12 +92,17 @@ const calledFor = (records: readonly ConnectorJson[]) =>
     ];
   });
 
-/** Connectors only add nodes, after the rest, and leave every body and bbox() as they were. */
-function expectOnlyAdded({ derived, none, before, after }: Exported, items: ItemSource) {
-  const added = connectorNodes(after).length;
+/**
+ * Connectors only add nodes, after the rest: their own and their sets' parts, `parts` of them
+ * (none unless the case says). Every body and bbox() stay as they were.
+ */
+function expectOnlyAdded({ derived, none, before, after }: Exported, items: ItemSource, parts = 0) {
+  expect(setNodes(after)).toHaveLength(parts);
+  const added = connectorNodes(after).length + parts;
   const [root, ...nodes] = before.nodes;
   const [rootAfter, ...nodesAfter] = after.nodes;
   expect(connectorNodes(before)).toEqual([]);
+  expect(setNodes(before)).toEqual([]);
   expect(nodesAfter).toHaveLength(nodes.length + added);
   expect(nodesAfter.slice(0, nodes.length)).toEqual(nodes);
   expect(rootAfter).toEqual({
@@ -304,7 +314,44 @@ describe("Forseti's own connectors in the display model and the GLB (bc)", () =>
     if (pin?.status !== "placed") throw new Error("the pin is not placed");
     expect(pin.neck).toBeGreaterThan(0);
     expect(nodes[1]?.matrix?.slice(12, 14)).toEqual([1800, 0]);
-    expectOnlyAdded(ex, items);
+    // Each placed bracket's fastener sets: at each mount hole, one node per part of the set its
+    // item keys by its joint's system, washers as many times as the set has them. Both joints'
+    // bars are PF40-01s, base 40 channel 8. The pin has no legs, so no set.
+    const want = nodes.flatMap((n) => {
+      const id = n.extras?.id as string;
+      const connection = n.extras?.connection as keyof typeof FORSETI.connections;
+      const found = items.item(FORSETI.connections[connection].connector);
+      if (!found.ok || found.item.kind !== "connector") throw new Error(`${id} has no item`);
+      if (found.item.shape?.kind !== "angle") return [];
+      const { item } = found;
+      return mountSets(item, "forseti", ["forseti:s40-c8"]).flatMap((set, m) =>
+        (item.mounts?.[m]?.holes ?? []).flatMap(() =>
+          (set?.entries ?? []).flatMap((e) => {
+            // A set with a sleeve draws none (`fastener-sets.ts`); these sets have no sleeve.
+            if ("inside" in e) throw new Error(`${id}'s set has a sleeve, ${e.item}`);
+            return Array.from({ length: e.qty }, () => ({
+              kind: "fastener",
+              connection,
+              connector: id,
+              item: refIn(e.item, "forseti"),
+              ...(n.extras?.context ? { context: true } : {}),
+            }));
+          }),
+        ),
+      );
+    });
+    const key = (x: { connector?: unknown; item?: unknown }) => `${x.connector} ${x.item}`;
+    const sets = setNodes(ex.after);
+    expect(want).toHaveLength(32);
+    expect(
+      sets
+        .map((s) => {
+          const { kind, connection, connector, item, context } = s.extras ?? {};
+          return { kind, connection, connector, item, ...(context ? { context } : {}) };
+        })
+        .sort((a, b) => key(a).localeCompare(key(b))),
+    ).toEqual(want.sort((a, b) => key(a).localeCompare(key(b))));
+    expectOnlyAdded(ex, items, want.length);
   });
 
   it("gives the built ones the SKU in the order, and the context one none", () => {
