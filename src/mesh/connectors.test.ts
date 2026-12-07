@@ -10,7 +10,7 @@ import { LockFile } from "#core/lock/schema.ts";
 import { lockItems } from "#core/lock/source.ts";
 import { FIXTURES, readJson } from "#core/testing.ts";
 import { connectorBounds } from "./connector-bounds.ts";
-import { connectorEdges, connectorMesh } from "./connectors.ts";
+import { connectorEdges, connectorMesh, HOLE_SIDES } from "./connectors.ts";
 import type { MeshData } from "./data.ts";
 import { meshDisplay } from "./display.ts";
 
@@ -132,6 +132,7 @@ describe("the items' drawings in the display model (bc)", () => {
         "parts",
         "fasteners",
         "connectors",
+        "connectorFasteners",
       ]);
     },
   );
@@ -140,7 +141,10 @@ describe("the items' drawings in the display model (bc)", () => {
 type Angle = Extract<ConnectorShape, { kind: "angle" }>;
 type Pin = Extract<ConnectorShape, { kind: "pin" }>;
 
-/** The shape of a synthetic angle, made from its lengths as a catalog's is. */
+/**
+ * The shape of a synthetic angle, made from its lengths as a catalog's is. Its two mount holes,
+ * one a leg, are 5 across at the middle of each leg unless `holes` gives where and how wide.
+ */
 function angle(
   [X, W, Z]: readonly [number, number, number],
   base: number,
@@ -149,10 +153,12 @@ function angle(
     tip?: number;
     strut?: readonly [number, number, number];
     chamfer?: readonly [number, number, number?];
+    holes?: { x: number; z: number; d: number };
   } = {},
 ): Angle {
   const src = (v: number) => ({ v, src: "src" });
   const { tip, strut, chamfer } = more;
+  const holes = more.holes ?? { x: X / 2, z: Z / 2, d: 5 };
   const item = ConnectorItem.parse({
     kind: "connector",
     subtype: "bracket",
@@ -166,11 +172,11 @@ function angle(
     mounts: [
       {
         plane: { point_mm: [0, 0, 0], normal: [0, 0, -1] },
-        holes: [{ at_mm: [X / 2, 0, 0], d_mm: 5 }],
+        holes: [{ at_mm: [holes.x, 0, 0], d_mm: holes.d }],
       },
       {
         plane: { point_mm: [0, 0, 0], normal: [-1, 0, 0] },
-        holes: [{ at_mm: [0, 0, Z / 2], d_mm: 5 }],
+        holes: [{ at_mm: [0, 0, holes.z], d_mm: holes.d }],
       },
     ],
     shape: {
@@ -203,9 +209,16 @@ const ROUNDED = angle([61, 26, 61], 11, 9, { tip: 7 });
 const STRUTTED = angle([113, 34, 113], 13, 12.4, { tip: 5, strut: [82, 76, 9] });
 const THIN = angle([113, 34, 113], 13, 12, { strut: [82, 79, 0.05] });
 /** A solid chamfer across the inside corner, blended into both legs, and rounded tips. */
-const CHAMFERED = angle([61, 26, 61], 11, 9, { tip: 7, chamfer: [27, 29, 5] });
+const CHAMFERED = angle([61, 26, 61], 11, 9, {
+  tip: 7,
+  chamfer: [27, 29, 5],
+  holes: { x: 40, z: 40, d: 9 },
+});
 /** The same chamfer with sharp ends. */
-const SHARP_CHAMFER = angle([61, 26, 61], 11, 9, { chamfer: [27, 29] });
+const SHARP_CHAMFER = angle([61, 26, 61], 11, 9, {
+  chamfer: [27, 29],
+  holes: { x: 40, z: 40, d: 9 },
+});
 /** An outline with two concave corners and two openings, one of them concave. */
 const CONCAVE: Angle = {
   kind: "angle",
@@ -237,6 +250,7 @@ const CONCAVE: Angle = {
   ],
   y0: 3,
   y1: 10,
+  drills: [],
 };
 /** The same shape, every ring of it wound the wrong way. */
 const REVERSED: Angle = {
@@ -500,7 +514,14 @@ describe("a connector's triangles (bc)", () => {
       const [tb, ts] = [pick(4, 9), pick(4, 9)];
       const tip = random() < 0.5 ? Math.min(tb, ts, 3) : undefined;
       const strut = [pick(ts + 25, X - 4), pick(tb + 25, Z - 4), pick(1, 8)] as const;
-      const shape = angle([X, pick(10, 90), Z], tb, ts, { ...(tip ? { tip } : {}), strut });
+      // Each hole in the last millimetre of its leg's flat, which the strut never reaches.
+      const end = tip ?? 0;
+      const holes = { x: X - end - 0.5, z: Z - end - 0.5, d: 0.5 };
+      const shape = angle([X, pick(10, 90), Z], tb, ts, {
+        ...(tip ? { tip } : {}),
+        strut,
+        holes,
+      });
       const volume = net(shape) * (shape.y1 - shape.y0);
       expect(closedVolume(connectorMesh(shape)) / volume).toBeCloseTo(1, 5);
     }
@@ -510,6 +531,79 @@ describe("a connector's triangles (bc)", () => {
     // The most an angle takes: a strut and rounded tips, or a blended chamfer and rounded tips.
     expect(triangles(connectorMesh(STRUTTED)).length * 1344).toBeLessThan(150_000);
     expect(triangles(connectorMesh(CHAMFERED)).length * 1344).toBeLessThan(150_000);
+  });
+});
+
+describe("an angle's mount holes, cut through its legs (2026-12-07)", () => {
+  /** A drill's opening, as the mesh cuts it: a regular polygon of `HOLE_SIDES` corners. */
+  const opening = (d: number) =>
+    (HOLE_SIDES / 2) * (d / 2) ** 2 * Math.sin((2 * Math.PI) / HOLE_SIDES);
+  const drilled = Object.entries(ANGLES).filter(([, s]) => s.drills.length > 0);
+
+  it("has a drill for each mount hole, through its leg from its mounting face", () => {
+    expect(drilled.map(([name]) => name)).toEqual(
+      Object.keys(ANGLES).filter((k) => k !== "a concave outline and openings"),
+    );
+    expect(PLAIN.drills).toEqual([
+      { axis: "z", at: 30.5, y: 0, d: 5, from: 0, to: 11, mount: 0, hole: 0 },
+      { axis: "x", at: 30.5, y: 0, d: 5, from: 0, to: 9, mount: 1, hole: 0 },
+    ]);
+  });
+
+  it.each(drilled)("close round the profile less each hole: %s", (_, shape) => {
+    const m = connectorMesh(shape, 0, true);
+    const width = shape.y1 - shape.y0;
+    const cut = shape.drills.reduce((sum, d) => sum + opening(d.d) * (d.to - d.from), 0);
+    expect(cut).toBeGreaterThan(0);
+    expect(closedVolume(m) / (net(shape) * width - cut)).toBeCloseTo(1, 5);
+    expectExactBounds(m.positions, shape);
+  });
+
+  it.each(drilled)("wall each hole with faces toward its axis: %s", (_, shape) => {
+    const m = connectorMesh(shape, 0, true);
+    for (const d of shape.drills) {
+      // A wall's triangle lies on the hole's cylinder, between its two faces.
+      const onWall = triangles(m).filter(({ p }) =>
+        p.every((v) => {
+          const [u, w] = d.axis === "z" ? [v[0], v[1]] : [v[2], v[1]];
+          const along = d.axis === "z" ? v[2] : v[0];
+          return (
+            Math.abs(Math.hypot(u - d.at, w - d.y) - d.d / 2) < 1e-4 &&
+            along >= d.from - 1e-6 &&
+            along <= d.to + 1e-6
+          );
+        }),
+      );
+      expect(onWall).toHaveLength(2 * HOLE_SIDES);
+      for (const { p, n } of onWall) {
+        const [u, w] = d.axis === "z" ? [p[0][0], p[0][1]] : [p[0][2], p[0][1]];
+        const inward = d.axis === "z" ? [d.at - u, d.y - w, 0] : [0, d.y - w, d.at - u];
+        expect(dot(n[0], inward as V)).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("are not cut in the plain mesh, which the view draws from afar", () => {
+    for (const [, shape] of drilled) {
+      const plain = connectorMesh(shape);
+      expect(closedVolume(plain) / (net(shape) * (shape.y1 - shape.y0))).toBeCloseTo(1, 6);
+      expect(triangles(connectorMesh(shape, 0, true)).length).toBeGreaterThan(
+        triangles(plain).length,
+      );
+    }
+  });
+
+  it.each(drilled)("ring each hole at both faces, apart from the edges: %s", (_, shape) => {
+    const { edges, rims } = connectorEdges(shape);
+    expect(rims).toBeDefined();
+    const all = meshEdges(connectorMesh(shape, 0, true));
+    const plain = new Set(segments(edges).map(([a, b]) => `${key(a)} > ${key(b)}`));
+    const rim = segments(rims as Float32Array);
+    expect(rim).toHaveLength(2 * HOLE_SIDES * shape.drills.length);
+    for (const [a, b] of rim) {
+      expect(all).toContain(`${key(a)} > ${key(b)}`);
+      expect(plain).not.toContain(`${key(a)} > ${key(b)}`);
+    }
   });
 });
 

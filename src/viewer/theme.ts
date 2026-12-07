@@ -1,3 +1,4 @@
+import type { Surface } from "#catalog/schema/surface.ts";
 import type { MarkerKind } from "./overlay.ts";
 
 /**
@@ -37,10 +38,11 @@ export interface ViewTheme {
   };
   /**
    * Bodies: a bar by its finish's tone (src/mesh/style.ts's `finishTone`), a part by its tone
-   * (`partTone`), the holes marked on the project's plates, the fasteners of face connections,
-   * `neutral`, an item's colour when the view is coloured by item and it has no swatch,
-   * `context`, a member that is context, not part of the build (X11), drawn translucent, and
-   * `connector`, a butt's connector (bc).
+   * (`partTone`), the holes marked on the project's plates, `neutral`, an item's colour when the
+   * view is coloured by item and it has no swatch, `context`, a member that is context, not part
+   * of the build (X11), drawn translucent, and `metal`, a bought connector or fastener by what it
+   * is made of (its item's surface, src/catalog/schema/surface.ts): a butt's connectors and their
+   * fastener sets, and a face connection's fasteners.
    */
   body: {
     anodised: Hex;
@@ -49,10 +51,9 @@ export interface ViewTheme {
     part: Hex;
     custom: Hex;
     hole: Hex;
-    fastener: Hex;
     neutral: Hex;
     context: Hex;
-    connector: Hex;
+    metal: Readonly<Record<Surface, Hex>>;
   };
   /** A bar's cut faces (its ends), as factors on its side colour: a shade brighter, like sawn metal. */
   cut: readonly [number, number, number];

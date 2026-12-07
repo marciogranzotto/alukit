@@ -18,7 +18,8 @@ import { usageOf } from "./project-usage.ts";
  * `alukit lock update <dir> [--item <id>]... [--dry-run] [--json]` (design §4.13): refreshes the
  * lock from the live catalogs and shows exactly what changes, entry by entry and field by field,
  * and its effect: how cut lengths move, which machining on which bar is added, removed or moved,
- * and which of derive's diagnostics come or go (`lock/effect.ts`). It reports them and writes all
+ * which hardware counts change (a fastener set is bought at every hole), and which of derive's
+ * diagnostics come or go (`lock/effect.ts`). It reports them and writes all
  * the same, as a dry run shows them first (§14). A catalog correction reaches a project only this
  * way (call 11). When a server owns the project, the refresh is its `lockUpdate` command, a step
  * in its log (§6), so every tab sees it, and the command's answer carries the same effect; a dry
@@ -29,7 +30,7 @@ const LOCK_USAGE = usageOf("lock");
 
 export const LOCKDIFF_SCHEMA = "alukit.lockdiff/1";
 
-const NO_EFFECT: LockEffect = { cut: [], machining: [], diagnostics: [] };
+const NO_EFFECT: LockEffect = { cut: [], machining: [], hardware: [], diagnostics: [] };
 
 function shown(v: unknown): string {
   if (v === undefined) return "(none)";
@@ -80,6 +81,7 @@ function print(io: Io, json: boolean, o: Outcome): void {
         catalogs: o.diff.catalogs,
         cut: o.effect.cut,
         machining: o.effect.machining,
+        hardware: o.effect.hardware,
         diagnostics: o.effect.diagnostics,
         kept: o.kept,
         missing: o.missing,
@@ -136,7 +138,12 @@ async function updateThroughServer(
       blocked: false,
       diff,
       effect: info
-        ? { cut: info.cut, machining: info.machining, diagnostics: info.diagnostics }
+        ? {
+            cut: info.cut,
+            machining: info.machining,
+            hardware: info.hardware,
+            diagnostics: info.diagnostics,
+          }
         : NO_EFFECT,
       kept: info?.kept ?? [],
       missing: info?.missing ?? [],

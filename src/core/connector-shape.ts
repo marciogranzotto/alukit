@@ -1,5 +1,6 @@
 import type { Valued } from "#catalog/schema/common.ts";
 import type { ConnectorItem } from "#catalog/schema/items.ts";
+import { type SurfaceOf, surfaceOf } from "#catalog/schema/surface.ts";
 import { isValuedObject, num } from "#catalog/schema/valued.ts";
 import { area2, distanceToEdges, inPolygon, type P2 } from "./derive/polygon.ts";
 import { TOL } from "./tolerances.ts";
@@ -47,15 +48,43 @@ export type ConnectorFidelity = "parametric" | "estimated" | "partial" | "box" |
  *   hole lies strictly inside the outline, and no two holes touch or overlap; and the area left,
  *   the sum of their `area2`, is positive. A shape that breaks any of this is not made: its item
  *   is drawn as its box.
+ *   `drills` are its mount holes (`ConnectorDrill`), each cut square through its leg, every one
+ *   its mounts record: each lies on its leg's flat faces, clear of the other holes, its tip's round
+ *   and the corner's chamfer or strut, or the shape is not made.
  * - `pin`: a head `head_d` across, from z = 0 to −`head_h`, flat unless `dome_r` gives its top's
  *   radius, and a neck `neck_d` across from z = 0 toward +z. How much of the neck is known is its
  *   joint's to say, so the neck's length is given to whoever draws it.
- * - `box`: the item's bounding box, and no more. A pin has one only if it is a corner too.
+ * - `box`: the item's bounding box, and no more. A pin has one only if it is a corner too. Its holes
+ *   are not cut: a box is not the part, and holes through it would draw a block that isn't there.
  */
 export type ConnectorShape =
-  | { kind: "angle"; ring: P2[]; holes: P2[][]; y0: number; y1: number }
+  | {
+      kind: "angle";
+      ring: P2[];
+      holes: P2[][];
+      y0: number;
+      y1: number;
+      drills: ConnectorDrill[];
+    }
   | { kind: "pin"; head_d: number; head_h: number; dome_r?: number; neck_d: number }
   | { kind: "box"; box: readonly [V3, V3] };
+
+/**
+ * A mount hole cut through an angle's leg (`ConnectorShape`), as its mount records it: through the
+ * base leg along z (`axis` "z", centred at x = `at`) or through the standing leg along x (`axis`
+ * "x", at z = `at`), at `y`, `d` across, from the leg's mounting face (`from`) to its inner face
+ * (`to`). `mount` and `hole` say which hole of the item's it is.
+ */
+export interface ConnectorDrill {
+  axis: "x" | "z";
+  at: number;
+  y: number;
+  d: number;
+  from: number;
+  to: number;
+  mount: number;
+  hole: number;
+}
 
 /** An estimated or measured value a shape uses, with its uncertainty where its item gives one. */
 export interface ConnectorEstimate {
@@ -74,6 +103,8 @@ export interface ConnectorEstimate {
 export interface ConnectorDrawing {
   fidelity: Exclude<ConnectorFidelity, "none">;
   shape: ConnectorShape;
+  /** What it is made of, which its colour is (`surface.ts`): its item's, or plain steel. */
+  surface: SurfaceOf;
   /** The estimated values this shape uses, for the app's words. They make it `estimated`. */
   estimated: readonly ConnectorEstimate[];
   /**
@@ -97,12 +128,16 @@ export interface ConnectorDrawing {
  * its box. It never has a pose (`no-rule`), so that box never stands at a joint.
  */
 export function connectorDrawing(item: ConnectorItem): ConnectorDrawing | undefined {
-  if (headOf(item) && !cornerPlanes(item)) return pinDrawing(item);
+  const surface = surfaceOf(item);
+  if (headOf(item) && !cornerPlanes(item)) {
+    const pin = pinDrawing(item);
+    return pin && { ...pin, surface };
+  }
   // One that has a head too is refused its shape (`connectorShapeProblems`).
   const angle = angleDrawing(item);
-  if (angle) return angle;
+  if (angle) return { ...angle, surface };
   const box = boxOf(item);
-  return box && { fidelity: "box", shape: { kind: "box", box }, estimated: [] };
+  return box && { fidelity: "box", shape: { kind: "box", box }, estimated: [], surface };
 }
 
 /** Plane normals, plane offsets and limits that must agree exactly, but for rounding. */
@@ -180,7 +215,7 @@ function domeHeight(R: number, rf: number, k: number): number | undefined {
  * A pin's drawing (§2.5): a head whose diameter is `dw_mm`, or else `dk_mm`, and whose height is
  * `k_mm`, wider than its neck, `d_mm`. A radius that can't make its dome leaves the head flat.
  */
-function pinDrawing(item: ConnectorItem): ConnectorDrawing | undefined {
+function pinDrawing(item: ConnectorItem): Omit<ConnectorDrawing, "surface"> | undefined {
   const { dw_mm: dw, dk_mm: dk, k_mm: k, d_mm: d, rf_mm: rf } = item.dims ?? {};
   const head = dw ?? dk;
   if (head === undefined || k === undefined || d === undefined) return undefined;
@@ -319,19 +354,24 @@ export function connectorShapeProblems(item: ConnectorItem): ConnectorShapeProbl
   return why ? [{ field: "shape", message: `makes no profile: ${why}` }] : [];
 }
 
-function angleDrawing(item: ConnectorItem): ConnectorDrawing | undefined {
+function angleDrawing(item: ConnectorItem): Omit<ConnectorDrawing, "surface"> | undefined {
   if (!item.shape || connectorShapeProblems(item).length > 0) return undefined;
   const corner = cornerOf(item);
   if ("field" in corner) return undefined;
   const values = shapeValues(item.shape);
-  const { ring, holes } = angleProfile(
-    corner,
-    Object.fromEntries(values.map(([f, v]) => [f, num(v)])),
-  );
+  const lengths: Lengths = Object.fromEntries(values.map(([f, v]) => [f, num(v)]));
+  const { ring, holes } = angleProfile(corner, lengths);
   const estimated = estimates(values);
   return {
     fidelity: estimated.length > 0 ? "estimated" : "parametric",
-    shape: { kind: "angle", ring, holes, y0: corner.y0, y1: corner.y1 },
+    shape: {
+      kind: "angle",
+      ring,
+      holes,
+      y0: corner.y0,
+      y1: corner.y1,
+      drills: angleDrills(corner, lengths),
+    },
     estimated,
     ...measured(values),
   };
@@ -357,7 +397,11 @@ function sourceProblems(field: string, v: Valued): ConnectorShapeProblem[] {
     : [];
 }
 
-/** A corner's extent: its heel is at (x0, z0), and its legs end at x1 and z1. */
+/**
+ * A corner's extent: its heel is at (x0, z0), and its legs end at x1 and z1. Its mount holes: on
+ * the base leg at x = `at`, on the standing leg at z = `at`, each with its mount's index and its
+ * own, and its diameter.
+ */
 interface Corner {
   x0: number;
   x1: number;
@@ -365,6 +409,16 @@ interface Corner {
   y1: number;
   z0: number;
   z1: number;
+  base: readonly CornerHole[];
+  stand: readonly CornerHole[];
+}
+
+interface CornerHole {
+  mount: number;
+  hole: number;
+  at: number;
+  y: number;
+  d: number;
 }
 
 function cornerOf(item: ConnectorItem): Corner | ConnectorShapeProblem {
@@ -388,7 +442,153 @@ function cornerOf(item: ConnectorItem): Corner | ConnectorShapeProblem {
       message: `starts at x ${bx} and z ${bz}, but its mounts' planes are at x ${x0} and z ${z0}`,
     };
   }
-  return { x0, x1, y0, y1, z0, z1 };
+  const mounts = item.mounts ?? [];
+  const holesOf = (normal: 0 | 2, along: 0 | 2): CornerHole[] =>
+    mounts.flatMap((m, mount) =>
+      Math.abs((m.plane.normal[normal] as number) + 1) <= EXACT
+        ? (m.holes ?? []).map((h, hole) => ({
+            mount,
+            hole,
+            at: h.at_mm[along],
+            y: h.at_mm[1],
+            d: num(h.d_mm),
+          }))
+        : [],
+    );
+  return { x0, x1, y0, y1, z0, z1, base: holesOf(2, 0), stand: holesOf(0, 2) };
+}
+
+type Span = readonly [number, number];
+
+/**
+ * Where each leg's inner face is flat: x on the base leg, z on the standing leg. Beyond the
+ * corner's chamfer, strut or inside corner it runs to its tip's round; a strut leaves a second
+ * flat inside its opening, from the inside corner to the opening's own corner on that leg. A mount
+ * hole is cut square through its leg, so it must lie on one flat and the mounting face behind it.
+ */
+function flats(c: Corner, L: Lengths): { base: Span[]; stand: Span[] } {
+  const { base, stand, tip, strut, chamfer } = named(L);
+  const xs = c.x0 + stand;
+  const zb = c.z0 + base;
+  const xe = c.x1 - tip;
+  const ze = c.z1 - tip;
+  if (strut) {
+    const p = strut.baseAt - xs;
+    const q = strut.standAt - zb;
+    const k = 1 - strut.t / strutDepth(p, q);
+    return {
+      base: [
+        [xs, xs + p * k],
+        [strut.baseAt, xe],
+      ],
+      stand: [
+        [zb, zb + q * k],
+        [strut.standAt, ze],
+      ],
+    };
+  }
+  if (chamfer) {
+    const { atBase, atStand } =
+      chamfer.r > 0
+        ? blends(chamfer.baseAt - xs, chamfer.standAt - zb, chamfer.r)
+        : { atBase: 0, atStand: 0 };
+    return {
+      base: [[chamfer.baseAt + atBase, xe]],
+      stand: [[chamfer.standAt + atStand, ze]],
+    };
+  }
+  return { base: [[xs, xe]], stand: [[zb, ze]] };
+}
+
+/**
+ * Each mount hole that can't be cut through its leg as drawn, by its field: one less than the least
+ * length across, one past its leg's flat inner face (`flats`) or its width, or one that touches
+ * an earlier hole of its leg. A hole is cut square through its leg and a fastener set stands on
+ * its leg's face, so where the drawn leg has no flat for it, it is neither cut nor given one; the
+ * shape is drawn all the same, as its outline holds (2026-12-07).
+ */
+function holeProblems(c: Corner, L: Lengths): Map<string, ConnectorShapeProblem> {
+  const out = new Map<string, ConnectorShapeProblem>();
+  const flat = flats(c, L);
+  const fmt = (x: number) => String(Math.round(x * 1000) / 1000);
+  const problem = (field: string, message: string) => {
+    if (!out.has(field)) out.set(field, { field, message });
+  };
+  for (const [leg, holes, spans, axis] of [
+    ["base", c.base, flat.base, "x"],
+    ["standing", c.stand, flat.stand, "z"],
+  ] as const) {
+    for (const [i, h] of holes.entries()) {
+      const field = `mounts/${h.mount}/holes/${h.hole}`;
+      const r = h.d / 2;
+      if (!(h.d >= TOL.len)) {
+        problem(field, `is ${h.d} across, less than ${TOL.len}, the least length there is`);
+      }
+      const on = spans.some(([lo, hi]) => h.at - r >= lo + TOUCH && h.at + r <= hi - TOUCH);
+      if (!on) {
+        const where = spans.map(([lo, hi]) => `${axis} ${fmt(lo)} to ${fmt(hi)}`).join(" or ");
+        problem(
+          field,
+          `reaches ${axis} ${fmt(h.at - r)} to ${fmt(h.at + r)}, off the ${leg} leg's flat inner face (${where}), so it can't be cut square through it`,
+        );
+      }
+      if (h.y - r < c.y0 + TOUCH || h.y + r > c.y1 - TOUCH) {
+        problem(field, `reaches y ${h.y - r} to ${h.y + r}, past the width, y ${c.y0} to ${c.y1}`);
+      }
+      for (const g of holes.slice(0, i)) {
+        if (Math.hypot(h.at - g.at, h.y - g.y) <= r + g.d / 2 + TOUCH) {
+          problem(field, `touches mounts/${g.mount}/holes/${g.hole} on the ${leg} leg`);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * The mount holes of an item drawn as an angle that aren't cut through its legs, nor given a
+ * fastener set, at its values (`holeProblems`); none for any other item. `catalog check` warns of
+ * each: the bracket is still drawn and counted, but a hole the data puts off its leg's flat face
+ * says the data and the drawing disagree.
+ */
+export function connectorHoleProblems(item: ConnectorItem): ConnectorShapeProblem[] {
+  if (!item.shape || connectorShapeProblems(item).length > 0) return [];
+  const corner = cornerOf(item);
+  if ("field" in corner) return [];
+  const lengths: Lengths = Object.fromEntries(shapeValues(item.shape).map(([f, v]) => [f, num(v)]));
+  return [...holeProblems(corner, lengths).values()];
+}
+
+/**
+ * A corner's mount holes as cut through its legs (`ConnectorDrill`), base leg first: each but
+ * those that can't be (`holeProblems`).
+ */
+function angleDrills(c: Corner, L: Lengths): ConnectorDrill[] {
+  const { base, stand } = named(L);
+  const refused = holeProblems(c, L);
+  const cut = (d: ConnectorDrill) => !refused.has(`mounts/${d.mount}/holes/${d.hole}`);
+  return [
+    ...c.base.map((h) => ({
+      axis: "z" as const,
+      at: h.at,
+      y: h.y,
+      d: h.d,
+      from: c.z0,
+      to: c.z0 + base,
+      mount: h.mount,
+      hole: h.hole,
+    })),
+    ...c.stand.map((h) => ({
+      axis: "x" as const,
+      at: h.at,
+      y: h.y,
+      d: h.d,
+      from: c.x0,
+      to: c.x0 + stand,
+      mount: h.mount,
+      hole: h.hole,
+    })),
+  ].filter(cut);
 }
 
 /**

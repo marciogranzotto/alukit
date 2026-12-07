@@ -1,4 +1,4 @@
-import type { ConnectorEstimate } from "#core/connector-shape.ts";
+import type { ConnectorDrawing, ConnectorEstimate } from "#core/connector-shape.ts";
 import type { ProblemsAnswer } from "#core/problems/types.ts";
 import type { ConnectorChoiceJson, ConnectorJson, ConnectorSideJson } from "../../mesh/model.ts";
 import type { ProblemBadge } from "../../viewer/scene.ts";
@@ -413,6 +413,61 @@ export function connectorShapeWords(m: Model, r: ConnectorJson, where?: string):
   }
 }
 
+/**
+ * What a drawn connector is made of, as its colour says, and its fastener sets (2026-12-07): its
+ * item's surface, or that it is drawn as plain steel because its catalog doesn't say; then whether
+ * its screws are drawn close up, whether their set is inferred, or why none is drawn. A connector
+ * drawn as a box has no legs for screws, which its shape's words already say; one that isn't
+ * placed isn't drawn at all.
+ */
+export function connectorMadeWords(m: Model, r: ConnectorJson): string | undefined {
+  if (r.status === "unplaced") return undefined;
+  const drawing = Object.hasOwn(m.display.connectors ?? {}, r.item)
+    ? m.display.connectors[r.item]
+    : undefined;
+  if (!drawing) return undefined;
+  const { is, src } = drawing.surface;
+  const made =
+    src === "default"
+      ? "drawn as steel: its catalog doesn't say what it is made of"
+      : `${SURFACE_WORDS[is]}${src === "est" ? " (inferred)" : ""}`;
+  return [made, drawing.shape.kind === "angle" ? fastenerSetWords(m, r) : undefined]
+    .filter((x) => x !== undefined)
+    .join(" · ");
+}
+
+/** What each surface is called. */
+const SURFACE_WORDS: Readonly<Record<ConnectorDrawing["surface"]["is"], string>> = {
+  aluminium: "aluminium",
+  "aluminium-black": "black aluminium",
+  "zinc-plated": "zinc-plated steel",
+  stainless: "stainless steel",
+  steel: "steel",
+};
+
+/** Whether a drawn angle's screws are drawn, from which set, or why none is. */
+function fastenerSetWords(m: Model, r: ConnectorJson, brief = false): string | undefined {
+  const sets = (m.display.connectorFasteners ?? []).find((s) => s.record === r.id);
+  if (!sets) return undefined;
+  if ("none" in sets) return sets.none;
+  if (brief && !sets.inferred) return undefined;
+  const set = `its ${sets.system} screws drawn close up`;
+  return sets.inferred ? `${set}, their set inferred (hatched)` : set;
+}
+
+/**
+ * What the hover says of a drawn angle's fastener set, the inspector having the rest
+ * (`connectorMadeWords`): why none is drawn, or that the one drawn is inferred. What it is made of
+ * its colour already shows, and screws drawn as their catalog gives them need no words.
+ */
+export function connectorSetHover(m: Model, r: ConnectorJson): string | undefined {
+  if (r.status === "unplaced") return undefined;
+  const drawing = Object.hasOwn(m.display.connectors ?? {}, r.item)
+    ? m.display.connectors[r.item]
+    : undefined;
+  return drawing?.shape.kind === "angle" ? fastenerSetWords(m, r, true) : undefined;
+}
+
 /** The estimated values a connector's shape uses, placed or not. */
 export function connectorEstimates(m: Model, r: ConnectorJson): readonly ConnectorEstimate[] {
   const all = m.display.connectors ?? {};
@@ -566,6 +621,7 @@ function connectorHover(m: Model, r: ConnectorJson, joint: string, editable: boo
       // A chosen side's words list no other place.
       r.status === "assumed" ? togetherWords(m, r) : undefined,
       connectorShapeWords(m, r, "details in the inspector"),
+      connectorSetHover(m, r),
       reachWords(m, r, true),
       r.context ? "context, not part of the build" : undefined,
     ]

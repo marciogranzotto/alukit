@@ -86,8 +86,9 @@ export const USAGE = {
   lock: [
     "alukit lock update <dir> [--item <id>]... [--dry-run] [--json]",
     "    refresh alukit.lock.json from the live catalogs; print the changes and their effect: cut lengths,",
-    "    each hole or tap on a bar added, removed or moved, and the diagnostics that come or go",
-    "    (--json: cut, machining, diagnostics); it writes all the same, so --dry-run first",
+    "    each hole or tap on a bar added, removed or moved, the hardware bought (each item's count",
+    "    before and after), and the diagnostics that come or go (--json: cut, machining,",
+    "    hardware, diagnostics); it writes all the same, so --dry-run first",
   ],
 } as const;
 

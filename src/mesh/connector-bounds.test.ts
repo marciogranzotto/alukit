@@ -29,6 +29,7 @@ describe("a connector's bounds (bc)", () => {
       ],
       y0: -13,
       y1: 14,
+      drills: [],
     };
     expect(connectorBounds(shape)).toEqual([
       [10, -13, -3],

@@ -1,8 +1,14 @@
-import { ARC_CHORDS, type ConnectorShape, pinHead } from "#core/connector-shape.ts";
+import { ShapeUtils, Vector2 } from "three";
+import {
+  ARC_CHORDS,
+  type ConnectorDrill,
+  type ConnectorShape,
+  pinHead,
+} from "#core/connector-shape.ts";
 import { area2, type P2 } from "#core/derive/polygon.ts";
 import { cosDeg, sinDeg } from "#core/trig.ts";
-import type { MeshData } from "./data.ts";
-import { prismMesh } from "./items.ts";
+import { joinMeshes, type MeshData } from "./data.ts";
+import { HOLE_SEGMENTS, prismMesh } from "./items.ts";
 import type { V3 } from "./model.ts";
 
 /**
@@ -34,29 +40,56 @@ const AROUND: readonly P2[] = Array.from({ length: SIDES }, (_, i) => {
 });
 
 /**
+ * Corners of a mount hole cut through an angle's leg (`ConnectorDrill`): a regular polygon with a
+ * corner on each axis, as a hole's marker on a plate has (`HOLE_SEGMENTS`).
+ */
+export const HOLE_SIDES = HOLE_SEGMENTS;
+
+/**
  * Triangles in the shape's own frame (`ConnectorShape`), wound counter-clockwise seen from outside,
  * an angle's openings cut through its ends and walled inside. `neck` is how much of a pin's neck to
- * make, in mm, none by default; any other shape ignores it.
+ * make, in mm, none by default; any other shape ignores it. `drilled` cuts an angle's mount holes
+ * through its legs (`ConnectorDrill`): the view draws them only close up, where they show, so that
+ * many brackets seen from afar cost what they did (`ConnectorLayer`), and the GLB always.
  */
-export function connectorMesh(shape: ConnectorShape, neck = 0): MeshData {
+export function connectorMesh(shape: ConnectorShape, neck = 0, drilled = false): MeshData {
   if (shape.kind === "pin") return turned(pinBands(shape, neck));
   const { ring, holes, y0, y1 } = profileOf(shape);
+  const cuts = drilled && shape.kind === "angle" ? drillCuts(shape, [ring, ...holes]) : [];
   // z, x and y are the prism's u, v and w: z × x = y. Naming z before x turns the rings the other
-  // way, so each is read backwards.
+  // way, so each is read backwards, and edge j of a ring of n is the prism's edge n − 2 − j.
   const zx = (r: readonly P2[]) => r.map(([x, z]) => [z, x] as P2).reverse();
-  return prismMesh({ ring: zx(ring), holes: holes.map(zx), from: y0, to: y1, axes: [2, 0, 1] });
+  const rings = [ring, ...holes];
+  const skipped = new Set(
+    cuts.map((c) => {
+      const n = (rings[c.ring] as readonly P2[]).length;
+      return `${c.ring} ${(n - 2 - c.edge + n) % n}`;
+    }),
+  );
+  const prism = prismMesh({
+    ring: zx(ring),
+    holes: holes.map(zx),
+    from: y0,
+    to: y1,
+    axes: [2, 0, 1],
+    skip: (k, i) => skipped.has(`${k} ${i}`),
+  });
+  if (cuts.length === 0 || shape.kind !== "angle") return prism;
+  return joinMeshes([prism, ...drilledFaces(rings, cuts, y0, y1), drillWalls(shape.drills)]);
 }
 
 /**
  * Sharp edges as pairs of end points (x, y, z each) in the shape's own frame (`ConnectorShape`), an
  * angle's openings included. `open` is the ring where a pin's known neck stops: an edge, never a
  * face. It is pairs of end points too, and closed: its last pair ends at its first point. It is
- * there only when some neck is, and is not among `edges`.
+ * there only when some neck is, and is not among `edges`. `rims` are an angle's mount holes at both
+ * faces of their legs, apart, as they show only on the drilled mesh (`connectorMesh`); there only
+ * when it has some.
  */
 export function connectorEdges(
   shape: ConnectorShape,
   neck = 0,
-): { edges: Float32Array; open?: Float32Array } {
+): { edges: Float32Array; open?: Float32Array; rims?: Float32Array } {
   const out: number[] = [];
   if (shape.kind === "pin") {
     const bands = pinBands(shape, neck);
@@ -84,7 +117,193 @@ export function connectorEdges(
       }
     }
   }
-  return { edges: Float32Array.from(out) };
+  const edges = Float32Array.from(out);
+  return shape.kind === "angle" && shape.drills.length > 0
+    ? { edges, rims: drillRims(shape.drills) }
+    : { edges };
+}
+
+// Mount holes.
+
+type Angle = Extract<ConnectorShape, { kind: "angle" }>;
+
+/** Each corner of a hole's polygon, the first at +x of its own plane's along-axis. */
+const HOLE_AROUND: readonly P2[] = Array.from({ length: HOLE_SIDES }, (_, i) => {
+  const deg = (360 * i) / HOLE_SIDES;
+  return [cosDeg(deg), sinDeg(deg)];
+});
+
+/**
+ * Corner `i` of a drill's polygon on the plane at `plane` along its axis: x, y, z. Every face and
+ * wall takes its corners from here, so they meet at the same 32-bit points.
+ */
+function drillPoint(d: ConnectorDrill, plane: number, i: number): V3 {
+  const [c, s] = HOLE_AROUND[i % HOLE_SIDES] as P2;
+  const r = d.d / 2;
+  const across = d.at + r * c;
+  const y = d.y + r * s;
+  return d.axis === "z" ? [across, y, plane] : [plane, y, across];
+}
+
+/** A side of the profile that a drill passes: its ring (0 the outline) and edge, and the drill. */
+interface Cut {
+  ring: number;
+  edge: number;
+  drill: ConnectorDrill;
+}
+
+/**
+ * The sides each drill passes, at its mounting face and at its leg's inner face: the one edge of a
+ * ring that lies on that plane and holds the hole across it (the catalog check's rule,
+ * `connector-shape.ts`). One that finds none, or two, breaks the shape's contract.
+ */
+function drillCuts(shape: Angle, rings: readonly (readonly P2[])[]): Cut[] {
+  const out: Cut[] = [];
+  for (const drill of shape.drills) {
+    // In a profile's [x, z]: the plane fixes z for a hole along z, x for one along x.
+    const k = drill.axis === "z" ? 1 : 0;
+    const o = drill.axis === "z" ? 0 : 1;
+    const r = drill.d / 2;
+    for (const plane of [drill.from, drill.to]) {
+      const found: Cut[] = [];
+      for (const [ring, points] of rings.entries()) {
+        for (const [edge, p] of points.entries()) {
+          const q = points[(edge + 1) % points.length] as P2;
+          if (p[k] !== plane || q[k] !== plane) continue;
+          const [lo, hi] = p[o] < q[o] ? [p[o], q[o]] : [q[o], p[o]];
+          if (drill.at - r >= lo && drill.at + r <= hi) found.push({ ring, edge, drill });
+        }
+      }
+      if (found.length !== 1) {
+        throw new Error(`a hole at ${drill.at} meets ${found.length} sides at ${plane}`);
+      }
+      out.push(found[0] as Cut);
+    }
+  }
+  return out;
+}
+
+/** Pushes a triangle wound to face `toward`. */
+function facing(out: number[], positions: readonly number[], t: readonly number[], toward: V3) {
+  const [a, b, c] = t as [number, number, number];
+  const p = (i: number): V3 => [
+    positions[3 * i] as number,
+    positions[3 * i + 1] as number,
+    positions[3 * i + 2] as number,
+  ];
+  const [pa, pb, pc] = [p(a), p(b), p(c)];
+  const u = [pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]];
+  const v = [pc[0] - pa[0], pc[1] - pa[1], pc[2] - pa[2]];
+  const n = [
+    (u[1] as number) * (v[2] as number) - (u[2] as number) * (v[1] as number),
+    (u[2] as number) * (v[0] as number) - (u[0] as number) * (v[2] as number),
+    (u[0] as number) * (v[1] as number) - (u[1] as number) * (v[0] as number),
+  ];
+  const ok =
+    (n[0] as number) * toward[0] + (n[1] as number) * toward[1] + (n[2] as number) * toward[2];
+  if (ok >= 0) out.push(a, b, c);
+  else out.push(a, c, b);
+}
+
+/**
+ * The sides the drills pass, each a rectangle across the width with its holes cut out: earcut's
+ * triangles (three's `ShapeUtils`, as `prismMesh` uses), flat, facing out of the solid. A ring
+ * runs counter-clockwise, an opening clockwise, so (dz, −dx) along an edge points out of either.
+ */
+function drilledFaces(
+  rings: readonly (readonly P2[])[],
+  cuts: readonly Cut[],
+  y0: number,
+  y1: number,
+): MeshData[] {
+  const sides = new Map<string, Cut[]>();
+  for (const c of cuts) {
+    const key = `${c.ring} ${c.edge}`;
+    sides.set(key, [...(sides.get(key) ?? []), c]);
+  }
+  const out: MeshData[] = [];
+  for (const group of sides.values()) {
+    const { ring, edge } = group[0] as Cut;
+    const points = rings[ring] as readonly P2[];
+    const P = points[edge] as P2;
+    const Q = points[(edge + 1) % points.length] as P2;
+    const L = Math.hypot(Q[0] - P[0], Q[1] - P[1]);
+    const dir: P2 = [(Q[0] - P[0]) / L, (Q[1] - P[1]) / L];
+    const normal: V3 = [dir[1], 0, -dir[0]];
+    const plane = (c: Cut) => (c.drill.axis === "z" ? P[1] : P[0]);
+    // The rectangle's corners, then each hole's, as earcut numbers them; and where each is on the
+    // side, along it from P and across it in y.
+    const corners: V3[] = [
+      [P[0], y0, P[1]],
+      [Q[0], y0, Q[1]],
+      [Q[0], y1, Q[1]],
+      [P[0], y1, P[1]],
+    ];
+    const holes = group.map((c) =>
+      Array.from({ length: HOLE_SIDES }, (_, i) => drillPoint(c.drill, plane(c), i)),
+    );
+    const flat = (v: V3) => new Vector2((v[0] - P[0]) * dir[0] + (v[2] - P[1]) * dir[1], v[1]);
+    const triangles = ShapeUtils.triangulateShape(
+      corners.map(flat),
+      holes.map((h) => h.map(flat)),
+    );
+    const positions = [...corners, ...holes.flat()].flat();
+    const indices: number[] = [];
+    for (const t of triangles) facing(indices, positions, t, normal);
+    out.push({
+      positions: Float32Array.from(positions),
+      normals: Float32Array.from(Array.from({ length: positions.length / 3 }, () => normal).flat()),
+      indices: Uint32Array.from(indices),
+    });
+  }
+  return out;
+}
+
+/** Each drill's wall: a quad between its two faces for each side of its polygon, facing its axis. */
+function drillWalls(drills: readonly ConnectorDrill[]): MeshData {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const indices: number[] = [];
+  for (const d of drills) {
+    const base = positions.length / 3;
+    for (let i = 0; i < HOLE_SIDES; i++) {
+      const [c, s] = HOLE_AROUND[i] as P2;
+      const inward: V3 = d.axis === "z" ? [-c, -s, 0] : [0, -s, -c];
+      for (const plane of [d.from, d.to]) {
+        positions.push(...drillPoint(d, plane, i));
+        normals.push(...inward);
+      }
+    }
+    for (let i = 0; i < HOLE_SIDES; i++) {
+      const [a0, a1] = [base + 2 * i, base + 2 * i + 1];
+      const j = (i + 1) % HOLE_SIDES;
+      const [b0, b1] = [base + 2 * j, base + 2 * j + 1];
+      // Toward the axis from the middle of this side.
+      const deg = (360 * (i + 0.5)) / HOLE_SIDES;
+      const [hc, hs] = [cosDeg(deg), sinDeg(deg)];
+      const toward: V3 = d.axis === "z" ? [-hc, -hs, 0] : [0, -hs, -hc];
+      facing(indices, positions, [a0, b0, b1], toward);
+      facing(indices, positions, [a0, b1, a1], toward);
+    }
+  }
+  return {
+    positions: Float32Array.from(positions),
+    normals: Float32Array.from(normals),
+    indices: Uint32Array.from(indices),
+  };
+}
+
+/** Each drill's polygon at both its faces, as pairs of end points: `connectorEdges`'s `rims`. */
+function drillRims(drills: readonly ConnectorDrill[]): Float32Array {
+  const out: number[] = [];
+  for (const d of drills) {
+    for (const plane of [d.from, d.to]) {
+      for (let i = 0; i < HOLE_SIDES; i++) {
+        out.push(...drillPoint(d, plane, i), ...drillPoint(d, plane, i + 1));
+      }
+    }
+  }
+  return Float32Array.from(out);
 }
 
 // Profiles swept along y.

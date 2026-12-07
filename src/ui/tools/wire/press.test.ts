@@ -152,8 +152,10 @@ function stage(m: Model, connectors: Connectors) {
             ],
           },
           estimated: [],
+          surface: { is: "steel", src: "default" },
         },
       },
+      connectorFasteners: [],
     },
   });
   layer.setShown(connectors !== "off");

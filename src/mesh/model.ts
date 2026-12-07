@@ -1,3 +1,4 @@
+import type { Surface } from "#catalog/schema/surface.ts";
 import type { ConnectorDrawing, ConnectorFidelity } from "#core/connector-shape.ts";
 import type { ConnectorReason } from "#core/derive/types.ts";
 import type { HoleType } from "#core/project-items/resolve.ts";
@@ -229,9 +230,80 @@ export interface ViewFastener {
   axis: V3;
   len: number;
   d: number;
+  /** What it is made of, which its colour is: its item's surface, or plain steel. */
+  surface: Surface;
   /** A connection whose every layer is context (gap X11): drawn as context, not in `bbox()`. */
   context?: boolean;
 }
+
+/**
+ * A fastener's shape as drawn, in its own frame: z along its hole's axis, out of the bar and
+ * through the bracket's leg; y along the bar's groove; x across it. Each from its item's sizes.
+ *
+ * - `hammer-screw`: a head under the groove's lips, `head_l` across the groove (turned to lock),
+ *   `head_w` along it and `head_h` deep below z = 0, its bearing face; a square neck `neck_w` a
+ *   side and `neck_h` high above it, in the slot; a shank `d` across, to `len` above z = 0.
+ * - `socket-screw`: a round head `dk` across and `k` high above z = 0, its bearing face, and a
+ *   shank `d` across, `len` below it. Its socket is not drawn.
+ * - `washer`: a ring `d2` across with a hole `d1` across, from z = 0 to `h`.
+ * - `hex-nut`: `s` across its flats, which run along the groove, from z = 0 to `m`, with a hole `d`
+ *   across.
+ * - `t-nut`: a body `l` square, `h − neck_h` deep below z = 0, its bearing face, and a neck
+ *   `neck_w` across the groove and `l` along it, `neck_h` high above it.
+ */
+export type FastenerShape =
+  | {
+      kind: "hammer-screw";
+      head_l: number;
+      head_w: number;
+      head_h: number;
+      neck_w: number;
+      neck_h: number;
+      d: number;
+      len: number;
+    }
+  | { kind: "socket-screw"; dk: number; k: number; d: number; len: number }
+  | { kind: "washer"; d1: number; d2: number; h: number }
+  | { kind: "hex-nut"; s: number; m: number; d: number }
+  | { kind: "t-nut"; l: number; h: number; neck_w: number; neck_h: number };
+
+/** One part of a fastener set at a mount hole, as drawn. */
+export interface ViewFastenerPart {
+  item: string;
+  shape: FastenerShape;
+  /** Where its own z = 0 is along the hole's axis, from the mount's plane, out of the bar. */
+  at_mm: number;
+  surface: Surface;
+  /** A size it is drawn from is estimated, or its set is inferred: it is drawn hatched. */
+  estimated?: true;
+}
+
+/**
+ * The fastener set at each mount hole of a posed connector (`connectorFasteners` in display.ts),
+ * or why none is drawn. A hole's frame is in its connector's (its pose's) frame: `origin` its
+ * centre on the mount's plane, `z` out of the bar through the leg, `y` along the bar's groove.
+ */
+export type ViewConnectorFasteners =
+  | {
+      record: string;
+      /** The system whose set it is, as the mount keys it. */
+      system: string;
+      /** The set is inferred (`fasteners_prov`), not read from a kit or an assembly page. */
+      inferred?: true;
+      holes: {
+        mount: number;
+        hole: number;
+        origin: V3;
+        y: V3;
+        z: V3;
+        parts: ViewFastenerPart[];
+      }[];
+    }
+  | {
+      record: string;
+      /** Words for the hover and the inspector: why its fasteners aren't drawn. */
+      none: string;
+    };
 
 export interface MeshInput {
   bars: Record<string, BarJson>;
@@ -248,5 +320,10 @@ export interface MeshInput {
      * `item` finds it, and its `neck_mm` says how much of a pin's neck to draw.
      */
     connectors: Record<string, ConnectorDrawing>;
+    /**
+     * The fastener sets at the posed connectors' mount holes, or why each has none drawn, in the
+     * records' order: one entry for each posed record whose item has mount holes.
+     */
+    connectorFasteners: ViewConnectorFasteners[];
   };
 }

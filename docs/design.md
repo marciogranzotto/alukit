@@ -23,8 +23,8 @@ with the version that takes it up. Calls left for the owner's review are marked 
 and calls 31–34; after the second acceptance run, 36–38; after the third, 39; after the fourth,
 40–44; call 6 has since been decided, under "UX redesign, S1" below; the later groups add theirs,
 up to 63–64 after the decided frame's ninth run, 65–67 for the traced sections, 68–71 for the end
-handles and the Move tool, 72–77 in "3D editing, E1", 78–79 in "3D editing, E0", 80–84 in "Gap X11", 85–89 in "3D editing, E2", 90–94 in "3D editing, E3", 95–99 in "3D editing, E4", 100–104 in "3D editing, E5", 105–107 in "3D editing, integration", 108 in "An end a failing joint claims", 109–114 in "Editing polish, core", 115–119 in "Editing polish, app", 120–124 in "Review fixes, joins", 125–129 in "Review fixes, machining and speed", 130–134 in "Review fixes, app", 135–137 in "Re-check fixes, core", 138–140 in "Re-check fixes, app", 141–143 in "The review's last items", 144–146 in "CI on Linux", 147–150 in "A price not given", 151–158 in "Catalog pictures", 159–169 in "Butt connectors in 3D", 170–173 in "Butt connectors in 3D: the designer review", 174–179 in "Butt connectors in 3D: the designer's re-check", 180–181 in "Butt connectors in 3D: the designer review's two look follow-ups", 182–184 in "The CT38 boxes" and 185–192 in "Forseti's L shapes"). Changed text is marked *2.3*. The build was not changed for this draft, except as the
-groups below record, from "After acceptance run 2" to "Forseti's L shapes". Notes are cited by
+handles and the Move tool, 72–77 in "3D editing, E1", 78–79 in "3D editing, E0", 80–84 in "Gap X11", 85–89 in "3D editing, E2", 90–94 in "3D editing, E3", 95–99 in "3D editing, E4", 100–104 in "3D editing, E5", 105–107 in "3D editing, integration", 108 in "An end a failing joint claims", 109–114 in "Editing polish, core", 115–119 in "Editing polish, app", 120–124 in "Review fixes, joins", 125–129 in "Review fixes, machining and speed", 130–134 in "Review fixes, app", 135–137 in "Re-check fixes, core", 138–140 in "Re-check fixes, app", 141–143 in "The review's last items", 144–146 in "CI on Linux", 147–150 in "A price not given", 151–158 in "Catalog pictures", 159–169 in "Butt connectors in 3D", 170–173 in "Butt connectors in 3D: the designer review", 174–179 in "Butt connectors in 3D: the designer's re-check", 180–181 in "Butt connectors in 3D: the designer review's two look follow-ups", 182–184 in "The CT38 boxes", 185–192 in "Forseti's L shapes" and 193–199 in "Real connectors"). Changed text is marked *2.3*. The build was not changed for this draft, except as the
+groups below record, from "After acceptance run 2" to "Real connectors". Notes are cited by
 name and decision number ("m4a 13" is decision 13 of
 [`notes/m4a-decisions.md`](notes/m4a-decisions.md)).
 
@@ -1282,6 +1282,34 @@ first. The golden cases and fixtures use the test catalogs, and none of their di
   range widened to 3.7–4.7 (call 190). Derive now seats and checks these heads on base 30, 45 and 50
   frames; no access hole is added.
 
+### Real connectors (2026-12-07)
+
+The owner, of the CT38-08 brackets: "it should not have purple color and it should look like the
+real thing, with the screws and everything". Connectors and fasteners now take the colour of what
+they are made of, an angle's mount holes are cut, and its fastener sets are drawn at them close up
+([`notes/real-connectors.md`](notes/real-connectors.md)). Each change has a test that failed first.
+The golden cases and fixtures use the test catalogs, whose items give no surface and no CT38-08,
+and none of their diagnostics moves; their connectors are drawn as steel.
+
+- §3.4: **`surface`** on a connector or a fastener, what its visible face is (aluminium, black
+  aluminium, zinc-plated, stainless, steel), apart from its alloy (`material`); without one it is
+  drawn as steel and the words say so (calls 193, 194). A mount's **`fasteners_prov`** says where
+  each set came from, `est` for an inferred one (call 198).
+- §8: **the purple and the gold are retired** (the owner's decision): bodies take `body.metal` by
+  surface, near-greys in each theme's band that keeps the 3:1 edge rule and the faint step (call
+  193). **Close up** (0.4 px/mm at the target), an angle's **mount holes are cut** and its
+  **fastener sets drawn**, hammer screws under the lips or screws into T-nuts, washers and nuts in
+  the set's order; from afar nothing changes, so the bracket lattice's budget holds and no shader
+  links (calls 195–197). The hover and the inspector say what it is made of, whether its screws are
+  drawn and from which system's set, inferred or not, or why none is.
+- §9: the GLB names a connector's material for its surface, cuts its holes, and gives each part of
+  its sets a node (calls 193, 196).
+- §11: **CT38-08's fastener sets**, from its three kits and an inferred base 30 set; the hammer
+  screws' heads (p. 58), PRT30-08 (p. 56) and the washers, nut and cap screws they use; surfaces
+  for the drawn connectors and those fasteners (calls 194, 198).
+- §5.4, §6: the sets count, so a project with CT38-08 buys them: on a frame of 16 bars and 24 brackets on base 40, 48 each of PAM408-20, ALM-8, APM-8 and PSM-8,
+  223.90 BRL more (1597.88 to 1821.78, measured). **`lock update` reports it** under "hardware bought" (call 199).
+
 ## Draft 2.2 — what changed (2026-11-26)
 
 - **A shoe mitred square to a strut (gap G-A; §4.5, §16).** A plane's `normal` may name a bar:
@@ -1614,8 +1642,8 @@ Fields marked † are needed only by later phases (D5), but the schema has them 
 | Kind | Fields beyond the envelope |
 |---|---|
 | **bar** | `shape`: `tslot`, `tube`, `rhs`, `rod`, `threaded-rod`, `flat`, `angle`, `channel`, `beam` or `rail`. `section` (a section id, §3.5); `system` (T-slot and rail bars); published `area_mm2`, `Ix_mm4`, `Iy_mm4`, `J_mm4`†, `Wx_mm3`†, `Wy_mm3`†; `core` (bore, tap size); tolerances† (straightness, twist; DIN EN 12020-2 / ABNT NBR 8116); `thread` (threaded rod); `rail` { `pitch_mm`, `E_min_mm`, `E_max_mm`, hole spec } (rails) |
-| **connector** | `subtype` (bracket, plate, end-connector, cube, gusset, hinge, splice); `fits` [systems]; `frame` (the connector's own axes, which give the rating directions their meaning; review m7); `mounts` [{ plane, holes, `fasteners` keyed by system: `{ "forseti:s40-c8": [{ item, qty }], "forseti:s45-c10": [ … ] }` }] (review B3); a fastener set may list a sleeve cut from bar stock, `{ "item", "inside": "through", "len_mm": "bore" \| <number> }`, set in the through bar's bore on the mount hole's axis (*2.1*, §4.5); a fastener set is used once per hole of its mount, so its `qty` counts per hole (*2.3*), and may hold a bought connector, which then sits at each of those holes (*2.3*, after the round-3 acceptance, below); `dims` (published dimensions under the standard's letters; one that gives a head diameter, `dk_mm` or `dw_mm`, gives the connector a head of its own, with `d_mm` the shank under it, `k_mm` its height and `rf_mm` a domed top's radius: *2.3*, after the round-3 acceptance, §4.5); `requires` [machining on the joined bars, e.g. an end tap M8 plus an access hole: `{ op, on, thread?, d_mm?, depth_mm?, from_end_mm?, at_mm?, at_holes?, face?, access_mm? }`, `on` naming the butting bar, the through bar or each; `at_mm` or `at_holes` its positions (*2.3*, below); a hole in the butting bar's side may name its `face` and the tool's room in front of its mouth, `access_mm`, and a mount's hole may name the `face` such a hole goes in from at it (*2.3*, after the round-4 acceptance, below; a connection's `hole_faces` names it over both: *2.3*, after the decided frame's ninth run, §4.5)]; `spacer_mm`; `overhang_mm`, how far a butting end face may reach past the face it bears on before a warning (*2.3*, §4.5); `body` (a cube's box); `pivot` { `height_mm`, `end_mm`, `range_deg` } (hinges); `splice` { the stud or plates, the tap it needs, `at_mm`: each stud's core (*2.3*) }; `shape`, how it is drawn and nothing else (*2.3*, below); `recipe: true` for a joint recipe (*2.3*, below) |
-| **fastener** | `subtype` (screw, bolt, nut, washer, t-nut, hammer-screw, insert, stud, …; *2.3*), `thread`, `length_mm`, `head` (DIN/ISO), `class`, `material`, `torque_Nm`, `dims` (published dimensions under the standard's letters; *2.3*); T-nuts and hammer screws add `fits` (the systems whose grooves they fit; *2.3*), `groove` and `insertion` (`drop-in` or `slide-in`); `standard` `{ id, src, ref, note }`, the standard it is made to and how that is known (`src`: its maker names it; `est`: read from its type), whose row fills the dimensions it does not state (*2.3*, §3.3, F2a); a blind fastener adds `hole_mm`, the hole its maker states, and `grip_min_mm` and `grip_max_mm`, the thickness it grips (*2.3*, §4.5) |
+| **connector** | `subtype` (bracket, plate, end-connector, cube, gusset, hinge, splice); `fits` [systems]; `frame` (the connector's own axes, which give the rating directions their meaning; review m7); `mounts` [{ plane, holes, `fasteners` keyed by system: `{ "forseti:s40-c8": [{ item, qty }], "forseti:s45-c10": [ … ] }` }] (review B3); a fastener set may list a sleeve cut from bar stock, `{ "item", "inside": "through", "len_mm": "bore" \| <number> }`, set in the through bar's bore on the mount hole's axis (*2.1*, §4.5); a fastener set is used once per hole of its mount, so its `qty` counts per hole (*2.3*), and may hold a bought connector, which then sits at each of those holes (*2.3*, after the round-3 acceptance, below); `dims` (published dimensions under the standard's letters; one that gives a head diameter, `dk_mm` or `dw_mm`, gives the connector a head of its own, with `d_mm` the shank under it, `k_mm` its height and `rf_mm` a domed top's radius: *2.3*, after the round-3 acceptance, §4.5); `requires` [machining on the joined bars, e.g. an end tap M8 plus an access hole: `{ op, on, thread?, d_mm?, depth_mm?, from_end_mm?, at_mm?, at_holes?, face?, access_mm? }`, `on` naming the butting bar, the through bar or each; `at_mm` or `at_holes` its positions (*2.3*, below); a hole in the butting bar's side may name its `face` and the tool's room in front of its mouth, `access_mm`, and a mount's hole may name the `face` such a hole goes in from at it (*2.3*, after the round-4 acceptance, below; a connection's `hole_faces` names it over both: *2.3*, after the decided frame's ninth run, §4.5)]; `spacer_mm`; `overhang_mm`, how far a butting end face may reach past the face it bears on before a warning (*2.3*, §4.5); `body` (a cube's box); `pivot` { `height_mm`, `end_mm`, `range_deg` } (hinges); `splice` { the stud or plates, the tap it needs, `at_mm`: each stud's core (*2.3*) }; `shape`, how it is drawn and nothing else (*2.3*, below); `recipe: true` for a joint recipe (*2.3*, below); `surface` `{ is, src, note? }`, what its visible face is (`aluminium`, `aluminium-black`, `zinc-plated`, `stainless` or `steel`; `src` or `est`), which colours it in the view and the GLB and is not its alloy (`material`); an item without one is drawn as `steel`, and the words say its catalog does not say (*2.3*, Real connectors, calls 193, 194); a mount's `fasteners_prov`, keyed as its `fasteners`, says where each set came from, `est` for one inferred, which is drawn hatched (*2.3*, Real connectors, call 198) |
+| **fastener** | `subtype` (screw, bolt, nut, washer, t-nut, hammer-screw, insert, stud, …; *2.3*), `thread`, `length_mm`, `head` (DIN/ISO), `class`, `material`, `torque_Nm`, `dims` (published dimensions under the standard's letters; *2.3*); T-nuts and hammer screws add `fits` (the systems whose grooves they fit; *2.3*), `groove` and `insertion` (`drop-in` or `slide-in`); `standard` `{ id, src, ref, note }`, the standard it is made to and how that is known (`src`: its maker names it; `est`: read from its type), whose row fills the dimensions it does not state (*2.3*, §3.3, F2a); a blind fastener adds `hole_mm`, the hole its maker states, and `grip_min_mm` and `grip_max_mm`, the thickness it grips (*2.3*, §4.5); `surface`, as a connector's (*2.3*, Real connectors, call 194); a hammer screw's `dims` may give its head's `head_l_mm`, `head_w_mm` and `neck_h_mm`, `neck_w_mm`, with `k_mm` the head and neck together, and a T-nut's `l_mm`, `h_mm`, `neck_w_mm` and `neck_h_mm`, from which its set is drawn (*2.3*, Real connectors, call 197) |
 | **carriage** | `rail_system`; `dims`; the datum `run` (*2.1*): the point that sits on the rail's running-face centre line (§4.7); usually `clone_of` an item in a reference catalog (§3.2) |
 | **accessory** | feet, casters, handles: a free-text `subtype`, `thread`, `fits`, `dims` |
 | **panel** | sheet stock: `thickness_mm`, `material`; sheet sizes are offers. No mass field: its mass follows from its thickness and its material (*2.3*) |
@@ -4447,8 +4475,15 @@ selection; fitting keeps the view's direction, since `fitToBox` turns it to the 
   with a wider one for a countersink or counterbore. Hardware uses simple parametric meshes, or a
   GLB per item where one exists. A face connection's fasteners are drawn on their axes.
 - *2.3* (bc; calls 164, 166, 168 and 169): **a butt's corner brackets and pins** are drawn at their
-  records' poses, when their item can be drawn (§3.4, §4.5). Their sets' screws, nuts, washers,
-  T-nuts and sleeves aren't.
+  records' poses, when their item can be drawn (§3.4, §4.5). *2.3* (Real connectors; calls
+  195–197): close up, from 0.4 px a millimetre at the camera's target, an angle's mount holes are
+  cut through its legs and its fastener sets are drawn at them, each part a simple solid of its
+  item's sizes stacked from the groove out: a hammer screw's head under the groove's lips, its
+  washers and nut on the leg; or a screw's washers and head on the leg, its T-nut under the lips.
+  From afar each is drawn uncut, with no set, so the bracket lattice costs what it did. A set
+  that is inferred, or a part with a size estimated, is hatched. A hole off its leg's flat face is
+  not cut, a joint whose catalog gives no set for its systems has none drawn, and the hover and
+  the inspector say why. Sleeves, threads and a spring washer's split aren't drawn.
   - **How they look.** A body is translucent when it's a box or context, and opaque
     otherwise. *2.3* An assumed one's is faint, 0.4 of a translucent body's opacity, whatever else
     it is, so it differs from a placed box by its whole body too (call 181). Edges are solid for a
@@ -4459,8 +4494,10 @@ selection; fitting keeps the view's direction, since `fitToBox` turns it to the 
     value it's drawn from is estimated, or when it's a partial pin with no open ring. Edges are
     drawn opaque, except on a ghosted connector, where they fade. An edge takes the first of the
     theme's colours that stands out from its body by 3:1, or, if none does, the one that stands out
-    most. The colours are theme tokens (`body.connector`, `edge.connector`, `edge.assumed` and
-    `edge.otherInk`). The hover and the inspector say in words how certain the place is and how
+    most. The colours are theme tokens (`edge.connector`, `edge.assumed` and `edge.otherInk`; *2.3*
+    the bodies' `body.metal`, one for each surface the item gives, or steel: calls 193, 194).
+    *2.3* A connector or a fastener is drawn in the colour of what it is made of, as a bar is by
+    its finish: the purple and the gold are gone (the owner's decision, 2026-12-07). The hover and the inspector say in words how certain the place is and how
     exact the drawing is.
   - **Picking.** A click on one in Select selects its joint. The other tools pass through
     connectors, so a click gives a tool the same target whether they're shown or not. Joint markers
@@ -4589,8 +4626,12 @@ hand edit today unless it says otherwise.
     can't show that its place is a guess. Their nodes are in order of connection and then number,
     named `<id> <item>`, with the pose as the node's matrix. One mesh per item, neck and material is
     shared, and only a pin's mesh uses the neck. The material is `context, translucent` for
-    context, `connector, translucent` for a box, and `connector` for anything else, in the
-    export's own connector colour. The `extras` are `kind: "connector"`, `id`, `connection`, `item`,
+    context; *2.3* otherwise it is named for the item's surface (`steel` when it gives none), in
+    the export's colour for it, and translucent for a box (`steel, translucent`): call 193. *2.3*
+    An angle's mount holes are cut through its mesh, and after each connector's node come its
+    fastener sets' parts, one node each, `<connector>.<mount>.<hole>.<n> <item>`, in its pose,
+    with `extras` `kind: "fastener"`, `connector`, `item`, the `sku` and `estimated: true` where
+    the set is inferred or a size estimated (call 196). The `extras` are `kind: "connector"`, `id`, `connection`, `item`,
     `fidelity`, `placed_by`, and the `sku` when there is one or, for context, `context: true` and no
     SKU. The ring where a pin's known neck stops is an edge, so it isn't in the file, and
     `fidelity: "partial"` says that the rest isn't known. `bbox()` leaves connectors out (§4.9).
@@ -4767,6 +4808,13 @@ Vite's HMR socket into every user's runtime, a second surface to secure, so it i
      "Forseti's L shapes": the pins of bases 30, 45 and 50 (CN30-01, CN30-01R, CN45-01, and
      CN50-01, the same part as CN40-01) have their heads too, with no cross hole: its depth for
      those bases isn't read. An entry of `MODELLED_CONNECTORS` may also cite a shop drawing's URL.
+     *2.3*, "Real connectors": CT38-08's mounts have fastener sets, from the shop's kits
+     CT38-08-K4050 (bases 40 and 50: PAM408-20, ALM-8, APM-8, PSM-8), K45B (base 45 básico,
+     PAM458-20) and K45P (base 45 parafuso, PCI8-20 into a hex nut), and on base 30 an inferred
+     set (`est`: PCI8-16 into PRT30-08, p. 56); call 198. The hammer screws' heads come from
+     p. 58, PRT30-08 from p. 56; ALM, APM, PSM and PCI8 are new fragments. Each drawn connector and
+     each fastener its sets use says what it is made of (`surface`), read from its shop name
+     ("aço galvanizado", "inox", "pintura eletrostática preta", "alumínio"); call 194.
 5. **Services.** The machining services guide (56 pages, outside the API: mitre 1–60°, threads,
    connector holes, access holes, parallel holes) goes into `services.json` by hand, with page
    references. Not in v1 (*2.3*; §3.1): v1 prices machining by covering cost lines.
@@ -5829,6 +5877,50 @@ comparison with the version before, and the rest of the browser and accessibilit
      card now suggests CT38-08, the same 38 × 38 × 28 bracket for M8, which suits an 8 mm groove
      at least as well. The rule is kept, with no case for one connector; the editing scenarios'
      frame (A1 to A15) is now joined with CT38-08 (§8; `forseti-l-shapes` 10).
+193. *New in 2.3, Real connectors, decided by the owner; the tones are a call.* "It should not
+     have purple color and it should look like the real thing, with the screws and everything"
+     (2026-12-07). The purple connector body and the gold fastener are retired: a connector or a
+     fastener is drawn in the colour of what it is made of (`body.metal`, by `surface`), near-greys
+     in the finishes' order, black aluminium darkest and zinc plate the bluest. Each theme's lie in
+     the one band of lightness the connector rules leave: dark enough that both edge inks stand 3:1
+     off them at rest, light enough that an assumed body's faint step shows (1.15:1). So they are
+     darker than the bars' finishes in the dark theme and lighter in the light one, where black
+     aluminium is a dark grey. The export has its own (`METAL`), aluminium and black aluminium as
+     its anodised and black bars, steel as its steel (§8, §9; `real-connectors` 1).
+194. *New in 2.3, Real connectors, a call.* What an item's visible face is made of is its own
+     field, `surface`, not its `material`, which names an alloy for its mass. An item without one is
+     drawn as steel, the most common case, and the inspector and the hover say "drawn as steel: its
+     catalog doesn't say what it is made of". Only the drawn connectors and the fasteners their sets
+     use have one so far (§3.4, §11; `real-connectors` 2).
+195. *New in 2.3, Real connectors, a call.* An angle's mount holes are cut square through their
+     legs. A hole its leg has no flat inner face for (under the other leg, a chamfer or a strut, or
+     on a round tip) is neither cut nor given a fastener set; the shape is still drawn, since its
+     outline holds, and `catalog check` warns (`connector-hole`). No Forseti bracket has one (§3.4,
+     §8; `real-connectors` 3).
+196. *New in 2.3, Real connectors, a call.* Holes and sets are drawn close up only: from 0.4 px a
+     millimetre at the camera's target, where a 9 mm hole is 3.6 px across. From afar a bracket is
+     drawn uncut, with no set, so the bracket lattice's 1,344 cost what they did (150,000
+     triangles); the layer counts the close-up triangles apart (`detail`). It steps, as the dashes
+     do, and changes only what is visible, so no shader links. The GLB has them always (§8, §9;
+     `real-connectors` 4).
+197. *New in 2.3, Real connectors, a call.* A set stacks from the groove out, as the vendor's kits
+     go together: a hammer screw's head bears under the groove's lips (`lip_mm` below the face) with
+     its washers, in the set's order, and its nut on the leg; a screw from above has its washers and
+     head on the leg and its T-nut bearing under the lips, or a hex nut's top at the lips in a groove
+     that holds one. Its head lies across the groove, its width along it. Each part is a simple
+     solid of its item's sizes (a box head, a cylinder shank, a washer's ring, a hexagon nut); no
+     size is made up, so a part with one missing draws no set at that connector, and says so (§8;
+     `real-connectors` 5).
+198. *New in 2.3, Real connectors, a call.* CT38-08's sets are its kits' (bases 40, 45 básico, 45
+     parafuso and 50). On base 30 no kit or page gives one, so its set is inferred and marked `est`:
+     the shop's M8 T-nut for bases 30 and 40 (PRT30-08), a cap screw, and the washers every other
+     CT38-08 kit has; the screw is the longest sold that stays above the groove's floor (PCI8-16).
+     Without it a base 30 frame would report a missing set. Sets now count in the BOM and the price
+     (§5.4, §11; `real-connectors` 6).
+199. *New in 2.3, Real connectors, a call.* `lock update` reports what a refresh adds to or takes
+     from the hardware bought, item by item with its count before and after ("hardware bought"),
+     beside the cut and the machining, in its text, its JSON (`hardware`) and the app's notice
+     (§6; `real-connectors` 7).
 
 ## 15. Review 1 resolution
 

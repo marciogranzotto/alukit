@@ -103,10 +103,24 @@ const VIEW_DARK = {
     part: 0x7f9fc2,
     custom: 0xc9a27a,
     hole: 0x15181c,
-    fastener: 0xc9a227,
     neutral: 0x9aa1a8,
     context: 0xa9b0b8,
-    connector: 0x625a86,
+    /**
+     * Bought connectors and fasteners, by what they are made of (`surface.ts`), as near-greys in
+     * the finishes' order: black aluminium darkest, then plain steel, stainless, aluminium, and
+     * zinc plate, the bluest. The owner's decision of 2026-12-07 retired the purple and the gold.
+     * Each theme's lie in a band of lightness the connector rules leave: dark enough that both
+     * edge inks stand 3:1 off them, light enough that a faint (assumed) body's step shows, 1.15:1
+     * (theme.test.ts). So they are darker than the bars' finishes here and lighter in the light
+     * theme, where black aluminium is a dark grey.
+     */
+    metal: {
+      aluminium: 0x7b828a,
+      "aluminium-black": 0x50565e,
+      "zinc-plated": 0x778597,
+      stainless: 0x6e7175,
+      steel: 0x5f666d,
+    },
   },
   cut: [1.12, 1.1, 1.04],
   translucent: 0.35,
@@ -154,10 +168,15 @@ const VIEW_LIGHT = {
     part: 0x4a86c5,
     custom: 0xa9773f,
     hole: 0x30353b,
-    fastener: 0xa8841a,
     neutral: 0x6f7780,
     context: 0x7d858e,
-    connector: 0x9a94c8,
+    metal: {
+      aluminium: 0x979fa8,
+      "aluminium-black": 0x6e747b,
+      "zinc-plated": 0x94a3b4,
+      stainless: 0x8d9196,
+      steel: 0x7f868e,
+    },
   },
   fog: { colour: 0xe2e6ea, near: -0.6, far: 4 },
   edge: {

@@ -1,3 +1,4 @@
+import type { Surface } from "#catalog/schema/surface.ts";
 import type { BarJson } from "./model.ts";
 
 /**
@@ -22,14 +23,25 @@ export const COLOURS = {
   placeholderEdge: 0xa9cdf0,
   /** Context (X11): a wall, a floor, a bench the frame stands beside; drawn, not built. */
   context: 0xa7adb4,
-  fastener: 0xc9a227,
-  /** A bought connector, drawn from its data (bc). A box of one is translucent in the same tone. */
-  connector: 0x4f9d98,
   edge: 0x15181c,
   selected: 0xff9f1c,
   /** What a tool has picked (a connection's bars): the viewer's only, as the selection is. */
   highlight: 0x38bdf8,
 } as const;
+
+/**
+ * A bought connector or fastener by what it is made of (its item's surface, `surface.ts`), as a
+ * bar by its finish: aluminium as an anodised bar, black aluminium as a black one, plain steel as
+ * a bar with no finish. A box of a connector is translucent in the same tone. They replaced the
+ * export's teal connector and gold fastener (the owner's decision of 2026-12-07).
+ */
+export const METAL: Readonly<Record<Surface, number>> = {
+  aluminium: COLOURS.anodised,
+  "aluminium-black": COLOURS.black,
+  "zinc-plated": 0xc0cad6,
+  stainless: 0xaaaeb2,
+  steel: COLOURS.steel,
+};
 
 /**
  * The opacity of a translucent body: a placeholder, an item with no box (a marker), or context

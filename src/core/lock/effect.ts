@@ -42,9 +42,21 @@ export interface MachiningChange {
 /** A diagnostic of derive's that a refresh adds or removes, as derive gives it. */
 export type DiagnosticChange = Diagnostic & { change: "added" | "removed" };
 
+/**
+ * A counted item that is not a bar or a part, whose count a refresh changes (§5.4: connectors,
+ * fastener sets, stacks): a fastener set a catalog adds to a connector is bought at every hole,
+ * so it goes on the BOM and the order. `opt` is the item's options, as the BOM keys a line.
+ */
+export interface HardwareChange {
+  item: string;
+  opt: Readonly<Record<string, string>>;
+  qty: [number, number];
+}
+
 export interface LockEffect {
   cut: CutChange[];
   machining: MachiningChange[];
+  hardware: HardwareChange[];
   diagnostics: DiagnosticChange[];
 }
 
@@ -153,11 +165,46 @@ export function diagnosticsEffect(a: Derived, b: Derived): DiagnosticChange[] {
   ];
 }
 
-/** All three, from the two models. */
+/** What the built model counts of each hardware item, by item and options; context left out. */
+function hardwareCounts(d: Derived): Map<string, HardwareChange> {
+  const out = new Map<string, HardwareChange>();
+  for (const h of d.hardware) {
+    if (h.context) continue;
+    const opt = Object.fromEntries(Object.entries(h.opt).sort(([x], [y]) => compareIds(x, y)));
+    const key = JSON.stringify([h.item, opt]);
+    const c = out.get(key) ?? { item: h.item, opt, qty: [0, 0] };
+    c.qty[0] += h.qty;
+    out.set(key, c);
+  }
+  return out;
+}
+
+/**
+ * The hardware counts a refresh changes (connectors, fastener sets, stacks: §5.4), in item order
+ * and then by options, with each count before and after; context left out, as the BOM leaves it.
+ */
+export function hardwareEffect(a: Derived, b: Derived): HardwareChange[] {
+  const was = hardwareCounts(a);
+  const now = hardwareCounts(b);
+  const out: HardwareChange[] = [];
+  for (const key of new Set([...was.keys(), ...now.keys()])) {
+    const x = was.get(key);
+    const y = now.get(key);
+    const qty: [number, number] = [x?.qty[0] ?? 0, y?.qty[0] ?? 0];
+    if (qty[0] === qty[1]) continue;
+    const { item, opt } = (x ?? y) as HardwareChange;
+    out.push({ item, opt, qty });
+  }
+  const optKey = (c: HardwareChange) => JSON.stringify(c.opt);
+  return out.sort((p, q) => compareIds(p.item, q.item) || compareIds(optKey(p), optKey(q)));
+}
+
+/** All four, from the two models. */
 export function effectOf(a: Derived, b: Derived): LockEffect {
   return {
     cut: cutEffect(a, b),
     machining: machiningEffect(a, b),
+    hardware: hardwareEffect(a, b),
     diagnostics: diagnosticsEffect(a, b),
   };
 }

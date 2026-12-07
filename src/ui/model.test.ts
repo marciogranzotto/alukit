@@ -28,6 +28,7 @@ describe("meshInput", () => {
         ],
       },
       estimated: [],
+      surface: { is: "aluminium", src: "src" },
     };
     const derived = { bars: {}, parts: {}, connectors: [record] };
     const display = {

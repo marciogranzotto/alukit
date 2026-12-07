@@ -14,6 +14,7 @@
   },
   "items": {
     "CN40-01": {
+      "surface": { "is": "zinc-plated", "src": "src", "note": "the shop's text for the quick connectors 90° says 'Conjunto em aço galvanizado'" },
       "dims": {
         "dk_mm": { "v": 18, "src": "src", "note": "A: the pin's head" },
         "d_mm": {
@@ -64,6 +65,7 @@
       ]
     },
     "CN30-01": {
+      "surface": { "is": "zinc-plated", "src": "src", "note": "the shop's text for the quick connectors 90° says 'Conjunto em aço galvanizado'" },
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/wp-content/uploads/2026/03/CN30-01.webp",
@@ -124,6 +126,7 @@
       }
     },
     "CN45-01": {
+      "surface": { "is": "zinc-plated", "src": "src", "note": "the shop's text for the quick connectors 90° says 'Conjunto em aço galvanizado'" },
       "prov": {
         "src": "src",
         "ref": "url:https://loja.forsetisolucoes.com.br/wp-content/uploads/2026/03/CN45-01.webp",
@@ -150,6 +153,7 @@
       }
     },
     "CN50-01": {
+      "surface": { "is": "zinc-plated", "src": "src", "note": "the shop's text for the quick connectors 90° says 'Conjunto em aço galvanizado'" },
       "prov": {
         "src": "src",
         "ref": "pdf:catalogo_forsetiA4.pdf#p24",

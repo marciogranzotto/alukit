@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COLOURS as EXPORT } from "../mesh/style.ts";
+import { COLOURS as EXPORT, METAL } from "../mesh/style.ts";
 import type { Model } from "../ui/model.ts";
 import { itemSwatches, viewTheme } from "../ui/theme/tokens.ts";
 import {
@@ -103,8 +103,23 @@ describe("the view's theme", () => {
             })
           : [rgb(painted)];
 
-      it(`${t}: has a colour for the body, the solid edge, the dashed one and its other ink`, () => {
-        for (const c of [v.body.connector, v.edge.connector, v.edge.assumed, v.edge.otherInk]) {
+      /** Its bodies: one for each thing a connector or fastener is made of (2026-12-07). */
+      const metals = Object.entries(v.body.metal);
+
+      it(`${t}: has a colour for each metal, the solid edge, the dashed one and its other ink`, () => {
+        expect(metals.map(([m]) => m).sort()).toEqual([
+          "aluminium",
+          "aluminium-black",
+          "stainless",
+          "steel",
+          "zinc-plated",
+        ]);
+        for (const c of [
+          ...metals.map(([, c]) => c),
+          v.edge.connector,
+          v.edge.assumed,
+          v.edge.otherInk,
+        ]) {
           expect(c).toBeTypeOf("number");
         }
         expect(v.edge.assumed).not.toBe(v.edge.connector);
@@ -113,23 +128,32 @@ describe("the view's theme", () => {
       it.each([
         ["solid", "connector"],
         ["dashed", "assumed"],
-      ] as const)(`${t}: a %s edge stands 3:1 off both backgrounds and its body`, (_, edge) => {
-        const own = v.edge[edge];
-        expect(least(own, v.background.map(rgb))).toBeGreaterThanOrEqual(3);
-        for (const translucent of [false, true]) {
-          expect(least(own, bodies(v.body.connector, translucent))).toBeGreaterThanOrEqual(3);
-          // So at rest the view draws it in its own colour, never the other ink.
-          expect(connectorInk(v, [own], v.body.connector, translucent)).toBe(own);
-        }
-      });
+      ] as const)(
+        `${t}: a %s edge stands 3:1 off both backgrounds and its body, whatever its metal`,
+        (_, edge) => {
+          const own = v.edge[edge];
+          expect(least(own, v.background.map(rgb))).toBeGreaterThanOrEqual(3);
+          for (const [metal, body] of metals) {
+            for (const translucent of [false, true]) {
+              expect(least(own, bodies(body, translucent)), metal).toBeGreaterThanOrEqual(3);
+              // So at rest the view draws it in its own colour, never the other ink.
+              expect(connectorInk(v, [own], body, translucent), metal).toBe(own);
+            }
+          }
+        },
+      );
 
       // Not every state: hover over an item's colour is in the dark theme's own test below.
       it(`${t}: its edges stand 3:1 off its body selected or hovered in its own colour, picked by a tool, as context, with no swatch, and at rest in each item's colour`, () => {
         const swatches = [...SWATCHES[t]];
         expect(swatches.length).toBe(9);
         const painted: Record<string, number> = {
-          selected: mix(v.body.connector, v.selection, MIX.selected),
-          hovered: mix(v.body.connector, v.hover, MIX.hover),
+          ...Object.fromEntries(
+            metals.flatMap(([m, c]) => [
+              [`${m} selected`, mix(c, v.selection, MIX.selected)],
+              [`${m} hovered`, mix(c, v.hover, MIX.hover)],
+            ]),
+          ),
           picked: v.tool,
           context: v.body.context,
           "no swatch": v.body.neutral,
@@ -174,7 +198,12 @@ describe("the view's theme", () => {
       // The inks the app offers a hovered edge are its own, then the other ink. Hover over an
       // item's colour can leave both short of 3:1 (the note's known limits).
       const v = viewTheme("dark");
-      const tones = [v.body.connector, v.body.context, v.body.neutral, ...SWATCHES.dark];
+      const tones = [
+        ...Object.values(v.body.metal),
+        v.body.context,
+        v.body.neutral,
+        ...SWATCHES.dark,
+      ];
       let first = 0;
       let best = 0;
       for (const tone of tones) {
@@ -196,8 +225,8 @@ describe("the view's theme", () => {
           }
         }
       }
-      // Both paths are taken, so each is tested: 12 colours, opaque and translucent, two edges.
-      expect(first + best).toBe(48);
+      // Both paths are taken, so each is tested: 16 colours, opaque and translucent, two edges.
+      expect(first + best).toBe(64);
       expect(first).toBeGreaterThan(0);
       expect(best).toBeGreaterThan(0);
     });
@@ -312,14 +341,19 @@ describe("the view's theme", () => {
       "%s: an assumed body's fainter fill stands off the background, and a placed box's off it",
       (t) => {
         const v = viewTheme(t);
-        const body = rgb(v.body.connector);
-        const filled = (bg: number, opacity: number) =>
-          over(over(rgb(bg), body, opacity), body, opacity);
         const faint = ASSUMED_FILL * v.translucent;
         expect(faint).toBeLessThan(v.translucent);
-        for (const bg of v.background) {
-          expect(ratio(filled(bg, faint), rgb(bg))).toBeGreaterThanOrEqual(1.15);
-          expect(ratio(filled(bg, v.translucent), filled(bg, faint))).toBeGreaterThanOrEqual(1.15);
+        for (const [metal, c] of Object.entries(v.body.metal)) {
+          const body = rgb(c);
+          const filled = (bg: number, opacity: number) =>
+            over(over(rgb(bg), body, opacity), body, opacity);
+          for (const bg of v.background) {
+            expect(ratio(filled(bg, faint), rgb(bg)), metal).toBeGreaterThanOrEqual(1.15);
+            expect(
+              ratio(filled(bg, v.translucent), filled(bg, faint)),
+              metal,
+            ).toBeGreaterThanOrEqual(1.15);
+          }
         }
       },
     );
@@ -334,6 +368,56 @@ describe("the view's theme", () => {
       edge: 0x15181c,
     });
   });
+
+  /**
+   * The owner's call of 2026-12-07: a connector "should not have purple color and it should look
+   * like the real thing". No body colour of either theme, nor any of the export's, is a purple: a
+   * hue from 240° to 330° with any saturation to speak of: the retired bodies were 0x625a86 (251°)
+   * and 0x9a94c8 (247°). A metal is a grey, or nearly one.
+   */
+  it.each(["dark", "light"] as const)(
+    "%s: paints no body purple, and every metal nearly grey",
+    (t) => {
+      const hsl = (c: number) => {
+        const [r, g, b] = [(c >> 16) & 255, (c >> 8) & 255, c & 255].map((x) => x / 255) as [
+          number,
+          number,
+          number,
+        ];
+        const hi = Math.max(r, g, b);
+        const lo = Math.min(r, g, b);
+        const l = (hi + lo) / 2;
+        const d = hi - lo;
+        const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+        const h =
+          d === 0
+            ? 0
+            : hi === r
+              ? (60 * ((g - b) / d) + 360) % 360
+              : hi === g
+                ? 60 * ((b - r) / d) + 120
+                : 60 * ((r - g) / d) + 240;
+        return { h, s };
+      };
+      const purple = (c: number) => {
+        const { h, s } = hsl(c);
+        return s > 0.15 && h >= 240 && h <= 330;
+      };
+      const v = viewTheme(t);
+      const { metal, ...rest } = v.body;
+      const all = {
+        ...rest,
+        ...metal,
+        ...EXPORT,
+        ...Object.fromEntries(Object.entries(METAL).map(([k, c]) => [`export ${k}`, c])),
+      };
+      for (const [name, c] of Object.entries(all))
+        expect(purple(c), `${name} #${c.toString(16)}`).toBe(false);
+      for (const [name, c] of Object.entries({ ...metal, ...METAL })) {
+        expect(hsl(c).s, name).toBeLessThan(0.25);
+      }
+    },
+  );
 
   it("mixes in sRGB", () => {
     expect(mix(0x000000, 0xffffff, 0.5)).toBe(0x808080);

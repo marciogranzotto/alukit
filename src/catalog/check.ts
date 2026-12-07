@@ -1,4 +1,4 @@
-import { connectorShapeProblems } from "#core/connector-shape.ts";
+import { connectorHoleProblems, connectorShapeProblems } from "#core/connector-shape.ts";
 import { compareIds } from "#core/ids.ts";
 import { snapInt } from "#core/quantum.ts";
 import { type SectionProperties, sectionProperties } from "#core/section-properties.ts";
@@ -221,6 +221,12 @@ export function checkCatalog(
       // the values themselves make one.
       for (const p of connectorShapeProblems(it)) {
         add("error", "connector-shape", p.message, li.files, li.id, p.field);
+      }
+      // A mount hole the drawn leg has no flat face for is neither cut nor given a fastener set;
+      // the bracket is drawn and counted all the same, so it is a warning (2026-12-07).
+      for (const p of connectorHoleProblems(it)) {
+        const message = `${p.message}: it is not cut, and no fastener set is drawn at it`;
+        add("warn", "connector-hole", message, li.files, li.id, p.field);
       }
       // A splice taps one core per stud (acceptance gap A8): its positions number its studs.
       const sp = it.splice;

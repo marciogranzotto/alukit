@@ -1,4 +1,5 @@
 import type { BuiltSection } from "#catalog/link.ts";
+import { DEFAULT_SURFACE, surfaceOf } from "#catalog/schema/surface.ts";
 import { type ConnectorDrawing, connectorDrawing } from "#core/connector-shape.ts";
 import type { Derived } from "#core/derive/derive.ts";
 import { compareIds } from "#core/ids.ts";
@@ -9,6 +10,7 @@ import { QUANTUM, quantize } from "#core/quantum.ts";
 import { threadDiameter } from "#core/threads.ts";
 import { TOL } from "#core/tolerances.ts";
 import { addScaled, type V3 } from "#core/vec.ts";
+import { connectorFasteners } from "./fastener-sets.ts";
 import type {
   MeshInput,
   ViewBar,
@@ -126,12 +128,14 @@ export function meshDisplay(derived: Derived, items: ItemSource): MeshInput["dis
       ...(pm ? { mass_kg: mass((b.lengths.centre * pm.v) / 1000), mass_src: pm.src } : {}),
     };
   }
+  const connectors = displayConnectors(derived, own);
   return {
     bars,
     sections,
     parts: displayParts(derived, own),
     fasteners: displayFasteners(derived, own),
-    connectors: displayConnectors(derived, own),
+    connectors,
+    connectorFasteners: connectorFasteners(derived, own.source, connectors),
   };
 }
 
@@ -198,10 +202,13 @@ export function displayFasteners(derived: Derived, own: OwnItems): ViewFastener[
   for (const [id, f] of derived.fastenings) {
     if (!f.fastener) continue;
     const found = own.source.item(f.fastener.item);
-    const it = found.ok ? (found.item as { thread?: unknown }) : {};
+    const it = found.ok ? (found.item as { thread?: unknown; kind?: string }) : {};
     const bar = found.ok ? found.bar : undefined;
     const thread = typeof it.thread === "string" ? it.thread : bar?.thread;
     const d = (thread ? threadDiameter(thread) : undefined) ?? 6;
+    // A fastener item's surface; bar stock (a threaded rod) gives none, so it is plain steel.
+    const surface =
+      found.ok && found.item.kind === "fastener" ? surfaceOf(found.item).is : DEFAULT_SURFACE;
     for (const st of f.stations) {
       const first = st.layers[0];
       const last = st.layers[st.layers.length - 1];
@@ -217,6 +224,7 @@ export function displayFasteners(derived: Derived, own: OwnItems): ViewFastener[
         axis: st.axis,
         len: len(last.to),
         d,
+        surface,
         ...(f.context ? { context: true } : {}),
       });
     }

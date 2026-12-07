@@ -139,10 +139,11 @@ describe("what a ray reaches (bc)", () => {
       ],
     },
     estimated: [],
+    surface: { is: "steel", src: "default" },
   };
   const layer = (connectors: readonly ConnectorJson[]) => {
     const l = new ConnectorLayer(viewTheme("dark"), () => 1);
-    l.set({ connectors, display: { connectors: { "t:box": drawing } } });
+    l.set({ connectors, display: { connectors: { "t:box": drawing }, connectorFasteners: [] } });
     l.group.updateMatrixWorld(true);
     return l;
   };
@@ -273,11 +274,13 @@ describe("which connectors are drawn, and their boxes (bc)", () => {
       ],
     },
     estimated: [],
+    surface: { is: "steel", src: "default" },
   };
   const pin: ConnectorDrawing = {
     fidelity: "partial",
     shape: { kind: "pin", head_d: 18, head_h: 4, neck_d: 8 },
     estimated: [],
+    surface: { is: "steel", src: "default" },
   };
   const extent = (pts: readonly V3[]) =>
     [Math.min, Math.max].map((f) => [0, 1, 2].map((k) => f(...pts.map((p) => p[k] as number))));

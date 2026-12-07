@@ -7,6 +7,7 @@ import type {
   MeshInput,
   PartJson,
   ViewBar,
+  ViewConnectorFasteners,
   ViewFastener,
   ViewPart,
   ViewSection,
@@ -98,6 +99,8 @@ export interface Model {
     fasteners: ViewFastener[];
     /** What each connector item that has a drawing is drawn from, by full item id (bc). */
     connectors: Record<string, ConnectorDrawing>;
+    /** The fastener sets at the posed connectors' mount holes, or why none is drawn. */
+    connectorFasteners: ViewConnectorFasteners[];
   };
   /** Catalog items the model uses, as the lock pins them. */
   items: Record<string, Record<string, unknown>>;
