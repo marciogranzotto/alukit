@@ -2280,8 +2280,15 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       opacity = k * theme.edge.detail;
     }
     connectors.setDashScale(ppm);
-    // A bracket's mount holes and screws, once they are large enough on the screen to show.
-    connectors.setDetail(ppm);
+    // A bracket's mount holes and screws, once it is large enough on the screen to show them:
+    // each at its own distance from the eye in perspective, and all at the zoom in orthographic.
+    const tanHalf = Math.tan(((persp.fov / 2) * Math.PI) / 180);
+    const at = new Vector3();
+    connectors.setDetail((p) =>
+      camera === ortho
+        ? ortho.zoom
+        : h / (2 * Math.max(eye.distanceTo(at.set(...p)), 1e-6) * tanHalf),
+    );
     detailMaterial.opacity = opacity;
     if (detail) detail.lines.visible = opacity > 0.004;
     // The axes keep their size on the screen wherever the camera goes.

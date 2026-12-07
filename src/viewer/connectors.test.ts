@@ -277,7 +277,7 @@ describe("what is drawn", () => {
       triangles: triangles("t:known") + triangles("t:box"),
       // Close up, t:known is drilled; it has no fastener set, and a box has no holes.
       detail: drilled("t:known") + triangles("t:box"),
-      near: false,
+      near: 0,
     });
   });
 
@@ -695,6 +695,54 @@ describe("picking", () => {
       expect(l.pickable()).not.toContain(o);
     }
     expect(l.pickable().every((o) => o instanceof InstancedMesh)).toBe(true);
+  });
+});
+
+describe("close up (2026-12-07)", () => {
+  /** The bodies drawing one record now, by kind: each instance whose matrix isn't zeroed. */
+  const drawing = (l: ConnectorLayer, id: string) =>
+    l.group.children
+      .filter((o): o is InstancedMesh => o instanceof InstancedMesh && o.visible)
+      .filter((m) =>
+        Array.from({ length: m.count }, (_, i) => i).some((i) => {
+          const a = m.instanceMatrix.array as Float32Array;
+          return (
+            l.at(m, i)?.connector === id && a.subarray(i * 16, i * 16 + 16).some((x) => x !== 0)
+          );
+        }),
+      )
+      .map((m) => (m.name.endsWith("(drilled)") ? "drilled" : "body"));
+
+  it("cuts the holes of each bracket shown at 0.4 px/mm or more, where it stands, and of no other", () => {
+    const l = layerOf([
+      placed("c1.k1", "t:known", [0, 0, 0]),
+      placed("c2.k1", "t:known", [5000, 0, 0]),
+    ]);
+    l.paint(REST);
+    expect([drawing(l, "c1.k1"), drawing(l, "c2.k1")]).toEqual([["body"], ["body"]]);
+    // The first one near the eye, the second far behind it: each steps on its own.
+    l.setDetail((p) => (p[0] < 1000 ? 1 : 0.1));
+    expect([drawing(l, "c1.k1"), drawing(l, "c2.k1")]).toEqual([["drilled"], ["body"]]);
+    expect(l.counts().near).toBe(1);
+    expect(l.list().map((d) => d.near)).toEqual([true, false]);
+    // Its rims show with its cut body, the other's don't.
+    const rims = lines(l, "connector rims");
+    expect(rims.visible).toBe(true);
+    const half = alphas(rims).length / 2;
+    expect(
+      alphas(rims)
+        .slice(0, half)
+        .every((a) => a === 1),
+    ).toBe(true);
+    expect(
+      alphas(rims)
+        .slice(half)
+        .every((a) => a === 0),
+    ).toBe(true);
+    // Back out, both uncut again.
+    l.setDetail(() => 0.39);
+    expect([drawing(l, "c1.k1"), drawing(l, "c2.k1")]).toEqual([["body"], ["body"]]);
+    expect(lines(l, "connector rims").visible).toBe(false);
   });
 });
 

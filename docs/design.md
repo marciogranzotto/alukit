@@ -1297,7 +1297,7 @@ and none of their diagnostics moves; their connectors are drawn as steel.
   each set came from, `est` for an inferred one (call 198).
 - §8: **the purple and the gold are retired** (the owner's decision): bodies take `body.metal` by
   surface, near-greys in each theme's band that keeps the 3:1 edge rule and the faint step (call
-  193). **Close up** (0.4 px/mm at the target), an angle's **mount holes are cut** and its
+  193). **Close up** (0.4 px/mm where it stands), an angle's **mount holes are cut** and its
   **fastener sets drawn**, hammer screws under the lips or screws into T-nuts, washers and nuts in
   the set's order; from afar nothing changes, so the bracket lattice's budget holds and no shader
   links (calls 195–197). The hover and the inspector say what it is made of, whether its screws are
@@ -4476,7 +4476,7 @@ selection; fitting keeps the view's direction, since `fitToBox` turns it to the 
   GLB per item where one exists. A face connection's fasteners are drawn on their axes.
 - *2.3* (bc; calls 164, 166, 168 and 169): **a butt's corner brackets and pins** are drawn at their
   records' poses, when their item can be drawn (§3.4, §4.5). *2.3* (Real connectors; calls
-  195–197): close up, from 0.4 px a millimetre at the camera's target, an angle's mount holes are
+  195–197): close up, from 0.4 px a millimetre where it stands, an angle's mount holes are
   cut through its legs and its fastener sets are drawn at them, each part a simple solid of its
   item's sizes stacked from the groove out: a hammer screw's head under the groove's lips, its
   washers and nut on the leg; or a screw's washers and head on the leg, its T-nut under the lips.
@@ -5898,10 +5898,12 @@ comparison with the version before, and the rest of the browser and accessibilit
      outline holds, and `catalog check` warns (`connector-hole`). No Forseti bracket has one (§3.4,
      §8; `real-connectors` 3).
 196. *New in 2.3, Real connectors, a call.* Holes and sets are drawn close up only: from 0.4 px a
-     millimetre at the camera's target, where a 9 mm hole is 3.6 px across. From afar a bracket is
-     drawn uncut, with no set, so the bracket lattice's 1,344 cost what they did (150,000
-     triangles); the layer counts the close-up triangles apart (`detail`). It steps, as the dashes
-     do, and changes only what is visible, so no shader links. The GLB has them always (§8, §9;
+     millimetre where each bracket stands (its distance from the eye), where a 9 mm hole is 3.6 px
+     across, so one in front of the camera's target shows its screws and those far behind cost
+     what they did. From afar a bracket is drawn uncut, with no set, so the bracket lattice's 1,344
+     at their fitted view cost what they did (150,000 triangles); the layer counts the close-up
+     triangles apart (`detail`) and how many brackets are close (`near`). Each steps on its own,
+     and only instance matrices and alphas change, so no shader links. The GLB has them always (§8, §9;
      `real-connectors` 4).
 197. *New in 2.3, Real connectors, a call.* A set stacks from the groove out, as the vendor's kits
      go together: a hammer screw's head bears under the groove's lips (`lip_mm` below the face) with

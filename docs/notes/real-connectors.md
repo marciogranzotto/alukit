@@ -60,8 +60,11 @@ fastener set; the shape is still drawn, since its outline holds. `catalog check`
 
 ## 4. Close up only (call 196)
 
-Holes and sets are drawn from 0.4 px a millimetre at the camera's target, where a 9 mm hole is
-3.6 px across. Measured triangles:
+Holes and sets are drawn from 0.4 px a millimetre where each bracket stands, where a 9 mm hole is
+3.6 px across: at its own distance from the eye, not at the camera's target, since a zoom toward
+the pointer leaves the target behind what it shows (measured: zoomed in on a corner of the frame
+below, its brackets about 1 px/mm on the screen, the target's measure stayed under 0.4). Each
+bracket steps on its own: those far off stay uncut. Measured triangles:
 
 | | From afar | Close up |
 |---|---:|---:|
@@ -70,9 +73,12 @@ Holes and sets are drawn from 0.4 px a millimetre at the camera's target, where 
 
 From afar every body is what it was, so the bracket lattice's 1,344 at its fitted view stay within
 bc §6's 150,000. `counts()` reports `triangles` (what is drawn at any zoom) and `detail` (what is
-drawn close up instead) apart, and `near`, which shows now. The drilled bodies and the sets' parts
-are instanced meshes on the layer's two body materials, made with the revision and hidden; the
-step changes only what is visible, so no program links (view.spec's rule). Their rims are edges in
+drawn were every one close up) apart, and `near`, how many are close now. The drilled bodies and
+the sets' parts are instanced meshes on the layer's two body materials, made with the revision;
+an instance that draws nothing has its matrix zeroed, as hiding does, and a body none of whose
+instances draws is invisible. The step changes only matrices, alphas and visibility, so no program
+links (view.spec's rule). A hole's rim is drawn only where no set is, since a washer or a head
+covers it (seen on the first close-up: rims drawn over washers in the same plane). Rims are edges in
 buffers of their own, in the same edge materials, with no casing: a rim lies on its bracket's face,
 never along a bar.
 
