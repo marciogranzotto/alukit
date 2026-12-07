@@ -23,7 +23,7 @@ with the version that takes it up. Calls left for the owner's review are marked 
 and calls 31–34; after the second acceptance run, 36–38; after the third, 39; after the fourth,
 40–44; call 6 has since been decided, under "UX redesign, S1" below; the later groups add theirs,
 up to 63–64 after the decided frame's ninth run, 65–67 for the traced sections, 68–71 for the end
-handles and the Move tool, 72–77 in "3D editing, E1", 78–79 in "3D editing, E0", 80–84 in "Gap X11", 85–89 in "3D editing, E2", 90–94 in "3D editing, E3", 95–99 in "3D editing, E4", 100–104 in "3D editing, E5", 105–107 in "3D editing, integration", 108 in "An end a failing joint claims", 109–114 in "Editing polish, core", 115–119 in "Editing polish, app", 120–124 in "Review fixes, joins", 125–129 in "Review fixes, machining and speed", 130–134 in "Review fixes, app", 135–137 in "Re-check fixes, core", 138–140 in "Re-check fixes, app", 141–143 in "The review's last items", 144–146 in "CI on Linux", 147–150 in "A price not given", 151–158 in "Catalog pictures", 159–169 in "Butt connectors in 3D", 170–173 in "Butt connectors in 3D: the designer review", 174–179 in "Butt connectors in 3D: the designer's re-check", 180–181 in "Butt connectors in 3D: the designer review's two look follow-ups", 182–184 in "The CT38 boxes", 185–192 in "Forseti's L shapes" and 193–199 in "Real connectors"). Changed text is marked *2.3*. The build was not changed for this draft, except as the
+handles and the Move tool, 72–77 in "3D editing, E1", 78–79 in "3D editing, E0", 80–84 in "Gap X11", 85–89 in "3D editing, E2", 90–94 in "3D editing, E3", 95–99 in "3D editing, E4", 100–104 in "3D editing, E5", 105–107 in "3D editing, integration", 108 in "An end a failing joint claims", 109–114 in "Editing polish, core", 115–119 in "Editing polish, app", 120–124 in "Review fixes, joins", 125–129 in "Review fixes, machining and speed", 130–134 in "Review fixes, app", 135–137 in "Re-check fixes, core", 138–140 in "Re-check fixes, app", 141–143 in "The review's last items", 144–146 in "CI on Linux", 147–150 in "A price not given", 151–158 in "Catalog pictures", 159–169 in "Butt connectors in 3D", 170–173 in "Butt connectors in 3D: the designer review", 174–179 in "Butt connectors in 3D: the designer's re-check", 180–181 in "Butt connectors in 3D: the designer review's two look follow-ups", 182–184 in "The CT38 boxes", 185–192 in "Forseti's L shapes" and 193–202 in "Real connectors"). Changed text is marked *2.3*. The build was not changed for this draft, except as the
 groups below record, from "After acceptance run 2" to "Real connectors". Notes are cited by
 name and decision number ("m4a 13" is decision 13 of
 [`notes/m4a-decisions.md`](notes/m4a-decisions.md)).
@@ -1296,8 +1296,10 @@ and none of their diagnostics moves; their connectors are drawn as steel.
   drawn as steel and the words say so (calls 193, 194). A mount's **`fasteners_prov`** says where
   each set came from, `est` for an inferred one (call 198).
 - §8: **the purple and the gold are retired** (the owner's decision): bodies take `body.metal` by
-  surface, near-greys in each theme's band that keeps the 3:1 edge rule and the faint step (call
-  193). **Close up** (0.4 px/mm where it stands), an angle's **mount holes are cut** and its
+  surface (call 193), and, in the second round, a bracket of a bar's metal is drawn in that bar
+  finish's very tone, zinc plate and stainless in neutral greys (call 200). The edge inks are
+  neutral, one for solid and dashed edges (call 201); an edge meets 3:1 with its casing, and an
+  assumed body is faint by its opacity alone (calls 200, 202). **Close up** (0.4 px/mm where it stands), an angle's **mount holes are cut** and its
   **fastener sets drawn**, hammer screws under the lips or screws into T-nuts, washers and nuts in
   the set's order; from afar nothing changes, so the bracket lattice's budget holds and no shader
   links (calls 195–197). The hover and the inspector say what it is made of, whether its screws are
@@ -4494,10 +4496,13 @@ selection; fitting keeps the view's direction, since `fitToBox` turns it to the 
     value it's drawn from is estimated, or when it's a partial pin with no open ring. Edges are
     drawn opaque, except on a ghosted connector, where they fade. An edge takes the first of the
     theme's colours that stands out from its body by 3:1, or, if none does, the one that stands out
-    most. The colours are theme tokens (`edge.connector`, `edge.assumed` and `edge.otherInk`; *2.3*
-    the bodies' `body.metal`, one for each surface the item gives, or steel: calls 193, 194).
-    *2.3* A connector or a fastener is drawn in the colour of what it is made of, as a bar is by
-    its finish: the purple and the gold are gone (the owner's decision, 2026-12-07). The hover and the inspector say in words how certain the place is and how
+    most; *2.3* the casing under it is the other ink, so the edge or its casing stands 3:1 off
+    whatever lies under it, and the two 3:1 apart (call 200). The colours are theme tokens
+    (`edge.connector`, `edge.assumed` and `edge.otherInk`, *2.3* neutral, the first two one ink:
+    call 201; the bodies' `body.metal`, one for each surface the item gives, or steel: calls 193,
+    194, 200). *2.3* A connector or a fastener is drawn in the colour of what it is made of, as a
+    bar is by its finish, and a part of a bar's metal in that finish's very tone: the purple and
+    the gold are gone (the owner's decisions, 2026-12-07). The hover and the inspector say in words how certain the place is and how
     exact the drawing is.
   - **Picking.** A click on one in Select selects its joint. The other tools pass through
     connectors, so a click gives a tool the same target whether they're shown or not. Joint markers
@@ -5886,7 +5891,8 @@ comparison with the version before, and the rest of the browser and accessibilit
      off them at rest, light enough that an assumed body's faint step shows (1.15:1). So they are
      darker than the bars' finishes in the dark theme and lighter in the light one, where black
      aluminium is a dark grey. The export has its own (`METAL`), aluminium and black aluminium as
-     its anodised and black bars, steel as its steel (§8, §9; `real-connectors` 1).
+     its anodised and black bars, steel as its steel (§8, §9; `real-connectors` 1). *Its tones
+     were superseded the same day by call 200.*
 194. *New in 2.3, Real connectors, a call.* What an item's visible face is made of is its own
      field, `surface`, not its `material`, which names an alloy for its mass. An item without one is
      drawn as steel, the most common case, and the inspector and the hover say "drawn as steel: its
@@ -5923,6 +5929,27 @@ comparison with the version before, and the rest of the browser and accessibilit
      from the hardware bought, item by item with its count before and after ("hardware bought"),
      beside the cut and the machining, in its text, its JSON (`hardware`) and the app's notice
      (§6; `real-connectors` 7).
+200. *New in 2.3, Real connectors, second round, decided by the owner; it supersedes call 193's
+     tones.* The bracket is the same metal as the bar beside it, so it is drawn in the very tone a
+     bar of that finish gets (`finishTone`), in both themes: aluminium as anodised, black aluminium
+     as black, plain steel as steel; zinc plate and stainless are neutral greys with no blue cast,
+     and the export follows the same rule with its palette. Where a light body breaks the old
+     rules, the rules change, not the metal: an edge takes the ink its body asks for
+     (`connectorInk`), and the casing it lies on is the other ink, as on the bars, so the edge or its
+     casing stands 3:1 off its body and the background, and the two stand 3:1 apart. The rule that
+     an edge stood 3:1 off its body in its own ink at rest is retired: the owner's decision outranks
+     the designer review's contrast figures (§8; `real-connectors` 1).
+201. *New in 2.3, Real connectors, second round, decided by the owner.* The connector edge inks are
+     neutral, near-white in the dark theme and near-black in the light one, with a neutral other
+     ink; the solid and the dashed edge share one ink, and an assumed one differs by its dashes and
+     its faint body. The lavender, pink, indigo and plum inks are retired. The review's four
+     contrasts of an edge alone over a bar move from 1.14–1.47:1 to 1.37–1.46:1, each still under
+     a casing that stands 3:1 off the bar (§8; `real-connectors` 1).
+202. *New in 2.3, Real connectors, second round, decided by the owner; its form is a call.* An
+     assumed body is faint by its opacity alone, 0.4 of a translucent body's, whatever its metal:
+     a light finish over the light background can't step 1.15:1 at any opacity worth the name, so
+     that rule of call 181 is retired, and the dashed edge with its casing carries the outline
+     (§8; `real-connectors` 1).
 
 ## 15. Review 1 resolution
 

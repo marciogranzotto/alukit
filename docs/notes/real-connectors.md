@@ -8,31 +8,43 @@ them. Design draft 2.3, "Real connectors"; calls 193 to 199. Labels: **printed**
 `catalogo_forsetiA4.pdf`, page given), **read** (the shop snapshot of 2026-11-26, or the code),
 **measured** (run, method given), **inferred** (reasoning, not checked).
 
-## 1. Colour by what it is made of (call 193)
+## 1. Colour by what it is made of (calls 193, 200 to 202)
 
 The purple body (`body.connector`) and the gold fastener (`body.fastener`) are gone, from the
 view's themes and from the export's palette (`COLOURS.connector`, `COLOURS.fastener`). In their
 place is `body.metal`, one tone for each surface, and `METAL` in the export.
 
-The connector rules stay as they were (bc 14, call 180, call 181): each edge ink stands 3:1 off its
-body at rest, opaque and translucent over each background stop, and an assumed body's faint fill
-steps 1.15:1 off the background and off a placed box. Those two rules leave each theme one band of
-lightness for a body (measured with the tests' own blend):
+**First round, superseded.** The first tones kept the connector rules as they were (bc 14, calls
+180 and 181): each edge ink 3:1 off its body in its own ink at rest, and an assumed body's faint
+fill 1.15:1 off the background. Those two rules left each theme one band of lightness (dark theme
+0.09 to 0.24 relative luminance, light theme 0.17 to 0.36, measured with the tests' blend), which
+the bars' finishes miss (the dark theme's anodised is 0.58). So the first brackets were their own
+near-greys, and in the dark theme a CT38-08 came out a dark blue slate, much darker than the
+PF40-01 beside it (seen on the owner's side, framed at joint c2).
 
-| Theme | Edge rule (3:1) | Faint step (1.15:1) | Band (relative luminance) |
-|---|---|---|---|
-| dark | L ≤ about 0.24 | L ≥ about 0.09 | 0.09 to 0.24 |
-| light | L ≥ about 0.17 | L ≤ about 0.36 | 0.17 to 0.36 |
+**Second round (the owner's decisions, calls 200 to 202).** The bracket is the same metal as the
+bar, so it takes the bar finish's very tone, in both themes: aluminium is `anodised`, black
+aluminium `black`, plain steel `steel` (the tokens share the values, and a test checks they are
+equal). Zinc plate and stainless are neutral greys (no channel more than 2 apart), zinc the
+lighter. The rules change instead of the metal:
 
-The bars' finishes don't fit it (the dark theme's anodised is 0.58), so the metals are their own
-near-greys in the finishes' order: black aluminium darkest, then steel, stainless, aluminium, and
-zinc plate the bluest (every one under 0.25 saturation; the test also refuses any body from 240° to
-330° of hue, where both retired bodies lay). In the light theme black aluminium is a dark grey (0x6e747b): a darker one would put
-the dark edge ink under 3:1 on it. The edge inks keep their tints (pale lavender and pink in the
-dark theme, near-black indigo and plum in the light one); they are edges, not bodies, and moving
-them would move the designer review's measured contrasts. That is left for the owner to look at.
+- **Edges.** An edge takes the ink its body asks for (`connectorInk`: its own first, else the
+  other), and its casing is the other ink, as on the bars. The edge stands 3:1 off its casing, and
+  the edge or its casing 3:1 off the body and off the background, opaque or translucent, at rest,
+  selected, hovered, picked, as context and in each item's colour. With neutral inks this always
+  holds: whatever the body's lightness, the nearer of near-white and near-black stands at least
+  about 4:1 off it.
+- **Inks.** Neutral, one ink for solid and dashed edges: 0xf2f2f2 with 0x141414 in the dark theme,
+  0x1a1a1a with white in the light one. An assumed edge differs by its dashes and its faint body.
+  Measured with them: the review's four edges alone over a bar stand 1.37 to 1.46:1 (they stood
+  1.14 to 1.47:1), each still under a casing 11:1 or more off the bar; an item's colour on a
+  translucent body reaches 3.09:1 drawn whole (it was 3.11).
+- **Faintness.** An assumed body is faint by its opacity alone, 0.4 of a translucent body's,
+  whatever its metal. A light finish over the light background can't step 1.15:1 at any opacity
+  worth the name; the dashed edge and its casing carry the outline.
 
-Selection, hover and colour by item still tint a body as before.
+The edge-or-casing rule is the bars' own: a bar's edges have always relied on a dark line over a
+light finish. Selection, hover and colour by item still tint a body as before.
 
 ## 2. `surface`, apart from `material` (call 194)
 
@@ -156,11 +168,19 @@ passed).
 - `src/viewer/theme.test.ts`, no purple: with the retired dark body, 0x625a86 (251°, 0.20
   saturation), put back as the dark theme's aluminium, it failed ("aluminium #625a86"); with the
   new tones all 36 passed.
+- `src/viewer/theme.test.ts`, "the real metals" (calls 200 to 202): all 5 failed on the first
+  round's tones and inks, and passed with the finish tones and the neutral inks.
+- `src/mesh/fastener-sets.test.ts`, a rail butting into a post, each set against the groove of the
+  bar its leg bears on: it passed before any change, so a bracket seen from above with a plain disc
+  where its base leg's nut should be was not a part out of place (see follow-up 4).
 
 ## Follow-ups
 
 1. Surfaces for the rest of the catalog, by the importer from the shop's names.
 2. Fastener sets for the other drawn brackets (the CT38s, CT75s, CT100s): their kits, where the shop
    sells one.
-3. The edge inks' tints (section 1), if the owner wants them grey too.
-4. A connector drawn as its box has no legs, so no holes or sets.
+3. A connector drawn as its box has no legs, so no holes or sets.
+4. A set seen straight down its axis reads as a plain disc: the washer's face and the nut's top face
+   look the same way and share the zinc tone, and the parts draw no edges, so only a sliver of the
+   nut's sides shows. All its parts are there (a record shows or hides its sets whole). Edges on the
+   fastener parts, or the nut's chamfer, would tell them apart.

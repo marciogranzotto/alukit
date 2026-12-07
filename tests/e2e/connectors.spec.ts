@@ -5,7 +5,7 @@ import { editJson, latticeBatch, mergePatch, readJson } from "../../src/core/tes
 import type { ConnectorJson } from "../../src/mesh/model.ts";
 import { viewTheme } from "../../src/ui/theme/tokens.ts";
 import { DASH, dashScale } from "../../src/viewer/connectors.ts";
-import { casingInk } from "../../src/viewer/look.ts";
+import { ASSUMED_FILL, casingInk, connectorInk } from "../../src/viewer/look.ts";
 import {
   cli,
   contextMenu,
@@ -779,6 +779,21 @@ const MINUS_X = `world ${M}X face of b2 (${M}x)`;
 const PLUS_LINES = ["B100 · placed", `c1  ⊥ butt · ${PLUS_X}`, BOX];
 
 /** How a connector must look where its place is certain, and where it is AluKit's guess. */
+/**
+ * The casing under a resting record's edges: its edges take the ink its body asks for, of its own
+ * and the theme's other one, and the casing is the opposite (design call 200).
+ */
+function casingAtRest(
+  theme: Parameters<typeof viewTheme>[0],
+  r: { tone: number; fill: string; line: string },
+): number {
+  const v = viewTheme(theme);
+  const own = r.line === "dashed" ? v.edge.assumed : v.edge.connector;
+  const clear =
+    r.fill === "opaque" ? false : r.fill === "faint" ? ASSUMED_FILL * v.translucent : true;
+  return casingInk(v, connectorInk(v, [own], r.tone, clear), own);
+}
+
 const CERTAIN = { status: "placed", line: "solid" } as const;
 const GUESS = { status: "assumed", line: "dashed", fill: "faint" } as const;
 
@@ -859,7 +874,8 @@ for (const theme of THEMES) {
       // The problem badges off, so what is measured is the edge, not a badge's tint.
       await page.getByTestId("toggle-problems").click();
       await frameOn(page, "c1");
-      expect(await drawn(page)).toMatchObject([dashed ? GUESS : CERTAIN]);
+      const records = await drawn(page);
+      expect(records).toMatchObject([dashed ? GUESS : CERTAIN]);
       // The top's far edge: its face on one side, and nothing but the background on the other.
       const far = edge([x, 19, 120], [x + 100, 19, 120], [0, -19, 0]);
       const { best, share, most } = await lineLook(page, far);
@@ -885,9 +901,7 @@ for (const theme of THEMES) {
           const at: V3 = [x + 15 + (70 * i) / 300, 19, 120];
           return { at, body: [at[0], 0, 120] };
         });
-        // At rest, an assumed edge is in its own ink, so its casing is the theme's other one.
-        const v = viewTheme(theme);
-        const casing = casingInk(v, v.edge.assumed, v.edge.assumed);
+        const casing = casingAtRest(theme, records[0] as Parameters<typeof casingAtRest>[1]);
         expectDashed(await dashesOf(page, dense, casing), `${theme} edge`);
       } else {
         expect(share).toBeGreaterThan(0.95);
@@ -2030,10 +2044,10 @@ test("a pin's known neck ends closed, in a dashed ring", async ({ page }) => {
       }
     }
   }
-  // A placed pin's ring is in its own edges' ink at rest, on the dark theme the app opens in, so
-  // its casing is the theme's other ink.
-  const dark = viewTheme("dark");
-  const casing = casingInk(dark, dark.edge.connector, dark.edge.connector);
+  // A placed pin's ring is in its solid edges' ink at rest, on the dark theme the app opens in, so
+  // its casing is theirs.
+  const pin = (await drawn(page)).find((r) => r.id === "c1.k1");
+  const casing = casingAtRest("dark", pin as Parameters<typeof casingAtRest>[1]);
   for (const [k, s] of stretches.entries()) {
     expectDashed(await dashesOf(page, s, casing), `ring, stretch ${k + 1} of ${stretches.length}`);
   }

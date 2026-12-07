@@ -38,8 +38,8 @@ export const COLOURS = {
 export const METAL: Readonly<Record<Surface, number>> = {
   aluminium: COLOURS.anodised,
   "aluminium-black": COLOURS.black,
-  "zinc-plated": 0xc0cad6,
-  stainless: 0xaaaeb2,
+  "zinc-plated": 0xc4c4c4,
+  stainless: 0xacacac,
   steel: COLOURS.steel,
 };
 

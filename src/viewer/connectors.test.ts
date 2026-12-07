@@ -900,10 +900,16 @@ describe("the casing", () => {
       const c = perSegment(l, "instanceColorStart")[i] as number[];
       return new Color(c[0] as number, c[1] as number, c[2] as number).getHex();
     });
-    expect(solid).toBe(casingInk(DARK, DARK.edge.connector, DARK.edge.connector));
-    expect(dashed).toBe(casingInk(DARK, DARK.edge.assumed, DARK.edge.assumed));
-    // In the dark theme the edges are light, so the casing is the dark ink.
-    expect(solid).toBe(DARK.edge.otherInk);
+    // Each edge takes the ink its body asks for, and its casing is the other one (call 200).
+    const inkOf = (name: string) => {
+      const c = values(lines(l, name), "color");
+      return new Color(c[0] as number, c[1] as number, c[2] as number).getHex();
+    };
+    const [solidInk, dashedInk] = [inkOf("connector edges"), inkOf("connector edges (dashed)")];
+    expect(solid).toBe(casingInk(DARK, solidInk, DARK.edge.connector));
+    expect(dashed).toBe(casingInk(DARK, dashedInk, DARK.edge.assumed));
+    // On the light steel body the placed edge takes the dark ink, so its casing is the light one.
+    expect([solidInk, solid]).toEqual([DARK.edge.otherInk, DARK.edge.connector]);
   });
 
   it.each([1, 2, 3])(
@@ -1061,9 +1067,14 @@ describe("painting", () => {
   it("draws a placed pin's open ring in its own edges' colour, not an assumed one's", () => {
     const l = layerOf([seated("c1.k1", "t:pin", [0, 0, 0], 3.79)]);
     l.paint(REST);
-    const c = values(lines(l, "connector edges (dashed)"), "color");
-    expect(new Color(c[0] as number, c[1] as number, c[2] as number).getHex()).toBe(
-      DARK.edge.connector,
+    const hex = (name: string) => {
+      const c = values(lines(l, name), "color");
+      return new Color(c[0] as number, c[1] as number, c[2] as number).getHex();
+    };
+    // The ink its solid edges take on its body (call 200), not an assumed one's.
+    expect(hex("connector edges (dashed)")).toBe(hex("connector edges"));
+    expect(hex("connector edges")).toBe(
+      connectorInk(DARK, [DARK.edge.connector], DARK.body.metal.steel, false),
     );
   });
 

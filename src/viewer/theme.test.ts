@@ -91,6 +91,13 @@ describe("the view's theme", () => {
     /** The least contrast a line of this ink has with what it is drawn over. */
     const least = (ink: number, under: readonly RGB[]) =>
       Math.min(...under.map((u) => ratio(over(u, rgb(ink), CONNECTOR_EDGE_ALPHA), u)));
+    /**
+     * The least, over what a line is drawn over, of the better of an edge and its casing there: at
+     * each spot the line lies over one colour, and the edge or the casing round it must stand out
+     * from that one (2026-12-07, call 200).
+     */
+    const leastPair = (ink: number, casing: number, under: readonly RGB[]) =>
+      Math.min(...under.map((u) => Math.max(least(ink, [u]), least(casing, [u]))));
 
     for (const t of ["dark", "light"] as const) {
       const v = viewTheme(t);
@@ -122,29 +129,41 @@ describe("the view's theme", () => {
         ]) {
           expect(c).toBeTypeOf("number");
         }
-        expect(v.edge.assumed).not.toBe(v.edge.connector);
+        // One neutral ink for both (the owner's call, 2026-12-07): an assumed edge differs by its
+        // dashes and its faint body, not by a tint.
+        expect(v.edge.assumed).toBe(v.edge.connector);
       });
 
       it.each([
         ["solid", "connector"],
         ["dashed", "assumed"],
       ] as const)(
-        `${t}: a %s edge stands 3:1 off both backgrounds and its body, whatever its metal`,
+        `${t}: a %s edge, or the casing it lies on, stands 3:1 off both backgrounds and its body, whatever its metal`,
         (_, edge) => {
+          // A metal is drawn in its bar finish's tone (the owner's call, 2026-12-07), light or dark,
+          // so no one ink stands off them all: the view takes the ink the body asks for, and the
+          // casing under it is the other one, as on the bars. The two stand 3:1 apart, and one of
+          // them 3:1 off whatever lies under, body or background.
           const own = v.edge[edge];
-          expect(least(own, v.background.map(rgb))).toBeGreaterThanOrEqual(3);
           for (const [metal, body] of metals) {
             for (const translucent of [false, true]) {
-              expect(least(own, bodies(body, translucent)), metal).toBeGreaterThanOrEqual(3);
-              // So at rest the view draws it in its own colour, never the other ink.
-              expect(connectorInk(v, [own], body, translucent), metal).toBe(own);
+              const ink = connectorInk(v, [own], body, translucent);
+              const casing = casingInk(v, ink, own);
+              expect(contrast(ink, casing), metal).toBeGreaterThanOrEqual(3);
+              for (const under of [bodies(body, translucent), v.background.map(rgb)]) {
+                const best = leastPair(ink, casing, under);
+                expect(
+                  best,
+                  `${metal}, ${translucent ? "translucent" : "opaque"}`,
+                ).toBeGreaterThanOrEqual(3);
+              }
             }
           }
         },
       );
 
       // Not every state: hover over an item's colour is in the dark theme's own test below.
-      it(`${t}: its edges stand 3:1 off its body selected or hovered in its own colour, picked by a tool, as context, with no swatch, and at rest in each item's colour`, () => {
+      it(`${t}: its edges, or their casings, stand 3:1 off its body selected or hovered in its own colour, picked by a tool, as context, with no swatch, and at rest in each item's colour`, () => {
         const swatches = [...SWATCHES[t]];
         expect(swatches.length).toBe(9);
         const painted: Record<string, number> = {
@@ -164,8 +183,10 @@ describe("the view's theme", () => {
             for (const own of [v.edge.connector, v.edge.assumed]) {
               const inks = state === "selected" ? [v.edge.selected, own] : [own];
               const ink = connectorInk(v, inks, colour, translucent);
+              const under = bodies(colour, translucent);
+              const best = leastPair(ink, casingInk(v, ink, own), under);
               expect(
-                least(ink, bodies(colour, translucent)),
+                best,
                 `${state}, ${translucent ? "translucent" : "opaque"}`,
               ).toBeGreaterThanOrEqual(3);
             }
@@ -237,9 +258,10 @@ describe("the view's theme", () => {
       const v = viewTheme("dark");
       const painted = 0xd8cf72;
       expect(SWATCHES.dark).toContain(painted);
+      // Measured with the neutral inks of 2026-12-07 (the designer review had 2.697 and 3.1126).
       for (const [own, at85, whole] of [
-        [v.edge.connector, 2.697, 3.1126],
-        [v.edge.assumed, 2.667, 3.0706],
+        [v.edge.connector, 2.6844, 3.0937],
+        [v.edge.assumed, 2.6844, 3.0937],
       ] as const) {
         const best = (alpha: number) =>
           Math.max(...[own, v.edge.otherInk].map((ink) => appLeast(v, ink, painted, true, alpha)));
@@ -253,7 +275,7 @@ describe("the view's theme", () => {
     it("tries its own ink first, so on a body that both inks stand 3:1 off, it takes its own", () => {
       // A synthetic body colour, a mid grey: no theme paints one. The theme's bodies in the tests
       // above never let both inks reach 3:1, so they can't show which is tried first. The own ink
-      // tells a connector from an assumed one, so it comes first. Opaque only: on a translucent
+      // is the theme's edge ink, so it comes first. Opaque only: on a translucent
       // body no colour tried, in steps of 3 per channel, lets both reach 3:1.
       const body = 0x757575;
       const v = viewTheme("dark");
@@ -313,11 +335,12 @@ describe("the view's theme", () => {
     }
 
     it.each([
-      // The review's four (theme, edge, finish), where the edge alone stands 1.14:1 to 1.47:1.
-      ["dark", "assumed", "anodised", 1.45],
-      ["dark", "connector", "anodised", 1.47],
-      ["light", "assumed", "black", 1.14],
-      ["light", "connector", "black", 1.33],
+      // The review's four (theme, edge, finish), where the edge alone stood 1.14:1 to 1.47:1; with
+      // the neutral inks of 2026-12-07 (the owner's call), 1.37:1 to 1.46:1, measured.
+      ["dark", "assumed", "anodised", 1.46],
+      ["dark", "connector", "anodised", 1.46],
+      ["light", "assumed", "black", 1.37],
+      ["light", "connector", "black", 1.37],
     ] as const)(
       "%s: a %s edge over %s bars, %f:1 alone, has a casing that stands 3:1 off them",
       (t, edge, finish, alone) => {
@@ -332,27 +355,27 @@ describe("the view's theme", () => {
 
     /**
      * An assumed body's fill (the review's second cue for "assumed" that isn't colour): fainter than
-     * a placed box's, so the two differ by their whole body and not only by a 1 px dash, which
-     * shrinks to dots at fit zoom. Its opacity is about halfway in contrast between none and the
-     * translucent one's, so it shows, and shows as less than a placed box: each step is 1.15:1 or
-     * more over each of the background's stops, back faces and front ones counted.
+     * a placed box's, so the two differ by their whole body and not only by a 1 px dash. The owner's
+     * call of 2026-12-07 draws a bracket in its bar finish's tone, and a light finish over the light
+     * background can't step 1.15:1 at any opacity worth the name, so the cue is the opacity alone:
+     * a share of a translucent body's, the same for every metal, with the dashed edge and its
+     * casing carrying the outline. Where the body is dark enough, each step still shows 1.15:1.
      */
     it.each(["dark", "light"] as const)(
-      "%s: an assumed body's fainter fill stands off the background, and a placed box's off it",
+      "%s: an assumed body is fainter than a placed box by its opacity, whatever its metal",
       (t) => {
         const v = viewTheme(t);
         const faint = ASSUMED_FILL * v.translucent;
+        expect(ASSUMED_FILL).toBeGreaterThan(0);
         expect(faint).toBeLessThan(v.translucent);
-        for (const [metal, c] of Object.entries(v.body.metal)) {
-          const body = rgb(c);
+        // The black finish, which the old rule was made for, still steps on the dark background.
+        if (t === "dark") {
+          const body = rgb(v.body.metal["aluminium-black"]);
           const filled = (bg: number, opacity: number) =>
             over(over(rgb(bg), body, opacity), body, opacity);
           for (const bg of v.background) {
-            expect(ratio(filled(bg, faint), rgb(bg)), metal).toBeGreaterThanOrEqual(1.15);
-            expect(
-              ratio(filled(bg, v.translucent), filled(bg, faint)),
-              metal,
-            ).toBeGreaterThanOrEqual(1.15);
+            expect(ratio(filled(bg, faint), rgb(bg))).toBeGreaterThan(1);
+            expect(ratio(filled(bg, v.translucent), filled(bg, faint))).toBeGreaterThan(1);
           }
         }
       },
@@ -418,6 +441,45 @@ describe("the view's theme", () => {
       }
     },
   );
+
+  /**
+   * The owner's call, second round (2026-12-07): an aluminium bracket is the same metal as the
+   * profile it holds, so it is drawn in the very tone a bar of that finish gets (`finishTone`):
+   * aluminium as anodised, black aluminium as black, plain steel as steel. Zinc plate and
+   * stainless are neutral greys, with no blue cast; the export follows the same rule with its own
+   * palette. And the edge inks are neutral too: no lavender, pink, indigo or plum.
+   */
+  describe("the real metals (second round)", () => {
+    const sat = (c: number) => {
+      const [r, g, b] = [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+      return (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
+    };
+    it.each(["dark", "light"] as const)("%s: a bracket's metal is its bar finish's tone", (t) => {
+      const v = viewTheme(t);
+      expect(v.body.metal.aluminium).toBe(v.body.anodised);
+      expect(v.body.metal["aluminium-black"]).toBe(v.body.black);
+      expect(v.body.metal.steel).toBe(v.body.steel);
+      for (const m of ["zinc-plated", "stainless"] as const) {
+        expect(sat(v.body.metal[m]), m).toBeLessThanOrEqual(2 / 255);
+      }
+    });
+
+    it("the export's metals are its finishes' tones, and its zinc and stainless neutral", () => {
+      expect(METAL.aluminium).toBe(EXPORT.anodised);
+      expect(METAL["aluminium-black"]).toBe(EXPORT.black);
+      expect(METAL.steel).toBe(EXPORT.steel);
+      for (const m of ["zinc-plated", "stainless"] as const) {
+        expect(sat(METAL[m]), m).toBeLessThanOrEqual(2 / 255);
+      }
+    });
+
+    it.each(["dark", "light"] as const)("%s: every connector edge ink is a neutral", (t) => {
+      const { connector, assumed, otherInk } = viewTheme(t).edge;
+      for (const [name, c] of Object.entries({ connector, assumed, otherInk })) {
+        expect(sat(c), `${name} #${c.toString(16)}`).toBeLessThanOrEqual(2 / 255);
+      }
+    });
+  });
 
   it("mixes in sRGB", () => {
     expect(mix(0x000000, 0xffffff, 0.5)).toBe(0x808080);

@@ -95,31 +95,32 @@ export const COLOURS: Readonly<Record<Theme, Readonly<Record<ColourToken, number
  * export keeps its own palette (src/mesh/style.ts, D-UX-24). The selection, tool, status and
  * marker-text colours are tokens (`viewTheme`).
  */
+/** The bars' finishes in each theme; a bought part of the same metal takes the same tone. */
+const FINISH_DARK = { anodised: 0xc4cbd2, black: 0x4a5058, steel: 0x9aa1a8 } as const;
+const FINISH_LIGHT = { anodised: 0xa3adb8, black: 0x2e333a, steel: 0x6f7780 } as const;
+
 const VIEW_DARK = {
   body: {
-    anodised: 0xc4cbd2,
-    black: 0x4a5058,
-    steel: 0x9aa1a8,
+    ...FINISH_DARK,
     part: 0x7f9fc2,
     custom: 0xc9a27a,
     hole: 0x15181c,
     neutral: 0x9aa1a8,
     context: 0xa9b0b8,
     /**
-     * Bought connectors and fasteners, by what they are made of (`surface.ts`), as near-greys in
-     * the finishes' order: black aluminium darkest, then plain steel, stainless, aluminium, and
-     * zinc plate, the bluest. The owner's decision of 2026-12-07 retired the purple and the gold.
-     * Each theme's lie in a band of lightness the connector rules leave: dark enough that both
-     * edge inks stand 3:1 off them, light enough that a faint (assumed) body's step shows, 1.15:1
-     * (theme.test.ts). So they are darker than the bars' finishes here and lighter in the light
-     * theme, where black aluminium is a dark grey.
+     * Bought connectors and fasteners, by what they are made of (`surface.ts`). The owner's
+     * decisions of 2026-12-07: no purple or gold, and the real thing, so a part of a bar's metal
+     * takes that bar finish's very tone (`finishTone`): aluminium as anodised, black aluminium as
+     * black, plain steel as steel. Zinc plate and stainless are neutral greys, zinc the lighter.
+     * The connector edges meet their 3:1 against these bodies with the ink the body asks for and
+     * its casing (`connectorInk`, `casingInk`), as bars' edges do.
      */
     metal: {
-      aluminium: 0x7b828a,
-      "aluminium-black": 0x50565e,
-      "zinc-plated": 0x778597,
-      stainless: 0x6e7175,
-      steel: 0x5f666d,
+      aluminium: FINISH_DARK.anodised,
+      "aluminium-black": FINISH_DARK.black,
+      "zinc-plated": 0xc8c8c8,
+      stainless: 0xb2b2b2,
+      steel: FINISH_DARK.steel,
     },
   },
   cut: [1.12, 1.1, 1.04],
@@ -134,9 +135,11 @@ const VIEW_DARK = {
     placeholder: 0xa9cdf0,
     selected: 0x8a4a00,
     xray: 0.45,
-    connector: 0xf4f1ff,
-    assumed: 0xffecf9,
-    otherInk: 0x15101f,
+    // Neutral inks (the owner's call, 2026-12-07): a connector's edge says how sure its place is
+    // by its dashes and its body's fill, not by a tint, so the solid and the dashed one share it.
+    connector: 0xf2f2f2,
+    assumed: 0xf2f2f2,
+    otherInk: 0x141414,
   },
   /** What hover tints toward (S3.2, C's pale amber). */
   hover: 0xffd29a,
@@ -162,20 +165,18 @@ const VIEW_DARK = {
 const VIEW_LIGHT = {
   ...VIEW_DARK,
   body: {
-    anodised: 0xa3adb8,
-    black: 0x2e333a,
-    steel: 0x6f7780,
+    ...FINISH_LIGHT,
     part: 0x4a86c5,
     custom: 0xa9773f,
     hole: 0x30353b,
     neutral: 0x6f7780,
     context: 0x7d858e,
     metal: {
-      aluminium: 0x979fa8,
-      "aluminium-black": 0x6e747b,
-      "zinc-plated": 0x94a3b4,
-      stainless: 0x8d9196,
-      steel: 0x7f868e,
+      aluminium: FINISH_LIGHT.anodised,
+      "aluminium-black": FINISH_LIGHT.black,
+      "zinc-plated": 0xacacac,
+      stainless: 0x949494,
+      steel: FINISH_LIGHT.steel,
     },
   },
   fog: { colour: 0xe2e6ea, near: -0.6, far: 4 },
@@ -183,8 +184,8 @@ const VIEW_LIGHT = {
     ...VIEW_DARK.edge,
     colour: 0x20262d,
     placeholder: 0x2f6aa8,
-    connector: 0x1d1838,
-    assumed: 0x4a0f45,
+    connector: 0x1a1a1a,
+    assumed: 0x1a1a1a,
     otherInk: 0xffffff,
   },
   grid: { line: 0xc9d0d8, major: 0xadb5be, axis: { x: 0xc8574f, y: 0x5d9a5b }, axisOpacity: 0.7 },
