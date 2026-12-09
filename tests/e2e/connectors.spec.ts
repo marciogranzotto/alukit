@@ -1884,7 +1884,19 @@ for (const { what, name, item, words } of [
 
 test("an estimated shape's faces are hatched, and a sourced one's are plain", async ({ page }) => {
   test.setTimeout(60_000);
+  // Both are test-bc's B38: legs 6 thick and 28 wide, posed in G52 at (40, 0, 20) with no turn, so
+  // the standing leg's inner face is x 46. Its one hole, Ø9 at 25 up the leg, is cut close up
+  // (call 196), so the face is sampled to either side of it: from 1.5 past the hole's rim to 3
+  // short of the leg's side, and from 15 up the leg, clear of the base leg, to 30.
+  const [X, Z0, HALF, HOLE_Z, HOLE_R] = [46, 20, 14, 25, 4.5];
+  const near = HOLE_R + 1.5;
+  const far = HALF - 3;
+  const spreadOf = (px: readonly RGB[]) => {
+    const sums = px.map(([r, g, b]) => r + g + b);
+    return Math.max(...sums) - Math.min(...sums);
+  };
   const spread: number[] = [];
+  let holed = 0;
   for (const item of ["B38-SHAPE", "B38-EST"]) {
     const s = await project("G52", undefined, {
       connections: { c1: { connector: `test-bc:${item}` } },
@@ -1893,15 +1905,39 @@ test("an estimated shape's faces are hatched, and a sourced one's are plain", as
     await page.getByTestId("toggle-problems").click();
     await look(page, "Right");
     await frameOn(page, "c1");
-    // The inner face of its standing leg, clear of its base leg and of its edges.
-    const px = await pixelsAt(
-      page,
-      grid(await screen(page, [46, -8, 35]), await screen(page, [46, 8, 50])),
-    );
-    const sums = px.map(([r, g, b]) => r + g + b);
-    spread.push(Math.max(...sums) - Math.min(...sums));
+    expect(await drawn(page)).toMatchObject([{ id: "c1.k1", near: true }]);
+    const px: RGB[] = [];
+    for (const side of [-1, 1]) {
+      const [a, b] = [side * near, side * far];
+      px.push(
+        ...(await pixelsAt(
+          page,
+          grid(await screen(page, [X, a, Z0 + 15]), await screen(page, [X, b, Z0 + 30])),
+        )),
+      );
+    }
+    spread.push(spreadOf(px));
+    // The control: across the hole itself the face isn't plain, which is why the area keeps
+    // clear of it.
+    if (item === "B38-SHAPE") {
+      const at = Z0 + HOLE_Z;
+      holed = spreadOf(
+        await pixelsAt(
+          page,
+          grid(
+            await screen(page, [X, -HOLE_R, at - HOLE_R]),
+            await screen(page, [X, HOLE_R, at + HOLE_R]),
+          ),
+        ),
+      );
+    }
   }
   const [plain, hatched] = spread as P2;
+  test.info().annotations.push({
+    type: "spread",
+    description: `plain ${plain}, hatched ${hatched}, across the hole ${holed}`,
+  });
+  expect(holed).toBeGreaterThan(30);
   expect(plain).toBeLessThan(30);
   expect(hatched).toBeGreaterThan(plain + 60);
 });
