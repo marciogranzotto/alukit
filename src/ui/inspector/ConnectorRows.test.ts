@@ -91,6 +91,8 @@ const golden = async (name: string, ...changes: (string | O)[]): Promise<Model> 
 
 const ROOM = "a longer rail, with room on both sides";
 const BOX = "box only, its shape isn't sourced";
+/** What the test catalog's items are drawn as: it gives no surface (2026-12-07). */
+const STEEL = "drawn as steel: its catalog doesn't say what it is made of";
 /**
  * The minus sign that the words write for a face's or a world direction's minus (the designer
  * review's finding 8). The golden cases' posts look along the world's axes: +x along +X, +y +Y.
@@ -176,6 +178,7 @@ describe("a connector's line", () => {
         side: PX(),
         choices: [],
         shape: BOX,
+        made: STEEL,
         context: false,
       },
     ]);
@@ -193,6 +196,7 @@ describe("a connector's line", () => {
         side: PX(),
         choices: [PX(), MX()],
         shape: BOX,
+        made: STEEL,
         context: false,
       },
     ]);
@@ -225,6 +229,7 @@ describe("a connector's line", () => {
         side: PX(),
         choices: places,
         shape: BOX,
+        made: STEEL,
         reaches: "its real shape may clear b4",
         context: false,
       },
@@ -364,6 +369,7 @@ describe("a connector's line", () => {
         word: "placed at its seat",
         choices: [],
         shape: "head and 3.79 mm of its neck; the rest isn't sourced",
+        made: STEEL,
         context: false,
       },
     ]);

@@ -538,7 +538,7 @@ export const lockUpdate: CommandDef<z.infer<typeof LockUpdate>> = {
   name: "lockUpdate",
   group: "Lock",
   summary:
-    "refresh the lock from the live catalogs, as one step of the log (§4.13); its info says what changes and its effect: cut lengths, machining and diagnostics",
+    "refresh the lock from the live catalogs, as one step of the log (§4.13); its info says what changes and its effect: cut lengths, machining, the hardware bought and diagnostics",
   args: LockUpdate,
   describe: (a) => (a.items ? `update the lock for ${idList(a.items)}` : "update the lock"),
   apply(ctx, a) {

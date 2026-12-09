@@ -246,6 +246,81 @@ describe("lock update says when machining moves", () => {
   });
 });
 
+describe("lock update says what a refresh adds to what is bought", () => {
+  const scratch: string[] = [];
+  afterEach(async () => {
+    for (const d of scratch.splice(0)) await rm(d, { recursive: true, force: true });
+  });
+
+  /**
+   * A post on a rail joined by one CT38-08, its lock as the catalog gave it before the bracket's
+   * fastener sets (2026-12-07): no `fasteners` or `fasteners_prov` on its mounts.
+   */
+  async function oldProject(): Promise<string> {
+    const root = await mkdtemp(join(tmpdir(), "alukit-sets-lock-"));
+    scratch.push(root);
+    const dir = join(root, "post");
+    expect((await capture(["new", dir, "--catalog", "forseti", "--currency", "BRL"])).code).toBe(0);
+    await editJson(join(dir, "alukit.json"), (d) =>
+      Object.assign(d, {
+        defaults: { bar: { item: "forseti:PF40-01", opt: { finish: "anodised" } } },
+        bars: {
+          b1: { a: [0, 0, 0], b: [1000, 0, 0] },
+          b2: { a: [500, 0, 20], b: [500, 0, 620] },
+        },
+        connections: {
+          c1: { type: "butt", through: "b1", ends: ["b2.a"], connector: "forseti:CT38-08" },
+        },
+      }),
+    );
+    const pinned = await capture(["lock", "update", dir]);
+    expect(pinned.code, pinned.err).toBe(0);
+    await editJson(join(dir, "alukit.lock.json"), (lock) => {
+      const entry = lock.items["forseti:CT38-08"];
+      expect(entry.hash).toBe(contentHash(entry.item));
+      for (const m of entry.item.mounts) {
+        expect(m.fasteners["s40-c8"]).toBeDefined();
+        delete m.fasteners;
+        delete m.fasteners_prov;
+      }
+      entry.hash = contentHash(entry.item);
+      lock.catalogs.forseti.hash = `sha256:${"0".repeat(64)}`;
+    });
+    return dir;
+  }
+
+  // Two holes, so two of each line of the base 40 set (the kit CT38-08-K4050).
+  const BOUGHT = [
+    { item: "forseti:ALM-8", opt: {}, qty: [0, 2] },
+    { item: "forseti:APM-8", opt: {}, qty: [0, 2] },
+    { item: "forseti:PAM408-20", opt: {}, qty: [0, 2] },
+    { item: "forseti:PSM-8", opt: {}, qty: [0, 2] },
+  ];
+
+  it("lists each hardware count it changes, in the dry run, the update and their JSON", async () => {
+    const dir = await oldProject();
+    const dry = await capture(["lock", "update", dir, "--dry-run"]);
+    expect(dry.code, dry.err).toBe(0);
+    expect(dry.out).toContain(
+      [
+        "hardware bought:",
+        "  forseti:ALM-8 0 -> 2",
+        "  forseti:APM-8 0 -> 2",
+        "  forseti:PAM408-20 0 -> 2",
+        "  forseti:PSM-8 0 -> 2",
+      ].join("\n"),
+    );
+    const json = JSON.parse((await capture(["lock", "update", dir, "--dry-run", "--json"])).out);
+    expect(json.hardware).toEqual(BOUGHT);
+    const real = await capture(["lock", "update", dir, "--json"]);
+    expect(real.code, real.err).toBe(0);
+    expect(JSON.parse(real.out)).toMatchObject({ written: true, hardware: BOUGHT });
+    const bom = await capture(["bom", dir, "--json"]);
+    expect(bom.code, bom.err).toBe(0);
+    expect(bom.out).toContain("forseti:PAM408-20");
+  });
+});
+
 describe("alukit fmt (§2)", () => {
   it("finds every fixture project in canonical form", async () => {
     const r = await capture(["fmt", "--check", ...fixtureProjects()]);

@@ -1,16 +1,18 @@
+import type { Surface } from "#catalog/schema/surface.ts";
 import type { Derived } from "#core/derive/derive.ts";
 import { compareIds } from "#core/ids.ts";
 import type { ItemSource } from "#core/items.ts";
 import type { Outputs } from "#core/revision/outputs.ts";
 import { angledGeometry, sectionGeometry, squareEnds, squareMatrix } from "../mesh/bars.ts";
 import { connectorMesh } from "../mesh/connectors.ts";
-import { frameMatrix, type Mat4, type MeshData, meshData } from "../mesh/data.ts";
+import { frameMatrix, type Mat4, type MeshData, meshData, mulMatrix } from "../mesh/data.ts";
 import { meshDisplay } from "../mesh/display.ts";
+import { fastenerMesh, fastenerPartMatrix } from "../mesh/fasteners.ts";
 import { HOLE_SEGMENTS, holeMarks, partMesh } from "../mesh/items.ts";
 import type { BarJson, ConnectorJson, PartJson, ViewSection } from "../mesh/model.ts";
 import { fastenerId, fastenerMatrix, holeMatrix, partShape } from "../mesh/place.ts";
 import { rodMesh } from "../mesh/solids.ts";
-import { barColour, COLOURS, partColour, TRANSLUCENT_OPACITY } from "../mesh/style.ts";
+import { barColour, COLOURS, METAL, partColour, TRANSLUCENT_OPACITY } from "../mesh/style.ts";
 import type { GltfMaterial, GltfMesh, GltfNode, GltfScene } from "./glb.ts";
 
 /**
@@ -170,6 +172,15 @@ export function glbScene(input: ExportInput): GltfScene {
       roughness: 0.8,
       translucent: true,
     }));
+  // A bought connector or fastener by what it is made of (`METAL`); a connector's box is
+  // translucent in the same tone. Plain steel shares the steel bars' material.
+  const metal = (surface: Surface, translucent: boolean) =>
+    material(translucent ? `${surface}, translucent` : surface, () => ({
+      color: linear(METAL[surface], translucent ? TRANSLUCENT_OPACITY : 1),
+      metallic: surface.startsWith("aluminium") ? 0.3 : 0.6,
+      roughness: 0.5,
+      ...(translucent ? { translucent: true } : {}),
+    }));
 
   for (const [id, bar] of Object.entries(json.bars ?? {})) {
     const view = display.bars[id];
@@ -289,13 +300,7 @@ export function glbScene(input: ExportInput): GltfScene {
   for (const f of display.fasteners) {
     const id = fastenerId(f);
     const context = f.context === true;
-    const mat = context
-      ? contextMaterial()
-      : material("fastener", () => ({
-          color: linear(COLOURS.fastener),
-          metallic: 0.8,
-          roughness: 0.4,
-        }));
+    const mat = context ? contextMaterial() : metal(f.surface, false);
     const m = context
       ? mesh("rod context", "rod (context)", mat, () => rodMesh())
       : mesh("rod", "rod", mat, () => rodMesh());
@@ -330,22 +335,15 @@ export function glbScene(input: ExportInput): GltfScene {
     const { shape, fidelity } = drawing;
     const context = c.context === true;
     const box = shape.kind === "box";
-    const matName = context ? "context, translucent" : box ? "connector, translucent" : "connector";
-    const mat = context
-      ? contextMaterial()
-      : material(matName, () => ({
-          color: linear(COLOURS.connector, box ? TRANSLUCENT_OPACITY : 1),
-          metallic: 0.4,
-          roughness: 0.5,
-          ...(box ? { translucent: true } : {}),
-        }));
-    // Only a pin's mesh depends on its neck.
+    const mat = context ? contextMaterial() : metal(drawing.surface.is, box);
+    const matName = materials[mat]?.name ?? "";
+    // Only a pin's mesh depends on its neck. An angle's mount holes are cut through its legs.
     const neck = shape.kind === "pin" ? (c.neck_mm ?? 0) : 0;
     const m = mesh(
       `connector ${c.item} ${neck} ${matName}`,
       `${c.item} (${shape.kind}${neck > 0 ? `, neck ${neck}` : ""}${context ? ", context" : ""})`,
       mat,
-      () => connectorMesh(shape, neck),
+      () => connectorMesh(shape, neck, true),
     );
     // A butt counts its connectors, its own and its sets', without options (§4.5).
     const code = context ? undefined : sku.ofItem(c.item, {});
@@ -366,6 +364,40 @@ export function glbScene(input: ExportInput): GltfScene {
         ...(context ? { context: true } : {}),
       },
     });
+    // Its fastener sets, one node per part at each mount hole, in its pose: a fastener's node,
+    // named `<connector>.<mount>.<hole>.<n> <item>`.
+    const sets = display.connectorFasteners.find((f) => f.record === c.id);
+    if (!sets || !("holes" in sets)) continue;
+    const pose = frameMatrix(c.pose.x, c.pose.y, c.pose.z, c.pose.origin);
+    for (const hole of sets.holes) {
+      for (const [n, part] of hole.parts.entries()) {
+        const fmat = context ? contextMaterial() : metal(part.surface, false);
+        const fm = mesh(
+          `fastener ${JSON.stringify(part.shape)} ${materials[fmat]?.name ?? ""}`,
+          `${part.item} (${part.shape.kind}${context ? ", context" : ""})`,
+          fmat,
+          () => fastenerMesh(part.shape),
+        );
+        const fcode = context ? undefined : sku.ofItem(part.item, {});
+        const id = `${c.id}.${hole.mount}.${hole.hole}.${n + 1}`;
+        top.push(nodes.length);
+        nodes.push({
+          name: `${id} ${part.item}`,
+          mesh: fm,
+          matrix: matrixOf(mulMatrix(pose, fastenerPartMatrix(hole, part))),
+          extras: {
+            kind: "fastener",
+            id,
+            connection: c.connection,
+            connector: c.id,
+            item: part.item,
+            ...(fcode !== undefined ? { sku: fcode } : {}),
+            ...(part.estimated ? { estimated: true } : {}),
+            ...(context ? { context: true } : {}),
+          },
+        });
+      }
+    }
   }
 
   for (const g of units.values()) g.dispose();

@@ -25,7 +25,7 @@ import { type Extent, extentOf, modelBodies, modelExtent } from "../mesh/extent.
 import type { BarJson, MeshInput, PartJson, ViewSection } from "../mesh/model.ts";
 import { partShape } from "../mesh/place.ts";
 import { boxMesh, rodMesh } from "../mesh/solids.ts";
-import { COLOURS, TRANSLUCENT_OPACITY } from "../mesh/style.ts";
+import { METAL, TRANSLUCENT_OPACITY } from "../mesh/style.ts";
 import { type GltfMesh, type GltfNode, type GltfScene, writeGlb } from "./glb.ts";
 import { glbScene } from "./model.ts";
 import { projectGlb } from "./project.ts";
@@ -641,7 +641,8 @@ describe("the butts' connectors in the GLB (bc, §9)", () => {
     const shape = (id: string) =>
       connectorDrawing(OWN[id] as ConnectorItem)?.shape as ConnectorShape;
     expect(data(a)).toEqual(connectorMesh(shape("x:BOX")));
-    expect(data(guess)).toEqual(connectorMesh(shape("x:GUESS")));
+    // An angle's mount holes are cut through its legs.
+    expect(data(guess)).toEqual(connectorMesh(shape("x:GUESS"), 0, true));
     expect(data(p1)).toEqual(connectorMesh(shape("x:PIN"), 3.79));
     expect(data(longer)).toEqual(connectorMesh(shape("x:PIN"), 5));
     expect(data(none)).toEqual(connectorMesh(shape("x:PIN")));
@@ -650,7 +651,7 @@ describe("the butts' connectors in the GLB (bc, §9)", () => {
     expect(scene.meshes).toHaveLength(others + different.length);
   });
 
-  it("use the export's own colours: solid, translucent for a box, and context's for context", () => {
+  it("use the export's colour of what they are made of: solid, translucent for a box, and context's for context", () => {
     const { scene } = exported({
       records: [
         placed("c1.k1", "x:KNOWN", { fidelity: "parametric" }),
@@ -664,18 +665,19 @@ describe("the butts' connectors in the GLB (bc, §9)", () => {
     });
     const node = (id: string) => scene.nodes.find((n) => n.extras?.id === id);
     const solid = materialOf(scene, node("c1.k1"));
-    // #4f9d98, as linear colour: it does not follow the app's theme.
-    expect(COLOURS.connector).toBe(0x4f9d98);
+    // The synthetic items give no surface: plain steel, the default (2026-12-07), #8d949c as
+    // linear colour, the export's steel, which does not follow the app's theme.
+    expect(METAL.steel).toBe(0x8d949c);
     expect(solid).toMatchObject({
-      name: "connector",
-      color: [0.078187, 0.337164, 0.313989, 1],
+      name: "steel",
+      color: [0.266356, 0.296138, 0.332452, 1],
     });
     expect(solid).not.toHaveProperty("translucent");
     expect(materialOf(scene, node("c1.k2"))).toBe(solid);
     expect(materialOf(scene, node("c1.k3"))).toBe(solid);
     expect(materialOf(scene, node("c1.k4"))).toMatchObject({
-      name: "connector, translucent",
-      color: [0.078187, 0.337164, 0.313989, TRANSLUCENT_OPACITY],
+      name: "steel, translucent",
+      color: [0.266356, 0.296138, 0.332452, TRANSLUCENT_OPACITY],
       translucent: true,
     });
     // Context has the material its bars already have.

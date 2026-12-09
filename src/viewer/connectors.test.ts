@@ -61,9 +61,9 @@ const made = vi.hoisted(() => ({ meshes: [] as string[], edges: [] as string[] }
 vi.mock("../mesh/connectors.ts", async (original) => {
   const own = await original<typeof import("../mesh/connectors.ts")>();
   const name = (s: ConnectorShape, neck?: number) => `${s.kind}/${neck ?? "-"}`;
-  const connectorMesh: typeof own.connectorMesh = (s, neck) => {
-    made.meshes.push(name(s, neck));
-    return own.connectorMesh(s, neck);
+  const connectorMesh: typeof own.connectorMesh = (s, neck, drilled) => {
+    made.meshes.push(`${name(s, neck)}${drilled ? "/drilled" : ""}`);
+    return own.connectorMesh(s, neck, drilled);
   };
   const connectorEdges: typeof own.connectorEdges = (s, neck) => {
     made.edges.push(name(s, neck));
@@ -211,7 +211,7 @@ const unplaced = (id: string, item: string): ConnectorJson => ({
 const DARK = viewTheme("dark");
 const layerOf = (connectors: readonly ConnectorJson[], drawings = DRAWINGS) => {
   const l = new ConnectorLayer(DARK, () => 1);
-  l.set({ connectors, display: { connectors: drawings } });
+  l.set({ connectors, display: { connectors: drawings, connectorFasteners: [] } });
   return l;
 };
 const REST: ConnectorPaint = {
@@ -221,8 +221,12 @@ const REST: ConnectorPaint = {
   ghosted: () => false,
 };
 
+/**
+ * The bodies drawn now. From afar, as these tests view them, a bracket with mount holes is drawn
+ * uncut, with no fastener sets: the drilled bodies and the sets are there, hidden, for close up.
+ */
 const bodies = (l: ConnectorLayer) =>
-  l.group.children.filter((o): o is InstancedMesh => o instanceof InstancedMesh);
+  l.group.children.filter((o): o is InstancedMesh => o instanceof InstancedMesh && o.visible);
 const lines = (l: ConnectorLayer, name: string) => {
   const o = l.group.children.find((c) => c.name === name);
   if (!(o instanceof LineSegments)) throw new Error(`no ${name}`);
@@ -264,11 +268,16 @@ describe("what is drawn", () => {
     expect(bodies(l).reduce((n, m) => n + m.count, 0)).toBe(2);
     const triangles = (item: string) =>
       (real.connectorMesh(shapeOf(item)).indices as Uint32Array).length / 3;
+    const drilled = (item: string) =>
+      (real.connectorMesh(shapeOf(item), undefined, true).indices as Uint32Array).length / 3;
     expect(l.counts()).toEqual({
       placed: 1,
       assumed: 1,
       context: 0,
       triangles: triangles("t:known") + triangles("t:box"),
+      // Close up, t:known is drilled; it has no fastener set, and a box has no holes.
+      detail: drilled("t:known") + triangles("t:box"),
+      near: 0,
     });
   });
 
@@ -357,7 +366,8 @@ describe("what is drawn", () => {
         .map((m) => m.count)
         .sort(),
     ).toEqual([1, 1, 1, 1, 2]);
-    expect([...made.meshes].sort()).toEqual(["angle/-", "pin/3.79", "pin/5"]);
+    // An angle with mount holes is meshed twice, once: uncut from afar, drilled close up.
+    expect([...made.meshes].sort()).toEqual(["angle/-", "angle/-/drilled", "pin/3.79", "pin/5"]);
     expect([...made.edges].sort()).toEqual(["angle/-", "pin/3.79", "pin/5"]);
   });
 
@@ -585,7 +595,7 @@ describe("picking", () => {
       return under(s, x, y);
     };
     const set = (s: SceneLike, ...connectors: ConnectorJson[]) =>
-      s.layer.set({ connectors, display: { connectors: DRAWINGS } });
+      s.layer.set({ connectors, display: { connectors: DRAWINGS, connectorFasteners: [] } });
 
     it("finds a part set by hand and a connector right after a build, and after the next", () => {
       const s = sceneLike();
@@ -688,6 +698,54 @@ describe("picking", () => {
   });
 });
 
+describe("close up (2026-12-07)", () => {
+  /** The bodies drawing one record now, by kind: each instance whose matrix isn't zeroed. */
+  const drawing = (l: ConnectorLayer, id: string) =>
+    l.group.children
+      .filter((o): o is InstancedMesh => o instanceof InstancedMesh && o.visible)
+      .filter((m) =>
+        Array.from({ length: m.count }, (_, i) => i).some((i) => {
+          const a = m.instanceMatrix.array as Float32Array;
+          return (
+            l.at(m, i)?.connector === id && a.subarray(i * 16, i * 16 + 16).some((x) => x !== 0)
+          );
+        }),
+      )
+      .map((m) => (m.name.endsWith("(drilled)") ? "drilled" : "body"));
+
+  it("cuts the holes of each bracket shown at 0.4 px/mm or more, where it stands, and of no other", () => {
+    const l = layerOf([
+      placed("c1.k1", "t:known", [0, 0, 0]),
+      placed("c2.k1", "t:known", [5000, 0, 0]),
+    ]);
+    l.paint(REST);
+    expect([drawing(l, "c1.k1"), drawing(l, "c2.k1")]).toEqual([["body"], ["body"]]);
+    // The first one near the eye, the second far behind it: each steps on its own.
+    l.setDetail((p) => (p[0] < 1000 ? 1 : 0.1));
+    expect([drawing(l, "c1.k1"), drawing(l, "c2.k1")]).toEqual([["drilled"], ["body"]]);
+    expect(l.counts().near).toBe(1);
+    expect(l.list().map((d) => d.near)).toEqual([true, false]);
+    // Its rims show with its cut body, the other's don't.
+    const rims = lines(l, "connector rims");
+    expect(rims.visible).toBe(true);
+    const half = alphas(rims).length / 2;
+    expect(
+      alphas(rims)
+        .slice(0, half)
+        .every((a) => a === 1),
+    ).toBe(true);
+    expect(
+      alphas(rims)
+        .slice(half)
+        .every((a) => a === 0),
+    ).toBe(true);
+    // Back out, both uncut again.
+    l.setDetail(() => 0.39);
+    expect([drawing(l, "c1.k1"), drawing(l, "c2.k1")]).toEqual([["body"], ["body"]]);
+    expect(lines(l, "connector rims").visible).toBe(false);
+  });
+});
+
 describe("hiding", () => {
   const zero = new Array(16).fill(0);
   const matrix = ({ mesh, i }: { mesh: InstancedMesh; i: number }) =>
@@ -731,7 +789,7 @@ describe("hiding", () => {
     const list = [placed("c1.k1", "t:known", [0, 0, 0]), placed("c2.k1", "t:known", [50, 0, 0])];
     const l = layerOf(list);
     l.setHidden(new Set(["c1"]));
-    l.set({ connectors: list, display: { connectors: DRAWINGS } });
+    l.set({ connectors: list, display: { connectors: DRAWINGS, connectorFasteners: [] } });
     l.paint(REST);
     const shown = () => l.list().map((d) => d.shown);
     expect(shown()).toEqual([false, true]);
@@ -842,10 +900,16 @@ describe("the casing", () => {
       const c = perSegment(l, "instanceColorStart")[i] as number[];
       return new Color(c[0] as number, c[1] as number, c[2] as number).getHex();
     });
-    expect(solid).toBe(casingInk(DARK, DARK.edge.connector, DARK.edge.connector));
-    expect(dashed).toBe(casingInk(DARK, DARK.edge.assumed, DARK.edge.assumed));
-    // In the dark theme the edges are light, so the casing is the dark ink.
-    expect(solid).toBe(DARK.edge.otherInk);
+    // Each edge takes the ink its body asks for, and its casing is the other one (call 200).
+    const inkOf = (name: string) => {
+      const c = values(lines(l, name), "color");
+      return new Color(c[0] as number, c[1] as number, c[2] as number).getHex();
+    };
+    const [solidInk, dashedInk] = [inkOf("connector edges"), inkOf("connector edges (dashed)")];
+    expect(solid).toBe(casingInk(DARK, solidInk, DARK.edge.connector));
+    expect(dashed).toBe(casingInk(DARK, dashedInk, DARK.edge.assumed));
+    // On the light steel body the placed edge takes the dark ink, so its casing is the light one.
+    expect([solidInk, solid]).toEqual([DARK.edge.otherInk, DARK.edge.connector]);
   });
 
   it.each([1, 2, 3])(
@@ -854,7 +918,7 @@ describe("the casing", () => {
       // An edge is a WebGL line, 1 device pixel wide; the casing's width is in CSS pixels, as
       // three's `LineSegments2` sets its resolution from the renderer's viewport.
       const l = new ConnectorLayer(DARK, () => dpr);
-      l.set({ connectors: list, display: { connectors: DRAWINGS } });
+      l.set({ connectors: list, display: { connectors: DRAWINGS, connectorFasteners: [] } });
       expect(casingOf(l).material.linewidth).toBeCloseTo(1 / dpr + 2 * CASING_PX, 9);
       expect(CASING_PX).toBe(1);
     },
@@ -942,7 +1006,8 @@ describe("painting", () => {
     ];
     for (const [state, shade, selected] of states) {
       l.paint({ ...REST, shade: (_, own) => shade(own), selected: () => selected });
-      const painted = shade(DARK.body.connector);
+      // Its item gives no surface: plain steel, the default.
+      const painted = shade(DARK.body.metal.steel);
       expect(colourOf(l, "c1.k1"), state).toBe(painted);
       const ink = (own: Hex, clear: boolean | number) =>
         connectorInk(DARK, selected ? [DARK.edge.selected, own] : [own], painted, clear);
@@ -1002,9 +1067,14 @@ describe("painting", () => {
   it("draws a placed pin's open ring in its own edges' colour, not an assumed one's", () => {
     const l = layerOf([seated("c1.k1", "t:pin", [0, 0, 0], 3.79)]);
     l.paint(REST);
-    const c = values(lines(l, "connector edges (dashed)"), "color");
-    expect(new Color(c[0] as number, c[1] as number, c[2] as number).getHex()).toBe(
-      DARK.edge.connector,
+    const hex = (name: string) => {
+      const c = values(lines(l, name), "color");
+      return new Color(c[0] as number, c[1] as number, c[2] as number).getHex();
+    };
+    // The ink its solid edges take on its body (call 200), not an assumed one's.
+    expect(hex("connector edges (dashed)")).toBe(hex("connector edges"));
+    expect(hex("connector edges")).toBe(
+      connectorInk(DARK, [DARK.edge.connector], DARK.body.metal.steel, false),
     );
   });
 
@@ -1083,7 +1153,7 @@ describe("the x-ray and the section plane", () => {
         (o) => (o as Mesh).material as Material,
       );
     l.setClipping(planes);
-    l.set({ connectors: list, display: { connectors: DRAWINGS } });
+    l.set({ connectors: list, display: { connectors: DRAWINGS, connectorFasteners: [] } });
     expect(all().length).toBeGreaterThan(6);
     expect(all().every((m) => m.clippingPlanes === planes)).toBe(true);
     l.setClipping(null);
@@ -1180,7 +1250,7 @@ describe("shader programs", () => {
     // The opaque surface, the translucent one's two passes, both edges, their one casing (both kinds share it), the dashed x-ray.
     expect(ready.size).toBe(7);
     expect(made.meshes).toEqual([]);
-    l.set({ connectors: every, display: { connectors: DRAWINGS } });
+    l.set({ connectors: every, display: { connectors: DRAWINGS, connectorFasteners: [] } });
     for (const s of states) {
       l.paint({ ...REST, ...s });
       l.setXray(new Set(every.map((c) => c.connection)));
@@ -1233,7 +1303,10 @@ describe("shader programs", () => {
     let gone = 0;
     for (const m of first) (m as Material).addEventListener("dispose", () => gone++);
     for (let i = 0; i < 3; i++) {
-      l.set({ connectors: every.slice(i), display: { connectors: DRAWINGS } });
+      l.set({
+        connectors: every.slice(i),
+        display: { connectors: DRAWINGS, connectorFasteners: [] },
+      });
       l.paint({ ...REST, selected: () => true });
       l.setXray(new Set(["c5"]));
       l.drawn();
@@ -1252,7 +1325,7 @@ describe("letting go", () => {
     assumed("c2.k1", "t:box", [50, 0, 0]),
     seated("c3.k1", "t:pin", [100, 0, 0], 3.79),
   ];
-  const input = { connectors: list, display: { connectors: DRAWINGS } };
+  const input = { connectors: list, display: { connectors: DRAWINGS, connectorFasteners: [] } };
   /** Counts what a generation lets go of: its geometries, and its instances' buffers. */
   function watch(l: ConnectorLayer) {
     const seen = { gone: 0, of: 0 };

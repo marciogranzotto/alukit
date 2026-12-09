@@ -146,7 +146,13 @@ function expectDrawn(m: Model, l: ConnectorLayer, want: readonly Want[]) {
     }),
   );
   for (const { id, context = false, box, at, says } of want) {
-    const colour = context ? DARK.body.context : DARK.body.connector;
+    // In the colour of what its item says it is made of (2026-12-07): the test catalog says
+    // nothing, so plain steel, its default; Forseti's items say theirs.
+    const record = m.derived.connectors?.find((r) => r.id === id);
+    const surface = record ? m.display.connectors[record.item]?.surface : undefined;
+    if (!record?.item.startsWith("forseti:"))
+      expect(surface, id).toEqual({ is: "steel", src: "default" });
+    const colour = context ? DARK.body.context : DARK.body.metal[surface?.is ?? "steel"];
     expect(bodyOf(l, id), id).toEqual({ box, colour });
     const picked = pick(l, at);
     expect(picked, id).toEqual({ id: connectionOf(id), connector: id, at });
@@ -337,7 +343,11 @@ describe("a context joint's", () => {
     ],
     at: [60, 1, 26],
   };
-  const SAYS: Want["says"] = ["B38-SHAPE · placed", SIDE, "its shape is sourced"];
+  const SAYS: Want["says"] = [
+    "B38-SHAPE · placed",
+    SIDE,
+    "its shape is sourced · no screws drawn: the catalog gives B38-SHAPE no fastener sets",
+  ];
 
   it("box is drawn in context's colour, picked, and said not to be part of the build", async () => {
     const m = await golden("G52", CONTEXT);
@@ -684,7 +694,9 @@ describe("another real joint's", () => {
     [40, -14, 20],
     [78, 14, 58],
   ];
-  const ESTIMATED = "some of its sizes are estimated; details in the inspector";
+  // The test catalog gives its brackets no fastener sets, so none is drawn, and the hover says so.
+  const NO_SET = (id: string) => `no screws drawn: the catalog gives ${id} no fastener sets`;
+  const ESTIMATED = `some of its sizes are estimated; details in the inspector · ${NO_SET("B38-EST")}`;
   const b100 = (x: number, z: number): Box => [
     [x, -19, z],
     [x + 100, 19, z + 100],
@@ -693,7 +705,7 @@ describe("another real joint's", () => {
   const sure = { status: "placed", fill: "translucent", line: "solid" } as const;
   const known = { status: "placed", fill: "opaque", line: "solid", hatched: true } as const;
   const plusX = (bar: string) => onPost(bar, "+x");
-  const SOURCED = "its shape is sourced";
+  const SOURCED = `its shape is sourced · ${NO_SET("B38-SHAPE")}`;
   const item = (id: string, ...joints: string[]) => ({
     connections: Object.fromEntries(joints.map((c) => [c, { connector: `test-bc:${id}` }])),
   });

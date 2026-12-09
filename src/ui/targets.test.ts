@@ -146,7 +146,12 @@ describe("resolveTargets", () => {
         display: {
           ...cart.display,
           connectors: {
-            "t:box": { fidelity: "box", shape: shape as never, estimated: [] },
+            "t:box": {
+              fidelity: "box",
+              shape: shape as never,
+              estimated: [],
+              surface: { is: "steel", src: "default" },
+            },
           },
         },
       };

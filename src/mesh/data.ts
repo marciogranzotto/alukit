@@ -63,6 +63,25 @@ export function scaleMatrix(sx: number, sy: number, sz: number): Mat4 {
   ];
 }
 
+/** Meshes as one, each one's indices moved past the corners before it. */
+export function joinMeshes(meshes: readonly MeshData[]): MeshData {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const indices: number[] = [];
+  for (const m of meshes) {
+    const base = positions.length / 3;
+    positions.push(...m.positions);
+    normals.push(...m.normals);
+    const own = m.indices ?? Uint32Array.from({ length: m.positions.length / 3 }, (_, i) => i);
+    for (const i of own) indices.push(base + i);
+  }
+  return {
+    positions: Float32Array.from(positions),
+    normals: Float32Array.from(normals),
+    indices: Uint32Array.from(indices),
+  };
+}
+
 /** What `meshData` reads from a three.js `BufferGeometry`, typed by shape. */
 export interface GeometryLike {
   getAttribute(name: string): { array: ArrayLike<number> } | undefined;

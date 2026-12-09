@@ -24,8 +24,9 @@ import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
 import type { ConnectorDrawing } from "#core/connector-shape.ts";
 import { connectorEdges, connectorMesh } from "../mesh/connectors.ts";
-import { applyMatrix, frameMatrix, type Mat4 } from "../mesh/data.ts";
-import type { MeshInput, V3 } from "../mesh/model.ts";
+import { applyMatrix, frameMatrix, type Mat4, type MeshData, mulMatrix } from "../mesh/data.ts";
+import { fastenerMesh, fastenerPartMatrix } from "../mesh/fasteners.ts";
+import type { FastenerShape, MeshInput, V3, ViewFastenerPart } from "../mesh/model.ts";
 import {
   ASSUMED_FILL,
   bodyMaterial,
@@ -87,13 +88,31 @@ export interface DrawnConnector {
   /** Where a pin's known neck stops is drawn open, dashed. */
   open: boolean;
   shown: boolean;
+  /** Its body's colour at rest: its surface's, or context's tone. */
+  tone: Hex;
+  /** Its mount holes are cut, close up (`DETAIL_PX_PER_MM`). */
+  drilled: boolean;
+  /** It is close enough now to show them, and its sets. */
+  near: boolean;
+  /** The parts of its fastener sets drawn at its holes, close up; how many are hatched. */
+  fasteners: number;
+  hatchedFasteners: number;
 }
 
 /** What the layer draws from. */
 export interface ConnectorInput {
   connectors: MeshInput["connectors"];
-  display: Pick<MeshInput["display"], "connectors">;
+  display: Pick<MeshInput["display"], "connectors" | "connectorFasteners">;
 }
+
+/**
+ * Pixels a millimetre where a bracket stands from which its mount holes are cut and its
+ * fastener sets drawn: 0.4, where a 9 mm hole is 3.6 px across. Below it they would be a pixel or
+ * two, and on many brackets they would multiply the triangles to no purpose: the bracket lattice's
+ * 1,344 at its fitted view draw what they did before (bc §6's budget). It steps, as the dashes
+ * do, so nothing creeps while the view zooms.
+ */
+export const DETAIL_PX_PER_MM = 0.4;
 
 interface Disposable {
   dispose(): void;
@@ -105,27 +124,53 @@ interface Range {
   count: number;
 }
 
-/** One drawn record: what it is, where its body and edges are, and how it was painted last. */
-interface Drawn extends Omit<DrawnConnector, "shown"> {
-  tone: Hex;
-  /** Its item, for colouring by item; context has none. */
-  paintItem: string;
+/** One drawn record: what it is, where its bodies and edges are, and how it was painted last. */
+interface Drawn
+  extends Omit<DrawnConnector, "shown" | "tone" | "drilled" | "fasteners" | "hatchedFasteners"> {
+  context: boolean;
+  /** Its pose as a matrix: its shape's frame in the world. */
+  pose: Mat4;
   /** The corners of its box, in the world. */
   corners: readonly V3[];
-  body: Body;
-  instance: number;
+  /**
+   * Each instance it is drawn with: its body first (from afar, or always), then its drilled body
+   * and its fastener sets' parts, which show close up.
+   */
+  insts: Inst[];
   solid: Range;
   dashed: Range;
+  /** Its mount holes' rims, in the rims' buffer of its own kind of edge (`rims`). */
+  rims: Range;
+  /** Close enough to show its holes and its sets (`setDetail`). */
+  near: boolean;
+  /** The alpha its edges were last painted with, which its rims take while it is near. */
+  alpha: number;
   painted?: string;
 }
 
-/** Instances alike in item, neck, fill and context. */
+/** One instance of a drawn record: in which body, its colour at rest and its item, its hatch. */
+interface Inst {
+  body: Body;
+  i: number;
+  tone: Hex;
+  /** For colouring by item; context has none. */
+  item: string;
+  hatched: boolean;
+}
+
+/**
+ * Instances alike in shape, fill and context. `when` says when it is drawn: `always`; `far`, a
+ * shape with mount holes from afar, uncut; `near`, close up, the same shape drilled, or a fastener.
+ */
 interface Body {
   mesh: InstancedMesh;
   ink: InstancedBufferAttribute;
   /** Each instance's matrix as placed, 16 floats each: hiding zeroes it, this puts it back. */
   placed: Float32Array;
   records: Drawn[];
+  when: "always" | "far" | "near";
+  kind: "body" | "drilled" | "fastener";
+  triangles: number;
 }
 
 /** One kind of edge, every record's merged, with its vertex colours. */
@@ -148,11 +193,15 @@ interface Casing {
 /** A shape's triangles and edges in its own frame (`ConnectorShape`), made once a build. */
 interface Made {
   mesh: ReturnType<typeof connectorMesh>;
+  /** An angle's mesh with its mount holes cut, when it has any. */
+  drilled?: ReturnType<typeof connectorMesh>;
   edges: Float32Array;
   open: Float32Array;
-  /** How far along its dash each vertex is, mm: the edges' own, and the open ring's. */
+  rims: Float32Array;
+  /** How far along its dash each vertex is, mm: the edges' own, the open ring's, the rims'. */
   along: Float32Array;
   openAlong: Float32Array;
+  rimsAlong: Float32Array;
 }
 
 /** A dash and its gap, CSS pixels at their smallest; and the longest the two may be, mm. */
@@ -341,9 +390,10 @@ export class ConnectorLayer {
   private readonly bodyOf = new Map<Object3D, Body>();
   private solid: Edges | undefined;
   private dashed: Edges | undefined;
+  /** The mount holes' rims, each in its record's own kind of edge, drawn close up alone. */
+  private rims: { solid?: Edges; dashed?: Edges } = {};
   private casing: Casing | undefined;
   private hidden: ReadonlySet<string> = new Set();
-  private triangles = 0;
 
   /** What is drawn now and what it replaced, let go once the replacement has been drawn. */
   private owned: Disposable[] = [];
@@ -412,34 +462,40 @@ export class ConnectorLayer {
     }
 
     const edges = { solid: new EdgeRun(), dashed: new EdgeRun() };
+    const rimRuns = { solid: new EdgeRun(), dashed: new EdgeRun() };
     const drawn = new Map<PosedConnector, Drawn>();
+    // A hole whose set is drawn is covered by its washer or its head, so only those with none show
+    // their rims.
+    const covered = new Set(
+      m.display.connectorFasteners.filter((s) => "holes" in s).map((s) => s.record),
+    );
     for (const members of groups.values()) {
       const first = members[0] as Member;
       const fill = fillOf(first.record, first.drawing);
-      const geometry = new BufferGeometry();
-      geometry.setAttribute("position", floats(first.made.mesh.positions, 3));
-      geometry.setAttribute("normal", floats(first.made.mesh.normals, 3));
-      if (first.made.mesh.indices) {
-        geometry.setIndex(new Uint32BufferAttribute(first.made.mesh.indices, 1));
-      }
-      const ink = new InstancedBufferAttribute(new Float32Array(members.length * 4), 4);
-      geometry.setAttribute("hatchInk", ink);
-      // A faint body is a translucent one that draws less of its opacity: each instance's share.
-      const share = new Float32Array(members.length).fill(fill === "faint" ? ASSUMED_FILL : 1);
-      geometry.setAttribute("bodyFill", new InstancedBufferAttribute(share, 1));
-      const material = fill === "opaque" ? this.opaque : this.translucent;
-      const mesh = new InstancedMesh(geometry, material, members.length);
-      mesh.name = `connectors ${first.record.item}`;
-      const body: Body = { mesh, ink, placed: new Float32Array(0), records: [] };
+      const name = `connectors ${first.record.item}`;
+      const far = first.made.drilled ? "far" : "always";
+      const n = members.length;
+      const body = this.body(name, first.made.mesh, fill, n, "body", far);
+      const near = first.made.drilled
+        ? this.body(`${name} (drilled)`, first.made.drilled, fill, n, "drilled", "near")
+        : undefined;
       members.forEach(({ record, drawing, made: shape }, i) => {
         const matrix = poseMatrix(record);
-        mesh.setMatrixAt(i, new Matrix4().fromArray(matrix));
         const line = record.status === "assumed" ? "dashed" : "solid";
-        const tone = record.context ? this.theme.body.context : this.theme.body.connector;
-        mesh.setColorAt(i, new Color(tone));
+        const context = record.context === true;
+        // Its colour is what it is made of, as a bar's is its finish (2026-12-07).
+        const tone = context ? this.theme.body.context : this.theme.body.metal[drawing.surface.is];
         const own = edges[line].add(shape.edges, shape.along, matrix);
         const ring = edges.dashed.add(shape.open, shape.openAlong, matrix);
+        const rims = covered.has(record.id)
+          ? { start: 0, count: 0 }
+          : rimRuns[line].add(shape.rims, shape.rimsAlong, matrix);
         const open = ring.count > 0;
+        const hatched =
+          drawing.estimated.length > 0 ||
+          drawing.fidelity === "estimated" ||
+          (drawing.fidelity === "partial" && !open);
+        const item = context ? "" : record.item;
         const entry: Drawn = {
           id: record.id,
           connection: record.connection,
@@ -448,42 +504,149 @@ export class ConnectorLayer {
           origin: record.pose.origin,
           fill,
           line,
-          hatched:
-            drawing.estimated.length > 0 ||
-            drawing.fidelity === "estimated" ||
-            (drawing.fidelity === "partial" && !open),
+          hatched,
           open,
-          tone,
-          paintItem: record.context ? "" : record.item,
+          context,
+          pose: matrix,
           corners: connectorCorners(record, drawing),
-          body,
-          instance: i,
+          insts: [],
           solid: line === "solid" ? own : { start: 0, count: 0 },
           // An assumed record's edges and its ring were added one after the other.
           dashed: line === "dashed" ? { ...own, count: own.count + ring.count } : ring,
+          rims,
+          near: false,
+          alpha: 0,
         };
-        body.records.push(entry);
+        for (const b of near ? [body, near] : [body]) {
+          b.mesh.setMatrixAt(i, new Matrix4().fromArray(matrix));
+          b.mesh.setColorAt(i, new Color(tone));
+          b.records.push(entry);
+          entry.insts.push({ body: b, i, tone, item, hatched });
+        }
         drawn.set(record, entry);
       });
-      body.placed = (mesh.instanceMatrix.array as Float32Array).slice();
-      mesh.computeBoundingSphere();
-      this.group.add(mesh);
-      this.owned.push(geometry, mesh);
-      this.bodies.push(body);
-      this.bodyOf.set(mesh, body);
-      const g = first.made.mesh;
-      this.triangles += ((g.indices?.length ?? g.positions.length / 3) / 3) * members.length;
+      for (const b of near ? [body, near] : [body]) this.keep(b);
     }
     // In the records' own order, whatever the grouping.
     for (const { record } of all) this.records.push(drawn.get(record) as Drawn);
+    this.fasteners(m.display.connectorFasteners);
     if (this.records.length > 0) {
       this.casing = this.casingOf(edges.solid, edges.dashed);
       this.solid = this.edges("connector edges", this.solidEdge, edges.solid, false);
       this.dashed = this.edges("connector edges (dashed)", this.dashedEdge, edges.dashed, true);
+      // Their own buffers, so the edges from afar are what they were; in the edges' materials,
+      // so nothing new is compiled. No casing: a rim lies on its bracket's face, never on a bar.
+      for (const line of ["solid", "dashed"] as const) {
+        if (rimRuns[line].points.length === 0) continue;
+        const material = line === "solid" ? this.solidEdge : this.dashedEdge;
+        const name = line === "solid" ? "connector rims" : "connector rims (dashed)";
+        this.rims[line] = this.edges(name, material, rimRuns[line], line === "dashed");
+      }
     }
     this.hatchPx.value = this.pixelRatio();
     this.setCasingWidth();
     this.applyHidden();
+  }
+
+  /**
+   * The fastener sets at each drawn record's mount holes (`fastener-sets.ts`), close up: one body
+   * for each part's shape, fill and context, each instance in its record's pose and its hole's
+   * frame, in the colour of what it is made of. A record that is faint, translucent or picked
+   * paints its parts as it is painted; an inferred set or an estimated size is hatched.
+   */
+  private fasteners(sets: ConnectorInput["display"]["connectorFasteners"]): void {
+    const byId = new Map(this.records.map((r) => [r.id, r]));
+    const groups = new Map<
+      string,
+      { shape: FastenerShape; members: [Drawn, Mat4, ViewFastenerPart][] }
+    >();
+    for (const s of sets) {
+      const r = byId.get(s.record);
+      if (!r || !("holes" in s)) continue;
+      for (const hole of s.holes) {
+        for (const part of hole.parts) {
+          const key = `${JSON.stringify(part.shape)} ${r.fill} ${r.context ? "context" : ""}`;
+          const group = groups.get(key) ?? { shape: part.shape, members: [] };
+          group.members.push([r, mulMatrix(r.pose, fastenerPartMatrix(hole, part)), part]);
+          groups.set(key, group);
+        }
+      }
+    }
+    for (const { shape, members } of groups.values()) {
+      const [first] = members[0] as [Drawn, Mat4, ViewFastenerPart];
+      const name = `fasteners ${shape.kind}`;
+      const b = this.body(
+        name,
+        fastenerMesh(shape),
+        first.fill,
+        members.length,
+        "fastener",
+        "near",
+      );
+      members.forEach(([r, matrix, part], i) => {
+        const tone = r.context ? this.theme.body.context : this.theme.body.metal[part.surface];
+        b.mesh.setMatrixAt(i, new Matrix4().fromArray(matrix));
+        b.mesh.setColorAt(i, new Color(tone));
+        b.records.push(r);
+        const item = r.context ? "" : part.item;
+        r.insts.push({ body: b, i, tone, item, hatched: part.estimated === true });
+      });
+      this.keep(b);
+    }
+  }
+
+  /** An instanced body of `count` instances of a mesh, in a fill, drawn `when` it says. */
+  private body(
+    name: string,
+    data: MeshData,
+    fill: Fill,
+    count: number,
+    kind: Body["kind"],
+    when: Body["when"],
+  ): Body {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute("position", floats(data.positions, 3));
+    geometry.setAttribute("normal", floats(data.normals, 3));
+    if (data.indices) geometry.setIndex(new Uint32BufferAttribute(data.indices, 1));
+    const ink = new InstancedBufferAttribute(new Float32Array(count * 4), 4);
+    geometry.setAttribute("hatchInk", ink);
+    // A faint body is a translucent one that draws less of its opacity: each instance's share.
+    const share = new Float32Array(count).fill(fill === "faint" ? ASSUMED_FILL : 1);
+    geometry.setAttribute("bodyFill", new InstancedBufferAttribute(share, 1));
+    const material = fill === "opaque" ? this.opaque : this.translucent;
+    const mesh = new InstancedMesh(geometry, material, count);
+    mesh.name = name;
+    this.owned.push(geometry, mesh);
+    const triangles = ((data.indices?.length ?? data.positions.length / 3) / 3) * count;
+    return { mesh, ink, placed: new Float32Array(0), records: [], when, kind, triangles };
+  }
+
+  /** A body whose instances are all placed: kept, drawn and picked from now on. */
+  private keep(b: Body): void {
+    b.placed = (b.mesh.instanceMatrix.array as Float32Array).slice();
+    b.mesh.computeBoundingSphere();
+    this.group.add(b.mesh);
+    this.bodies.push(b);
+    this.bodyOf.set(b.mesh, b);
+  }
+
+  /**
+   * Cuts each bracket's mount holes and draws its fastener sets where the view shows it at
+   * `DETAIL_PX_PER_MM` or more, given each point's pixels a millimetre (`pxPerMmAt`): close to
+   * the camera, not at its target alone, so a bracket in front of the target shows its screws and
+   * those far behind it cost what they did. Each record steps on its own, as the dashes do; only
+   * instance matrices and alphas change, so nothing is compiled or made.
+   */
+  setDetail(pxPerMmAt: (p: V3) => number): void {
+    let changed = false;
+    for (const r of this.records) {
+      if (r.insts.length < 2) continue;
+      const near = pxPerMmAt(r.origin as V3) >= DETAIL_PX_PER_MM;
+      if (near === r.near) continue;
+      r.near = near;
+      changed = true;
+    }
+    if (changed) this.applyHidden();
   }
 
   /** A frame has drawn what is set now: what it replaced can go. */
@@ -514,7 +677,8 @@ export class ConnectorLayer {
     let dashed = false;
     for (const r of this.records) {
       const { connection: c } = r;
-      const painted = p.shade(c, p.own(r.tone, r.paintItem));
+      const main = r.insts[0] as Inst;
+      const painted = p.shade(c, p.own(main.tone, main.item));
       const selected = p.selected(c);
       const ghosted = p.ghosted(c) && !selected;
       const key = `${painted}/${selected}/${ghosted}/${this.hidden.has(c)}`;
@@ -531,12 +695,19 @@ export class ConnectorLayer {
       }
       const strength = ghosted ? GHOST_EDGES.outline : 1;
       const rgb = new Color(ink);
-      r.body.mesh.setColorAt(r.instance, new Color(painted));
-      r.body.ink.setXYZW(r.instance, rgb.r, rgb.g, rgb.b, r.hatched ? strength : 0);
-      touched.add(r.body);
+      // Each part in its own colour as the joint's state paints it, the bracket's ink its hatch.
+      for (const inst of r.insts) {
+        const colour = inst === main ? painted : p.shade(c, p.own(inst.tone, inst.item));
+        inst.body.mesh.setColorAt(inst.i, new Color(colour));
+        inst.body.ink.setXYZW(inst.i, rgb.r, rgb.g, rgb.b, inst.hatched ? strength : 0);
+        touched.add(inst.body);
+      }
       const alpha = this.hidden.has(c) ? 0 : strength * CONNECTOR_EDGE_ALPHA;
+      r.alpha = alpha;
       solid = write(this.solid, r.solid, rgb, alpha) || solid;
       dashed = write(this.dashed, r.dashed, rgb, alpha) || dashed;
+      const rims = this.rims[r.line];
+      if (write(rims, r.rims, rgb, r.near ? alpha : 0) && rims) rims.colours.needsUpdate = true;
       // A placed pin's open ring is dashed in its own edges' ink, so its casing is theirs too.
       const casing = new Color(casingInk(this.theme, ink, own));
       writeCasing(this.casing, r.solid, 0, casing, alpha);
@@ -551,9 +722,9 @@ export class ConnectorLayer {
     if ((solid || dashed) && this.casing) this.casing.colours.needsUpdate = true;
   }
 
-  /** What a ray may hit: the bodies, while connectors are shown. */
+  /** What a ray may hit: the bodies drawn now, fastener sets included, while connectors are shown. */
   pickable(): Object3D[] {
-    return this.group.visible ? this.bodies.map((b) => b.mesh) : [];
+    return this.group.visible ? this.bodies.filter((b) => b.mesh.visible).map((b) => b.mesh) : [];
   }
 
   /**
@@ -629,27 +800,51 @@ export class ConnectorLayer {
 
   /** Each connector drawn, in its records' order. */
   list(): DrawnConnector[] {
-    return this.records.map((r) => ({
-      id: r.id,
-      connection: r.connection,
-      item: r.item,
-      status: r.status,
-      origin: r.origin,
-      fill: r.fill,
-      line: r.line,
-      hatched: r.hatched,
-      open: r.open,
-      shown: this.group.visible && !this.hidden.has(r.connection),
-    }));
+    return this.records.map((r) => {
+      const parts = r.insts.filter((x) => x.body.kind === "fastener");
+      return {
+        id: r.id,
+        connection: r.connection,
+        item: r.item,
+        status: r.status,
+        origin: r.origin,
+        fill: r.fill,
+        line: r.line,
+        hatched: r.hatched,
+        open: r.open,
+        shown: this.group.visible && !this.hidden.has(r.connection),
+        tone: (r.insts[0] as Inst).tone,
+        near: r.near,
+        drilled: r.insts.some((x) => x.body.kind === "drilled"),
+        fasteners: parts.length,
+        hatchedFasteners: parts.filter((x) => x.hatched).length,
+      };
+    });
   }
 
-  counts(): { placed: number; assumed: number; context: number; triangles: number } {
+  /**
+   * How many are drawn of each status, and the triangles: `triangles` those drawn at any zoom (the
+   * bracket lattice's budget, bc §6), `detail` those drawn were every one close up, where the
+   * mount holes are cut and the fastener sets drawn (`DETAIL_PX_PER_MM`); `near`, how many are.
+   */
+  counts(): {
+    placed: number;
+    assumed: number;
+    context: number;
+    triangles: number;
+    detail: number;
+    near: number;
+  } {
     const count = (f: (r: Drawn) => boolean) => this.records.filter(f).length;
+    const sum = (f: (b: Body) => boolean) =>
+      this.bodies.filter(f).reduce((s, b) => s + b.triangles, 0);
     return {
       placed: count((r) => r.status === "placed"),
       assumed: count((r) => r.status === "assumed"),
-      context: count((r) => r.tone === this.theme.body.context),
-      triangles: this.triangles,
+      context: count((r) => r.context),
+      triangles: sum((b) => b.when !== "near"),
+      detail: sum((b) => b.when !== "far"),
+      near: count((r) => r.near),
     };
   }
 
@@ -711,8 +906,8 @@ export class ConnectorLayer {
     this.bodyOf.clear();
     this.solid = undefined;
     this.dashed = undefined;
+    this.rims = {};
     this.casing = undefined;
-    this.triangles = 0;
   }
 
   private edges(
@@ -770,15 +965,39 @@ export class ConnectorLayer {
     for (const o of this.primers.children) o.visible = false;
   }
 
-  /** Zeroes a hidden instance's matrix, so it draws nothing, and puts a shown one's back. */
+  /**
+   * Zeroes the matrix of each instance that draws nothing now, and puts a shown one's back: a
+   * hidden record's, a near record's uncut body, a far one's drilled body and sets. A body none of
+   * whose instances shows is invisible, so it costs no draw. The rims go with the drilled bodies.
+   */
   private applyHidden(): void {
     for (const b of this.bodies) {
       const a = b.mesh.instanceMatrix.array as Float32Array;
+      let any = false;
       b.records.forEach((r, i) => {
-        if (this.hidden.has(r.connection)) a.fill(0, i * 16, i * 16 + 16);
-        else a.set(b.placed.subarray(i * 16, i * 16 + 16), i * 16);
+        const now = b.when === "always" || (b.when === "near") === r.near;
+        if (this.hidden.has(r.connection) || !now) a.fill(0, i * 16, i * 16 + 16);
+        else {
+          a.set(b.placed.subarray(i * 16, i * 16 + 16), i * 16);
+          any = true;
+        }
       });
       b.mesh.instanceMatrix.needsUpdate = true;
+      b.mesh.visible = any;
+    }
+    for (const line of ["solid", "dashed"] as const) {
+      const rims = this.rims[line];
+      if (!rims) continue;
+      let any = false;
+      for (const r of this.records) {
+        if (r.line !== line || r.rims.count === 0) continue;
+        any = any || r.near;
+        const alpha = r.near ? r.alpha : 0;
+        for (let v = r.rims.start; v < r.rims.start + r.rims.count; v++)
+          rims.colours.setW(v, alpha);
+      }
+      rims.colours.needsUpdate = true;
+      rims.lines.visible = any;
     }
   }
 
@@ -818,13 +1037,21 @@ function fillOf(record: PosedConnector, drawing: ConnectorDrawing): Fill {
 }
 
 function make(drawing: ConnectorDrawing, neck: number | undefined): Made {
-  const { edges, open = new Float32Array(0) } = connectorEdges(drawing.shape, neck);
+  const {
+    edges,
+    open = new Float32Array(0),
+    rims = new Float32Array(0),
+  } = connectorEdges(drawing.shape, neck);
+  const drills = drawing.shape.kind === "angle" && drawing.shape.drills.length > 0;
   return {
     mesh: connectorMesh(drawing.shape, neck),
+    ...(drills ? { drilled: connectorMesh(drawing.shape, neck, true) } : {}),
     edges,
     open,
+    rims,
     along: alongEdges(edges),
     openAlong: alongEdges(open),
+    rimsAlong: alongEdges(rims),
   };
 }
 

@@ -23,6 +23,7 @@ const INFO: LockUpdateInfo = {
   catalogs: [],
   cut: [],
   machining: [{ bar: "b2", change: "changed", by: "c1", was: HOLE("+y"), now: HOLE("-y") }],
+  hardware: [],
   diagnostics: [],
   kept: [],
   missing: [],

@@ -5,7 +5,7 @@
     "src": "src",
     "ref": "url:https://loja.forsetisolucoes.com.br",
     "read": "2026-11-26",
-    "note": "the systems each T-nut and hammer screw fits, from the series and slot its shop name gives ('Canal 8 – Base 30 e 40', 'Canal 10 – Base 45', 'Canal 6 – V-Slot'); a groove only where the name gives one series. Base 50 has no system yet"
+    "note": "the systems each T-nut and hammer screw fits, from the series and slot its shop name gives ('Canal 8 – Base 30 e 40', 'Canal 10 – Base 45', 'Canal 6 – V-Slot'); a groove only where the name gives one series. Base 50 has no system yet. 2026-12-07, for drawing the fasteners of the brackets' sets: each surface from the shop's own words, quoted in its note; the hammer screws' heads from p. 58 and the T-nut's from p. 56 of the catalogue, as printed"
   },
   "review": {
     "by": "a second reader (agent)",
@@ -13,22 +13,83 @@
     "note": "systems checked against the shop names; PAM408's groove dropped after it"
   },
   "items": {
-    "PAM306-16": { "fits": ["s30-c8", "s40-c8"] },
-    "PAM306-20": { "fits": ["s30-c8", "s40-c8"] },
+    "PAM306-16": {
+      "fits": ["s30-c8", "s40-c8"],
+      "dims": {
+        "head_l_mm": { "v": 16, "src": "src", "ref": "pdf:catalogo_forsetiA4.pdf#p58", "note": "the head's length, across the groove once turned: printed 16 on p. 58's drawing for PAMXXX-XX (canal 8)" },
+        "head_w_mm": { "v": 7.7, "src": "src", "ref": "pdf:catalogo_forsetiA4.pdf#p58", "note": "the head's width: printed 7,7" },
+        "k_mm": { "v": 6, "src": "src", "ref": "pdf:catalogo_forsetiA4.pdf#p58", "note": "the head's height with its neck: printed 6, from the head's foot to the neck's top" },
+        "neck_h_mm": { "v": 1.5, "src": "src", "ref": "pdf:catalogo_forsetiA4.pdf#p58", "note": "the neck's height above the head's bearing face: printed 1,5; the length B is measured from that face" },
+        "neck_w_mm": { "v": 7.7, "src": "src", "ref": "pdf:catalogo_forsetiA4.pdf#p58", "note": "the square neck's side: printed 7,70" }
+      },
+      "surface": { "is": "zinc-plated", "src": "src", "note": "the shop's text says 'Parafuso em aço galvanizado'" }
+    },
+    "PAM306-20": {
+      "fits": ["s30-c8", "s40-c8"],
+      "dims": {
+        "head_l_mm": { "v": 16, "src": "src", "ref": "pdf:catalogo_forsetiA4.pdf#p58", "note": "as PAM306-16: p. 58 draws one head for PAMXXX-XX (canal 8)" },
+        "head_w_mm": { "v": 7.7, "src": "src", "ref": "pdf:catalogo_forsetiA4.pdf#p58", "note": "as PAM306-16" },
+        "k_mm": { "v": 6, "src": "src", "ref": "pdf:catalogo_forsetiA4.pdf#p58", "note": "as PAM306-16" },
+        "neck_h_mm": { "v": 1.5, "src": "src", "ref": "pdf:catalogo_forsetiA4.pdf#p58", "note": "as PAM306-16" },
+        "neck_w_mm": { "v": 7.7, "src": "src", "ref": "pdf:catalogo_forsetiA4.pdf#p58", "note": "as PAM306-16" }
+      },
+      "surface": { "is": "zinc-plated", "src": "src", "note": "the shop's text says 'Parafuso em aço galvanizado'" }
+    },
     "PAM306-25": { "fits": ["s30-c8", "s40-c8"] },
-    "PAM408-20": { "fits": ["s40-c8"] },
-    "PAM408-20I": { "fits": ["s40-c8"] },
+    "PAM408-20": {
+      "fits": ["s40-c8"],
+      "dims": {
+        "head_l_mm": { "v": 16, "src": "src", "ref": "pdf:catalogo_forsetiA4.pdf#p58", "note": "as PAM306-16: p. 58 draws one head for PAMXXX-XX (canal 8), whose table lists PAM408-20" },
+        "head_w_mm": { "v": 7.7, "src": "src", "ref": "pdf:catalogo_forsetiA4.pdf#p58", "note": "as PAM306-16" },
+        "k_mm": { "v": 6, "src": "src", "ref": "pdf:catalogo_forsetiA4.pdf#p58", "note": "as PAM306-16" },
+        "neck_h_mm": { "v": 1.5, "src": "src", "ref": "pdf:catalogo_forsetiA4.pdf#p58", "note": "as PAM306-16" },
+        "neck_w_mm": { "v": 7.7, "src": "src", "ref": "pdf:catalogo_forsetiA4.pdf#p58", "note": "as PAM306-16" }
+      },
+      "surface": { "is": "zinc-plated", "src": "src", "note": "the shop's text says 'Parafuso em aço galvanizado'" }
+    },
+    "PAM408-20I": {
+      "fits": ["s40-c8"],
+      "surface": { "is": "stainless", "src": "src", "note": "the shop's text says 'Parafuso em aço INOX'" }
+    },
     "PAM408-25": { "fits": ["s40-c8"] },
-    "PAM458-20": { "groove": "c10-45", "fits": ["s45-c10"] },
+    "PAM458-20": {
+      "groove": "c10-45",
+      "fits": ["s45-c10"],
+      "dims": {
+        "head_l_mm": { "v": 19, "src": "src", "ref": "pdf:catalogo_forsetiA4.pdf#p58", "note": "the head's length, across the groove once turned: printed 19 on p. 58's drawing for PAM28-XX (canal 10)" },
+        "head_w_mm": { "v": 8.2, "src": "src", "ref": "pdf:catalogo_forsetiA4.pdf#p58", "note": "the head's width: printed 8,2" },
+        "k_mm": { "v": 8.8, "src": "calc", "ref": "pdf:catalogo_forsetiA4.pdf#p58", "note": "the head's height with its neck: the printed 5,8 of the head and 3 of the neck" },
+        "neck_h_mm": { "v": 3, "src": "src", "ref": "pdf:catalogo_forsetiA4.pdf#p58", "note": "the neck's height above the head's bearing face: printed 3; the length B is measured from that face" },
+        "neck_w_mm": { "v": 9.7, "src": "src", "ref": "pdf:catalogo_forsetiA4.pdf#p58", "note": "the square neck's side: printed 9,7" }
+      },
+      "surface": { "is": "zinc-plated", "src": "src", "note": "the shop's text says 'Parafuso em aço galvanizado'" }
+    },
     "PAM458-25": { "groove": "c10-45", "fits": ["s45-c10"] },
     "PRT20-03": { "groove": "c6-20", "fits": ["s20-c6"] },
     "PRT20-04": { "groove": "c6-20", "fits": ["s20-c6"] },
     "PRT20-05": { "groove": "c6-20", "fits": ["s20-c6"] },
     "PRT20-06": { "groove": "c6-20", "fits": ["s20-c6"] },
     "PRT30-06": { "fits": ["s30-c8", "s40-c8"] },
-    "PRT30-08": { "fits": ["s30-c8", "s40-c8"] },
+    "PRT30-08": {
+      "fits": ["s30-c8", "s40-c8"],
+      "dims": {
+        "l_mm": { "v": 16, "src": "src", "ref": "pdf:catalogo_forsetiA4.pdf#p56", "note": "the body's length and width, A: printed 16 in p. 56's table, row PRT30-08" },
+        "h_mm": { "v": 6, "src": "src", "ref": "pdf:catalogo_forsetiA4.pdf#p56", "note": "its height with its neck, B: printed 6" },
+        "neck_w_mm": { "v": 8, "src": "src", "ref": "pdf:catalogo_forsetiA4.pdf#p56", "note": "the neck's width, C: printed 8" },
+        "neck_h_mm": { "v": 2, "src": "src", "ref": "pdf:catalogo_forsetiA4.pdf#p56", "note": "the neck's height, D: printed 2" }
+      },
+      "surface": { "is": "zinc-plated", "src": "src", "note": "the shop's text says 'Porca em aço galvanizado'" }
+    },
     "PRT45-10": { "groove": "c10-45", "fits": ["s45-c10"] },
     "PRT45-16": { "groove": "c10-45", "fits": ["s45-c10"] },
-    "PRT45-18": { "groove": "c10-45", "fits": ["s45-c10"] }
+    "PRT45-18": { "groove": "c10-45", "fits": ["s45-c10"] },
+    "ALM-6": { "surface": { "is": "zinc-plated", "src": "src", "note": "the shop's name says 'Arruela Lisa Zincada Branco'" } },
+    "ALM-8": { "surface": { "is": "zinc-plated", "src": "src", "note": "the shop's name says 'Arruela Lisa Zincada Branco'" } },
+    "APM-6": { "surface": { "is": "zinc-plated", "src": "src", "note": "the shop's name says 'Arruela de Pressão Zincada Branco'" } },
+    "APM-8": { "surface": { "is": "zinc-plated", "src": "src", "note": "the shop's name says 'Arruela de Pressão Zincada Branco'" } },
+    "PSM-6": { "surface": { "is": "zinc-plated", "src": "src", "note": "the shop's name says 'Porca Sextavada Galvanizada Branca'" } },
+    "PSM-8": { "surface": { "is": "zinc-plated", "src": "src", "note": "the shop's name says 'Porca Sextavada Galvanizada Branca'" } },
+    "PCI8-16": { "surface": { "is": "zinc-plated", "src": "src", "note": "the shop's name says 'Parafuso Allen Cabeça Cilíndrica M8 Galvanizado Branco'" } },
+    "PCI8-20": { "surface": { "is": "zinc-plated", "src": "src", "note": "the shop's name says 'Parafuso Allen Cabeça Cilíndrica M8 Galvanizado Branco'" } }
   }
 }

@@ -1,5 +1,5 @@
 import { machiningText } from "../cutlist/format.ts";
-import type { DiagnosticChange, LockEffect, MachiningChange } from "./effect.ts";
+import type { DiagnosticChange, HardwareChange, LockEffect, MachiningChange } from "./effect.ts";
 
 /**
  * A lock refresh's effect in words (`effect.ts`): the lines `lock update` prints, headless and
@@ -20,8 +20,19 @@ export function diagnosticChangeText(d: DiagnosticChange): string {
   return `${d.change} ${d.severity} ${d.code} ${d.entity ? `${d.entity}: ` : ""}${d.message}`;
 }
 
+/** "forseti:PSM-8 0 -> 48", with its options when it has any: "forseti:X (finish black) 2 -> 4". */
+export function hardwareChangeText(c: HardwareChange): string {
+  const opt = Object.entries(c.opt).map(([k, v]) => `${k} ${v}`);
+  return `${c.item}${opt.length > 0 ? ` (${opt.join(", ")})` : ""} ${c.qty[0]} -> ${c.qty[1]}`;
+}
+
 export function isEmptyEffect(e: LockEffect): boolean {
-  return e.cut.length === 0 && e.machining.length === 0 && e.diagnostics.length === 0;
+  return (
+    e.cut.length === 0 &&
+    e.machining.length === 0 &&
+    e.hardware.length === 0 &&
+    e.diagnostics.length === 0
+  );
 }
 
 /** Each part that has something: its heading, and a line for each change. */
@@ -38,6 +49,9 @@ function sections(e: LockEffect): { heading: string; lines: string[] }[] {
   }
   if (e.machining.length > 0) {
     out.push({ heading: "machining:", lines: e.machining.map(machiningChangeText) });
+  }
+  if (e.hardware.length > 0) {
+    out.push({ heading: "hardware bought:", lines: e.hardware.map(hardwareChangeText) });
   }
   if (e.diagnostics.length > 0) {
     out.push({ heading: "diagnostics:", lines: e.diagnostics.map(diagnosticChangeText) });

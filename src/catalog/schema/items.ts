@@ -17,6 +17,7 @@ import {
   Vec2,
   Vec3,
 } from "./common.ts";
+import { SURFACES } from "./surface.ts";
 import { num } from "./valued.ts";
 
 /**
@@ -148,6 +149,19 @@ const Hole = z.strictObject({
 const BODY_FIELDS = ["mass_kg", "bbox_mm", "datums", "shape", "body", "mesh", "dims"] as const;
 
 /**
+ * What a bought part is made of and how it is finished, as far as its look goes (`surface.ts`):
+ * the view draws a connector or a fastener in its colour, as a bar by its finish. `src` is `src`
+ * where the vendor's own words say it, `est` where it is inferred; the note quotes them.
+ */
+const SurfaceData = z
+  .strictObject({
+    is: z.enum(SURFACES),
+    src: z.enum(["src", "est"]),
+    note: z.string().min(1).optional(),
+  })
+  .describe("what it is made of and how it is finished, as drawn; default plain steel");
+
+/**
  * How a connector is drawn, and nothing else (the butt connectors plan, §4): an angle, a profile
  * in the item's x–z plane swept across its width, with the legs and the width of its `bbox_mm`.
  * Every length is a valued field, so an estimate carries its range. Whether they make a shape
@@ -249,6 +263,7 @@ export const ConnectorItem = z
     shape: ConnectorShapeData.optional().describe(
       "how it is drawn, and nothing else: an angle's profile, swept across its width",
     ),
+    surface: SurfaceData.optional(),
     mounts: z
       .array(
         z.strictObject({
@@ -261,6 +276,12 @@ export const ConnectorItem = z
             .optional()
             .describe(
               "the fastener set for each system it fits, used once per hole of the mount (review B3); it may list sleeves",
+            ),
+          fasteners_prov: z
+            .record(Ref, Prov)
+            .optional()
+            .describe(
+              "how each system's fastener set is known, by the same keys: `est` where it is inferred rather than read from a kit or an assembly page; default the item's provenance",
             ),
         }),
       )
@@ -307,6 +328,17 @@ export const ConnectorItem = z
     }
     c.requires?.forEach((r, i) => {
       requirementIssues(c, r, i, ctx);
+    });
+    c.mounts?.forEach((m, i) => {
+      for (const k of Object.keys(m.fasteners_prov ?? {})) {
+        if (m.fasteners?.[k] === undefined) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["mounts", i, "fasteners_prov", k],
+            message: `says how the fastener set for ${k} is known, but the mount has no set for ${k}`,
+          });
+        }
+      }
     });
     if (c.splice?.at_mm && !c.splice.tap) {
       ctx.addIssue({
@@ -426,6 +458,7 @@ export const FastenerItem = z
     mass_kg: Valued.optional(),
     bbox_mm: Bbox3.optional(),
     datums: Datums.optional(),
+    surface: SurfaceData.optional(),
   })
   .refine(
     (f) =>

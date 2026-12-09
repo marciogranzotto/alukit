@@ -10,6 +10,7 @@ import { type CommandOutcome, sendCommands } from "../store.ts";
 import {
   choiceWords,
   connectorEstimates,
+  connectorMadeWords,
   connectorMeasured,
   connectorShapeWords,
   estimateWords,
@@ -65,6 +66,8 @@ export interface ConnectorLine {
    */
   choices: string[];
   shape: string;
+  /** What it is made of and its fastener sets, or why none is drawn (2026-12-07). */
+  made?: string;
   reaches?: string;
   context: boolean;
 }
@@ -105,6 +108,7 @@ export function connectorLines(m: Model, connection: string, end: string): Conne
       const at = r.status === "unplaced" ? undefined : r.side;
       const told = (at && own.find((c) => samePlace(c, at))?.reaches) ?? [];
       const reaches = reachWords(m, r, false, told);
+      const made = connectorMadeWords(m, r);
       return {
         id: r.id,
         item: `${itemCode(m, r.item)}${r.at_mm ? ` at (${r.at_mm.join(", ")})` : ""}`,
@@ -114,6 +118,7 @@ export function connectorLines(m: Model, connection: string, end: string): Conne
         ...(side === undefined ? {} : { side }),
         choices: own.map((c) => choiceWords(m, end, c, among)),
         shape: connectorShapeWords(m, r),
+        ...(made === undefined ? {} : { made }),
         ...(reaches === undefined ? {} : { reaches }),
         context: r.context === true,
       };
@@ -451,6 +456,7 @@ function Lines({ m, id, end }: { m: Model; id: string; end: string }) {
             <p class="sub">
               {[
                 l.shape,
+                ...(l.made === undefined ? [] : [l.made]),
                 ...(l.reaches === undefined ? [] : [l.reaches]),
                 ...(l.context ? ["context, not part of the build"] : []),
               ].join(" · ")}

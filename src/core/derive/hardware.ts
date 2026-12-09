@@ -20,6 +20,7 @@ import {
   SEAT_MIN,
   stockOptions,
 } from "./fastenings.ts";
+import { mountSets } from "./mount-sets.ts";
 import { boxCentre, faceLocal, facePlane, grooveOffsets, onBar, resolveStation } from "./place.ts";
 import type {
   ButtHead,
@@ -365,12 +366,11 @@ function chooseSets(
   ];
   const sets: ChosenSet[] = [];
   const missing: number[] = [];
-  for (const [mi, m] of (item.mounts ?? []).entries()) {
-    if (!m.fasteners || systems.length === 0) continue;
-    const keyed = Object.entries(m.fasteners).map(([k, v]) => [fullRef(k, home), v] as const);
-    const set = systems.map((s) => keyed.find(([k]) => k === s)).find((x) => x !== undefined);
+  for (const [mi, set] of mountSets(item, home, systems).entries()) {
+    const m = item.mounts?.[mi];
+    if (!m?.fasteners || systems.length === 0) continue;
     if (!set) missing.push(mi);
-    else sets.push({ mount: mi, holes: (m.holes?.length ?? 0) || 1, entries: set[1] });
+    else sets.push({ mount: mi, holes: (m.holes?.length ?? 0) || 1, entries: set.entries });
   }
   return { sets, systems, missing };
 }

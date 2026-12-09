@@ -135,7 +135,12 @@ describe("what its label says", () => {
     ...fields: string[]
   ): Figure => ({
     kind: "connector",
-    drawing: { fidelity, shape, estimated: fields.map((field) => ({ field, value: 5 })) },
+    drawing: {
+      fidelity,
+      shape,
+      estimated: fields.map((field) => ({ field, value: 5 })),
+      surface: { is: "steel", src: "default" },
+    },
   });
   const pin = { kind: "pin", head_d: 21, head_h: 6.3, neck_d: 9 } as const;
   const corner = {
@@ -151,6 +156,7 @@ describe("what its label says", () => {
     holes: [],
     y0: 0,
     y1: 20,
+    drills: [],
   } satisfies ConnectorDrawing["shape"];
 
   const LEVELS: [string, Figure, ReturnType<typeof words>][] = [
@@ -171,6 +177,7 @@ describe("what its label says", () => {
           fidelity: "parametric",
           shape: corner,
           estimated: [],
+          surface: { is: "steel", src: "default" },
           measured: [
             { field: "shape/stand_mm", value: 6 },
             { field: "shape/chamfer/r_mm", value: 4 },

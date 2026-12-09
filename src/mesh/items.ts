@@ -48,13 +48,18 @@ export interface OpenPrism {
   from: number;
   to: number;
   axes: Prism["axes"];
+  /**
+   * Sides left out, for whoever makes them instead (a side with holes cut through it): by ring,
+   * 0 the outline and 1 on its openings, and by edge, edge i running from corner i to corner i + 1.
+   */
+  skip?: (ring: number, edge: number) => boolean;
 }
 
 /**
  * A prism's mesh: both end faces triangulated, with its openings cut through them, and one flat
- * quad per side of its outline and of each opening.
+ * quad per side of its outline and of each opening, but those it is told to skip.
  */
-export function prismMesh({ ring, holes, from, to, axes }: OpenPrism): MeshData {
+export function prismMesh({ ring, holes, from, to, axes, skip }: OpenPrism): MeshData {
   const corners = [...ring, ...holes.flat()];
   const positions: number[] = [];
   const normals: number[] = [];
@@ -92,9 +97,10 @@ export function prismMesh({ ring, holes, from, to, axes }: OpenPrism): MeshData 
 
   // The sides: a counter-clockwise ring's outward normal along an edge (du, dv) is (dv, −du). An
   // opening runs the other way, so the same normal points into it, out of the solid.
-  for (const r of [ring, ...holes]) {
+  for (const [k, r] of [ring, ...holes].entries()) {
     const n = r.length;
     for (let i = 0; i < n; i++) {
+      if (skip?.(k, i)) continue;
       const [u0, v0] = r[i] as P2;
       const [u1, v1] = r[(i + 1) % n] as P2;
       const l = Math.hypot(u1 - u0, v1 - v0);

@@ -388,9 +388,18 @@ A bracket placed as a part is a body of its box: it can stand in front of a quic
 hole, so that the hole is drilled from another face. A project made before a bracket had its box
 keeps the old data until `alukit lock update`, which says which holes move (see [Locks](#locks)).
 
-AluKit also doesn't draw a butt's through body or connector plates, or the screws, nuts, washers,
-T-nuts and sleeves in its connectors' fastener sets. Connectors on mitres, splices, pivots and face
-joints aren't drawn either. A face joint's fasteners and the project's own plates still are.
+A connector or a fastener is drawn in the colour of what it is made of, as a bar is by its finish:
+aluminium, black aluminium, zinc-plated steel, stainless or plain steel. One whose catalog doesn't
+say is drawn as steel, and its words say so. Zoom in on a bracket drawn as an L, and its mount holes
+are cut through its legs and the screws, washers, nuts and T-nuts of its fastener set are drawn at
+them, as its catalog lists them for the joint's profiles; a set AluKit had to infer, such as
+CT38-08's on base 30, is hatched. Where its catalog gives no set for those profiles, none is
+drawn, and the hover and the inspector say so. These sets are bought: they are in the BOM, the order
+and the costs, and `alukit lock update` lists what a refresh adds.
+
+AluKit doesn't draw a butt's through body or connector plates, the sleeves in its fastener sets, or
+the screws of a bracket drawn as its box. Connectors on mitres, splices, pivots and face joints
+aren't drawn either. A face joint's fasteners and the project's own plates still are.
 
 **Connectors** is on when the page loads. If you turn it off, it stays off until the page reloads.
 It changes only what you see and can click. A tool's preview shows no new bracket or pin, and those

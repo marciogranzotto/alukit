@@ -688,6 +688,7 @@ const SHAPES: [string, ConnectorShape, number][] = [
       ],
       y0: 3,
       y1: 10,
+      drills: [],
     },
     2,
   ],
@@ -780,7 +781,8 @@ const delta = (tris: readonly Triangle[]) =>
 describe("a connector's figure is the shape the 3D view has (bc)", () => {
   const figureOf = (shape: ConnectorShape): Figure => {
     const fidelity = ({ box: "box", angle: "parametric", pin: "partial" } as const)[shape.kind];
-    return { kind: "connector", drawing: { fidelity, shape, estimated: [] } };
+    const surface = { is: "steel", src: "default" } as const;
+    return { kind: "connector", drawing: { fidelity, shape, estimated: [], surface } };
   };
 
   // Without it, nothing below would be about what an item is drawn from.

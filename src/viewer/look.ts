@@ -100,8 +100,9 @@ const LEGIBLE = 3;
  * An assumed connector's body: this share of a translucent body's opacity (bc 15). A placed box and
  * an assumed one are both translucent, so without it they differ only by a 1 px edge, solid or
  * dashed, and a dash shrinks to dots at fit zoom. The whole body is fainter instead, which reads at
- * any size. 0.4 puts it about halfway, in contrast, between no fill and a box's: over each of the
- * background's stops, each step is 1.15:1 or more (theme.test.ts).
+ * any size. 0.4 put it about halfway, in contrast, between no fill and a box's, for the old purple.
+ * Since a bracket takes its bar finish's tone (2026-12-07), a light one over the light background
+ * steps by less: the cue is the opacity itself, with the dashed edge and its casing for the outline.
  */
 export const ASSUMED_FILL = 0.4;
 

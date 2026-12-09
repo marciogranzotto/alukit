@@ -597,6 +597,7 @@ describe("bodies (§4.9's bbox()): what the viewer draws and the GLB holds, as p
       axis: [1, 0, 0],
       len: 110,
       d: 10,
+      surface: "steel",
     };
     const e = extentOf(fastenerPoints(f)) as { min: P3; max: P3 };
     near(e.min, [545, 245, 80]);

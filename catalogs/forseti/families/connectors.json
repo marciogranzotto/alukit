@@ -14,6 +14,7 @@
   },
   "items": {
     "CT100-286": {
+      "surface": { "is": "aluminium", "src": "src", "note": "the shop's name says 'Cantoneira em Alumínio'" },
       "fits": ["s30-c8"],
       "bbox_mm": [[0, -14, 0], [100, 14, 100]],
       "datums": { "mount": [0, 0, 0] },
@@ -86,6 +87,7 @@
       ]
     },
     "CT100-388": {
+      "surface": { "is": "aluminium", "src": "src", "note": "the shop's name says 'Cantoneira em Alumínio', and its kit 'CANTONEIRA 90° (FOSCO)', matte" },
       "fits": ["s40-c8", "s45-c10"],
       "bbox_mm": [[0, -19, 0], [100, 19, 100]],
       "datums": { "mount": [0, 0, 0] },
@@ -170,6 +172,7 @@
       ]
     },
     "CT100-788": {
+      "surface": { "is": "aluminium", "src": "src", "note": "the shop's name says 'Cantoneira em Alumínio', and its kit 'CANTONEIRA 90° (FOSCO)', matte" },
       "fits": ["s40-c8"],
       "bbox_mm": [[0, -39, 0], [100, 39, 100]],
       "datums": { "mount": [0, 0, 0] },
@@ -254,6 +257,7 @@
       ]
     },
     "CT100-888": {
+      "surface": { "is": "aluminium", "src": "src", "note": "the shop's name says 'Cantoneira em Alumínio', and its kit 'CANTONEIRA 90° (FOSCO)', matte" },
       "fits": ["s45-c10"],
       "bbox_mm": [[0, -44, 0], [100, 44, 100]],
       "datums": { "mount": [0, 0, 0] },
@@ -338,6 +342,7 @@
       ]
     },
     "CT38-03": {
+      "surface": { "is": "aluminium", "src": "src", "note": "the shop's name says 'em Alumínio'" },
       "prov": {
         "src": "src",
         "ref": "pdf:catalogo_forsetiA4.pdf#p33",
@@ -406,6 +411,7 @@
       ]
     },
     "CT38-06": {
+      "surface": { "is": "aluminium", "src": "src", "note": "the shop's name says 'em Alumínio', and its kits 'Cantoneira 90° (Fosco)', matte" },
       "prov": {
         "src": "src",
         "ref": "pdf:catalogo_forsetiA4.pdf#p33",
@@ -474,6 +480,7 @@
       ]
     },
     "CT38-07": {
+      "surface": { "is": "aluminium", "src": "src", "note": "the shop's name says 'em Alumínio', and its kits 'Cantoneira 90° (Fosco)', matte" },
       "prov": {
         "src": "src",
         "ref": "pdf:catalogo_forsetiA4.pdf#p33",
@@ -546,7 +553,7 @@
         "src": "src",
         "ref": "pdf:catalogo_forsetiA4.pdf#p33",
         "read": "2026-12-04",
-        "note": "p. 33's table row CT38-08: A 25, B 25, C 9, D 9, E 28. Its one lettered section, for the whole table, has legs of 38 x 38; A and B are the holes' distances from the heel on the standing and base legs, C and D their diameters, and E the width. The front view draws each hole on the width's centre line. The shop says this bracket is for assembling and reinforcing 90° joints in frames of bars of bases 30, 40, 45 and 50, with M8 screws through a 9 hole. No fastener sets"
+        "note": "p. 33's table row CT38-08: A 25, B 25, C 9, D 9, E 28. Its one lettered section, for the whole table, has legs of 38 x 38; A and B are the holes' distances from the heel on the standing and base legs, C and D their diameters, and E the width. The front view draws each hole on the width's centre line. The shop says this bracket is for assembling and reinforcing 90° joints in frames of bars of bases 30, 40, 45 and 50, with M8 screws through a 9 hole. Fastener sets, one per hole, from its kits for bases 40-50, 45 básico and 45 parafuso, and inferred for base 30 (each mount's `fasteners_prov`; 2026-12-07)"
       },
       "bbox_mm": [[0, -14, 0], [38, 14, 38]],
       "datums": { "mount": [0, 0, 0] },
@@ -598,18 +605,148 @@
           }
         }
       },
+      "surface": {
+        "is": "aluminium",
+        "src": "src",
+        "note": "the shop's name says 'em Alumínio', and its kits name it 'Cantoneira 90° (Fosco)', matte"
+      },
       "mounts": [
         {
           "plane": { "point_mm": [0, 0, 0], "normal": [0, 0, -1] },
-          "holes": [{ "at_mm": [25, 0, 0], "d_mm": 9 }]
+          "holes": [{ "at_mm": [25, 0, 0], "d_mm": 9 }],
+          "fasteners": {
+            "s30-c8": [
+              { "item": "PCI8-16", "qty": 1 },
+              { "item": "ALM-8", "qty": 1 },
+              { "item": "APM-8", "qty": 1 },
+              { "item": "PRT30-08", "qty": 1 }
+            ],
+            "s40-c8": [
+              { "item": "PAM408-20", "qty": 1 },
+              { "item": "ALM-8", "qty": 1 },
+              { "item": "APM-8", "qty": 1 },
+              { "item": "PSM-8", "qty": 1 }
+            ],
+            "s45-c10": [
+              { "item": "PAM458-20", "qty": 1 },
+              { "item": "ALM-8", "qty": 1 },
+              { "item": "APM-8", "qty": 1 },
+              { "item": "PSM-8", "qty": 1 }
+            ],
+            "s45-c8": [
+              { "item": "PCI8-20", "qty": 1 },
+              { "item": "ALM-8", "qty": 1 },
+              { "item": "APM-8", "qty": 1 },
+              { "item": "PSM-8", "qty": 1 }
+            ],
+            "s50-c8": [
+              { "item": "PAM408-20", "qty": 1 },
+              { "item": "ALM-8", "qty": 1 },
+              { "item": "APM-8", "qty": 1 },
+              { "item": "PSM-8", "qty": 1 }
+            ]
+          },
+          "fasteners_prov": {
+            "s30-c8": {
+              "src": "est",
+              "note": "no kit or page gives this bracket's fixings on base 30, so this set is inferred: the shop says the bracket takes M8 screws through its 9 hole on bases 30 to 50, and sells PRT30-08, an M8 T-nut 'Base 30 e 40' (p. 56: A 16, B 6, C 8, D 2), and PCI8, M8 socket cap screws. The washers are those every other CT38-08 kit has. The length is the longest sold that stays above the groove's floor: under the head a spring washer 1.5 and a plain one 1.6 (p. 53), the leg 6 and the T-nut through its 6, its neck 2 in base 30's lip of 2 (PF30-01, p. 13), need 15.1; the groove's floor is 16.21 below the head (c8-30's depth 7.11), so PCI8-16, whose tip ends 0.9 past the nut and 0.21 above the floor"
+            },
+            "s40-c8": {
+              "src": "src",
+              "ref": "url:https://loja.forsetisolucoes.com.br/produto/kit-cantoneiras-90-m8-base-40-50/",
+              "read": "2026-11-26",
+              "note": "the kit CT38-08-K4050 ('KIT CANTONEIRAS 90° M8 Base 40-50'): for 4 brackets, 10 each of PSM-8, PAM408-20 ('Parafuso Martelo M8x20 – Base 40-50'), ALM-8 and APM-8; one of each per hole is our reading of 10 for 8 holes"
+            },
+            "s45-c10": {
+              "src": "src",
+              "ref": "url:https://loja.forsetisolucoes.com.br/produto/kit-cantoneiras-90-m8-base-45-basico/",
+              "read": "2026-11-26",
+              "note": "the kit CT38-08-K45B ('KIT CANTONEIRAS 90° M8 BASE 45 BÁSICO'): for 4 brackets, 10 each of PSM-8, PAM458-20 ('Parafuso Martelo M8x20 – Base 45'), ALM-8 and APM-8; one of each per hole is our reading of 10 for 8 holes"
+            },
+            "s45-c8": {
+              "src": "src",
+              "ref": "url:https://loja.forsetisolucoes.com.br/produto/kit-cantoneiras-90-m8-base-45-parafuso/",
+              "read": "2026-11-26",
+              "note": "the kit CT38-08-K45P ('KIT CANTONEIRAS 90° M8 BASE 45 PARAFUSO'): for 4 brackets, 10 each of PSM-8, PCI8-20 ('Parafuso Allen Cabeça Cilíndrica M8x20'), ALM-8 and APM-8; one of each per hole is our reading of 10 for 8 holes. The nut is held in the hexagonal groove of base 45 parafuso"
+            },
+            "s50-c8": {
+              "src": "src",
+              "ref": "url:https://loja.forsetisolucoes.com.br/produto/kit-cantoneiras-90-m8-base-40-50/",
+              "read": "2026-11-26",
+              "note": "the kit CT38-08-K4050, as for base 40: its name says bases 40 and 50, and PAM408-20's own name says 'p/ Perfil Base 40 e 50'"
+            }
+          }
         },
         {
           "plane": { "point_mm": [0, 0, 0], "normal": [-1, 0, 0] },
-          "holes": [{ "at_mm": [0, 0, 25], "d_mm": 9 }]
+          "holes": [{ "at_mm": [0, 0, 25], "d_mm": 9 }],
+          "fasteners": {
+            "s30-c8": [
+              { "item": "PCI8-16", "qty": 1 },
+              { "item": "ALM-8", "qty": 1 },
+              { "item": "APM-8", "qty": 1 },
+              { "item": "PRT30-08", "qty": 1 }
+            ],
+            "s40-c8": [
+              { "item": "PAM408-20", "qty": 1 },
+              { "item": "ALM-8", "qty": 1 },
+              { "item": "APM-8", "qty": 1 },
+              { "item": "PSM-8", "qty": 1 }
+            ],
+            "s45-c10": [
+              { "item": "PAM458-20", "qty": 1 },
+              { "item": "ALM-8", "qty": 1 },
+              { "item": "APM-8", "qty": 1 },
+              { "item": "PSM-8", "qty": 1 }
+            ],
+            "s45-c8": [
+              { "item": "PCI8-20", "qty": 1 },
+              { "item": "ALM-8", "qty": 1 },
+              { "item": "APM-8", "qty": 1 },
+              { "item": "PSM-8", "qty": 1 }
+            ],
+            "s50-c8": [
+              { "item": "PAM408-20", "qty": 1 },
+              { "item": "ALM-8", "qty": 1 },
+              { "item": "APM-8", "qty": 1 },
+              { "item": "PSM-8", "qty": 1 }
+            ]
+          },
+          "fasteners_prov": {
+            "s30-c8": {
+              "src": "est",
+              "note": "inferred, as the base mount's set for base 30"
+            },
+            "s40-c8": {
+              "src": "src",
+              "ref": "url:https://loja.forsetisolucoes.com.br/produto/kit-cantoneiras-90-m8-base-40-50/",
+              "read": "2026-11-26",
+              "note": "the kit CT38-08-K4050, as for the base mount"
+            },
+            "s45-c10": {
+              "src": "src",
+              "ref": "url:https://loja.forsetisolucoes.com.br/produto/kit-cantoneiras-90-m8-base-45-basico/",
+              "read": "2026-11-26",
+              "note": "the kit CT38-08-K45B, as for the base mount"
+            },
+            "s45-c8": {
+              "src": "src",
+              "ref": "url:https://loja.forsetisolucoes.com.br/produto/kit-cantoneiras-90-m8-base-45-parafuso/",
+              "read": "2026-11-26",
+              "note": "the kit CT38-08-K45P, as for the base mount"
+            },
+            "s50-c8": {
+              "src": "src",
+              "ref": "url:https://loja.forsetisolucoes.com.br/produto/kit-cantoneiras-90-m8-base-40-50/",
+              "read": "2026-11-26",
+              "note": "the kit CT38-08-K4050, as for the base mount"
+            }
+          }
         }
       ]
     },
     "CT38-09": {
+      "surface": { "is": "aluminium", "src": "src", "note": "the shop's name says 'em Alumínio', and its text 'Cantoneira em alumínio anodizado'" },
       "prov": {
         "src": "src",
         "ref": "pdf:catalogo_forsetiA4.pdf#p33",
@@ -678,6 +815,7 @@
       ]
     },
     "CT38-09-PP": {
+      "surface": { "is": "aluminium-black", "src": "src", "note": "the shop's name says 'Preta em Alumínio', and its text 'Cantoneira em alumínio com pintura eletrostática preta'" },
       "prov": {
         "src": "src",
         "ref": "pdf:catalogo_forsetiA4.pdf#p33",
@@ -746,6 +884,7 @@
       ]
     },
     "CT38-11-4": {
+      "surface": { "is": "aluminium", "src": "src", "note": "the shop's name says 'em Alumínio', and its kits 'CANTONEIRA 90° (FOSCO)', matte" },
       "prov": {
         "src": "src",
         "ref": "pdf:catalogo_forsetiA4.pdf#p33",
@@ -814,6 +953,7 @@
       ]
     },
     "CT38-11-24": {
+      "surface": { "is": "aluminium", "src": "src", "note": "the shop's name says 'em Alumínio', and its kits 'CANTONEIRA 90° (FOSCO)', matte" },
       "prov": {
         "src": "src",
         "ref": "pdf:catalogo_forsetiA4.pdf#p33",
@@ -882,6 +1022,7 @@
       ]
     },
     "CT75-05": {
+      "surface": { "is": "aluminium", "src": "src", "note": "the shop's name says 'em Alumínio', and its kit 'CANTONEIRA 90° (FOSCO)', matte" },
       "prov": {
         "src": "src",
         "ref": "pdf:catalogo_forsetiA4.pdf#p34",
@@ -950,6 +1091,7 @@
       ]
     },
     "CT75-06": {
+      "surface": { "is": "aluminium", "src": "src", "note": "the shop's name says 'em Alumínio'" },
       "prov": {
         "src": "src",
         "ref": "pdf:catalogo_forsetiA4.pdf#p34",
@@ -1018,6 +1160,7 @@
       ]
     },
     "CT75-07": {
+      "surface": { "is": "aluminium", "src": "src", "note": "the shop's name says 'em Alumínio', and its kit 'CANTONEIRA 90° (FOSCO)', matte" },
       "prov": {
         "src": "src",
         "ref": "pdf:catalogo_forsetiA4.pdf#p34",
@@ -1086,6 +1229,7 @@
       ]
     },
     "CTP01-01": {
+      "surface": { "is": "aluminium", "src": "src", "note": "the shop's name says 'Cantoneira em Alumínio', and its kit 'CANTONEIRA 90° (FOSCO)', matte" },
       "prov": {
         "src": "src",
         "ref": "pdf:catalogo_forsetiA4.pdf#p31",

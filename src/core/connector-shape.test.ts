@@ -8,6 +8,7 @@ import { isValuedObject } from "#catalog/schema/valued.ts";
 import {
   type ConnectorDrawing,
   connectorDrawing,
+  connectorHoleProblems,
   connectorShapeProblems,
   cornerPlanes,
   pinHead,
@@ -233,6 +234,11 @@ describe("an angle's profile (bc, §4)", () => {
       holes: [],
       y0: -13,
       y1: 13,
+      // Each mount hole cut square through its leg, from the mounting face to the inner one.
+      drills: [
+        { axis: "z", at: 23, y: 0, d: 8, from: 0, to: 11, mount: 0, hole: 0 },
+        { axis: "x", at: 23, y: 0, d: 8, from: 0, to: 9, mount: 1, hole: 0 },
+      ],
     });
     // 61 × 11 + 9 × 50.
     expect(area2(d.shape.ring)).toBe(1121);
@@ -256,7 +262,9 @@ describe("an angle's profile (bc, §4)", () => {
       [10, 58],
     ]);
     const turned = angleOf(connector({ ...fields, mounts: mounts(10, -3).reverse() }));
-    expect(turned).toEqual(d);
+    // The same shape; only its drills name each mount by its place in the list.
+    const drills = d.shape.drills.map((x) => ({ ...x, mount: 1 - x.mount }));
+    expect(turned).toEqual({ ...d, shape: { ...d.shape, drills } });
   });
 
   it("rounds each tip's corner away from its mounting face, in 8 chords", () => {
@@ -635,6 +643,7 @@ describe("what is not a shape is its box, or nothing (bc, §4)", () => {
       fidelity: "box",
       shape: { ...box, box: item.bbox_mm },
       estimated: [],
+      surface: { is: "steel", src: "default" },
     });
   });
 
@@ -934,6 +943,7 @@ describe("a pin (bc, §4)", () => {
       fidelity: "partial",
       shape: { kind: "pin", head_d: 18, head_h: 4.48, dome_r: 17.5, neck_d: 7.8 },
       estimated: [],
+      surface: { is: "steel", src: "default" },
     });
     // The head's diameter is dw_mm, or else dk_mm.
     expect(pin({ ...PIN_DIMS, dw_mm: 16 })?.shape).toMatchObject({ head_d: 16 });
@@ -999,6 +1009,7 @@ describe("a pin (bc, §4)", () => {
       fidelity: "box",
       shape: { kind: "box", box: bbox_mm },
       estimated: [],
+      surface: { is: "steel", src: "default" },
     });
   });
 
@@ -1011,7 +1022,12 @@ describe("a pin (bc, §4)", () => {
 
   describe("that is a corner too contradicts itself, so it is neither (bc)", () => {
     const { shape, bbox_mm } = PLAIN_FIELDS;
-    const box = { fidelity: "box", shape: { kind: "box", box: bbox_mm }, estimated: [] };
+    const box = {
+      fidelity: "box",
+      shape: { kind: "box", box: bbox_mm },
+      estimated: [],
+      surface: { is: "steel", src: "default" },
+    };
     // A head is enough to make it one, whole or not.
     const heads = [
       ["a whole pin", PIN_DIMS, "dims/dk_mm"],
@@ -1256,6 +1272,7 @@ describe("the catalogs' connectors (bc)", () => {
         fidelity: "box",
         shape: { kind: "box", box: item.bbox_mm },
         estimated: [],
+        surface: { is: "steel", src: "default" },
       });
     }
   });
@@ -1280,5 +1297,29 @@ describe("the catalogs' connectors (bc)", () => {
       }
     }
     expect(drawings).toBeGreaterThan(10);
+  });
+});
+
+describe("an angle's mount holes, cut through its legs (2026-12-07)", () => {
+  it("cuts each hole that lies on its leg's flat face, and names each that doesn't", () => {
+    expect(connectorHoleProblems(connector(PLAIN_FIELDS))).toEqual([]);
+    // The base's hole moved to x 5, under the standing leg's 9: no flat face there to cut it from.
+    const [base, stand] = mounts();
+    const off = connector({
+      ...PLAIN_FIELDS,
+      mounts: [{ ...base, holes: [{ at_mm: [5, 0, 0], d_mm: 8 }] }, stand],
+    });
+    expect(connectorHoleProblems(off)).toEqual([
+      {
+        field: "mounts/0/holes/0",
+        message:
+          "reaches x 1 to 9, off the base leg's flat inner face (x 9 to 61), so it can't be cut square through it",
+      },
+    ]);
+    // Its outline holds, so it is drawn all the same, with the one hole it can cut.
+    const d = angleOf(off);
+    expect(d.fidelity).toBe("parametric");
+    expect(d.shape.drills.map((x) => [x.mount, x.hole])).toEqual([[1, 0]]);
+    expect(connectorShapeProblems(off)).toEqual([]);
   });
 });

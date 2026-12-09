@@ -1094,13 +1094,14 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       if (rods.length === 0) continue;
       const geometry = geometryOf(rodMesh());
       const material = ctx ? contextSideMaterial : bodyMaterial();
-      const tone = ctx ? theme.body.context : theme.body.fastener;
+      // Each in the colour of what it is made of (its item's surface), or context's tone.
+      const tones = rods.map((f) => (ctx ? theme.body.context : theme.body.metal[f.surface]));
       const mesh = new InstancedMesh(geometry, material, rods.length);
       mesh.name = ctx ? "fasteners (context)" : "fasteners";
       const ids: string[] = [];
       rods.forEach((f, i) => {
         mesh.setMatrixAt(i, new Matrix4().fromArray(fastenerMatrix(f)));
-        mesh.setColorAt(i, new Color(tone));
+        mesh.setColorAt(i, new Color(tones[i]));
         ids.push(f.connection);
       });
       mesh.instanceMatrix.needsUpdate = true;
@@ -1112,7 +1113,7 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
         mesh,
         ids,
         items: rods.map((f) => (ctx ? "" : f.item)),
-        tones: ids.map(() => tone),
+        tones,
         shown: ids.map(() => -1),
         ...placedOf(mesh),
       });
@@ -2279,6 +2280,15 @@ export function createViewer(container: HTMLElement, initialTheme: ViewTheme): V
       opacity = k * theme.edge.detail;
     }
     connectors.setDashScale(ppm);
+    // A bracket's mount holes and screws, once it is large enough on the screen to show them:
+    // each at its own distance from the eye in perspective, and all at the zoom in orthographic.
+    const tanHalf = Math.tan(((persp.fov / 2) * Math.PI) / 180);
+    const at = new Vector3();
+    connectors.setDetail((p) =>
+      camera === ortho
+        ? ortho.zoom
+        : h / (2 * Math.max(eye.distanceTo(at.set(...p)), 1e-6) * tanHalf),
+    );
     detailMaterial.opacity = opacity;
     if (detail) detail.lines.visible = opacity > 0.004;
     // The axes keep their size on the screen wherever the camera goes.
